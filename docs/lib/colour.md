@@ -18,6 +18,8 @@ Brightness here means relative luminance, as `luminance` from
 `colour::luminance` measures it. Results are not clamped: they can exceed
 `1`. Apply `saturate` or your own limit when you need one.
 
+<div id="colour-adjust--fn-family-band_lighting"></div>
+
 ### band_lighting
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl#L138" title="View the first implementation of band_lighting on GitHub">Source</a></p>
@@ -46,7 +48,7 @@ most `1e-6`.
 
 <div class="nibe-variants" data-family="band_lighting" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::band_lighting_vec3f">
+<div class="nibe-variant" id="colour-adjust--fn-band_lighting_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::band_lighting_vec3f">
 
 #### `nibe_gpu::colour::adjust::band_lighting_vec3f`
 
@@ -60,6 +62,8 @@ public fn band_lighting_vec3f(lit: vec3f, base: vec3f, steps: f32) -> vec3f
 </div>
 
 </div>
+
+<div id="colour-adjust--fn-family-band_luminance"></div>
 
 ### band_luminance
 
@@ -84,7 +88,7 @@ relative error of at most `2e-6`.
 
 <div class="nibe-variants" data-family="band_luminance" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::band_luminance_vec3f">
+<div class="nibe-variant" id="colour-adjust--fn-band_luminance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::band_luminance_vec3f">
 
 #### `nibe_gpu::colour::adjust::band_luminance_vec3f`
 
@@ -98,6 +102,8 @@ public fn band_luminance_vec3f(rgb: vec3f, steps: f32) -> vec3f
 </div>
 
 </div>
+
+<div id="colour-adjust--fn-family-retint"></div>
 
 ### retint
 
@@ -128,7 +134,7 @@ zero.
 
 <div class="nibe-variants" data-family="retint" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::retint_vec3f">
+<div class="nibe-variant" id="colour-adjust--fn-retint_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::retint_vec3f">
 
 #### `nibe_gpu::colour::adjust::retint_vec3f`
 
@@ -142,6 +148,8 @@ public fn retint_vec3f(rgb: vec3f, average: vec3f, new_average: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="colour-adjust--fn-family-tint_preserve_luminance"></div>
 
 ### tint_preserve_luminance
 
@@ -170,7 +178,7 @@ component of the result whose magnitude is at least 2^-126 (a normal
 
 <div class="nibe-variants" data-family="tint_preserve_luminance" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::tint_preserve_luminance_vec3f">
+<div class="nibe-variant" id="colour-adjust--fn-tint_preserve_luminance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::adjust::tint_preserve_luminance_vec3f">
 
 #### `nibe_gpu::colour::adjust::tint_preserve_luminance_vec3f`
 
@@ -229,6 +237,8 @@ To change only the hue of an RGB colour, use `rotate_hue`, which needs no
 round trip. To blend hues, use `mix_hue`, or `mix_hsl` and `mix_hsv` for
 whole colours: these go the shorter way around the colour wheel.
 
+<div id="colour-hsl_hsv--fn-family-hsl_to_rgb"></div>
+
 ### hsl_to_rgb
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L148" title="View the first implementation of hsl_to_rgb on GitHub">Source</a></p>
@@ -252,7 +262,7 @@ turns and gives red.
 
 <div class="nibe-variants" data-family="hsl_to_rgb" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec3f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-hsl_to_rgb_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec3f">
 
 #### `nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec3f`
 
@@ -265,7 +275,7 @@ public fn hsl_to_rgb_vec3f(hsl: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec4f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-hsl_to_rgb_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec4f">
 
 #### `nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec4f`
 
@@ -284,6 +294,8 @@ The red, green, and blue of the result are not premultiplied by alpha.
 </div>
 
 </div>
+
+<div id="colour-hsl_hsv--fn-family-hsv_to_rgb"></div>
 
 ### hsv_to_rgb
 
@@ -306,7 +318,7 @@ number of turns and gives red.
 
 <div class="nibe-variants" data-family="hsv_to_rgb" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec3f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-hsv_to_rgb_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec3f">
 
 #### `nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec3f`
 
@@ -319,7 +331,7 @@ public fn hsv_to_rgb_vec3f(hsv: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec4f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-hsv_to_rgb_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec4f">
 
 #### `nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec4f`
 
@@ -338,6 +350,8 @@ The red, green, and blue of the result are not premultiplied by alpha.
 </div>
 
 </div>
+
+<div id="colour-hsl_hsv--fn-family-hue_to_rgb"></div>
 
 ### hue_to_rgb
 
@@ -359,7 +373,7 @@ a whole number of turns and gives red.
 
 <div class="nibe-variants" data-family="hue_to_rgb" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hue_to_rgb_vec3f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-hue_to_rgb_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::hue_to_rgb_vec3f">
 
 #### `nibe_gpu::colour::hsl_hsv::hue_to_rgb_vec3f`
 
@@ -373,6 +387,8 @@ public fn hue_to_rgb_vec3f(hue: f32) -> vec3f
 </div>
 
 </div>
+
+<div id="colour-hsl_hsv--fn-family-mix_hsl"></div>
 
 ### mix_hsl
 
@@ -403,7 +419,7 @@ and lightness that of the WGSL `mix` builtin.
 
 <div class="nibe-variants" data-family="mix_hsl" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hsl_vec3f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-mix_hsl_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hsl_vec3f">
 
 #### `nibe_gpu::colour::hsl_hsv::mix_hsl_vec3f`
 
@@ -417,6 +433,8 @@ public fn mix_hsl_vec3f(a: vec3f, b: vec3f, t: f32) -> vec3f
 </div>
 
 </div>
+
+<div id="colour-hsl_hsv--fn-family-mix_hsv"></div>
 
 ### mix_hsv
 
@@ -447,7 +465,7 @@ and value that of the WGSL `mix` builtin.
 
 <div class="nibe-variants" data-family="mix_hsv" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hsv_vec3f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-mix_hsv_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hsv_vec3f">
 
 #### `nibe_gpu::colour::hsl_hsv::mix_hsv_vec3f`
 
@@ -461,6 +479,8 @@ public fn mix_hsv_vec3f(a: vec3f, b: vec3f, t: f32) -> vec3f
 </div>
 
 </div>
+
+<div id="colour-hsl_hsv--fn-family-mix_hue"></div>
 
 ### mix_hue
 
@@ -486,7 +506,7 @@ fraction of a turn, about $`23 - \log_2 |h|`$ for hue $`h`$.
 
 <div class="nibe-variants" data-family="mix_hue" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hue_f32">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-mix_hue_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::hsl_hsv::mix_hue_f32">
 
 #### `nibe_gpu::colour::hsl_hsv::mix_hue_f32`
 
@@ -500,6 +520,8 @@ public fn mix_hue_f32(a: f32, b: f32, t: f32) -> f32
 </div>
 
 </div>
+
+<div id="colour-hsl_hsv--fn-family-rgb_to_hsl"></div>
 
 ### rgb_to_hsl
 
@@ -526,7 +548,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="rgb_to_hsl" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec3f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-rgb_to_hsl_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec3f">
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec3f`
 
@@ -539,7 +561,7 @@ public fn rgb_to_hsl_vec3f(rgb: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec4f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-rgb_to_hsl_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec4f">
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec4f`
 
@@ -560,6 +582,8 @@ premultiplied colour has the wrong saturation and lightness.
 
 </div>
 
+<div id="colour-hsl_hsv--fn-family-rgb_to_hsv"></div>
+
 ### rgb_to_hsv
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L173" title="View the first implementation of rgb_to_hsv on GitHub">Source</a></p>
@@ -579,7 +603,7 @@ come back as `0`.
 
 <div class="nibe-variants" data-family="rgb_to_hsv" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec3f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-rgb_to_hsv_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec3f">
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec3f`
 
@@ -592,7 +616,7 @@ public fn rgb_to_hsv_vec3f(rgb: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec4f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-rgb_to_hsv_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec4f">
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec4f`
 
@@ -612,6 +636,8 @@ premultiplied colour has the wrong value.
 </div>
 
 </div>
+
+<div id="colour-hsl_hsv--fn-family-rotate_hue"></div>
 
 ### rotate_hue
 
@@ -641,7 +667,7 @@ need smooth changes.
 
 <div class="nibe-variants" data-family="rotate_hue" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rotate_hue_vec3f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-rotate_hue_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rotate_hue_vec3f">
 
 #### `nibe_gpu::colour::hsl_hsv::rotate_hue_vec3f`
 
@@ -654,7 +680,7 @@ public fn rotate_hue_vec3f(rgb: vec3f, turns: f32) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rotate_hue_vec4f">
+<div class="nibe-variant" id="colour-hsl_hsv--fn-rotate_hue_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rotate_hue_vec4f">
 
 #### `nibe_gpu::colour::hsl_hsv::rotate_hue_vec4f`
 
@@ -682,6 +708,8 @@ a nonnegative alpha scales the result by the same amount, up to rounding.
 Measure how bright a linear-light RGB colour is, accounting for the eye's
 different sensitivity to red, green, and blue.
 
+<div id="colour-luminance--fn-family-luminance"></div>
+
 ### luminance
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl#L21" title="View the first implementation of luminance on GitHub">Source</a></p>
@@ -702,7 +730,7 @@ gives luma, a brightness measure based on encoded colour components.
 
 <div class="nibe-variants" data-family="luminance" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::luminance::luminance_vec3f">
+<div class="nibe-variant" id="colour-luminance--fn-luminance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::luminance::luminance_vec3f">
 
 #### `nibe_gpu::colour::luminance::luminance_vec3f`
 
@@ -722,6 +750,8 @@ public fn luminance_vec3f(rgb: vec3f) -> f32
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/colour/palette.wesl.j2" title="View the template src/shaders/colour/palette.wesl.j2 on GitHub">Source</a></p>
 
 Generate smoothly cycling RGB colours from a position or time value.
+
+<div id="colour-palette--fn-family-cosine_palette"></div>
 
 ### cosine_palette
 
@@ -764,7 +794,7 @@ when each component of `c` is a whole number.
 
 <div class="nibe-variants" data-family="cosine_palette" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::palette::cosine_palette_vec3f">
+<div class="nibe-variant" id="colour-palette--fn-cosine_palette_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::palette::cosine_palette_vec3f">
 
 #### `nibe_gpu::colour::palette::cosine_palette_vec3f`
 
@@ -826,6 +856,8 @@ fn display_colour(hdr: vec4f, exposure: f32) -> vec4f {
 }
 ```
 
+<div id="colour-tone_map--fn-family-tone_map_aces_narkowicz"></div>
+
 ### tone_map_aces_narkowicz
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L361" title="View the first implementation of tone_map_aces_narkowicz on GitHub">Source</a></p>
@@ -857,7 +889,7 @@ a relative error of at most `2e-6`.
 
 <div class="nibe-variants" data-family="tone_map_aces_narkowicz" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_f32">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_aces_narkowicz_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_f32">
 
 #### `nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_f32`
 
@@ -870,7 +902,7 @@ public fn tone_map_aces_narkowicz_f32(value: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec3f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_aces_narkowicz_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec3f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec3f`
 
@@ -885,7 +917,7 @@ Maps red, green, and blue separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec4f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_aces_narkowicz_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec4f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec4f`
 
@@ -905,6 +937,8 @@ bound below apply to red, green, and blue.
 
 </div>
 
+<div id="colour-tone_map--fn-family-tone_map_exponential"></div>
+
 ### tone_map_exponential
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L546" title="View the first implementation of tone_map_exponential on GitHub">Source</a></p>
@@ -923,7 +957,7 @@ relative error.
 
 <div class="nibe-variants" data-family="tone_map_exponential" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_exponential_f32">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_exponential_f32">
 
 #### `nibe_gpu::colour::tone_map::tone_map_exponential_f32`
 
@@ -936,7 +970,7 @@ public fn tone_map_exponential_f32(value: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_exponential_vec3f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_exponential_vec3f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_exponential_vec3f`
 
@@ -951,7 +985,7 @@ Maps red, green, and blue separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_exponential_vec4f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_exponential_vec4f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_exponential_vec4f`
 
@@ -970,6 +1004,8 @@ bound below apply to red, green, and blue.
 </div>
 
 </div>
+
+<div id="colour-tone_map--fn-family-tone_map_hable"></div>
 
 ### tone_map_hable
 
@@ -1000,7 +1036,7 @@ a relative error of at most `4e-6`.
 
 <div class="nibe-variants" data-family="tone_map_hable" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_hable_f32">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_hable_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_hable_f32">
 
 #### `nibe_gpu::colour::tone_map::tone_map_hable_f32`
 
@@ -1013,7 +1049,7 @@ public fn tone_map_hable_f32(value: f32, white: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_hable_vec3f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_hable_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_hable_vec3f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_hable_vec3f`
 
@@ -1028,7 +1064,7 @@ Maps red, green, and blue separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_hable_vec4f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_hable_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_hable_vec4f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_hable_vec4f`
 
@@ -1048,6 +1084,8 @@ bound below apply to red, green, and blue.
 
 </div>
 
+<div id="colour-tone_map--fn-family-tone_map_reinhard"></div>
+
 ### tone_map_reinhard
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L91" title="View the first implementation of tone_map_reinhard on GitHub">Source</a></p>
@@ -1065,7 +1103,7 @@ a relative error of at most `1e-6`.
 
 <div class="nibe-variants" data-family="tone_map_reinhard" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_f32">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_f32">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_f32`
 
@@ -1078,7 +1116,7 @@ public fn tone_map_reinhard_f32(value: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_vec3f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_vec3f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_vec3f`
 
@@ -1093,7 +1131,7 @@ Maps red, green, and blue separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_vec4f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_vec4f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_vec4f`
 
@@ -1112,6 +1150,8 @@ bound below apply to red, green, and blue.
 </div>
 
 </div>
+
+<div id="colour-tone_map--fn-family-tone_map_reinhard_extended"></div>
 
 ### tone_map_reinhard_extended
 
@@ -1140,7 +1180,7 @@ a relative error of at most `2e-6`.
 
 <div class="nibe-variants" data-family="tone_map_reinhard_extended" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_f32">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_extended_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_f32">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_f32`
 
@@ -1153,7 +1193,7 @@ public fn tone_map_reinhard_extended_f32(value: f32, white: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec3f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_extended_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec3f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec3f`
 
@@ -1168,7 +1208,7 @@ Maps red, green, and blue separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec4f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_extended_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec4f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec4f`
 
@@ -1187,6 +1227,8 @@ bound below apply to red, green, and blue.
 </div>
 
 </div>
+
+<div id="colour-tone_map--fn-family-tone_map_reinhard_extended_luminance"></div>
 
 ### tone_map_reinhard_extended_luminance
 
@@ -1217,7 +1259,7 @@ Each component of the result whose magnitude is at least 2^-126 (a normal
 
 <div class="nibe-variants" data-family="tone_map_reinhard_extended_luminance" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec3f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_extended_luminance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec3f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec3f`
 
@@ -1230,7 +1272,7 @@ public fn tone_map_reinhard_extended_luminance_vec3f(value: vec3f, white: f32) -
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec4f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_extended_luminance_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec4f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec4f`
 
@@ -1247,6 +1289,8 @@ bound below apply to red, green, and blue.
 </div>
 
 </div>
+
+<div id="colour-tone_map--fn-family-tone_map_reinhard_luminance"></div>
 
 ### tone_map_reinhard_luminance
 
@@ -1268,7 +1312,7 @@ Each component of the result whose magnitude is at least 2^-126 (a normal
 
 <div class="nibe-variants" data-family="tone_map_reinhard_luminance" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec3f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_luminance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec3f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec3f`
 
@@ -1281,7 +1325,7 @@ public fn tone_map_reinhard_luminance_vec3f(value: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec4f">
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_reinhard_luminance_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec4f">
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec4f`
 
@@ -1354,6 +1398,8 @@ fn darken(pixel: vec2u) {
 }
 ```
 
+<div id="colour-transfer--fn-family-pack_srgb_bgra8"></div>
+
 ### pack_srgb_bgra8
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L319" title="View the first implementation of pack_srgb_bgra8 on GitHub">Source</a></p>
@@ -1382,7 +1428,7 @@ Packing the result of `unpack_srgb_bgra8_vec4f` returns the original word.
 
 <div class="nibe-variants" data-family="pack_srgb_bgra8" data-axes="type">
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::pack_srgb_bgra8_vec4f">
+<div class="nibe-variant" id="colour-transfer--fn-pack_srgb_bgra8_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::pack_srgb_bgra8_vec4f">
 
 #### `nibe_gpu::colour::transfer::pack_srgb_bgra8_vec4f`
 
@@ -1396,6 +1442,8 @@ public fn pack_srgb_bgra8_vec4f(value: vec4f) -> u32
 </div>
 
 </div>
+
+<div id="colour-transfer--fn-family-pack_srgb_rgba8"></div>
 
 ### pack_srgb_rgba8
 
@@ -1424,7 +1472,7 @@ Packing the result of `unpack_srgb_rgba8_vec4f` returns the original word.
 
 <div class="nibe-variants" data-family="pack_srgb_rgba8" data-axes="type">
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::pack_srgb_rgba8_vec4f">
+<div class="nibe-variant" id="colour-transfer--fn-pack_srgb_rgba8_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::pack_srgb_rgba8_vec4f">
 
 #### `nibe_gpu::colour::transfer::pack_srgb_rgba8_vec4f`
 
@@ -1438,6 +1486,8 @@ public fn pack_srgb_rgba8_vec4f(value: vec4f) -> u32
 </div>
 
 </div>
+
+<div id="colour-transfer--fn-family-srgb_decode"></div>
 
 ### srgb_decode
 
@@ -1464,7 +1514,7 @@ The relative error from the exact curve is at most `1e-5` for inputs in
 
 <div class="nibe-variants" data-family="srgb_decode" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::colour::transfer::srgb_decode_f32">
+<div class="nibe-variant" id="colour-transfer--fn-srgb_decode_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::transfer::srgb_decode_f32">
 
 #### `nibe_gpu::colour::transfer::srgb_decode_f32`
 
@@ -1477,7 +1527,7 @@ public fn srgb_decode_f32(value: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::transfer::srgb_decode_vec3f">
+<div class="nibe-variant" id="colour-transfer--fn-srgb_decode_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::transfer::srgb_decode_vec3f">
 
 #### `nibe_gpu::colour::transfer::srgb_decode_vec3f`
 
@@ -1492,7 +1542,7 @@ Applies the conversion separately to red, green, and blue.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::srgb_decode_vec4f">
+<div class="nibe-variant" id="colour-transfer--fn-srgb_decode_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::srgb_decode_vec4f">
 
 #### `nibe_gpu::colour::transfer::srgb_decode_vec4f`
 
@@ -1511,6 +1561,8 @@ bounds below apply to red, green, and blue.
 </div>
 
 </div>
+
+<div id="colour-transfer--fn-family-srgb_encode"></div>
 
 ### srgb_encode
 
@@ -1537,7 +1589,7 @@ about `3e-8` where they join.
 
 <div class="nibe-variants" data-family="srgb_encode" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::colour::transfer::srgb_encode_f32">
+<div class="nibe-variant" id="colour-transfer--fn-srgb_encode_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::transfer::srgb_encode_f32">
 
 #### `nibe_gpu::colour::transfer::srgb_encode_f32`
 
@@ -1550,7 +1602,7 @@ public fn srgb_encode_f32(value: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::colour::transfer::srgb_encode_vec3f">
+<div class="nibe-variant" id="colour-transfer--fn-srgb_encode_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::transfer::srgb_encode_vec3f">
 
 #### `nibe_gpu::colour::transfer::srgb_encode_vec3f`
 
@@ -1565,7 +1617,7 @@ Applies the conversion separately to red, green, and blue.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::srgb_encode_vec4f">
+<div class="nibe-variant" id="colour-transfer--fn-srgb_encode_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::srgb_encode_vec4f">
 
 #### `nibe_gpu::colour::transfer::srgb_encode_vec4f`
 
@@ -1585,6 +1637,8 @@ to red, green, and blue.
 
 </div>
 
+<div id="colour-transfer--fn-family-unpack_srgb_bgra8"></div>
+
 ### unpack_srgb_bgra8
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl#L337" title="View the first implementation of unpack_srgb_bgra8 on GitHub">Source</a></p>
@@ -1602,7 +1656,7 @@ Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 
 <div class="nibe-variants" data-family="unpack_srgb_bgra8" data-axes="type">
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::unpack_srgb_bgra8_vec4f">
+<div class="nibe-variant" id="colour-transfer--fn-unpack_srgb_bgra8_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::unpack_srgb_bgra8_vec4f">
 
 #### `nibe_gpu::colour::transfer::unpack_srgb_bgra8_vec4f`
 
@@ -1616,6 +1670,8 @@ public fn unpack_srgb_bgra8_vec4f(packed: u32) -> vec4f
 </div>
 
 </div>
+
+<div id="colour-transfer--fn-family-unpack_srgb_rgba8"></div>
 
 ### unpack_srgb_rgba8
 
@@ -1633,7 +1689,7 @@ Code `0` gives exactly `0`, and code `255` gives `1` up to that error.
 
 <div class="nibe-variants" data-family="unpack_srgb_rgba8" data-axes="type">
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::unpack_srgb_rgba8_vec4f">
+<div class="nibe-variant" id="colour-transfer--fn-unpack_srgb_rgba8_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::transfer::unpack_srgb_rgba8_vec4f">
 
 #### `nibe_gpu::colour::transfer::unpack_srgb_rgba8_vec4f`
 

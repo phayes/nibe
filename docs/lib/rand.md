@@ -17,6 +17,8 @@ The module also gives the density and cumulative distribution function of
 the exponential and truncated exponential distributions, for weighting the
 samples drawn here.
 
+<div id="rand-distribution--fn-family-exponential"></div>
+
 ### exponential
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L222" title="View the first implementation of exponential on GitHub">Source</a></p>
@@ -45,7 +47,7 @@ Results:
 
 <div class="nibe-variants" data-family="exponential" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::exponential_f32">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::exponential_f32">
 
 #### `nibe_gpu::rand::distribution::exponential_f32`
 
@@ -58,7 +60,7 @@ public fn exponential_f32(bits: u32, rate: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::exponential_vec2f">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::exponential_vec2f">
 
 #### `nibe_gpu::rand::distribution::exponential_vec2f`
 
@@ -73,7 +75,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::exponential_vec3f">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::exponential_vec3f">
 
 #### `nibe_gpu::rand::distribution::exponential_vec3f`
 
@@ -88,7 +90,7 @@ Samples each component using the matching components of `bits` and `rate`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::exponential_vec4f">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::exponential_vec4f">
 
 #### `nibe_gpu::rand::distribution::exponential_vec4f`
 
@@ -104,6 +106,8 @@ Samples each component using the matching components of `bits` and `rate`.
 </div>
 
 </div>
+
+<div id="rand-distribution--fn-family-exponential_cdf"></div>
 
 ### exponential_cdf
 
@@ -136,7 +140,7 @@ their digits. See
 
 <div class="nibe-variants" data-family="exponential_cdf" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_f32">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_cdf_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_f32">
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_f32`
 
@@ -149,7 +153,7 @@ public fn exponential_cdf_f32(x: f32, rate: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_vec2f">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_cdf_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_vec2f">
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec2f`
 
@@ -164,7 +168,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_vec3f">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_cdf_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_vec3f">
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec3f`
 
@@ -179,7 +183,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_vec4f">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_cdf_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::exponential_cdf_vec4f">
 
 #### `nibe_gpu::rand::distribution::exponential_cdf_vec4f`
 
@@ -195,6 +199,8 @@ Evaluates each component using the matching components of `x` and `rate`.
 </div>
 
 </div>
+
+<div id="rand-distribution--fn-family-exponential_pdf"></div>
 
 ### exponential_pdf
 
@@ -222,7 +228,7 @@ Results:
 
 <div class="nibe-variants" data-family="exponential_pdf" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_f32">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_pdf_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_f32">
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_f32`
 
@@ -235,7 +241,7 @@ public fn exponential_pdf_f32(x: f32, rate: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_vec2f">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_pdf_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_vec2f">
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec2f`
 
@@ -250,7 +256,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_vec3f">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_pdf_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_vec3f">
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec3f`
 
@@ -265,7 +271,7 @@ Evaluates each component using the matching components of `x` and `rate`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_vec4f">
+<div class="nibe-variant" id="rand-distribution--fn-exponential_pdf_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::exponential_pdf_vec4f">
 
 #### `nibe_gpu::rand::distribution::exponential_pdf_vec4f`
 
@@ -281,6 +287,8 @@ Evaluates each component using the matching components of `x` and `rate`.
 </div>
 
 </div>
+
+<div id="rand-distribution--fn-family-normal_pair"></div>
 
 ### normal_pair
 
@@ -301,7 +309,7 @@ Returns two independent standard normal values (mean `0.0`, standard deviation
 
 <div class="nibe-variants" data-family="normal_pair" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::normal_pair_vec2f">
+<div class="nibe-variant" id="rand-distribution--fn-normal_pair_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::normal_pair_vec2f">
 
 #### `nibe_gpu::rand::distribution::normal_pair_vec2f`
 
@@ -315,6 +323,8 @@ public fn normal_pair_vec2f(bits: vec2u) -> vec2f
 </div>
 
 </div>
+
+<div id="rand-distribution--fn-family-truncated_exponential"></div>
 
 ### truncated_exponential
 
@@ -362,7 +372,7 @@ their digits. See
 
 <div class="nibe-variants" data-family="truncated_exponential" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_f32">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_f32">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_f32`
 
@@ -375,7 +385,7 @@ public fn truncated_exponential_f32(bits: u32, rate: f32, limit: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_vec2f">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_vec2f">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec2f`
 
@@ -391,7 +401,7 @@ and `limit`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_vec3f">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_vec3f">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec3f`
 
@@ -407,7 +417,7 @@ and `limit`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_vec4f">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_vec4f">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_vec4f`
 
@@ -424,6 +434,8 @@ and `limit`.
 </div>
 
 </div>
+
+<div id="rand-distribution--fn-family-truncated_exponential_cdf"></div>
 
 ### truncated_exponential_cdf
 
@@ -460,7 +472,7 @@ their digits. See
 
 <div class="nibe-variants" data-family="truncated_exponential_cdf" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_f32">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_cdf_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_f32">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_f32`
 
@@ -473,7 +485,7 @@ public fn truncated_exponential_cdf_f32(x: f32, rate: f32, limit: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_vec2f">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_cdf_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_vec2f">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec2f`
 
@@ -489,7 +501,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_vec3f">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_cdf_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_vec3f">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec3f`
 
@@ -505,7 +517,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_vec4f">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_cdf_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_cdf_vec4f">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_cdf_vec4f`
 
@@ -522,6 +534,8 @@ Evaluates each component using the matching components of `x`, `rate`, and
 </div>
 
 </div>
+
+<div id="rand-distribution--fn-family-truncated_exponential_pdf"></div>
 
 ### truncated_exponential_pdf
 
@@ -559,7 +573,7 @@ of their digits. See
 
 <div class="nibe-variants" data-family="truncated_exponential_pdf" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_f32">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_pdf_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_f32">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_f32`
 
@@ -572,7 +586,7 @@ public fn truncated_exponential_pdf_f32(x: f32, rate: f32, limit: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_vec2f">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_pdf_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_vec2f">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec2f`
 
@@ -588,7 +602,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_vec3f">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_pdf_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_vec3f">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec3f`
 
@@ -604,7 +618,7 @@ Evaluates each component using the matching components of `x`, `rate`, and
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_vec4f">
+<div class="nibe-variant" id="rand-distribution--fn-truncated_exponential_pdf_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::truncated_exponential_pdf_vec4f">
 
 #### `nibe_gpu::rand::distribution::truncated_exponential_pdf_vec4f`
 
@@ -621,6 +635,8 @@ Evaluates each component using the matching components of `x`, `rate`, and
 </div>
 
 </div>
+
+<div id="rand-distribution--fn-family-uniform_range"></div>
 
 ### uniform_range
 
@@ -646,7 +662,7 @@ Results:
 
 <div class="nibe-variants" data-family="uniform_range" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::uniform_range_f32">
+<div class="nibe-variant" id="rand-distribution--fn-uniform_range_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::distribution::uniform_range_f32">
 
 #### `nibe_gpu::rand::distribution::uniform_range_f32`
 
@@ -659,7 +675,7 @@ public fn uniform_range_f32(bits: u32, low: f32, high: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::uniform_range_vec2f">
+<div class="nibe-variant" id="rand-distribution--fn-uniform_range_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::distribution::uniform_range_vec2f">
 
 #### `nibe_gpu::rand::distribution::uniform_range_vec2f`
 
@@ -674,7 +690,7 @@ Samples each component using the matching components of `bits`, `low`, and `high
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::uniform_range_vec3f">
+<div class="nibe-variant" id="rand-distribution--fn-uniform_range_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::distribution::uniform_range_vec3f">
 
 #### `nibe_gpu::rand::distribution::uniform_range_vec3f`
 
@@ -689,7 +705,7 @@ Samples each component using the matching components of `bits`, `low`, and `high
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::uniform_range_vec4f">
+<div class="nibe-variant" id="rand-distribution--fn-uniform_range_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::distribution::uniform_range_vec4f">
 
 #### `nibe_gpu::rand::distribution::uniform_range_vec4f`
 
@@ -742,6 +758,8 @@ fn sample(index: u32, user_seed: u32) -> vec4f {
 }
 ```
 
+<div id="rand-pcg--struct-pcg32"></div>
+
 ### Pcg32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L63" title="View the first implementation of Pcg32 on GitHub">Source</a></p>
@@ -783,6 +801,8 @@ Fields:
 
 </div>
 
+<div id="rand-pcg--fn-pcg32_advance"></div>
+
 ### pcg32_advance
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L210" title="View the first implementation of pcg32_advance on GitHub">Source</a></p>
@@ -815,6 +835,8 @@ public fn pcg32_advance(rng: ptr<function, Pcg32>, steps: u32)
 
 </div>
 
+<div id="rand-pcg--fn-pcg32_from_seed"></div>
+
 ### pcg32_from_seed
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L109" title="View the first implementation of pcg32_from_seed on GitHub">Source</a></p>
@@ -843,6 +865,8 @@ public fn pcg32_from_seed(seed: U64) -> Pcg32
 </div>
 
 </div>
+
+<div id="rand-pcg--fn-pcg32_from_seed_stream"></div>
 
 ### pcg32_from_seed_stream
 
@@ -876,6 +900,8 @@ public fn pcg32_from_seed_stream(seed: U64, stream: U64) -> Pcg32
 </div>
 
 </div>
+
+<div id="rand-pcg--fn-pcg32_next_bounded_u32"></div>
 
 ### pcg32_next_bounded_u32
 
@@ -911,6 +937,8 @@ public fn pcg32_next_bounded_u32(rng: ptr<function, Pcg32>, bound: u32) -> u32
 
 </div>
 
+<div id="rand-pcg--fn-pcg32_next_f32"></div>
+
 ### pcg32_next_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L136" title="View the first implementation of pcg32_next_f32 on GitHub">Source</a></p>
@@ -938,6 +966,8 @@ public fn pcg32_next_f32(rng: ptr<function, Pcg32>) -> f32
 </div>
 
 </div>
+
+<div id="rand-pcg--fn-pcg32_next_normal_pair_vec2f"></div>
 
 ### pcg32_next_normal_pair_vec2f
 
@@ -969,6 +999,8 @@ public fn pcg32_next_normal_pair_vec2f(rng: ptr<function, Pcg32>) -> vec2f
 
 </div>
 
+<div id="rand-pcg--fn-pcg32_next_range_f32"></div>
+
 ### pcg32_next_range_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/pcg.wesl#L149" title="View the first implementation of pcg32_next_range_f32 on GitHub">Source</a></p>
@@ -998,6 +1030,8 @@ public fn pcg32_next_range_f32(rng: ptr<function, Pcg32>, low: f32, high: f32) -
 </div>
 
 </div>
+
+<div id="rand-pcg--fn-pcg32_next_u32"></div>
 
 ### pcg32_next_u32
 
@@ -1083,6 +1117,8 @@ fn pixel_sample(pixel: vec2u, frame: u32, sample: u32, seed: u32) -> vec4f {
 }
 ```
 
+<div id="rand-philox--fn-philox4x32_10_vec4u"></div>
+
 ### philox4x32_10_vec4u
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl#L112" title="View the first implementation of philox4x32_10_vec4u on GitHub">Source</a></p>
@@ -1115,6 +1151,8 @@ public fn philox4x32_10_vec4u(counter: vec4u, key: vec2u) -> vec4u
 </div>
 
 </div>
+
+<div id="rand-philox--fn-philox4x32_7_vec4u"></div>
 
 ### philox4x32_7_vec4u
 
@@ -1198,6 +1236,8 @@ fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
 }
 ```
 
+<div id="rand-sample--fn-family-categorical"></div>
+
 ### categorical
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L211" title="View the first implementation of categorical on GitHub">Source</a></p>
@@ -1221,7 +1261,7 @@ To choose with one draw per category, use `categorical_conditional`.
 
 <div class="nibe-variants" data-family="categorical" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::categorical_vec2f">
+<div class="nibe-variant" id="rand-sample--fn-categorical_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::categorical_vec2f">
 
 #### `nibe_gpu::rand::sample::categorical_vec2f`
 
@@ -1234,7 +1274,7 @@ public fn categorical_vec2f(u: f32, weights: vec2f) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::categorical_vec3f">
+<div class="nibe-variant" id="rand-sample--fn-categorical_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::categorical_vec3f">
 
 #### `nibe_gpu::rand::sample::categorical_vec3f`
 
@@ -1247,7 +1287,7 @@ public fn categorical_vec3f(u: f32, weights: vec3f) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::sample::categorical_vec4f">
+<div class="nibe-variant" id="rand-sample--fn-categorical_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::sample::categorical_vec4f">
 
 #### `nibe_gpu::rand::sample::categorical_vec4f`
 
@@ -1261,6 +1301,8 @@ public fn categorical_vec4f(u: f32, weights: vec4f) -> u32
 </div>
 
 </div>
+
+<div id="rand-sample--fn-family-categorical_conditional"></div>
 
 ### categorical_conditional
 
@@ -1283,7 +1325,7 @@ per category.
 
 <div class="nibe-variants" data-family="categorical_conditional" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::categorical_conditional_vec2f">
+<div class="nibe-variant" id="rand-sample--fn-categorical_conditional_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::categorical_conditional_vec2f">
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec2f`
 
@@ -1296,7 +1338,7 @@ public fn categorical_conditional_vec2f(u: vec2f, conditional: vec2f) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::categorical_conditional_vec3f">
+<div class="nibe-variant" id="rand-sample--fn-categorical_conditional_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::categorical_conditional_vec3f">
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec3f`
 
@@ -1309,7 +1351,7 @@ public fn categorical_conditional_vec3f(u: vec3f, conditional: vec3f) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::sample::categorical_conditional_vec4f">
+<div class="nibe-variant" id="rand-sample--fn-categorical_conditional_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::sample::categorical_conditional_vec4f">
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec4f`
 
@@ -1323,6 +1365,8 @@ public fn categorical_conditional_vec4f(u: vec4f, conditional: vec4f) -> u32
 </div>
 
 </div>
+
+<div id="rand-sample--fn-family-disk_point"></div>
 
 ### disk_point
 
@@ -1341,7 +1385,7 @@ spread or stratified inputs, such as `r2_vec2f`, stay evenly spread.
 
 <div class="nibe-variants" data-family="disk_point" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::disk_point_vec2f">
+<div class="nibe-variant" id="rand-sample--fn-disk_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::disk_point_vec2f">
 
 #### `nibe_gpu::rand::sample::disk_point_vec2f`
 
@@ -1355,6 +1399,8 @@ public fn disk_point_vec2f(u: vec2f) -> vec2f
 </div>
 
 </div>
+
+<div id="rand-sample--fn-family-sphere_direction"></div>
 
 ### sphere_direction
 
@@ -1374,7 +1420,7 @@ Pass `u` with both components in [0, 1].
 
 <div class="nibe-variants" data-family="sphere_direction" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::sphere_direction_vec3f">
+<div class="nibe-variant" id="rand-sample--fn-sphere_direction_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::sphere_direction_vec3f">
 
 #### `nibe_gpu::rand::sample::sphere_direction_vec3f`
 
@@ -1388,6 +1434,8 @@ public fn sphere_direction_vec3f(u: vec2f) -> vec3f
 </div>
 
 </div>
+
+<div id="rand-sample--fn-family-stratified"></div>
 
 ### stratified
 
@@ -1410,7 +1458,7 @@ To rotate the whole set, add an offset in turns and take `fract`.
 
 <div class="nibe-variants" data-family="stratified" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::sample::stratified_f32">
+<div class="nibe-variant" id="rand-sample--fn-stratified_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::sample::stratified_f32">
 
 #### `nibe_gpu::rand::sample::stratified_f32`
 
@@ -1425,6 +1473,8 @@ public fn stratified_f32(index: u32, count: u32, u: f32) -> f32
 
 </div>
 
+<div id="rand-sample--fn-family-triangle_point"></div>
+
 ### triangle_point
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L98" title="View the first implementation of triangle_point on GitHub">Source</a></p>
@@ -1437,7 +1487,7 @@ for `u` and the same corners. The point lies in the triangle up to rounding.
 
 <div class="nibe-variants" data-family="triangle_point" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::triangle_point_vec2f">
+<div class="nibe-variant" id="rand-sample--fn-triangle_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sample::triangle_point_vec2f">
 
 #### `nibe_gpu::rand::sample::triangle_point_vec2f`
 
@@ -1450,7 +1500,7 @@ public fn triangle_point_vec2f(u: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::triangle_point_vec3f">
+<div class="nibe-variant" id="rand-sample--fn-triangle_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::triangle_point_vec3f">
 
 #### `nibe_gpu::rand::sample::triangle_point_vec3f`
 
@@ -1464,6 +1514,8 @@ public fn triangle_point_vec3f(u: vec2f, a: vec3f, b: vec3f, c: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="rand-sample--fn-family-triangle_weights"></div>
 
 ### triangle_weights
 
@@ -1494,7 +1546,7 @@ To get a point, pass the weights to `barycentric_interpolate` in
 
 <div class="nibe-variants" data-family="triangle_weights" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::triangle_weights_vec3f">
+<div class="nibe-variant" id="rand-sample--fn-triangle_weights_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sample::triangle_weights_vec3f">
 
 #### `nibe_gpu::rand::sample::triangle_weights_vec3f`
 
@@ -1529,6 +1581,8 @@ patterns, jitter and [numerical integration](https://en.wikipedia.org/wiki/Quasi
 To use one sequence for several independent purposes, give each a different
 `kronecker` `offset`.
 
+<div id="rand-sequence--fn-family-fibonacci_sphere"></div>
+
 ### fibonacci_sphere
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L285" title="View the first implementation of fibonacci_sphere on GitHub">Source</a></p>
@@ -1549,7 +1603,7 @@ Requires `0 < count` and `index < count`.
 
 <div class="nibe-variants" data-family="fibonacci_sphere" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sequence::fibonacci_sphere_vec3f">
+<div class="nibe-variant" id="rand-sequence--fn-fibonacci_sphere_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sequence::fibonacci_sphere_vec3f">
 
 #### `nibe_gpu::rand::sequence::fibonacci_sphere_vec3f`
 
@@ -1564,6 +1618,8 @@ public fn fibonacci_sphere_vec3f(index: u32, count: u32) -> vec3f
 
 </div>
 
+<div id="rand-sequence--fn-family-halton"></div>
+
 ### halton
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L131" title="View the first implementation of halton on GitHub">Source</a></p>
@@ -1574,7 +1630,7 @@ Component `x` repeats soonest, every 2^24 indices.
 
 <div class="nibe-variants" data-family="halton" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sequence::halton_vec2f">
+<div class="nibe-variant" id="rand-sequence--fn-halton_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sequence::halton_vec2f">
 
 #### `nibe_gpu::rand::sequence::halton_vec2f`
 
@@ -1590,7 +1646,7 @@ Returns sample `index` of the 2-dimensional [Halton sequence](https://en.wikiped
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sequence::halton_vec3f">
+<div class="nibe-variant" id="rand-sequence--fn-halton_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sequence::halton_vec3f">
 
 #### `nibe_gpu::rand::sequence::halton_vec3f`
 
@@ -1606,7 +1662,7 @@ Returns sample `index` of the 3-dimensional [Halton sequence](https://en.wikiped
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::sequence::halton_vec4f">
+<div class="nibe-variant" id="rand-sequence--fn-halton_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::sequence::halton_vec4f">
 
 #### `nibe_gpu::rand::sequence::halton_vec4f`
 
@@ -1623,6 +1679,8 @@ Returns sample `index` of the 4-dimensional [Halton sequence](https://en.wikiped
 </div>
 
 </div>
+
+<div id="rand-sequence--fn-family-kronecker"></div>
 
 ### kronecker
 
@@ -1642,7 +1700,7 @@ Kronecker sequence that starts at `offset` and moves by `step` per index.
 
 <div class="nibe-variants" data-family="kronecker" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::sequence::kronecker_f32">
+<div class="nibe-variant" id="rand-sequence--fn-kronecker_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::sequence::kronecker_f32">
 
 #### `nibe_gpu::rand::sequence::kronecker_f32`
 
@@ -1655,7 +1713,7 @@ public fn kronecker_f32(index: u32, step: u32, offset: u32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sequence::kronecker_vec2f">
+<div class="nibe-variant" id="rand-sequence--fn-kronecker_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sequence::kronecker_vec2f">
 
 #### `nibe_gpu::rand::sequence::kronecker_vec2f`
 
@@ -1670,7 +1728,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sequence::kronecker_vec3f">
+<div class="nibe-variant" id="rand-sequence--fn-kronecker_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::rand::sequence::kronecker_vec3f">
 
 #### `nibe_gpu::rand::sequence::kronecker_vec3f`
 
@@ -1685,7 +1743,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::rand::sequence::kronecker_vec4f">
+<div class="nibe-variant" id="rand-sequence--fn-kronecker_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::rand::sequence::kronecker_vec4f">
 
 #### `nibe_gpu::rand::sequence::kronecker_vec4f`
 
@@ -1702,6 +1760,8 @@ Works on each component separately.
 
 </div>
 
+<div id="rand-sequence--fn-family-r1"></div>
+
 ### r1
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L253" title="View the first implementation of r1 on GitHub">Source</a></p>
@@ -1711,7 +1771,7 @@ whose step is the [golden ratio](https://en.wikipedia.org/wiki/Golden_ratio)'s f
 
 <div class="nibe-variants" data-family="r1" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::sequence::r1_f32">
+<div class="nibe-variant" id="rand-sequence--fn-r1_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::sequence::r1_f32">
 
 #### `nibe_gpu::rand::sequence::r1_f32`
 
@@ -1726,6 +1786,8 @@ public fn r1_f32(index: u32) -> f32
 
 </div>
 
+<div id="rand-sequence--fn-family-r2"></div>
+
 ### r2
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L265" title="View the first implementation of r2 on GitHub">Source</a></p>
@@ -1738,7 +1800,7 @@ choose a sample count in advance. Its steps are about 0.754878 and 0.569840.
 
 <div class="nibe-variants" data-family="r2" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sequence::r2_vec2f">
+<div class="nibe-variant" id="rand-sequence--fn-r2_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::rand::sequence::r2_vec2f">
 
 #### `nibe_gpu::rand::sequence::r2_vec2f`
 
@@ -1752,6 +1814,8 @@ public fn r2_vec2f(index: u32) -> vec2f
 </div>
 
 </div>
+
+<div id="rand-sequence--fn-radical_inverse_base3_f32"></div>
 
 ### radical_inverse_base3_f32
 
@@ -1784,6 +1848,8 @@ public fn radical_inverse_base3_f32(index: u32) -> f32
 
 </div>
 
+<div id="rand-sequence--fn-radical_inverse_base5_f32"></div>
+
 ### radical_inverse_base5_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L84" title="View the first implementation of radical_inverse_base5_f32 on GitHub">Source</a></p>
@@ -1814,6 +1880,8 @@ public fn radical_inverse_base5_f32(index: u32) -> f32
 </div>
 
 </div>
+
+<div id="rand-sequence--fn-radical_inverse_base7_f32"></div>
 
 ### radical_inverse_base7_f32
 
@@ -1846,6 +1914,8 @@ public fn radical_inverse_base7_f32(index: u32) -> f32
 
 </div>
 
+<div id="rand-sequence--fn-family-van_der_corput"></div>
+
 ### van_der_corput
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sequence.wesl#L46" title="View the first implementation of van_der_corput on GitHub">Source</a></p>
@@ -1860,7 +1930,7 @@ binary `0.011`, which is `0.375`.
 
 <div class="nibe-variants" data-family="van_der_corput" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::rand::sequence::van_der_corput_f32">
+<div class="nibe-variant" id="rand-sequence--fn-van_der_corput_f32" data-type="f32" data-qualified-name="nibe_gpu::rand::sequence::van_der_corput_f32">
 
 #### `nibe_gpu::rand::sequence::van_der_corput_f32`
 

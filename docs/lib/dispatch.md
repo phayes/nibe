@@ -227,6 +227,8 @@ coordinate `(100, 0)` flattens to index 100, the same index as the valid
 coordinate `(0, 1)`. A linear bounds check alone would accept both and let
 two invocations access the same item.
 
+<div id="dispatch--fn-dispatch_invocation_count"></div>
+
 ### dispatch_invocation_count
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L290" title="View the first implementation of dispatch_invocation_count on GitHub">Source</a></p>
@@ -257,6 +259,8 @@ public fn dispatch_invocation_count(num_workgroups: vec3u, workgroup_size: u32) 
 </div>
 
 </div>
+
+<div id="dispatch--fn-dispatch_size_1d"></div>
 
 ### dispatch_size_1d
 
@@ -300,6 +304,8 @@ public fn dispatch_size_1d(item_count: u32, workgroup_size: u32, max_per_dimensi
 
 </div>
 
+<div id="dispatch--fn-grid_stride_next"></div>
+
 ### grid_stride_next
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/dispatch.wesl#L310" title="View the first implementation of grid_stride_next on GitHub">Source</a></p>
@@ -333,6 +339,8 @@ public fn grid_stride_next(current: u32, stride: u32, count: u32) -> u32
 </div>
 
 </div>
+
+<div id="dispatch--fn-linear_invocation_index"></div>
 
 ### linear_invocation_index
 

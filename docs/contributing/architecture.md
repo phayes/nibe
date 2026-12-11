@@ -66,9 +66,32 @@ aliases, then its structs, then its functions. Common paragraphs appear once per
 remain with their variants. Each module links to its template on GitHub, each
 family to the line of its first version in the generated `shaders/` module, and
 each variant to its own line there. The links point at `master`.
-See [documenting function families](writing_shaders.md#group-variants)
-and [documenting structs](writing_shaders.md#document-fields) for authoring
-guidance. `book.toml` and `docs/SUMMARY.md` configure mdBook rendering into
+See [documenting function families](writing_shaders.md#group-variants),
+[documenting structs](writing_shaders.md#document-fields) and
+[linking to other items](writing_shaders.md#link-to-other-items) for
+authoring guidance.
+
+[`src/doc.rs`](../../src/doc.rs) builds the reference in stages. It parses
+every module, groups structs and functions into families, and indexes every
+link target before it renders any page. A target is a public function,
+struct, constant, override, alias, or family. Each target gets an explicit,
+lowercase anchor made from its module path, kind, and name, such as
+`math-integer-division--fn-div_ceil_u32`. The anchor does not depend on
+declaration order or the "(unstable)" label, and anchors that would collide
+are rejected. Families, constants, overrides and aliases have their anchor in
+an empty `<div>` before the heading. A version's anchor is the `id` of its
+variant panel, so the book's script can open the right type tab. Anchors are
+lowercase because GitHub lowercases ids when it renders Markdown, and adds a
+`user-content-` prefix to them.
+
+[`src/doc/links.rs`](../../src/doc/links.rs) finds symbol links with
+pulldown-cmark, the Markdown parser mdBook uses. It reads byte offsets
+rather than re-rendering, so `nibe doc` rewrites only each link's destination
+to a relative `.md` link with a fragment, and leaves the rest of the text
+unchanged. Links resolve before family paragraphs are compared, so shared
+paragraphs still appear once. `nibe check` runs the same build on the committed
+`shaders/` tree without writing anything, and both commands fail with every
+broken link before any output changes. `book.toml` and `docs/SUMMARY.md` configure mdBook rendering into
 `target/book/`. The assets in `docs/assets/` add progressive type
 tabs and move source links into their headings as icons, without changing the
 Markdown output. When changing these assets, check keyboard navigation, fragment
@@ -78,7 +101,8 @@ variants should remain visible without JavaScript and when printing.
 ## Validation and GPU execution
 
 [`src/check.rs`](../../src/check.rs) compares generated output with the
-committed `shaders/` tree, checks every public function's doc tags, and links
+committed `shaders/` tree, checks the documentation as `nibe doc` would build
+it (doc tags, families, anchors, and symbol links), and links
 each consumer fixture under `tests/shaders/`. It needs no GPU and does not run
 Naga. [`src/shader.rs`](../../src/shader.rs) provides shared WESL linking;
 [`src/resolver.rs`](../../src/resolver.rs) mounts `nibe_gpu`, the package being

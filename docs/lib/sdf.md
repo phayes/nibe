@@ -41,6 +41,8 @@ fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
 }
 ```
 
+<div id="sdf-draw--fn-sdf_fill_coverage_f32"></div>
+
 ### sdf_fill_coverage_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/draw.wesl#L58" title="View the first implementation of sdf_fill_coverage_f32 on GitHub">Source</a></p>
@@ -81,6 +83,8 @@ public fn sdf_fill_coverage_f32(distance: f32, smoothing: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-draw--fn-sdf_fill_coverage_fwidth_f32"></div>
 
 ### sdf_fill_coverage_fwidth_f32
 
@@ -126,6 +130,8 @@ public fn sdf_fill_coverage_fwidth_f32(distance: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-draw--fn-sdf_stroke_coverage_f32"></div>
 
 ### sdf_stroke_coverage_f32
 
@@ -181,6 +187,8 @@ public fn sdf_stroke_coverage_f32(distance: f32, half_width: f32, smoothing: f32
 </div>
 
 </div>
+
+<div id="sdf-draw--fn-sdf_stroke_coverage_fwidth_f32"></div>
 
 ### sdf_stroke_coverage_fwidth_f32
 
@@ -263,6 +271,8 @@ fn dented_ball(point: vec3f) -> vec4f {
 }
 ```
 
+<div id="sdf-gradient--fn-family-sdf_circle_grad"></div>
+
 ### sdf_circle_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L67" title="View the first implementation of sdf_circle_grad on GitHub">Source</a></p>
@@ -281,7 +291,7 @@ zero. This also happens for points closer to the centre than about
 
 <div class="nibe-variants" data-family="sdf_circle_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_circle_grad_vec2f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_circle_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_circle_grad_vec2f">
 
 #### `nibe_gpu::sdf::gradient::sdf_circle_grad_vec2f`
 
@@ -295,6 +305,8 @@ public fn sdf_circle_grad_vec2f(point: vec2f, radius: f32) -> vec3f
 </div>
 
 </div>
+
+<div id="sdf-gradient--fn-family-sdf_rounded_box_grad"></div>
 
 ### sdf_rounded_box_grad
 
@@ -318,7 +330,7 @@ of the surface.
 
 <div class="nibe-variants" data-family="sdf_rounded_box_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_rounded_box_grad_vec2f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_rounded_box_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_rounded_box_grad_vec2f">
 
 #### `nibe_gpu::sdf::gradient::sdf_rounded_box_grad_vec2f`
 
@@ -341,7 +353,7 @@ that axis.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_rounded_box_grad_vec3f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_rounded_box_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_rounded_box_grad_vec3f">
 
 #### `nibe_gpu::sdf::gradient::sdf_rounded_box_grad_vec3f`
 
@@ -366,6 +378,8 @@ that axis.
 
 </div>
 
+<div id="sdf-gradient--fn-family-sdf_smooth_intersection_grad"></div>
+
 ### sdf_smooth_intersection_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L236" title="View the first implementation of sdf_smooth_intersection_grad on GitHub">Source</a></p>
@@ -384,7 +398,7 @@ a surface normal from it.
 
 <div class="nibe-variants" data-family="sdf_smooth_intersection_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_vec3f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_smooth_intersection_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_vec3f">
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_vec3f`
 
@@ -408,7 +422,7 @@ that `sdf_smooth_intersection_blend_f32` gives for the same distances and
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_vec4f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_smooth_intersection_grad_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_vec4f">
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_vec4f`
 
@@ -434,6 +448,8 @@ that `sdf_smooth_intersection_blend_f32` gives for the same distances and
 
 </div>
 
+<div id="sdf-gradient--fn-family-sdf_smooth_subtraction_grad"></div>
+
 ### sdf_smooth_subtraction_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L269" title="View the first implementation of sdf_smooth_subtraction_grad on GitHub">Source</a></p>
@@ -454,7 +470,7 @@ a surface normal from it.
 
 <div class="nibe-variants" data-family="sdf_smooth_subtraction_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_vec3f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_smooth_subtraction_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_vec3f">
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_vec3f`
 
@@ -478,7 +494,7 @@ that `sdf_smooth_subtraction_blend_f32` gives for the same distances and
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_vec4f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_smooth_subtraction_grad_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_vec4f">
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_vec4f`
 
@@ -504,6 +520,8 @@ that `sdf_smooth_subtraction_blend_f32` gives for the same distances and
 
 </div>
 
+<div id="sdf-gradient--fn-family-sdf_smooth_union_grad"></div>
+
 ### sdf_smooth_union_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L205" title="View the first implementation of sdf_smooth_union_grad on GitHub">Source</a></p>
@@ -522,7 +540,7 @@ a surface normal from it.
 
 <div class="nibe-variants" data-family="sdf_smooth_union_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_union_grad_vec3f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_smooth_union_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_union_grad_vec3f">
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_union_grad_vec3f`
 
@@ -546,7 +564,7 @@ that `sdf_smooth_union_blend_f32` gives for the same distances and
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_union_grad_vec4f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_smooth_union_grad_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_smooth_union_grad_vec4f">
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_union_grad_vec4f`
 
@@ -572,6 +590,8 @@ that `sdf_smooth_union_blend_f32` gives for the same distances and
 
 </div>
 
+<div id="sdf-gradient--fn-family-sdf_sphere_grad"></div>
+
 ### sdf_sphere_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L130" title="View the first implementation of sdf_sphere_grad on GitHub">Source</a></p>
@@ -590,7 +610,7 @@ zero. This also happens for points closer to the centre than about
 
 <div class="nibe-variants" data-family="sdf_sphere_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_sphere_grad_vec3f">
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_sphere_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::gradient::sdf_sphere_grad_vec3f">
 
 #### `nibe_gpu::sdf::gradient::sdf_sphere_grad_vec3f`
 
@@ -659,6 +679,8 @@ fn scene(point: vec3f) -> f32 {
 }
 ```
 
+<div id="sdf-operators--struct-family-sdfrepeatcell"></div>
+
 ### SdfRepeatCell
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L350" title="View the first implementation of SdfRepeatCell on GitHub">Source</a></p>
@@ -669,7 +691,7 @@ selected grid cell and locating the point relative to its centre.
 
 <div class="nibe-variants" data-family="SdfRepeatCell" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::SdfRepeatCell_vec2f">
+<div class="nibe-variant" id="sdf-operators--struct-sdfrepeatcell_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::SdfRepeatCell_vec2f">
 
 #### `nibe_gpu::sdf::operators::SdfRepeatCell_vec2f`
 
@@ -697,7 +719,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::SdfRepeatCell_vec3f">
+<div class="nibe-variant" id="sdf-operators--struct-sdfrepeatcell_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::SdfRepeatCell_vec3f">
 
 #### `nibe_gpu::sdf::operators::SdfRepeatCell_vec3f`
 
@@ -727,6 +749,8 @@ Fields:
 
 </div>
 
+<div id="sdf-operators--struct-family-sdfrepeatpolarcell"></div>
+
 ### SdfRepeatPolarCell
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L891" title="View the first implementation of SdfRepeatPolarCell on GitHub">Source</a></p>
@@ -736,7 +760,7 @@ sector and locating the point within it.
 
 <div class="nibe-variants" data-family="SdfRepeatPolarCell" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::SdfRepeatPolarCell_vec2f">
+<div class="nibe-variant" id="sdf-operators--struct-sdfrepeatpolarcell_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::SdfRepeatPolarCell_vec2f">
 
 #### `nibe_gpu::sdf::operators::SdfRepeatPolarCell_vec2f`
 
@@ -766,6 +790,8 @@ Fields:
 
 </div>
 
+<div id="sdf-operators--fn-family-sdf_bend"></div>
+
 ### sdf_bend
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1078" title="View the first implementation of sdf_bend on GitHub">Source</a></p>
@@ -780,7 +806,7 @@ gives a smaller factor and allows longer steps.
 
 <div class="nibe-variants" data-family="sdf_bend" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_bend_vec2f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_bend_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_bend_vec2f">
 
 #### `nibe_gpu::sdf::operators::sdf_bend_vec2f`
 
@@ -824,7 +850,7 @@ $`2^{-22} \cdot |k\,x|`$ radians of error.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_bend_vec3f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_bend_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_bend_vec3f">
 
 #### `nibe_gpu::sdf::operators::sdf_bend_vec3f`
 
@@ -874,6 +900,8 @@ $`2^{-22} \cdot |k\,x|`$ radians of error.
 
 </div>
 
+<div id="sdf-operators--fn-sdf_chamfer_intersection_f32"></div>
+
 ### sdf_chamfer_intersection_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L191" title="View the first implementation of sdf_chamfer_intersection_f32 on GitHub">Source</a></p>
@@ -910,6 +938,8 @@ public fn sdf_chamfer_intersection_f32(a: f32, b: f32, size: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-sdf_chamfer_subtraction_f32"></div>
 
 ### sdf_chamfer_subtraction_f32
 
@@ -952,6 +982,8 @@ public fn sdf_chamfer_subtraction_f32(a: f32, b: f32, size: f32) -> f32
 
 </div>
 
+<div id="sdf-operators--fn-sdf_chamfer_union_f32"></div>
+
 ### sdf_chamfer_union_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L169" title="View the first implementation of sdf_chamfer_union_f32 on GitHub">Source</a></p>
@@ -988,6 +1020,8 @@ public fn sdf_chamfer_union_f32(a: f32, b: f32, size: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-sdf_fillet_intersection_f32"></div>
 
 ### sdf_fillet_intersection_f32
 
@@ -1037,6 +1071,8 @@ public fn sdf_fillet_intersection_f32(a: f32, b: f32, radius: f32) -> f32
 
 </div>
 
+<div id="sdf-operators--fn-sdf_fillet_subtraction_f32"></div>
+
 ### sdf_fillet_subtraction_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L310" title="View the first implementation of sdf_fillet_subtraction_f32 on GitHub">Source</a></p>
@@ -1079,6 +1115,8 @@ public fn sdf_fillet_subtraction_f32(a: f32, b: f32, radius: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-sdf_fillet_union_f32"></div>
 
 ### sdf_fillet_union_f32
 
@@ -1128,13 +1166,15 @@ public fn sdf_fillet_union_f32(a: f32, b: f32, radius: f32) -> f32
 
 </div>
 
+<div id="sdf-operators--fn-family-sdf_mirror"></div>
+
 ### sdf_mirror
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L611" title="View the first implementation of sdf_mirror on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="sdf_mirror" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_mirror_vec2f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_mirror_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_mirror_vec2f">
 
 #### `nibe_gpu::sdf::operators::sdf_mirror_vec2f`
 
@@ -1169,7 +1209,7 @@ In that case, the distance is a bound.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_mirror_vec3f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_mirror_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_mirror_vec3f">
 
 #### `nibe_gpu::sdf::operators::sdf_mirror_vec3f`
 
@@ -1205,6 +1245,8 @@ In that case, the distance is a bound.
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-family-sdf_repeat"></div>
 
 ### sdf_repeat
 
@@ -1249,7 +1291,7 @@ than the selected copy, so distances may be too large.
 
 <div class="nibe-variants" data-family="sdf_repeat" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_vec2f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_vec2f">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_vec2f`
 
@@ -1262,7 +1304,7 @@ public fn sdf_repeat_vec2f(point: vec2f, cell: vec2f) -> SdfRepeatCell_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_vec3f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_vec3f">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_vec3f`
 
@@ -1276,6 +1318,8 @@ public fn sdf_repeat_vec3f(point: vec3f, cell: vec3f) -> SdfRepeatCell_vec3f
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-family-sdf_repeat_limited"></div>
 
 ### sdf_repeat_limited
 
@@ -1326,7 +1370,7 @@ than the selected copy, so distances may be too large.
 
 <div class="nibe-variants" data-family="sdf_repeat_limited" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_vec2f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_limited_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_vec2f">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_limited_vec2f`
 
@@ -1339,7 +1383,7 @@ public fn sdf_repeat_limited_vec2f(point: vec2f, cell: vec2f, count: vec2u) -> S
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_vec3f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_limited_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_vec3f">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_limited_vec3f`
 
@@ -1353,6 +1397,8 @@ public fn sdf_repeat_limited_vec3f(point: vec3f, cell: vec3f, count: vec3u) -> S
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-family-sdf_repeat_limited_mirrored"></div>
 
 ### sdf_repeat_limited_mirrored
 
@@ -1411,7 +1457,7 @@ so edge copies keep any part that extends beyond the grid.
 
 <div class="nibe-variants" data-family="sdf_repeat_limited_mirrored" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_mirrored_vec2f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_limited_mirrored_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_mirrored_vec2f">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_limited_mirrored_vec2f`
 
@@ -1424,7 +1470,7 @@ public fn sdf_repeat_limited_mirrored_vec2f(point: vec2f, cell: vec2f, count: ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_mirrored_vec3f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_limited_mirrored_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_mirrored_vec3f">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_limited_mirrored_vec3f`
 
@@ -1438,6 +1484,8 @@ public fn sdf_repeat_limited_mirrored_vec3f(point: vec3f, cell: vec3f, count: ve
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-family-sdf_repeat_mirrored"></div>
 
 ### sdf_repeat_mirrored
 
@@ -1492,7 +1540,7 @@ mirror images remain. In that case, the distance is a bound.
 
 <div class="nibe-variants" data-family="sdf_repeat_mirrored" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec2f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_mirrored_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec2f">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec2f`
 
@@ -1505,7 +1553,7 @@ public fn sdf_repeat_mirrored_vec2f(point: vec2f, cell: vec2f) -> SdfRepeatCell_
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec3f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_mirrored_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec3f">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_mirrored_vec3f`
 
@@ -1519,6 +1567,8 @@ public fn sdf_repeat_mirrored_vec3f(point: vec3f, cell: vec3f) -> SdfRepeatCell_
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-family-sdf_repeat_polar"></div>
 
 ### sdf_repeat_polar
 
@@ -1574,7 +1624,7 @@ the matching sector. See
 
 <div class="nibe-variants" data-family="sdf_repeat_polar" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_polar_vec2f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_polar_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_polar_vec2f">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_polar_vec2f`
 
@@ -1588,6 +1638,8 @@ public fn sdf_repeat_polar_vec2f(point: vec2f, count: u32) -> SdfRepeatPolarCell
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-sdf_round_f32"></div>
 
 ### sdf_round_f32
 
@@ -1622,6 +1674,8 @@ public fn sdf_round_f32(distance: f32, radius: f32) -> f32
 
 </div>
 
+<div id="sdf-operators--fn-sdf_shell_f32"></div>
+
 ### sdf_shell_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L341" title="View the first implementation of sdf_shell_f32 on GitHub">Source</a></p>
@@ -1654,6 +1708,8 @@ public fn sdf_shell_f32(distance: f32, half_thickness: f32) -> f32
 
 </div>
 
+<div id="sdf-operators--fn-sdf_smooth_intersection_blend_f32"></div>
+
 ### sdf_smooth_intersection_blend_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L133" title="View the first implementation of sdf_smooth_intersection_blend_f32 on GitHub">Source</a></p>
@@ -1685,6 +1741,8 @@ public fn sdf_smooth_intersection_blend_f32(a: f32, b: f32, width: f32) -> f32
 
 </div>
 
+<div id="sdf-operators--fn-sdf_smooth_intersection_f32"></div>
+
 ### sdf_smooth_intersection_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L88" title="View the first implementation of sdf_smooth_intersection_f32 on GitHub">Source</a></p>
@@ -1714,6 +1772,8 @@ public fn sdf_smooth_intersection_f32(a: f32, b: f32, width: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-sdf_smooth_subtraction_blend_f32"></div>
 
 ### sdf_smooth_subtraction_blend_f32
 
@@ -1747,6 +1807,8 @@ public fn sdf_smooth_subtraction_blend_f32(a: f32, b: f32, width: f32) -> f32
 
 </div>
 
+<div id="sdf-operators--fn-sdf_smooth_subtraction_f32"></div>
+
 ### sdf_smooth_subtraction_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L104" title="View the first implementation of sdf_smooth_subtraction_f32 on GitHub">Source</a></p>
@@ -1778,6 +1840,8 @@ public fn sdf_smooth_subtraction_f32(a: f32, b: f32, width: f32) -> f32
 
 </div>
 
+<div id="sdf-operators--fn-sdf_smooth_union_blend_f32"></div>
+
 ### sdf_smooth_union_blend_f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L118" title="View the first implementation of sdf_smooth_union_blend_f32 on GitHub">Source</a></p>
@@ -1808,6 +1872,8 @@ public fn sdf_smooth_union_blend_f32(a: f32, b: f32, width: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-sdf_smooth_union_f32"></div>
 
 ### sdf_smooth_union_f32
 
@@ -1841,6 +1907,8 @@ public fn sdf_smooth_union_f32(a: f32, b: f32, width: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-operators--fn-family-sdf_twist"></div>
 
 ### sdf_twist
 
@@ -1896,7 +1964,7 @@ origin may leave a point nearly unrotated.
 
 <div class="nibe-variants" data-family="sdf_twist" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_twist_vec3f">
+<div class="nibe-variant" id="sdf-operators--fn-sdf_twist_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::operators::sdf_twist_vec3f">
 
 #### `nibe_gpu::sdf::operators::sdf_twist_vec3f`
 
@@ -1970,6 +2038,8 @@ Rounding error is a few [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_pla
 involved. Close to a large or distant shape's surface, this error can be
 large compared with the small distance being measured.
 
+<div id="sdf-primitives--fn-family-sdf_box"></div>
+
 ### sdf_box
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L82" title="View the first implementation of sdf_box on GitHub">Source</a></p>
@@ -1983,7 +2053,7 @@ makes the box flat, with no interior and no negative distances.
 
 <div class="nibe-variants" data-family="sdf_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_box_vec2f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_box_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_box_vec2f">
 
 #### `nibe_gpu::sdf::primitives::sdf_box_vec2f`
 
@@ -1996,7 +2066,7 @@ public fn sdf_box_vec2f(point: vec2f, half_extents: vec2f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_box_vec3f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_box_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_box_vec3f">
 
 #### `nibe_gpu::sdf::primitives::sdf_box_vec3f`
 
@@ -2010,6 +2080,8 @@ public fn sdf_box_vec3f(point: vec3f, half_extents: vec3f) -> f32
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_box_frame_vec3f"></div>
 
 ### sdf_box_frame_vec3f
 
@@ -2057,6 +2129,8 @@ public fn sdf_box_frame_vec3f(point: vec3f, half_extents: vec3f, half_thickness:
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_capped_cone_vec3f"></div>
+
 ### sdf_capped_cone_vec3f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L492" title="View the first implementation of sdf_capped_cone_vec3f on GitHub">Source</a></p>
@@ -2094,6 +2168,8 @@ public fn sdf_capped_cone_vec3f(point: vec3f, bottom_radius: f32, top_radius: f3
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_capped_cylinder_vec3f"></div>
+
 ### sdf_capped_cylinder_vec3f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L412" title="View the first implementation of sdf_capped_cylinder_vec3f on GitHub">Source</a></p>
@@ -2121,6 +2197,8 @@ public fn sdf_capped_cylinder_vec3f(point: vec3f, radius: f32, half_height: f32)
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_capped_torus_vec3f"></div>
 
 ### sdf_capped_torus_vec3f
 
@@ -2163,6 +2241,8 @@ public fn sdf_capped_torus_vec3f(point: vec3f, major_radius: f32, minor_radius: 
 
 </div>
 
+<div id="sdf-primitives--fn-family-sdf_capsule"></div>
+
 ### sdf_capsule
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L136" title="View the first implementation of sdf_capsule on GitHub">Source</a></p>
@@ -2176,7 +2256,7 @@ segment, with no negative results.
 
 <div class="nibe-variants" data-family="sdf_capsule" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_capsule_vec2f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_capsule_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_capsule_vec2f">
 
 #### `nibe_gpu::sdf::primitives::sdf_capsule_vec2f`
 
@@ -2192,7 +2272,7 @@ the result is the distance to a circle of `radius` centred on `a`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_capsule_vec3f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_capsule_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_capsule_vec3f">
 
 #### `nibe_gpu::sdf::primitives::sdf_capsule_vec3f`
 
@@ -2210,6 +2290,8 @@ the result is the distance to a sphere of `radius` centred on `a`.
 
 </div>
 
+<div id="sdf-primitives--fn-family-sdf_circle"></div>
+
 ### sdf_circle
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L69" title="View the first implementation of sdf_circle on GitHub">Source</a></p>
@@ -2223,7 +2305,7 @@ is positive everywhere and is not a distance to a shape.
 
 <div class="nibe-variants" data-family="sdf_circle" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_circle_vec2f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_circle_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_circle_vec2f">
 
 #### `nibe_gpu::sdf::primitives::sdf_circle_vec2f`
 
@@ -2237,6 +2319,8 @@ public fn sdf_circle_vec2f(point: vec2f, radius: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_ellipsoid_vec3f"></div>
 
 ### sdf_ellipsoid_vec3f
 
@@ -2282,6 +2366,8 @@ public fn sdf_ellipsoid_vec3f(point: vec3f, radii: vec3f) -> f32
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_equilateral_triangle_vec2f"></div>
+
 ### sdf_equilateral_triangle_vec2f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L891" title="View the first implementation of sdf_equilateral_triangle_vec2f on GitHub">Source</a></p>
@@ -2314,6 +2400,8 @@ public fn sdf_equilateral_triangle_vec2f(point: vec2f, apothem: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_gyroid_vec3f"></div>
 
 ### sdf_gyroid_vec3f
 
@@ -2370,6 +2458,8 @@ public fn sdf_gyroid_vec3f(point: vec3f, scale: f32) -> f32
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_hexagon_vec2f"></div>
+
 ### sdf_hexagon_vec2f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L862" title="View the first implementation of sdf_hexagon_vec2f on GitHub">Source</a></p>
@@ -2401,6 +2491,8 @@ public fn sdf_hexagon_vec2f(point: vec2f, apothem: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_hexagonal_prism_vec3f"></div>
 
 ### sdf_hexagonal_prism_vec3f
 
@@ -2438,6 +2530,8 @@ public fn sdf_hexagonal_prism_vec3f(point: vec3f, apothem: f32, half_height: f32
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_infinite_cylinder_vec3f"></div>
+
 ### sdf_infinite_cylinder_vec3f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L448" title="View the first implementation of sdf_infinite_cylinder_vec3f on GitHub">Source</a></p>
@@ -2465,6 +2559,8 @@ public fn sdf_infinite_cylinder_vec3f(point: vec3f, radius: f32) -> f32
 
 </div>
 
+<div id="sdf-primitives--fn-family-sdf_line"></div>
+
 ### sdf_line
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L120" title="View the first implementation of sdf_line on GitHub">Source</a></p>
@@ -2482,7 +2578,7 @@ positive on the side `normal` points toward, and negative on the other side.
 
 <div class="nibe-variants" data-family="sdf_line" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_line_vec2f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_line_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_line_vec2f">
 
 #### `nibe_gpu::sdf::primitives::sdf_line_vec2f`
 
@@ -2496,6 +2592,8 @@ public fn sdf_line_vec2f(point: vec2f, normal: vec2f, offset: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_octahedron_vec3f"></div>
 
 ### sdf_octahedron_vec3f
 
@@ -2525,6 +2623,8 @@ public fn sdf_octahedron_vec3f(point: vec3f, radius: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_oriented_box_vec2f"></div>
 
 ### sdf_oriented_box_vec2f
 
@@ -2557,6 +2657,8 @@ public fn sdf_oriented_box_vec2f(point: vec2f, a: vec2f, b: vec2f, half_width: f
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_oriented_cylinder_vec3f"></div>
+
 ### sdf_oriented_cylinder_vec3f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L427" title="View the first implementation of sdf_oriented_cylinder_vec3f on GitHub">Source</a></p>
@@ -2588,6 +2690,8 @@ public fn sdf_oriented_cylinder_vec3f(point: vec3f, a: vec3f, b: vec3f, radius: 
 
 </div>
 
+<div id="sdf-primitives--fn-family-sdf_plane"></div>
+
 ### sdf_plane
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L260" title="View the first implementation of sdf_plane on GitHub">Source</a></p>
@@ -2602,7 +2706,7 @@ positive on the side `normal` points toward, and negative on the other side.
 
 <div class="nibe-variants" data-family="sdf_plane" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_plane_vec3f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_plane_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_plane_vec3f">
 
 #### `nibe_gpu::sdf::primitives::sdf_plane_vec3f`
 
@@ -2616,6 +2720,8 @@ public fn sdf_plane_vec3f(point: vec3f, normal: vec3f, offset: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_rhombus_vec2f"></div>
 
 ### sdf_rhombus_vec2f
 
@@ -2648,6 +2754,8 @@ public fn sdf_rhombus_vec2f(point: vec2f, half_diagonals: vec2f) -> f32
 
 </div>
 
+<div id="sdf-primitives--fn-family-sdf_round_cone"></div>
+
 ### sdf_round_cone
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L159" title="View the first implementation of sdf_round_cone on GitHub">Source</a></p>
@@ -2656,7 +2764,7 @@ Both radii must be nonnegative.
 
 <div class="nibe-variants" data-family="sdf_round_cone" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_round_cone_vec2f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_round_cone_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_round_cone_vec2f">
 
 #### `nibe_gpu::sdf::primitives::sdf_round_cone_vec2f`
 
@@ -2684,7 +2792,7 @@ This shape is also known as an uneven capsule.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_round_cone_vec3f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_round_cone_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_round_cone_vec3f">
 
 #### `nibe_gpu::sdf::primitives::sdf_round_cone_vec3f`
 
@@ -2712,6 +2820,8 @@ changes steadily from one end to the other.
 
 </div>
 
+<div id="sdf-primitives--fn-family-sdf_rounded_box"></div>
+
 ### sdf_rounded_box
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L102" title="View the first implementation of sdf_rounded_box on GitHub">Source</a></p>
@@ -2725,7 +2835,7 @@ of `half_extents`.
 
 <div class="nibe-variants" data-family="sdf_rounded_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_rounded_box_vec2f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_rounded_box_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_rounded_box_vec2f">
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_box_vec2f`
 
@@ -2741,7 +2851,7 @@ The box is centred on the origin and aligned with the coordinate axes.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_rounded_box_vec3f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_rounded_box_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_rounded_box_vec3f">
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_box_vec3f`
 
@@ -2758,6 +2868,8 @@ The box is centred on the origin and aligned with the coordinate axes.
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_rounded_box_corners_vec2f"></div>
 
 ### sdf_rounded_box_corners_vec2f
 
@@ -2797,6 +2909,8 @@ public fn sdf_rounded_box_corners_vec2f(point: vec2f, half_extents: vec2f, radii
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_rounded_cylinder_vec3f"></div>
+
 ### sdf_rounded_cylinder_vec3f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L464" title="View the first implementation of sdf_rounded_cylinder_vec3f on GitHub">Source</a></p>
@@ -2830,6 +2944,8 @@ public fn sdf_rounded_cylinder_vec3f(point: vec3f, radius: f32, half_height: f32
 
 </div>
 
+<div id="sdf-primitives--fn-family-sdf_sphere"></div>
+
 ### sdf_sphere
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L212" title="View the first implementation of sdf_sphere on GitHub">Source</a></p>
@@ -2843,7 +2959,7 @@ is positive everywhere and is not a distance to a shape.
 
 <div class="nibe-variants" data-family="sdf_sphere" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_sphere_vec3f">
+<div class="nibe-variant" id="sdf-primitives--fn-sdf_sphere_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sdf::primitives::sdf_sphere_vec3f">
 
 #### `nibe_gpu::sdf::primitives::sdf_sphere_vec3f`
 
@@ -2857,6 +2973,8 @@ public fn sdf_sphere_vec3f(point: vec3f, radius: f32) -> f32
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_square_pyramid_vec3f"></div>
 
 ### sdf_square_pyramid_vec3f
 
@@ -2891,6 +3009,8 @@ public fn sdf_square_pyramid_vec3f(point: vec3f, half_base: f32, height: f32) ->
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_torus_vec3f"></div>
+
 ### sdf_torus_vec3f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L360" title="View the first implementation of sdf_torus_vec3f on GitHub">Source</a></p>
@@ -2922,6 +3042,8 @@ public fn sdf_torus_vec3f(point: vec3f, major_radius: f32, minor_radius: f32) ->
 </div>
 
 </div>
+
+<div id="sdf-primitives--fn-sdf_triangular_prism_vec3f"></div>
 
 ### sdf_triangular_prism_vec3f
 

@@ -68,6 +68,8 @@ fn main(ctx: WorkgroupContext) {
 let total = broadcast_u32(range.total, 0u, ctx);
 ```
 
+<div id="collectives-allocate--struct-rangeallocation"></div>
+
 ### RangeAllocation
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/allocate.wesl#L73" title="View the first implementation of RangeAllocation on GitHub">Source</a></p>
@@ -105,6 +107,8 @@ Fields:
 </div>
 
 </div>
+
+<div id="collectives-allocate--fn-allocate_ranges"></div>
 
 ### allocate_ranges
 
@@ -153,6 +157,8 @@ public fn allocate_ranges(count: u32, ctx: WorkgroupContext) -> RangeAllocation
 </div>
 
 </div>
+
+<div id="collectives-allocate--fn-allocate_ranges_ordered"></div>
 
 ### allocate_ranges_ordered
 
@@ -243,6 +249,8 @@ fn main(ctx: WorkgroupContext) {
   contains more collectives.
 - To combine a `bool` from every lane, use `nibe_gpu::collectives::vote`.
 
+<div id="collectives-broadcast--fn-family-broadcast"></div>
+
 ### broadcast
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl#L55" title="View the first implementation of broadcast on GitHub">Source</a></p>
@@ -267,7 +275,7 @@ Uses one 16-byte workgroup variable per entry point.
 
 <div class="nibe-variants" data-family="broadcast" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_f32">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_f32">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_f32`
 
@@ -282,7 +290,7 @@ or as zero; zeros may have either sign.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_i32">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_i32">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_i32`
 
@@ -296,7 +304,7 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_u32">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_u32">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_u32`
 
@@ -310,7 +318,7 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec2f">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec2f">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec2f`
 
@@ -325,7 +333,7 @@ or as zero; zeros may have either sign.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec2i">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec2i">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec2i`
 
@@ -339,7 +347,7 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec2u">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec2u">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec2u`
 
@@ -353,7 +361,7 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec3f">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec3f">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec3f`
 
@@ -368,7 +376,7 @@ or as zero; zeros may have either sign.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec3i">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec3i">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec3i`
 
@@ -382,7 +390,7 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec3u">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec3u">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec3u`
 
@@ -396,7 +404,7 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec4f">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec4f">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec4f`
 
@@ -411,7 +419,7 @@ or as zero; zeros may have either sign.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec4i">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec4i">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec4i`
 
@@ -425,7 +433,7 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec4u">
+<div class="nibe-variant" id="collectives-broadcast--fn-broadcast_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::broadcast::broadcast_vec4u">
 
 #### `nibe_gpu::collectives::broadcast::broadcast_vec4u`
 
@@ -485,6 +493,8 @@ fn digit_count(key: u32, ctx: WorkgroupContext) -> u32 {
 
 **Unstable API:** may change incompatibly in any release. Its layout in the scratch buffers may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
 
+<div id="collectives-histogram--struct-binrange"></div>
+
 ### BinRange
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L59" title="View the first implementation of BinRange on GitHub">Source</a></p>
@@ -520,6 +530,8 @@ Fields:
 </div>
 
 </div>
+
+<div id="collectives-histogram--struct-workgrouphistogram"></div>
 
 ### WorkgroupHistogram
 
@@ -558,6 +570,8 @@ Fields:
 
 </div>
 
+<div id="collectives-histogram--fn-histogram"></div>
+
 ### histogram
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L152" title="View the first implementation of histogram on GitHub">Source</a></p>
@@ -580,6 +594,8 @@ public fn histogram(h: WorkgroupHistogram, bin: u32, query: u32, ctx: WorkgroupC
 </div>
 
 </div>
+
+<div id="collectives-histogram--fn-histogram_add"></div>
 
 ### histogram_add
 
@@ -604,6 +620,8 @@ public fn histogram_add(h: WorkgroupHistogram, bin: u32)
 
 </div>
 
+<div id="collectives-histogram--fn-histogram_begin"></div>
+
 ### histogram_begin
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L115" title="View the first implementation of histogram_begin on GitHub">Source</a></p>
@@ -626,6 +644,8 @@ public fn histogram_begin(h: WorkgroupHistogram, ctx: WorkgroupContext)
 </div>
 
 </div>
+
+<div id="collectives-histogram--fn-histogram_claim"></div>
 
 ### histogram_claim
 
@@ -650,6 +670,8 @@ public fn histogram_claim(h: WorkgroupHistogram, bin: u32) -> u32
 
 </div>
 
+<div id="collectives-histogram--fn-histogram_claim_start"></div>
+
 ### histogram_claim_start
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L140" title="View the first implementation of histogram_claim_start on GitHub">Source</a></p>
@@ -673,6 +695,8 @@ public fn histogram_claim_start(h: WorkgroupHistogram, ctx: WorkgroupContext)
 </div>
 
 </div>
+
+<div id="collectives-histogram--fn-histogram_create"></div>
 
 ### histogram_create
 
@@ -704,6 +728,8 @@ public fn histogram_create(bins: u32, ctx: WorkgroupContext) -> WorkgroupHistogr
 
 </div>
 
+<div id="collectives-histogram--fn-histogram_finish"></div>
+
 ### histogram_finish
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L127" title="View the first implementation of histogram_finish on GitHub">Source</a></p>
@@ -726,6 +752,8 @@ public fn histogram_finish(h: WorkgroupHistogram, ctx: WorkgroupContext)
 </div>
 
 </div>
+
+<div id="collectives-histogram--fn-histogram_ok"></div>
 
 ### histogram_ok
 
@@ -750,6 +778,8 @@ public fn histogram_ok(h: WorkgroupHistogram) -> bool
 
 </div>
 
+<div id="collectives-histogram--fn-histogram_read"></div>
+
 ### histogram_read
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl#L133" title="View the first implementation of histogram_read on GitHub">Source</a></p>
@@ -773,6 +803,8 @@ public fn histogram_read(h: WorkgroupHistogram, query: u32) -> BinRange
 </div>
 
 </div>
+
+<div id="collectives-histogram--fn-histogram_release"></div>
 
 ### histogram_release
 
@@ -1119,6 +1151,8 @@ Reusing the storage ends access to the previous histogram.
 
 **Unstable API:** may change incompatibly in any release. A better design may come from WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180), which could size a histogram from its array type, or [module parameters](https://github.com/webgpu-tools/wesl-spec/pull/164), which could make the pool size a constant the linker sets.
 
+<div id="collectives-raw-histogram--struct-rawworkgrouphistogram"></div>
+
 ### RawWorkgroupHistogram
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L309" title="View the first implementation of RawWorkgroupHistogram on GitHub">Source</a></p>
@@ -1155,6 +1189,8 @@ Fields:
 </div>
 
 </div>
+
+<div id="collectives-raw-histogram--fn-histogram"></div>
 
 ### histogram
 
@@ -1207,6 +1243,8 @@ public fn histogram(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>
 
 </div>
 
+<div id="collectives-raw-histogram--fn-histogram_add"></div>
+
 ### histogram_add
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L360" title="View the first implementation of histogram_add on GitHub">Source</a></p>
@@ -1235,6 +1273,8 @@ public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_S
 </div>
 
 </div>
+
+<div id="collectives-raw-histogram--fn-histogram_begin"></div>
 
 ### histogram_begin
 
@@ -1269,6 +1309,8 @@ public fn histogram_begin(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 </div>
 
 </div>
+
+<div id="collectives-raw-histogram--fn-histogram_claim"></div>
 
 ### histogram_claim
 
@@ -1306,6 +1348,8 @@ public fn histogram_claim(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 
 </div>
 
+<div id="collectives-raw-histogram--fn-histogram_claim_start"></div>
+
 ### histogram_claim_start
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl#L485" title="View the first implementation of histogram_claim_start on GitHub">Source</a></p>
@@ -1342,6 +1386,8 @@ public fn histogram_claim_start(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_S
 </div>
 
 </div>
+
+<div id="collectives-raw-histogram--fn-histogram_finish"></div>
 
 ### histogram_finish
 
@@ -1381,6 +1427,8 @@ public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATC
 </div>
 
 </div>
+
+<div id="collectives-raw-histogram--fn-histogram_read"></div>
 
 ### histogram_read
 
@@ -1435,6 +1483,8 @@ value with the lowest index passed alongside it, as a `ValueIndex`.
 `reduce_min_max` and `reduce_sum_count` combine two values from each lane in
 one pass over the workgroup, in place of two separate calls.
 
+<div id="collectives-reduce--struct-family-minmax"></div>
+
 ### MinMax
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8795" title="View the first implementation of MinMax on GitHub">Source</a></p>
@@ -1443,7 +1493,7 @@ A workgroup's minimum and maximum, from `reduce_min_max`.
 
 <div class="nibe-variants" data-family="MinMax" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_f32">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_f32">
 
 #### `nibe_gpu::collectives::reduce::MinMax_f32`
 
@@ -1468,7 +1518,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_i32">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_i32">
 
 #### `nibe_gpu::collectives::reduce::MinMax_i32`
 
@@ -1493,7 +1543,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_u32">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_u32">
 
 #### `nibe_gpu::collectives::reduce::MinMax_u32`
 
@@ -1518,7 +1568,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2f">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2f">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec2f`
 
@@ -1543,7 +1593,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2i">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2i">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec2i`
 
@@ -1568,7 +1618,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2u">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec2u">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec2u`
 
@@ -1593,7 +1643,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3f">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3f">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec3f`
 
@@ -1618,7 +1668,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3i">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3i">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec3i`
 
@@ -1643,7 +1693,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3u">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec3u">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec3u`
 
@@ -1668,7 +1718,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4f">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4f">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec4f`
 
@@ -1693,7 +1743,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4i">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4i">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec4i`
 
@@ -1718,7 +1768,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4u">
+<div class="nibe-variant" id="collectives-reduce--struct-minmax_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::MinMax_vec4u">
 
 #### `nibe_gpu::collectives::reduce::MinMax_vec4u`
 
@@ -1745,6 +1795,8 @@ Fields:
 
 </div>
 
+<div id="collectives-reduce--struct-family-sumcount"></div>
+
 ### SumCount
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L11980" title="View the first implementation of SumCount on GitHub">Source</a></p>
@@ -1753,7 +1805,7 @@ A workgroup's sum beside the sum of its lanes' counts, from `reduce_sum_count`.
 
 <div class="nibe-variants" data-family="SumCount" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_f32">
+<div class="nibe-variant" id="collectives-reduce--struct-sumcount_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_f32">
 
 #### `nibe_gpu::collectives::reduce::SumCount_f32`
 
@@ -1778,7 +1830,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_i32">
+<div class="nibe-variant" id="collectives-reduce--struct-sumcount_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_i32">
 
 #### `nibe_gpu::collectives::reduce::SumCount_i32`
 
@@ -1803,7 +1855,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_u32">
+<div class="nibe-variant" id="collectives-reduce--struct-sumcount_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::SumCount_u32">
 
 #### `nibe_gpu::collectives::reduce::SumCount_u32`
 
@@ -1830,6 +1882,8 @@ Fields:
 
 </div>
 
+<div id="collectives-reduce--struct-family-valueindex"></div>
+
 ### ValueIndex
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8049" title="View the first implementation of ValueIndex on GitHub">Source</a></p>
@@ -1839,7 +1893,7 @@ A workgroup's minimum or maximum `value` and the index passed with it, from
 
 <div class="nibe-variants" data-family="ValueIndex" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_f32">
+<div class="nibe-variant" id="collectives-reduce--struct-valueindex_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_f32">
 
 #### `nibe_gpu::collectives::reduce::ValueIndex_f32`
 
@@ -1864,7 +1918,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_i32">
+<div class="nibe-variant" id="collectives-reduce--struct-valueindex_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_i32">
 
 #### `nibe_gpu::collectives::reduce::ValueIndex_i32`
 
@@ -1889,7 +1943,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_u32">
+<div class="nibe-variant" id="collectives-reduce--struct-valueindex_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::ValueIndex_u32">
 
 #### `nibe_gpu::collectives::reduce::ValueIndex_u32`
 
@@ -1916,6 +1970,8 @@ Fields:
 
 </div>
 
+<div id="collectives-reduce--fn-family-reduce_and"></div>
+
 ### reduce_and
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7245" title="View the first implementation of reduce_and on GitHub">Source</a></p>
@@ -1937,7 +1993,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="reduce_and" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_and_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_and_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_and_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_and_i32`
 
@@ -1955,7 +2011,7 @@ public fn reduce_and_i32(value: i32, ctx: WorkgroupContext) -> i32
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_and_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_and_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_and_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_and_u32`
 
@@ -1974,6 +2030,8 @@ public fn reduce_and_u32(value: u32, ctx: WorkgroupContext) -> u32
 </div>
 
 </div>
+
+<div id="collectives-reduce--fn-family-reduce_argmax"></div>
 
 ### reduce_argmax
 
@@ -2011,7 +2069,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="reduce_argmax" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmax_f32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_argmax_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmax_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_argmax_f32`
 
@@ -2048,7 +2106,7 @@ Zeros and subnormals are subject to the library's
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmax_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_argmax_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmax_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_argmax_i32`
 
@@ -2075,7 +2133,7 @@ public fn reduce_argmax_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmax_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_argmax_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmax_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_argmax_u32`
 
@@ -2103,6 +2161,8 @@ public fn reduce_argmax_u32(value: u32, index: u32, ctx: WorkgroupContext) -> Va
 </div>
 
 </div>
+
+<div id="collectives-reduce--fn-family-reduce_argmin"></div>
 
 ### reduce_argmin
 
@@ -2140,7 +2200,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="reduce_argmin" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmin_f32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_argmin_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmin_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_argmin_f32`
 
@@ -2177,7 +2237,7 @@ Zeros and subnormals are subject to the library's
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmin_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_argmin_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmin_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_argmin_i32`
 
@@ -2204,7 +2264,7 @@ public fn reduce_argmin_i32(value: i32, index: u32, ctx: WorkgroupContext) -> Va
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmin_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_argmin_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_argmin_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_argmin_u32`
 
@@ -2233,6 +2293,8 @@ public fn reduce_argmin_u32(value: u32, index: u32, ctx: WorkgroupContext) -> Va
 
 </div>
 
+<div id="collectives-reduce--fn-family-reduce_max"></div>
+
 ### reduce_max
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L5000" title="View the first implementation of reduce_max on GitHub">Source</a></p>
@@ -2247,7 +2309,7 @@ calls more collectives.
 
 <div class="nibe-variants" data-family="reduce_max" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_f32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_f32`
 
@@ -2272,7 +2334,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_i32`
 
@@ -2299,7 +2361,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_u32`
 
@@ -2326,7 +2388,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec2f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec2f">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec2f`
 
@@ -2354,7 +2416,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec2i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec2i">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec2i`
 
@@ -2384,7 +2446,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec2u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec2u">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec2u`
 
@@ -2414,7 +2476,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec3f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec3f">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec3f`
 
@@ -2442,7 +2504,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec3i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec3i">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec3i`
 
@@ -2472,7 +2534,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec3u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec3u">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec3u`
 
@@ -2502,7 +2564,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec4f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec4f">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec4f`
 
@@ -2530,7 +2592,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec4i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec4i">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec4i`
 
@@ -2560,7 +2622,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec4u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_max_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_max_vec4u">
 
 #### `nibe_gpu::collectives::reduce::reduce_max_vec4u`
 
@@ -2592,6 +2654,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+<div id="collectives-reduce--fn-family-reduce_min"></div>
+
 ### reduce_min
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L2755" title="View the first implementation of reduce_min on GitHub">Source</a></p>
@@ -2606,7 +2670,7 @@ calls more collectives.
 
 <div class="nibe-variants" data-family="reduce_min" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_f32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_f32`
 
@@ -2631,7 +2695,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_i32`
 
@@ -2658,7 +2722,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_u32`
 
@@ -2685,7 +2749,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec2f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec2f">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec2f`
 
@@ -2713,7 +2777,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec2i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec2i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec2i`
 
@@ -2743,7 +2807,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec2u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec2u">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec2u`
 
@@ -2773,7 +2837,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec3f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec3f">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec3f`
 
@@ -2801,7 +2865,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec3i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec3i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec3i`
 
@@ -2831,7 +2895,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec3u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec3u">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec3u`
 
@@ -2861,7 +2925,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec4f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec4f">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec4f`
 
@@ -2889,7 +2953,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec4i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec4i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec4i`
 
@@ -2919,7 +2983,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec4u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_vec4u">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_vec4u`
 
@@ -2951,6 +3015,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+<div id="collectives-reduce--fn-family-reduce_min_max"></div>
+
 ### reduce_min_max
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L8954" title="View the first implementation of reduce_min_max on GitHub">Source</a></p>
@@ -2978,7 +3044,7 @@ or loop that calls more collectives.
 
 <div class="nibe-variants" data-family="reduce_min_max" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_f32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_f32`
 
@@ -3010,7 +3076,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_i32`
 
@@ -3043,7 +3109,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_u32`
 
@@ -3076,7 +3142,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2f">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec2f`
 
@@ -3113,7 +3179,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec2i`
 
@@ -3151,7 +3217,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec2u">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec2u`
 
@@ -3189,7 +3255,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3f">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec3f`
 
@@ -3233,7 +3299,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec3i`
 
@@ -3278,7 +3344,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec3u">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec3u`
 
@@ -3323,7 +3389,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4f">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec4f`
 
@@ -3367,7 +3433,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4i">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec4i`
 
@@ -3412,7 +3478,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_min_max_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_min_max_vec4u">
 
 #### `nibe_gpu::collectives::reduce::reduce_min_max_vec4u`
 
@@ -3459,6 +3525,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+<div id="collectives-reduce--fn-family-reduce_or"></div>
+
 ### reduce_or
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7519" title="View the first implementation of reduce_or on GitHub">Source</a></p>
@@ -3480,7 +3548,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="reduce_or" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_or_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_or_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_or_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_or_i32`
 
@@ -3498,7 +3566,7 @@ public fn reduce_or_i32(value: i32, ctx: WorkgroupContext) -> i32
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_or_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_or_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_or_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_or_u32`
 
@@ -3517,6 +3585,8 @@ public fn reduce_or_u32(value: u32, ctx: WorkgroupContext) -> u32
 </div>
 
 </div>
+
+<div id="collectives-reduce--fn-family-reduce_product"></div>
 
 ### reduce_product
 
@@ -3539,7 +3609,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="reduce_product" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_product_f32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_product_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_product_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_product_f32`
 
@@ -3564,7 +3634,7 @@ result may differ between settings.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_product_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_product_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_product_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_product_i32`
 
@@ -3584,7 +3654,7 @@ Integer products wrap modulo 2^32.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_product_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_product_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_product_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_product_u32`
 
@@ -3606,6 +3676,8 @@ Integer products wrap modulo 2^32.
 
 </div>
 
+<div id="collectives-reduce--fn-family-reduce_sum"></div>
+
 ### reduce_sum
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L70" title="View the first implementation of reduce_sum on GitHub">Source</a></p>
@@ -3620,7 +3692,7 @@ calls more collectives.
 
 <div class="nibe-variants" data-family="reduce_sum" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_f32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_f32`
 
@@ -3651,7 +3723,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_i32`
 
@@ -3678,7 +3750,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_u32`
 
@@ -3705,7 +3777,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec2f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec2f">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec2f`
 
@@ -3739,7 +3811,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec2i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec2i">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec2i`
 
@@ -3769,7 +3841,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec2u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec2u">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec2u`
 
@@ -3799,7 +3871,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec3f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec3f">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec3f`
 
@@ -3833,7 +3905,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec3i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec3i">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec3i`
 
@@ -3863,7 +3935,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec3u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec3u">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec3u`
 
@@ -3893,7 +3965,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec4f">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec4f">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec4f`
 
@@ -3927,7 +3999,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec4i">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec4i">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec4i`
 
@@ -3957,7 +4029,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec4u">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_vec4u">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_vec4u`
 
@@ -3989,6 +4061,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+<div id="collectives-reduce--fn-family-reduce_sum_count"></div>
+
 ### reduce_sum_count
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L12048" title="View the first implementation of reduce_sum_count on GitHub">Source</a></p>
@@ -4019,7 +4093,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="reduce_sum_count" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_f32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_count_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_f32">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_count_f32`
 
@@ -4047,7 +4121,7 @@ The `subgroups` feature changes the order in which values are combined, so
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_count_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_count_i32`
 
@@ -4070,7 +4144,7 @@ Integer sums wrap modulo 2^32, as does `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_sum_count_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_sum_count_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_sum_count_u32`
 
@@ -4095,6 +4169,8 @@ Integer sums wrap modulo 2^32, as does `count`.
 
 </div>
 
+<div id="collectives-reduce--fn-family-reduce_xor"></div>
+
 ### reduce_xor
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl#L7793" title="View the first implementation of reduce_xor on GitHub">Source</a></p>
@@ -4116,7 +4192,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="reduce_xor" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_xor_i32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_xor_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_xor_i32">
 
 #### `nibe_gpu::collectives::reduce::reduce_xor_i32`
 
@@ -4134,7 +4210,7 @@ public fn reduce_xor_i32(value: i32, ctx: WorkgroupContext) -> i32
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_xor_u32">
+<div class="nibe-variant" id="collectives-reduce--fn-reduce_xor_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::reduce::reduce_xor_u32">
 
 #### `nibe_gpu::collectives::reduce::reduce_xor_u32`
 
@@ -4207,6 +4283,8 @@ Usage notes:
 - For `u32` offsets and their total from one call, use `allocate_ranges_ordered`
   in `nibe_gpu::collectives::allocate`, or `inclusive_scan_sum_total_u32`.
 
+<div id="collectives-scan--struct-scantotal"></div>
+
 ### ScanTotal
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L56" title="View the first implementation of ScanTotal on GitHub">Source</a></p>
@@ -4244,6 +4322,8 @@ Fields:
 
 </div>
 
+<div id="collectives-scan--fn-family-exclusive_scan_max"></div>
+
 ### exclusive_scan_max
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6913" title="View the first implementation of exclusive_scan_max on GitHub">Source</a></p>
@@ -4259,7 +4339,7 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 <div class="nibe-variants" data-family="exclusive_scan_max" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_f32">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_f32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_f32`
 
@@ -4286,7 +4366,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_i32">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_i32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_i32`
 
@@ -4313,7 +4393,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_u32">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_u32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_u32`
 
@@ -4340,7 +4420,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec2f">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec2f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec2f`
 
@@ -4369,7 +4449,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec2i">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec2i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec2i`
 
@@ -4398,7 +4478,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec2u">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec2u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec2u`
 
@@ -4427,7 +4507,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec3f">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec3f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec3f`
 
@@ -4456,7 +4536,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec3i">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec3i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec3i`
 
@@ -4485,7 +4565,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec3u">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec3u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec3u`
 
@@ -4514,7 +4594,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec4f">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec4f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec4f`
 
@@ -4543,7 +4623,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec4i">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec4i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec4i`
 
@@ -4572,7 +4652,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec4u">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_max_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_max_vec4u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_max_vec4u`
 
@@ -4603,6 +4683,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+<div id="collectives-scan--fn-family-exclusive_scan_min"></div>
+
 ### exclusive_scan_min
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3118" title="View the first implementation of exclusive_scan_min on GitHub">Source</a></p>
@@ -4618,7 +4700,7 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 <div class="nibe-variants" data-family="exclusive_scan_min" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_f32">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_f32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_f32`
 
@@ -4645,7 +4727,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_i32">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_i32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_i32`
 
@@ -4672,7 +4754,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_u32">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_u32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_u32`
 
@@ -4699,7 +4781,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec2f">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec2f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec2f`
 
@@ -4728,7 +4810,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec2i">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec2i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec2i`
 
@@ -4757,7 +4839,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec2u">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec2u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec2u`
 
@@ -4786,7 +4868,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec3f">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec3f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec3f`
 
@@ -4815,7 +4897,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec3i">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec3i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec3i`
 
@@ -4844,7 +4926,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec3u">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec3u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec3u`
 
@@ -4873,7 +4955,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec4f">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec4f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec4f`
 
@@ -4902,7 +4984,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec4i">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec4i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec4i`
 
@@ -4931,7 +5013,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec4u">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_min_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_min_vec4u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_min_vec4u`
 
@@ -4962,6 +5044,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+<div id="collectives-scan--fn-family-exclusive_scan_sum"></div>
+
 ### exclusive_scan_sum
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L299" title="View the first implementation of exclusive_scan_sum on GitHub">Source</a></p>
@@ -4977,7 +5061,7 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 <div class="nibe-variants" data-family="exclusive_scan_sum" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_f32">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_f32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_f32`
 
@@ -5008,7 +5092,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_i32">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_i32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_i32`
 
@@ -5035,7 +5119,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_u32">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_u32">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_u32`
 
@@ -5062,7 +5146,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec2f">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec2f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec2f`
 
@@ -5095,7 +5179,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec2i">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec2i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec2i`
 
@@ -5124,7 +5208,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec2u">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec2u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec2u`
 
@@ -5153,7 +5237,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec3f">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec3f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec3f`
 
@@ -5186,7 +5270,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec3i">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec3i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec3i`
 
@@ -5215,7 +5299,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec3u">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec3u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec3u`
 
@@ -5244,7 +5328,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec4f">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec4f">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec4f`
 
@@ -5277,7 +5361,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec4i">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec4i">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec4i`
 
@@ -5306,7 +5390,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec4u">
+<div class="nibe-variant" id="collectives-scan--fn-exclusive_scan_sum_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::exclusive_scan_sum_vec4u">
 
 #### `nibe_gpu::collectives::scan::exclusive_scan_sum_vec4u`
 
@@ -5337,6 +5421,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+<div id="collectives-scan--fn-family-inclusive_scan_max"></div>
+
 ### inclusive_scan_max
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L6844" title="View the first implementation of inclusive_scan_max on GitHub">Source</a></p>
@@ -5354,7 +5440,7 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 <div class="nibe-variants" data-family="inclusive_scan_max" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_f32">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_f32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_f32`
 
@@ -5379,7 +5465,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_i32">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_i32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_i32`
 
@@ -5404,7 +5490,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_u32">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_u32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_u32`
 
@@ -5429,7 +5515,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec2f">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec2f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec2f`
 
@@ -5456,7 +5542,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec2i">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec2i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec2i`
 
@@ -5483,7 +5569,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec2u">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec2u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec2u`
 
@@ -5510,7 +5596,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec3f">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec3f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec3f`
 
@@ -5537,7 +5623,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec3i">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec3i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec3i`
 
@@ -5564,7 +5650,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec3u">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec3u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec3u`
 
@@ -5591,7 +5677,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec4f">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec4f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec4f`
 
@@ -5618,7 +5704,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec4i">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec4i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec4i`
 
@@ -5645,7 +5731,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec4u">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_max_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_max_vec4u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_max_vec4u`
 
@@ -5674,6 +5760,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+<div id="collectives-scan--fn-family-inclusive_scan_min"></div>
+
 ### inclusive_scan_min
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L3049" title="View the first implementation of inclusive_scan_min on GitHub">Source</a></p>
@@ -5691,7 +5779,7 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 <div class="nibe-variants" data-family="inclusive_scan_min" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_f32">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_f32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_f32`
 
@@ -5716,7 +5804,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_i32">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_i32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_i32`
 
@@ -5741,7 +5829,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_u32">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_u32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_u32`
 
@@ -5766,7 +5854,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec2f">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec2f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec2f`
 
@@ -5793,7 +5881,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec2i">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec2i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec2i`
 
@@ -5820,7 +5908,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec2u">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec2u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec2u`
 
@@ -5847,7 +5935,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec3f">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec3f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec3f`
 
@@ -5874,7 +5962,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec3i">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec3i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec3i`
 
@@ -5901,7 +5989,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec3u">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec3u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec3u`
 
@@ -5928,7 +6016,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec4f">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec4f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec4f`
 
@@ -5955,7 +6043,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec4i">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec4i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec4i`
 
@@ -5982,7 +6070,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec4u">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_min_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_min_vec4u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_min_vec4u`
 
@@ -6011,6 +6099,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
+<div id="collectives-scan--fn-family-inclusive_scan_sum"></div>
+
 ### inclusive_scan_sum
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl#L228" title="View the first implementation of inclusive_scan_sum on GitHub">Source</a></p>
@@ -6028,7 +6118,7 @@ which counts as 16 bytes toward the device's workgroup storage limit.
 
 <div class="nibe-variants" data-family="inclusive_scan_sum" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_f32">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_f32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_f32`
 
@@ -6057,7 +6147,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_i32">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_i32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_i32`
 
@@ -6082,7 +6172,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_u32">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_u32">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_u32`
 
@@ -6107,7 +6197,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec2f">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec2f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec2f`
 
@@ -6138,7 +6228,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec2i">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec2i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec2i`
 
@@ -6165,7 +6255,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec2u">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec2u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec2u`
 
@@ -6192,7 +6282,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec3f">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec3f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec3f`
 
@@ -6223,7 +6313,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec3i">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec3i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec3i`
 
@@ -6250,7 +6340,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec3u">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec3u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec3u`
 
@@ -6277,7 +6367,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec4f">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec4f">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec4f`
 
@@ -6308,7 +6398,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec4i">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec4i">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec4i`
 
@@ -6335,7 +6425,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec4u">
+<div class="nibe-variant" id="collectives-scan--fn-inclusive_scan_sum_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::scan::inclusive_scan_sum_vec4u">
 
 #### `nibe_gpu::collectives::scan::inclusive_scan_sum_vec4u`
 
@@ -6363,6 +6453,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 </div>
 
 </div>
+
+<div id="collectives-scan--fn-inclusive_scan_sum_total_u32"></div>
 
 ### inclusive_scan_sum_total_u32
 
@@ -6529,6 +6621,8 @@ barriers and takes $`\lceil \log_2 n \rceil + 1`$ probes per lane.
 - Make every key in the range readable to every lane before starting, and
   keep the keys unchanged until the search finishes.
 
+<div id="collectives-search--fn-family-workgroup_search_lower_step"></div>
+
 ### workgroup_search_lower_step
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L242" title="View the first implementation of workgroup_search_lower_step on GitHub">Source</a></p>
@@ -6563,7 +6657,7 @@ Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is no
 
 <div class="nibe-variants" data-family="workgroup_search_lower_step" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_lower_step_f32">
+<div class="nibe-variant" id="collectives-search--fn-workgroup_search_lower_step_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_lower_step_f32">
 
 #### `nibe_gpu::collectives::search::workgroup_search_lower_step_f32`
 
@@ -6582,7 +6676,7 @@ insertion position.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_lower_step_i32">
+<div class="nibe-variant" id="collectives-search--fn-workgroup_search_lower_step_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_lower_step_i32">
 
 #### `nibe_gpu::collectives::search::workgroup_search_lower_step_i32`
 
@@ -6594,7 +6688,7 @@ public fn workgroup_search_lower_step_i32(search: SortedSearch, key: i32, value:
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_lower_step_u32">
+<div class="nibe-variant" id="collectives-search--fn-workgroup_search_lower_step_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_lower_step_u32">
 
 #### `nibe_gpu::collectives::search::workgroup_search_lower_step_u32`
 
@@ -6607,6 +6701,8 @@ public fn workgroup_search_lower_step_u32(search: SortedSearch, key: u32, value:
 </div>
 
 </div>
+
+<div id="collectives-search--fn-workgroup_search_probe"></div>
 
 ### workgroup_search_probe
 
@@ -6648,6 +6744,8 @@ public fn workgroup_search_probe(search: SortedSearch, ctx: WorkgroupContext) ->
 </div>
 
 </div>
+
+<div id="collectives-search--fn-workgroup_search_step"></div>
 
 ### workgroup_search_step
 
@@ -6702,6 +6800,8 @@ public fn workgroup_search_step(search: SortedSearch, before: bool, ctx: Workgro
 
 </div>
 
+<div id="collectives-search--fn-family-workgroup_search_upper_step"></div>
+
 ### workgroup_search_upper_step
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl#L280" title="View the first implementation of workgroup_search_upper_step on GitHub">Source</a></p>
@@ -6736,7 +6836,7 @@ Probes stay in range, but discard the result if `scratch_max_missing(ctx)` is no
 
 <div class="nibe-variants" data-family="workgroup_search_upper_step" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_upper_step_f32">
+<div class="nibe-variant" id="collectives-search--fn-workgroup_search_upper_step_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_upper_step_f32">
 
 #### `nibe_gpu::collectives::search::workgroup_search_upper_step_f32`
 
@@ -6755,7 +6855,7 @@ insertion position.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_upper_step_i32">
+<div class="nibe-variant" id="collectives-search--fn-workgroup_search_upper_step_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_upper_step_i32">
 
 #### `nibe_gpu::collectives::search::workgroup_search_upper_step_i32`
 
@@ -6767,7 +6867,7 @@ public fn workgroup_search_upper_step_i32(search: SortedSearch, key: i32, value:
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_upper_step_u32">
+<div class="nibe-variant" id="collectives-search--fn-workgroup_search_upper_step_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::search::workgroup_search_upper_step_u32">
 
 #### `nibe_gpu::collectives::search::workgroup_search_upper_step_u32`
 
@@ -6846,6 +6946,8 @@ Usage notes:
   single value over the whole workgroup, use `nibe_gpu::collectives::reduce` or
   `nibe_gpu::collectives::scan`.
 
+<div id="collectives-segmented--struct-segmentscantotal"></div>
+
 ### SegmentScanTotal
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L68" title="View the first implementation of SegmentScanTotal on GitHub">Source</a></p>
@@ -6881,6 +6983,8 @@ Fields:
 
 </div>
 
+<div id="collectives-segmented--fn-family-segmented_exclusive_scan_max"></div>
+
 ### segmented_exclusive_scan_max
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3223" title="View the first implementation of segmented_exclusive_scan_max on GitHub">Source</a></p>
@@ -6904,7 +7008,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_max" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_f32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_exclusive_scan_max_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_f32`
 
@@ -6927,7 +7031,7 @@ The first lane of each segment receives `-bitcast<f32>(0x7f7fffffu)`.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_i32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_exclusive_scan_max_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_i32`
 
@@ -6950,7 +7054,7 @@ The first lane of each segment receives `(-2147483647i - 1i)`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_u32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_exclusive_scan_max_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_u32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_max_u32`
 
@@ -6975,6 +7079,8 @@ The first lane of each segment receives `0u`.
 
 </div>
 
+<div id="collectives-segmented--fn-family-segmented_exclusive_scan_min"></div>
+
 ### segmented_exclusive_scan_min
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L1867" title="View the first implementation of segmented_exclusive_scan_min on GitHub">Source</a></p>
@@ -6998,7 +7104,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_min" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_f32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_exclusive_scan_min_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_f32`
 
@@ -7021,7 +7127,7 @@ The first lane of each segment receives `bitcast<f32>(0x7f7fffffu)`.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_i32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_exclusive_scan_min_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_i32`
 
@@ -7044,7 +7150,7 @@ The first lane of each segment receives `2147483647i`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_u32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_exclusive_scan_min_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_u32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_min_u32`
 
@@ -7069,6 +7175,8 @@ The first lane of each segment receives `4294967295u`.
 
 </div>
 
+<div id="collectives-segmented--fn-family-segmented_exclusive_scan_sum"></div>
+
 ### segmented_exclusive_scan_sum
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L508" title="View the first implementation of segmented_exclusive_scan_sum on GitHub">Source</a></p>
@@ -7092,7 +7200,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="segmented_exclusive_scan_sum" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_f32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_exclusive_scan_sum_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_f32`
 
@@ -7118,7 +7226,7 @@ The first lane of each segment receives `0.0`.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_i32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_exclusive_scan_sum_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_i32`
 
@@ -7141,7 +7249,7 @@ The first lane of each segment receives `0i`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_u32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_exclusive_scan_sum_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_u32">
 
 #### `nibe_gpu::collectives::segmented::segmented_exclusive_scan_sum_u32`
 
@@ -7165,6 +7273,8 @@ The first lane of each segment receives `0u`.
 </div>
 
 </div>
+
+<div id="collectives-segmented--fn-family-segmented_inclusive_scan_max"></div>
 
 ### segmented_inclusive_scan_max
 
@@ -7191,7 +7301,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_max" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_f32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_inclusive_scan_max_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_f32`
 
@@ -7212,7 +7322,7 @@ Float comparisons are exact.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_i32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_inclusive_scan_max_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_i32`
 
@@ -7233,7 +7343,7 @@ Integer comparisons are exact across the full input range.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_u32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_inclusive_scan_max_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_u32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_max_u32`
 
@@ -7255,6 +7365,8 @@ Integer comparisons are exact across the full input range.
 </div>
 
 </div>
+
+<div id="collectives-segmented--fn-family-segmented_inclusive_scan_min"></div>
 
 ### segmented_inclusive_scan_min
 
@@ -7281,7 +7393,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_min" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_f32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_inclusive_scan_min_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_f32`
 
@@ -7302,7 +7414,7 @@ Float comparisons are exact.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_i32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_inclusive_scan_min_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_i32`
 
@@ -7323,7 +7435,7 @@ Integer comparisons are exact across the full input range.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_u32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_inclusive_scan_min_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_u32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_min_u32`
 
@@ -7345,6 +7457,8 @@ Integer comparisons are exact across the full input range.
 </div>
 
 </div>
+
+<div id="collectives-segmented--fn-family-segmented_inclusive_scan_sum"></div>
 
 ### segmented_inclusive_scan_sum
 
@@ -7371,7 +7485,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="segmented_inclusive_scan_sum" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_f32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_inclusive_scan_sum_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_f32`
 
@@ -7395,7 +7509,7 @@ left-to-right sum and from other workgroup sizes; no error bound is promised.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_i32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_inclusive_scan_sum_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_i32`
 
@@ -7416,7 +7530,7 @@ Integer sums wrap modulo 2^32.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_u32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_inclusive_scan_sum_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_u32">
 
 #### `nibe_gpu::collectives::segmented::segmented_inclusive_scan_sum_u32`
 
@@ -7438,6 +7552,8 @@ Integer sums wrap modulo 2^32.
 </div>
 
 </div>
+
+<div id="collectives-segmented--fn-segmented_inclusive_scan_sum_total_u32"></div>
 
 ### segmented_inclusive_scan_sum_total_u32
 
@@ -7488,6 +7604,8 @@ public fn segmented_inclusive_scan_sum_total_u32(value: u32, starts_segment: boo
 
 </div>
 
+<div id="collectives-segmented--fn-family-segmented_reduce_max"></div>
+
 ### segmented_reduce_max
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl#L3345" title="View the first implementation of segmented_reduce_max on GitHub">Source</a></p>
@@ -7514,7 +7632,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="segmented_reduce_max" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_max_f32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_reduce_max_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_max_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_max_f32`
 
@@ -7535,7 +7653,7 @@ Float comparisons are exact.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_max_i32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_reduce_max_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_max_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_max_i32`
 
@@ -7556,7 +7674,7 @@ Integer comparisons are exact across the full input range.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_max_u32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_reduce_max_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_max_u32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_max_u32`
 
@@ -7578,6 +7696,8 @@ Integer comparisons are exact across the full input range.
 </div>
 
 </div>
+
+<div id="collectives-segmented--fn-family-segmented_reduce_min"></div>
 
 ### segmented_reduce_min
 
@@ -7605,7 +7725,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="segmented_reduce_min" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_min_f32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_reduce_min_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_min_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_min_f32`
 
@@ -7626,7 +7746,7 @@ Float comparisons are exact.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_min_i32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_reduce_min_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_min_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_min_i32`
 
@@ -7647,7 +7767,7 @@ Integer comparisons are exact across the full input range.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_min_u32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_reduce_min_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_min_u32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_min_u32`
 
@@ -7669,6 +7789,8 @@ Integer comparisons are exact across the full input range.
 </div>
 
 </div>
+
+<div id="collectives-segmented--fn-family-segmented_reduce_sum"></div>
 
 ### segmented_reduce_sum
 
@@ -7696,7 +7818,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 <div class="nibe-variants" data-family="segmented_reduce_sum" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_sum_f32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_reduce_sum_f32" data-type="f32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_sum_f32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_sum_f32`
 
@@ -7720,7 +7842,7 @@ left-to-right sum and from other workgroup sizes; no error bound is promised.
 
 </div>
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_sum_i32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_reduce_sum_i32" data-type="i32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_sum_i32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_sum_i32`
 
@@ -7741,7 +7863,7 @@ Integer sums wrap modulo 2^32.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_sum_u32">
+<div class="nibe-variant" id="collectives-segmented--fn-segmented_reduce_sum_u32" data-type="u32" data-qualified-name="nibe_gpu::collectives::segmented::segmented_reduce_sum_u32">
 
 #### `nibe_gpu::collectives::segmented::segmented_reduce_sum_u32`
 
@@ -7844,6 +7966,8 @@ fn main(ctx: WorkgroupContext) {
   `4294967295u` and skip the write. When they come after every lane with a
   key, as at the end of the input, they rank last.
 
+<div id="collectives-sort--struct-bucketrank"></div>
+
 ### BucketRank
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L97" title="View the first implementation of BucketRank on GitHub">Source</a></p>
@@ -7884,6 +8008,8 @@ Fields:
 </div>
 
 </div>
+
+<div id="collectives-sort--fn-bucket_rank"></div>
 
 ### bucket_rank (unstable)
 
@@ -7943,6 +8069,8 @@ public fn bucket_rank(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZ
 
 </div>
 
+<div id="collectives-sort--fn-count_bucket_rank_u32"></div>
+
 ### count_bucket_rank_u32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L415" title="View the first implementation of count_bucket_rank_u32 on GitHub">Source</a></p>
@@ -7999,6 +8127,8 @@ public fn count_bucket_rank_u32(key: u32, ctx: WorkgroupContext) -> BucketRank
 
 </div>
 
+<div id="collectives-sort--fn-count_sort_rank_u32"></div>
+
 ### count_sort_rank_u32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L374" title="View the first implementation of count_sort_rank_u32 on GitHub">Source</a></p>
@@ -8049,6 +8179,8 @@ public fn count_sort_rank_u32(key: u32, distinct_keys: bool, ctx: WorkgroupConte
 </div>
 
 </div>
+
+<div id="collectives-sort--fn-sort_rank_bits_u32"></div>
 
 ### sort_rank_bits_u32
 
@@ -8102,6 +8234,8 @@ public fn sort_rank_bits_u32(key: u32, bits: u32, ctx: WorkgroupContext) -> u32
 
 </div>
 
+<div id="collectives-sort--fn-sort_rank_u32"></div>
+
 ### sort_rank_u32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl#L254" title="View the first implementation of sort_rank_u32 on GitHub">Source</a></p>
@@ -8144,6 +8278,8 @@ public fn sort_rank_u32(key: u32, ctx: WorkgroupContext) -> u32
 </div>
 
 </div>
+
+<div id="collectives-sort--fn-sort_segment_u32"></div>
 
 ### sort_segment_u32
 
@@ -8261,6 +8397,8 @@ fn main(ctx: WorkgroupContext) {
   `nibe_gpu::collectives::reduce`.
 - To share one lane's value with every lane, use `nibe_gpu::collectives::broadcast`.
 
+<div id="collectives-vote--fn-all_true"></div>
+
 ### all_true
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl#L84" title="View the first implementation of all_true on GitHub">Source</a></p>
@@ -8301,6 +8439,8 @@ public fn all_true(predicate: bool, ctx: WorkgroupContext) -> bool
 
 </div>
 
+<div id="collectives-vote--fn-any_true"></div>
+
 ### any_true
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl#L60" title="View the first implementation of any_true on GitHub">Source</a></p>
@@ -8340,6 +8480,8 @@ public fn any_true(predicate: bool, ctx: WorkgroupContext) -> bool
 </div>
 
 </div>
+
+<div id="collectives-vote--fn-count_true"></div>
 
 ### count_true
 

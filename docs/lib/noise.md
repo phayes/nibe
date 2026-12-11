@@ -40,6 +40,8 @@ fn cobbles(position: vec2f, seed: u32) -> vec2f {
 The same position and seed give the same result on every device, up to
 `f32` rounding.
 
+<div id="noise-cellular--struct-family-cellular"></div>
+
 ### Cellular
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/cellular.wesl#L62" title="View the first implementation of Cellular on GitHub">Source</a></p>
@@ -49,7 +51,7 @@ nearest feature points, and which feature is nearest.
 
 <div class="nibe-variants" data-family="Cellular" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::cellular::Cellular_vec2f">
+<div class="nibe-variant" id="noise-cellular--struct-cellular_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::cellular::Cellular_vec2f">
 
 #### `nibe_gpu::noise::cellular::Cellular_vec2f`
 
@@ -96,7 +98,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::cellular::Cellular_vec3f">
+<div class="nibe-variant" id="noise-cellular--struct-cellular_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::cellular::Cellular_vec3f">
 
 #### `nibe_gpu::noise::cellular::Cellular_vec3f`
 
@@ -145,6 +147,8 @@ Fields:
 
 </div>
 
+<div id="noise-cellular--fn-family-cellular_noise"></div>
+
 ### cellular_noise
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/cellular.wesl#L240" title="View the first implementation of cellular_noise on GitHub">Source</a></p>
@@ -164,7 +168,7 @@ it the offset, cell and id. See
 
 <div class="nibe-variants" data-family="cellular_noise" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::cellular::cellular_noise_vec2f">
+<div class="nibe-variant" id="noise-cellular--fn-cellular_noise_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::cellular::cellular_noise_vec2f">
 
 #### `nibe_gpu::noise::cellular::cellular_noise_vec2f`
 
@@ -180,7 +184,7 @@ points `jitter` of the way from their cell centres to anywhere in the cell.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::cellular::cellular_noise_vec3f">
+<div class="nibe-variant" id="noise-cellular--fn-cellular_noise_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::cellular::cellular_noise_vec3f">
 
 #### `nibe_gpu::noise::cellular::cellular_noise_vec3f`
 
@@ -198,6 +202,8 @@ points `jitter` of the way from their cell centres to anywhere in the cell.
 
 </div>
 
+<div id="noise-cellular--fn-family-cellular_noise_split"></div>
+
 ### cellular_noise_split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/cellular.wesl#L136" title="View the first implementation of cellular_noise_split on GitHub">Source</a></p>
@@ -214,7 +220,7 @@ it the offset, cell and id. See
 
 <div class="nibe-variants" data-family="cellular_noise_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::cellular::cellular_noise_split_vec2f">
+<div class="nibe-variant" id="noise-cellular--fn-cellular_noise_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::cellular::cellular_noise_split_vec2f">
 
 #### `nibe_gpu::noise::cellular::cellular_noise_split_vec2f`
 
@@ -237,7 +243,7 @@ missed, giving a slightly larger result.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::cellular::cellular_noise_split_vec3f">
+<div class="nibe-variant" id="noise-cellular--fn-cellular_noise_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::cellular::cellular_noise_split_vec3f">
 
 #### `nibe_gpu::noise::cellular::cellular_noise_split_vec3f`
 
@@ -317,6 +323,8 @@ noise then stay within the range of one octave of gradient noise: at most
 `sqrt(2) / 2`, about `0.7071`, in magnitude in 2D, and `sqrt(3) / 2`, about
 `0.8660`, in 3D. Ridged noise is from `0` to `1`.
 
+<div id="noise-fractal--fn-family-eroded_gradient_split"></div>
+
 ### eroded_gradient_split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1133" title="View the first implementation of eroded_gradient_split on GitHub">Source</a></p>
@@ -345,7 +353,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 <div class="nibe-variants" data-family="eroded_gradient_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::eroded_gradient_split_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-eroded_gradient_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::eroded_gradient_split_vec2f">
 
 #### `nibe_gpu::noise::fractal::eroded_gradient_split_vec2f`
 
@@ -359,6 +367,8 @@ public fn eroded_gradient_split_vec2f(p: Split_vec2f, seed: u32, octaves: u32, g
 </div>
 
 </div>
+
+<div id="noise-fractal--fn-family-eroded_gradient_split_grad"></div>
 
 ### eroded_gradient_split_grad
 
@@ -392,7 +402,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 <div class="nibe-variants" data-family="eroded_gradient_split_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::eroded_gradient_split_grad_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-eroded_gradient_split_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::eroded_gradient_split_grad_vec2f">
 
 #### `nibe_gpu::noise::fractal::eroded_gradient_split_grad_vec2f`
 
@@ -406,6 +416,8 @@ public fn eroded_gradient_split_grad_vec2f(p: Split_vec2f, seed: u32, octaves: u
 </div>
 
 </div>
+
+<div id="noise-fractal--fn-family-fbm_gradient"></div>
 
 ### fbm_gradient
 
@@ -433,7 +445,7 @@ position of 2^16 is already rounded to 2^-7 of a cell. Use
 
 <div class="nibe-variants" data-family="fbm_gradient" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-fbm_gradient_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_vec2f">
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_vec2f`
 
@@ -455,7 +467,7 @@ The sum is divided by the total amplitude, so it is at most
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-fbm_gradient_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_vec3f">
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_vec3f`
 
@@ -483,6 +495,8 @@ diagonal, given by columns:
 
 </div>
 
+<div id="noise-fractal--fn-family-fbm_gradient_grad"></div>
+
 ### fbm_gradient_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L458" title="View the first implementation of fbm_gradient_grad on GitHub">Source</a></p>
@@ -507,7 +521,7 @@ position of 2^16 is already rounded to 2^-7 of a cell. Use
 
 <div class="nibe-variants" data-family="fbm_gradient_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_grad_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-fbm_gradient_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_grad_vec2f">
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_grad_vec2f`
 
@@ -530,7 +544,7 @@ The sum is divided by the total amplitude, so it is at most
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_grad_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-fbm_gradient_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_grad_vec3f">
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_grad_vec3f`
 
@@ -559,6 +573,8 @@ diagonal, given by columns:
 
 </div>
 
+<div id="noise-fractal--fn-family-fbm_gradient_split"></div>
+
 ### fbm_gradient_split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L178" title="View the first implementation of fbm_gradient_split on GitHub">Source</a></p>
@@ -574,7 +590,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 <div class="nibe-variants" data-family="fbm_gradient_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-fbm_gradient_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_vec2f">
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_split_vec2f`
 
@@ -596,7 +612,7 @@ The sum is divided by the total amplitude, so it is at most
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-fbm_gradient_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_vec3f">
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_split_vec3f`
 
@@ -620,6 +636,8 @@ The sum is divided by the total amplitude, so it is at most
 
 </div>
 
+<div id="noise-fractal--fn-family-fbm_gradient_split_grad"></div>
+
 ### fbm_gradient_split_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L220" title="View the first implementation of fbm_gradient_split_grad on GitHub">Source</a></p>
@@ -633,7 +651,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 <div class="nibe-variants" data-family="fbm_gradient_split_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_grad_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-fbm_gradient_split_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_grad_vec2f">
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_split_grad_vec2f`
 
@@ -656,7 +674,7 @@ The sum is divided by the total amplitude, so it is at most
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_grad_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-fbm_gradient_split_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fbm_gradient_split_grad_vec3f">
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_split_grad_vec3f`
 
@@ -681,6 +699,8 @@ The sum is divided by the total amplitude, so it is at most
 
 </div>
 
+<div id="noise-fractal--fn-family-fractal_octave_offset"></div>
+
 ### fractal_octave_offset
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L115" title="View the first implementation of fractal_octave_offset on GitHub">Source</a></p>
@@ -690,7 +710,7 @@ Returns a pseudo-random shift for octave `octave` of a fractal sum with seed
 
 <div class="nibe-variants" data-family="fractal_octave_offset" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fractal_octave_offset_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-fractal_octave_offset_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::fractal_octave_offset_vec2f">
 
 #### `nibe_gpu::noise::fractal::fractal_octave_offset_vec2f`
 
@@ -707,7 +727,7 @@ of the 3D one.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fractal_octave_offset_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-fractal_octave_offset_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::fractal_octave_offset_vec3f">
 
 #### `nibe_gpu::noise::fractal::fractal_octave_offset_vec3f`
 
@@ -725,6 +745,8 @@ different octaves don't line up.
 
 </div>
 
+<div id="noise-fractal--fn-family-fractal_octave_seed"></div>
+
 ### fractal_octave_seed
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L102" title="View the first implementation of fractal_octave_seed on GitHub">Source</a></p>
@@ -735,7 +757,7 @@ Different octaves, and different seeds, give unrelated octave seeds.
 
 <div class="nibe-variants" data-family="fractal_octave_seed" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::noise::fractal::fractal_octave_seed_u32">
+<div class="nibe-variant" id="noise-fractal--fn-fractal_octave_seed_u32" data-type="u32" data-qualified-name="nibe_gpu::noise::fractal::fractal_octave_seed_u32">
 
 #### `nibe_gpu::noise::fractal::fractal_octave_seed_u32`
 
@@ -749,6 +771,8 @@ public fn fractal_octave_seed_u32(seed: u32, octave: u32) -> u32
 </div>
 
 </div>
+
+<div id="noise-fractal--fn-family-ridged_gradient_split"></div>
 
 ### ridged_gradient_split
 
@@ -765,7 +789,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 <div class="nibe-variants" data-family="ridged_gradient_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-ridged_gradient_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_vec2f">
 
 #### `nibe_gpu::noise::fractal::ridged_gradient_split_vec2f`
 
@@ -789,7 +813,7 @@ result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-ridged_gradient_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_vec3f">
 
 #### `nibe_gpu::noise::fractal::ridged_gradient_split_vec3f`
 
@@ -816,6 +840,8 @@ result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 
 </div>
 
+<div id="noise-fractal--fn-family-ridged_gradient_split_grad"></div>
+
 ### ridged_gradient_split_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L706" title="View the first implementation of ridged_gradient_split_grad on GitHub">Source</a></p>
@@ -836,7 +862,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 <div class="nibe-variants" data-family="ridged_gradient_split_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_grad_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-ridged_gradient_split_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_grad_vec2f">
 
 #### `nibe_gpu::noise::fractal::ridged_gradient_split_grad_vec2f`
 
@@ -860,7 +886,7 @@ result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_grad_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-ridged_gradient_split_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::ridged_gradient_split_grad_vec3f">
 
 #### `nibe_gpu::noise::fractal::ridged_gradient_split_grad_vec3f`
 
@@ -887,6 +913,8 @@ result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 
 </div>
 
+<div id="noise-fractal--fn-family-turbulence_gradient_split"></div>
+
 ### turbulence_gradient_split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L908" title="View the first implementation of turbulence_gradient_split on GitHub">Source</a></p>
@@ -902,7 +930,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 <div class="nibe-variants" data-family="turbulence_gradient_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-turbulence_gradient_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_vec2f">
 
 #### `nibe_gpu::noise::fractal::turbulence_gradient_split_vec2f`
 
@@ -923,7 +951,7 @@ rounding.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-turbulence_gradient_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_vec3f">
 
 #### `nibe_gpu::noise::fractal::turbulence_gradient_split_vec3f`
 
@@ -946,6 +974,8 @@ rounding.
 
 </div>
 
+<div id="noise-fractal--fn-family-turbulence_gradient_split_grad"></div>
+
 ### turbulence_gradient_split_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L962" title="View the first implementation of turbulence_gradient_split_grad on GitHub">Source</a></p>
@@ -966,7 +996,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 <div class="nibe-variants" data-family="turbulence_gradient_split_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_grad_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-turbulence_gradient_split_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_grad_vec2f">
 
 #### `nibe_gpu::noise::fractal::turbulence_gradient_split_grad_vec2f`
 
@@ -987,7 +1017,7 @@ rounding.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_grad_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-turbulence_gradient_split_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::turbulence_gradient_split_grad_vec3f">
 
 #### `nibe_gpu::noise::fractal::turbulence_gradient_split_grad_vec3f`
 
@@ -1010,6 +1040,8 @@ rounding.
 
 </div>
 
+<div id="noise-fractal--fn-family-warp_gradient_split"></div>
+
 ### warp_gradient_split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1280" title="View the first implementation of warp_gradient_split on GitHub">Source</a></p>
@@ -1021,7 +1053,7 @@ before, from `0` to `1`. It sets the Hurst exponent `H` by
 
 <div class="nibe-variants" data-family="warp_gradient_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-warp_gradient_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_vec2f">
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_vec2f`
 
@@ -1054,7 +1086,7 @@ Requires, where `n` is the number of octaves summed:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-warp_gradient_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_vec3f">
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_vec3f`
 
@@ -1089,6 +1121,8 @@ Requires, where `n` is the number of octaves summed:
 
 </div>
 
+<div id="noise-fractal--fn-family-warp_gradient_split_grad"></div>
+
 ### warp_gradient_split_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1330" title="View the first implementation of warp_gradient_split_grad on GitHub">Source</a></p>
@@ -1104,7 +1138,7 @@ before, from `0` to `1`. It sets the Hurst exponent `H` by
 
 <div class="nibe-variants" data-family="warp_gradient_split_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_grad_vec2f">
+<div class="nibe-variant" id="noise-fractal--fn-warp_gradient_split_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_grad_vec2f">
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_grad_vec2f`
 
@@ -1136,7 +1170,7 @@ Requires, where `n` is the number of octaves summed:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_grad_vec3f">
+<div class="nibe-variant" id="noise-fractal--fn-warp_gradient_split_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::fractal::warp_gradient_split_grad_vec3f">
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_grad_vec3f`
 
@@ -1215,6 +1249,8 @@ fn terrain(chunk: vec2i, local: vec2f, seed: u32) -> vec3f {
 The same position and seed give the same result on every device, up to
 `f32` rounding. Different seeds give unrelated noise.
 
+<div id="noise-gradient--fn-family-gradient_noise"></div>
+
 ### gradient_noise
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L246" title="View the first implementation of gradient_noise on GitHub">Source</a></p>
@@ -1228,7 +1264,7 @@ split version there.
 
 <div class="nibe-variants" data-family="gradient_noise" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_vec2f`
 
@@ -1243,7 +1279,7 @@ Returns 2D gradient noise at `position` for `seed`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_vec3f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_vec3f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_vec3f`
 
@@ -1260,6 +1296,8 @@ Returns 3D gradient noise at `position` for `seed`.
 
 </div>
 
+<div id="noise-gradient--fn-family-gradient_noise_grad"></div>
+
 ### gradient_noise_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L262" title="View the first implementation of gradient_noise_grad on GitHub">Source</a></p>
@@ -1273,7 +1311,7 @@ split version there.
 
 <div class="nibe-variants" data-family="gradient_noise_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_grad_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_grad_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_grad_vec2f`
 
@@ -1289,7 +1327,7 @@ Returns 2D gradient noise at `position` for `seed`, with its gradient:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_grad_vec3f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_grad_vec3f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_grad_vec3f`
 
@@ -1307,6 +1345,8 @@ Returns 3D gradient noise at `position` for `seed`, with its gradient:
 
 </div>
 
+<div id="noise-gradient--fn-family-gradient_noise_hessian"></div>
+
 ### gradient_noise_hessian
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L278" title="View the first implementation of gradient_noise_hessian on GitHub">Source</a></p>
@@ -1323,7 +1363,7 @@ split version there.
 
 <div class="nibe-variants" data-family="gradient_noise_hessian" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_hessian_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_hessian_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_hessian_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_hessian_vec2f`
 
@@ -1337,6 +1377,8 @@ public fn gradient_noise_hessian_vec2f(position: vec2f, seed: u32) -> vec3f
 </div>
 
 </div>
+
+<div id="noise-gradient--fn-family-gradient_noise_periodic"></div>
 
 ### gradient_noise_periodic
 
@@ -1352,7 +1394,7 @@ split version there.
 
 <div class="nibe-variants" data-family="gradient_noise_periodic" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_periodic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_vec2f`
 
@@ -1368,7 +1410,7 @@ every `period` units along each axis.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_vec3f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_periodic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_vec3f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_vec3f`
 
@@ -1386,6 +1428,8 @@ every `period` units along each axis.
 
 </div>
 
+<div id="noise-gradient--fn-family-gradient_noise_periodic_grad"></div>
+
 ### gradient_noise_periodic_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L551" title="View the first implementation of gradient_noise_periodic_grad on GitHub">Source</a></p>
@@ -1400,7 +1444,7 @@ split version there.
 
 <div class="nibe-variants" data-family="gradient_noise_periodic_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_grad_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_periodic_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_grad_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_grad_vec2f`
 
@@ -1416,7 +1460,7 @@ every `period` units along each axis, with its gradient: `(value, d/dx, d/dy)`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_grad_vec3f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_periodic_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_grad_vec3f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_grad_vec3f`
 
@@ -1434,6 +1478,8 @@ every `period` units along each axis, with its gradient: `(value, d/dx, d/dy, d/
 
 </div>
 
+<div id="noise-gradient--fn-family-gradient_noise_periodic_split"></div>
+
 ### gradient_noise_periodic_split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L489" title="View the first implementation of gradient_noise_periodic_split on GitHub">Source</a></p>
@@ -1449,7 +1495,7 @@ accepted.
 
 <div class="nibe-variants" data-family="gradient_noise_periodic_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_split_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_periodic_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_split_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_vec2f`
 
@@ -1465,7 +1511,7 @@ repeating every `period` cells.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_split_vec3f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_periodic_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_split_vec3f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_vec3f`
 
@@ -1482,6 +1528,8 @@ repeating every `period` cells.
 </div>
 
 </div>
+
+<div id="noise-gradient--fn-family-gradient_noise_periodic_split_grad"></div>
 
 ### gradient_noise_periodic_split_grad
 
@@ -1501,7 +1549,7 @@ accepted.
 
 <div class="nibe-variants" data-family="gradient_noise_periodic_split_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_periodic_split_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_vec2f`
 
@@ -1517,7 +1565,7 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy)`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_vec3f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_periodic_split_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_vec3f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_vec3f`
 
@@ -1535,13 +1583,15 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 
 </div>
 
+<div id="noise-gradient--fn-family-gradient_noise_split"></div>
+
 ### gradient_noise_split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L189" title="View the first implementation of gradient_noise_split on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="gradient_noise_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_vec2f`
 
@@ -1563,7 +1613,7 @@ far corner can be addressed.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_vec3f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_vec3f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_vec3f`
 
@@ -1587,6 +1637,8 @@ far corners can be addressed.
 
 </div>
 
+<div id="noise-gradient--fn-family-gradient_noise_split_grad"></div>
+
 ### gradient_noise_split_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L204" title="View the first implementation of gradient_noise_split_grad on GitHub">Source</a></p>
@@ -1596,7 +1648,7 @@ gradient is the rate of change per cell, along each axis.
 
 <div class="nibe-variants" data-family="gradient_noise_split_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_grad_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_split_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_grad_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_grad_vec2f`
 
@@ -1615,7 +1667,7 @@ far corner can be addressed.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_grad_vec3f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_split_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_grad_vec3f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_grad_vec3f`
 
@@ -1636,6 +1688,8 @@ far corners can be addressed.
 
 </div>
 
+<div id="noise-gradient--fn-family-gradient_noise_split_hessian"></div>
+
 ### gradient_noise_split_hessian
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L218" title="View the first implementation of gradient_noise_split_hessian on GitHub">Source</a></p>
@@ -1650,7 +1704,7 @@ far corner can be addressed.
 
 <div class="nibe-variants" data-family="gradient_noise_split_hessian" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_hessian_vec2f">
+<div class="nibe-variant" id="noise-gradient--fn-gradient_noise_split_hessian_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::gradient::gradient_noise_split_hessian_vec2f">
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_hessian_vec2f`
 
@@ -1694,6 +1748,8 @@ fn gust(position: vec2f, t: f32, seed: u32) -> f32 {
 The same position and seed give the same result on every device, up to
 `f32` rounding.
 
+<div id="noise-simplex--struct-family-simplexgrad"></div>
+
 ### SimplexGrad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/simplex.wesl#L298" title="View the first implementation of SimplexGrad on GitHub">Source</a></p>
@@ -1702,7 +1758,7 @@ The same position and seed give the same result on every device, up to
 
 <div class="nibe-variants" data-family="SimplexGrad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::noise::simplex::SimplexGrad_vec4f">
+<div class="nibe-variant" id="noise-simplex--struct-simplexgrad_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::noise::simplex::SimplexGrad_vec4f">
 
 #### `nibe_gpu::noise::simplex::SimplexGrad_vec4f`
 
@@ -1729,6 +1785,8 @@ Fields:
 
 </div>
 
+<div id="noise-simplex--fn-family-simplex_noise"></div>
+
 ### simplex_noise
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/simplex.wesl#L243" title="View the first implementation of simplex_noise on GitHub">Source</a></p>
@@ -1739,7 +1797,7 @@ points, up to the rounding of the position.
 
 <div class="nibe-variants" data-family="simplex_noise" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_vec2f">
+<div class="nibe-variant" id="noise-simplex--fn-simplex_noise_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_vec2f">
 
 #### `nibe_gpu::noise::simplex::simplex_noise_vec2f`
 
@@ -1758,7 +1816,7 @@ position is already rounded to 2^-7 of a cell.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_vec3f">
+<div class="nibe-variant" id="noise-simplex--fn-simplex_noise_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_vec3f">
 
 #### `nibe_gpu::noise::simplex::simplex_noise_vec3f`
 
@@ -1777,7 +1835,7 @@ position is already rounded to 2^-7 of a cell.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_vec4f">
+<div class="nibe-variant" id="noise-simplex--fn-simplex_noise_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_vec4f">
 
 #### `nibe_gpu::noise::simplex::simplex_noise_vec4f`
 
@@ -1798,13 +1856,15 @@ position is already rounded to 2^-7 of a cell.
 
 </div>
 
+<div id="noise-simplex--fn-family-simplex_noise_grad"></div>
+
 ### simplex_noise_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/simplex.wesl#L259" title="View the first implementation of simplex_noise_grad on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="simplex_noise_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_grad_vec2f">
+<div class="nibe-variant" id="noise-simplex--fn-simplex_noise_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_grad_vec2f">
 
 #### `nibe_gpu::noise::simplex::simplex_noise_grad_vec2f`
 
@@ -1827,7 +1887,7 @@ position is already rounded to 2^-7 of a cell.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_grad_vec3f">
+<div class="nibe-variant" id="noise-simplex--fn-simplex_noise_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_grad_vec3f">
 
 #### `nibe_gpu::noise::simplex::simplex_noise_grad_vec3f`
 
@@ -1850,7 +1910,7 @@ position is already rounded to 2^-7 of a cell.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_grad_vec4f">
+<div class="nibe-variant" id="noise-simplex--fn-simplex_noise_grad_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::noise::simplex::simplex_noise_grad_vec4f">
 
 #### `nibe_gpu::noise::simplex::simplex_noise_grad_vec4f`
 
@@ -1911,6 +1971,8 @@ Every split coordinate holds a fraction at least `0` and below `1` in every
 component, so the cell is the floor of the position it represents. Cells
 are `i32`.
 
+<div id="noise-split--struct-family-split"></div>
+
 ### Split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/split.wesl#L42" title="View the first implementation of Split on GitHub">Source</a></p>
@@ -1920,7 +1982,7 @@ of the way through that cell. The position is `cell + fraction`.
 
 <div class="nibe-variants" data-family="Split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::Split_vec2f">
+<div class="nibe-variant" id="noise-split--struct-split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::Split_vec2f">
 
 #### `nibe_gpu::noise::split::Split_vec2f`
 
@@ -1945,7 +2007,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::Split_vec3f">
+<div class="nibe-variant" id="noise-split--struct-split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::Split_vec3f">
 
 #### `nibe_gpu::noise::split::Split_vec3f`
 
@@ -1972,6 +2034,8 @@ Fields:
 
 </div>
 
+<div id="noise-split--fn-family-split_double"></div>
+
 ### split_double
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/split.wesl#L119" title="View the first implementation of split_double on GitHub">Source</a></p>
@@ -1989,7 +2053,7 @@ require cells within `-2^(31 - n)` to `2^(31 - n) - 1`.
 
 <div class="nibe-variants" data-family="split_double" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_double_vec2f">
+<div class="nibe-variant" id="noise-split--fn-split_double_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_double_vec2f">
 
 #### `nibe_gpu::noise::split::split_double_vec2f`
 
@@ -2002,7 +2066,7 @@ public fn split_double_vec2f(split: Split_vec2f) -> Split_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_double_vec3f">
+<div class="nibe-variant" id="noise-split--fn-split_double_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_double_vec3f">
 
 #### `nibe_gpu::noise::split::split_double_vec3f`
 
@@ -2016,6 +2080,8 @@ public fn split_double_vec3f(split: Split_vec3f) -> Split_vec3f
 </div>
 
 </div>
+
+<div id="noise-split--fn-family-split_from"></div>
 
 ### split_from
 
@@ -2033,7 +2099,7 @@ To keep it, build the coordinate from a cell and a local offset with
 
 <div class="nibe-variants" data-family="split_from" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_from_vec2f">
+<div class="nibe-variant" id="noise-split--fn-split_from_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_from_vec2f">
 
 #### `nibe_gpu::noise::split::split_from_vec2f`
 
@@ -2046,7 +2112,7 @@ public fn split_from_vec2f(position: vec2f) -> Split_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_from_vec3f">
+<div class="nibe-variant" id="noise-split--fn-split_from_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_from_vec3f">
 
 #### `nibe_gpu::noise::split::split_from_vec3f`
 
@@ -2060,6 +2126,8 @@ public fn split_from_vec3f(position: vec3f) -> Split_vec3f
 </div>
 
 </div>
+
+<div id="noise-split--fn-family-split_from_parts"></div>
 
 ### split_from_parts
 
@@ -2080,7 +2148,7 @@ fraction of `0`.
 
 <div class="nibe-variants" data-family="split_from_parts" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_from_parts_vec2f">
+<div class="nibe-variant" id="noise-split--fn-split_from_parts_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_from_parts_vec2f">
 
 #### `nibe_gpu::noise::split::split_from_parts_vec2f`
 
@@ -2093,7 +2161,7 @@ public fn split_from_parts_vec2f(cell: vec2i, offset: vec2f) -> Split_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_from_parts_vec3f">
+<div class="nibe-variant" id="noise-split--fn-split_from_parts_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_from_parts_vec3f">
 
 #### `nibe_gpu::noise::split::split_from_parts_vec3f`
 
@@ -2107,6 +2175,8 @@ public fn split_from_parts_vec3f(cell: vec3i, offset: vec3f) -> Split_vec3f
 </div>
 
 </div>
+
+<div id="noise-split--fn-family-split_negate"></div>
 
 ### split_negate
 
@@ -2124,7 +2194,7 @@ Requires every cell component above the `i32` minimum.
 
 <div class="nibe-variants" data-family="split_negate" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_negate_vec2f">
+<div class="nibe-variant" id="noise-split--fn-split_negate_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_negate_vec2f">
 
 #### `nibe_gpu::noise::split::split_negate_vec2f`
 
@@ -2137,7 +2207,7 @@ public fn split_negate_vec2f(split: Split_vec2f) -> Split_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_negate_vec3f">
+<div class="nibe-variant" id="noise-split--fn-split_negate_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_negate_vec3f">
 
 #### `nibe_gpu::noise::split::split_negate_vec3f`
 
@@ -2152,6 +2222,8 @@ public fn split_negate_vec3f(split: Split_vec3f) -> Split_vec3f
 
 </div>
 
+<div id="noise-split--fn-family-split_to"></div>
+
 ### split_to
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/split.wesl#L102" title="View the first implementation of split_to on GitHub">Source</a></p>
@@ -2163,7 +2235,7 @@ fraction at all.
 
 <div class="nibe-variants" data-family="split_to" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_to_vec2f">
+<div class="nibe-variant" id="noise-split--fn-split_to_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_to_vec2f">
 
 #### `nibe_gpu::noise::split::split_to_vec2f`
 
@@ -2176,7 +2248,7 @@ public fn split_to_vec2f(split: Split_vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_to_vec3f">
+<div class="nibe-variant" id="noise-split--fn-split_to_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_to_vec3f">
 
 #### `nibe_gpu::noise::split::split_to_vec3f`
 
@@ -2190,6 +2262,8 @@ public fn split_to_vec3f(split: Split_vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="noise-split--fn-family-split_translate"></div>
 
 ### split_translate
 
@@ -2207,7 +2281,7 @@ the cell is from the origin.
 
 <div class="nibe-variants" data-family="split_translate" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_translate_vec2f">
+<div class="nibe-variant" id="noise-split--fn-split_translate_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::split::split_translate_vec2f">
 
 #### `nibe_gpu::noise::split::split_translate_vec2f`
 
@@ -2220,7 +2294,7 @@ public fn split_translate_vec2f(split: Split_vec2f, offset: vec2f) -> Split_vec2
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_translate_vec3f">
+<div class="nibe-variant" id="noise-split--fn-split_translate_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::split::split_translate_vec3f">
 
 #### `nibe_gpu::noise::split::split_translate_vec3f`
 
@@ -2272,13 +2346,15 @@ fn density(position: vec3f, seed: u32) -> vec4f {
 The same position and seed give the same result on every device, up to
 `f32` rounding. Different seeds give unrelated noise.
 
+<div id="noise-value--fn-family-value_noise"></div>
+
 ### value_noise
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L177" title="View the first implementation of value_noise on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_f32">
+<div class="nibe-variant" id="noise-value--fn-value_noise_f32" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_f32">
 
 #### `nibe_gpu::noise::value::value_noise_f32`
 
@@ -2300,7 +2376,7 @@ the position is already rounded to 2^-7 of a cell.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_vec2f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_vec2f">
 
 #### `nibe_gpu::noise::value::value_noise_vec2f`
 
@@ -2322,7 +2398,7 @@ split version there.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_vec3f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_vec3f">
 
 #### `nibe_gpu::noise::value::value_noise_vec3f`
 
@@ -2346,13 +2422,15 @@ split version there.
 
 </div>
 
+<div id="noise-value--fn-family-value_noise_grad"></div>
+
 ### value_noise_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L195" title="View the first implementation of value_noise_grad on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_grad_f32">
+<div class="nibe-variant" id="noise-value--fn-value_noise_grad_f32" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_grad_f32">
 
 #### `nibe_gpu::noise::value::value_noise_grad_f32`
 
@@ -2376,7 +2454,7 @@ the position is already rounded to 2^-7 of a cell.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_grad_vec2f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_grad_vec2f">
 
 #### `nibe_gpu::noise::value::value_noise_grad_vec2f`
 
@@ -2399,7 +2477,7 @@ split version there.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_grad_vec3f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_grad_vec3f">
 
 #### `nibe_gpu::noise::value::value_noise_grad_vec3f`
 
@@ -2424,13 +2502,15 @@ split version there.
 
 </div>
 
+<div id="noise-value--fn-family-value_noise_periodic"></div>
+
 ### value_noise_periodic
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L342" title="View the first implementation of value_noise_periodic on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise_periodic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_f32">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_f32" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_f32">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_f32`
 
@@ -2461,7 +2541,7 @@ the position is already rounded to 2^-7 of a cell.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_vec2f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_vec2f">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_vec2f`
 
@@ -2485,7 +2565,7 @@ split version there.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_vec3f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_vec3f">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_vec3f`
 
@@ -2511,13 +2591,15 @@ split version there.
 
 </div>
 
+<div id="noise-value--fn-family-value_noise_periodic_grad"></div>
+
 ### value_noise_periodic_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L362" title="View the first implementation of value_noise_periodic_grad on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise_periodic_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_grad_f32">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_grad_f32" data-type="f32" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_grad_f32">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_grad_f32`
 
@@ -2543,7 +2625,7 @@ the position is already rounded to 2^-7 of a cell.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_grad_vec2f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_grad_vec2f">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_grad_vec2f`
 
@@ -2567,7 +2649,7 @@ split version there.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_grad_vec3f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_grad_vec3f">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_grad_vec3f`
 
@@ -2593,6 +2675,8 @@ split version there.
 
 </div>
 
+<div id="noise-value--fn-family-value_noise_periodic_split"></div>
+
 ### value_noise_periodic_split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L395" title="View the first implementation of value_noise_periodic_split on GitHub">Source</a></p>
@@ -2612,7 +2696,7 @@ accepted.
 
 <div class="nibe-variants" data-family="value_noise_periodic_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_vec2f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_vec2f">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_split_vec2f`
 
@@ -2628,7 +2712,7 @@ repeating every `period` cells.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_vec3f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_vec3f">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_split_vec3f`
 
@@ -2645,6 +2729,8 @@ repeating every `period` cells.
 </div>
 
 </div>
+
+<div id="noise-value--fn-family-value_noise_periodic_split_grad"></div>
 
 ### value_noise_periodic_split_grad
 
@@ -2666,7 +2752,7 @@ accepted.
 
 <div class="nibe-variants" data-family="value_noise_periodic_split_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_grad_vec2f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_split_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_grad_vec2f">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_split_grad_vec2f`
 
@@ -2682,7 +2768,7 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy)`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_grad_vec3f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_periodic_split_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_split_grad_vec3f">
 
 #### `nibe_gpu::noise::value::value_noise_periodic_split_grad_vec3f`
 
@@ -2700,6 +2786,8 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 
 </div>
 
+<div id="noise-value--fn-family-value_noise_split"></div>
+
 ### value_noise_split
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L210" title="View the first implementation of value_noise_split on GitHub">Source</a></p>
@@ -2709,7 +2797,7 @@ value at each lattice point. It has continuous first and second derivatives.
 
 <div class="nibe-variants" data-family="value_noise_split" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_split_vec2f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_split_vec2f">
 
 #### `nibe_gpu::noise::value::value_noise_split_vec2f`
 
@@ -2727,7 +2815,7 @@ far corner can be addressed.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_split_vec3f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_split_vec3f">
 
 #### `nibe_gpu::noise::value::value_noise_split_vec3f`
 
@@ -2747,6 +2835,8 @@ far corners can be addressed.
 
 </div>
 
+<div id="noise-value--fn-family-value_noise_split_grad"></div>
+
 ### value_noise_split_grad
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L226" title="View the first implementation of value_noise_split_grad on GitHub">Source</a></p>
@@ -2757,7 +2847,7 @@ lattice points.
 
 <div class="nibe-variants" data-family="value_noise_split_grad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_split_grad_vec2f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_split_grad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::noise::value::value_noise_split_grad_vec2f">
 
 #### `nibe_gpu::noise::value::value_noise_split_grad_vec2f`
 
@@ -2776,7 +2866,7 @@ far corner can be addressed.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_split_grad_vec3f">
+<div class="nibe-variant" id="noise-value--fn-value_noise_split_grad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::noise::value::value_noise_split_grad_vec3f">
 
 #### `nibe_gpu::noise::value::value_noise_split_grad_vec3f`
 

@@ -136,7 +136,7 @@ public fn id_counter_take_batch(counter: WorkgroupIdCounter, count: u32, ctx: Wo
 {% set n = t.lanes %}
 
 /// {{ n }} counters in `atomic_scratch` that hand out IDs together. Create them
-/// with `id_counter_set_create_{{ t.name }}`.
+/// with [`id_counter_set_create_{{ t.name }}`].
 {{ variant("WorkgroupIdCounterSet", type=t) }}
 public struct WorkgroupIdCounterSet_{{ t.name }} {
     /// The `atomic_scratch` words holding every counter's next word, then

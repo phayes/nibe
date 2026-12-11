@@ -66,6 +66,8 @@ fn apply_window(i: u32) {
 }
 ```
 
+<div id="signal-window--fn-family-blackman_harris_window"></div>
+
 ### blackman_harris_window
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L269" title="View the first implementation of blackman_harris_window on GitHub">Source</a></p>
@@ -93,7 +95,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 <div class="nibe-variants" data-family="blackman_harris_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::blackman_harris_window_f32">
+<div class="nibe-variant" id="signal-window--fn-blackman_harris_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::blackman_harris_window_f32">
 
 #### `nibe_gpu::signal::window::blackman_harris_window_f32`
 
@@ -106,7 +108,7 @@ public fn blackman_harris_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::blackman_harris_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-blackman_harris_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::blackman_harris_window_vec2f">
 
 #### `nibe_gpu::signal::window::blackman_harris_window_vec2f`
 
@@ -121,7 +123,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::blackman_harris_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-blackman_harris_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::blackman_harris_window_vec3f">
 
 #### `nibe_gpu::signal::window::blackman_harris_window_vec3f`
 
@@ -136,7 +138,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::blackman_harris_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-blackman_harris_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::blackman_harris_window_vec4f">
 
 #### `nibe_gpu::signal::window::blackman_harris_window_vec4f`
 
@@ -152,6 +154,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-blackman_nuttall_window"></div>
 
 ### blackman_nuttall_window
 
@@ -182,7 +186,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 <div class="nibe-variants" data-family="blackman_nuttall_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::blackman_nuttall_window_f32">
+<div class="nibe-variant" id="signal-window--fn-blackman_nuttall_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::blackman_nuttall_window_f32">
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_f32`
 
@@ -195,7 +199,7 @@ public fn blackman_nuttall_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::blackman_nuttall_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-blackman_nuttall_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::blackman_nuttall_window_vec2f">
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_vec2f`
 
@@ -210,7 +214,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::blackman_nuttall_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-blackman_nuttall_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::blackman_nuttall_window_vec3f">
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_vec3f`
 
@@ -225,7 +229,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::blackman_nuttall_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-blackman_nuttall_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::blackman_nuttall_window_vec4f">
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_vec4f`
 
@@ -241,6 +245,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-blackman_window"></div>
 
 ### blackman_window
 
@@ -264,7 +270,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 <div class="nibe-variants" data-family="blackman_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::blackman_window_f32">
+<div class="nibe-variant" id="signal-window--fn-blackman_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::blackman_window_f32">
 
 #### `nibe_gpu::signal::window::blackman_window_f32`
 
@@ -277,7 +283,7 @@ public fn blackman_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::blackman_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-blackman_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::blackman_window_vec2f">
 
 #### `nibe_gpu::signal::window::blackman_window_vec2f`
 
@@ -292,7 +298,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::blackman_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-blackman_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::blackman_window_vec3f">
 
 #### `nibe_gpu::signal::window::blackman_window_vec3f`
 
@@ -307,7 +313,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::blackman_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-blackman_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::blackman_window_vec4f">
 
 #### `nibe_gpu::signal::window::blackman_window_vec4f`
 
@@ -323,6 +329,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-flat_top_window"></div>
 
 ### flat_top_window
 
@@ -354,7 +362,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 <div class="nibe-variants" data-family="flat_top_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::flat_top_window_f32">
+<div class="nibe-variant" id="signal-window--fn-flat_top_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::flat_top_window_f32">
 
 #### `nibe_gpu::signal::window::flat_top_window_f32`
 
@@ -367,7 +375,7 @@ public fn flat_top_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::flat_top_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-flat_top_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::flat_top_window_vec2f">
 
 #### `nibe_gpu::signal::window::flat_top_window_vec2f`
 
@@ -382,7 +390,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::flat_top_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-flat_top_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::flat_top_window_vec3f">
 
 #### `nibe_gpu::signal::window::flat_top_window_vec3f`
 
@@ -397,7 +405,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::flat_top_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-flat_top_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::flat_top_window_vec4f">
 
 #### `nibe_gpu::signal::window::flat_top_window_vec4f`
 
@@ -413,6 +421,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-gaussian_window"></div>
 
 ### gaussian_window
 
@@ -439,7 +449,7 @@ Requires `position` from `0` to `1`, and `sigma` greater than `0`.
 
 <div class="nibe-variants" data-family="gaussian_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::gaussian_window_f32">
+<div class="nibe-variant" id="signal-window--fn-gaussian_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::gaussian_window_f32">
 
 #### `nibe_gpu::signal::window::gaussian_window_f32`
 
@@ -452,7 +462,7 @@ public fn gaussian_window_f32(position: f32, sigma: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::gaussian_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-gaussian_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::gaussian_window_vec2f">
 
 #### `nibe_gpu::signal::window::gaussian_window_vec2f`
 
@@ -468,7 +478,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::gaussian_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-gaussian_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::gaussian_window_vec3f">
 
 #### `nibe_gpu::signal::window::gaussian_window_vec3f`
 
@@ -484,7 +494,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::gaussian_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-gaussian_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::gaussian_window_vec4f">
 
 #### `nibe_gpu::signal::window::gaussian_window_vec4f`
 
@@ -501,6 +511,8 @@ Works on each component separately, with the matching component of
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-hamming_window"></div>
 
 ### hamming_window
 
@@ -522,7 +534,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 <div class="nibe-variants" data-family="hamming_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::hamming_window_f32">
+<div class="nibe-variant" id="signal-window--fn-hamming_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::hamming_window_f32">
 
 #### `nibe_gpu::signal::window::hamming_window_f32`
 
@@ -535,7 +547,7 @@ public fn hamming_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::hamming_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-hamming_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::hamming_window_vec2f">
 
 #### `nibe_gpu::signal::window::hamming_window_vec2f`
 
@@ -550,7 +562,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::hamming_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-hamming_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::hamming_window_vec3f">
 
 #### `nibe_gpu::signal::window::hamming_window_vec3f`
 
@@ -565,7 +577,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::hamming_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-hamming_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::hamming_window_vec4f">
 
 #### `nibe_gpu::signal::window::hamming_window_vec4f`
 
@@ -581,6 +593,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-hann_window"></div>
 
 ### hann_window
 
@@ -603,7 +617,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 <div class="nibe-variants" data-family="hann_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::hann_window_f32">
+<div class="nibe-variant" id="signal-window--fn-hann_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::hann_window_f32">
 
 #### `nibe_gpu::signal::window::hann_window_f32`
 
@@ -616,7 +630,7 @@ public fn hann_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::hann_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-hann_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::hann_window_vec2f">
 
 #### `nibe_gpu::signal::window::hann_window_vec2f`
 
@@ -631,7 +645,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::hann_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-hann_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::hann_window_vec3f">
 
 #### `nibe_gpu::signal::window::hann_window_vec3f`
 
@@ -646,7 +660,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::hann_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-hann_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::hann_window_vec4f">
 
 #### `nibe_gpu::signal::window::hann_window_vec4f`
 
@@ -662,6 +676,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-lanczos_window"></div>
 
 ### lanczos_window
 
@@ -688,7 +704,7 @@ Requires `position` from `0` to `1`.
 
 <div class="nibe-variants" data-family="lanczos_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::lanczos_window_f32">
+<div class="nibe-variant" id="signal-window--fn-lanczos_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::lanczos_window_f32">
 
 #### `nibe_gpu::signal::window::lanczos_window_f32`
 
@@ -701,7 +717,7 @@ public fn lanczos_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::lanczos_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-lanczos_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::lanczos_window_vec2f">
 
 #### `nibe_gpu::signal::window::lanczos_window_vec2f`
 
@@ -716,7 +732,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::lanczos_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-lanczos_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::lanczos_window_vec3f">
 
 #### `nibe_gpu::signal::window::lanczos_window_vec3f`
 
@@ -731,7 +747,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::lanczos_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-lanczos_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::lanczos_window_vec4f">
 
 #### `nibe_gpu::signal::window::lanczos_window_vec4f`
 
@@ -747,6 +763,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-nuttall_window"></div>
 
 ### nuttall_window
 
@@ -778,7 +796,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 <div class="nibe-variants" data-family="nuttall_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::nuttall_window_f32">
+<div class="nibe-variant" id="signal-window--fn-nuttall_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::nuttall_window_f32">
 
 #### `nibe_gpu::signal::window::nuttall_window_f32`
 
@@ -791,7 +809,7 @@ public fn nuttall_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::nuttall_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-nuttall_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::nuttall_window_vec2f">
 
 #### `nibe_gpu::signal::window::nuttall_window_vec2f`
 
@@ -806,7 +824,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::nuttall_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-nuttall_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::nuttall_window_vec3f">
 
 #### `nibe_gpu::signal::window::nuttall_window_vec3f`
 
@@ -821,7 +839,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::nuttall_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-nuttall_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::nuttall_window_vec4f">
 
 #### `nibe_gpu::signal::window::nuttall_window_vec4f`
 
@@ -837,6 +855,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-sine_window"></div>
 
 ### sine_window
 
@@ -855,7 +875,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 <div class="nibe-variants" data-family="sine_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::sine_window_f32">
+<div class="nibe-variant" id="signal-window--fn-sine_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::sine_window_f32">
 
 #### `nibe_gpu::signal::window::sine_window_f32`
 
@@ -868,7 +888,7 @@ public fn sine_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::sine_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-sine_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::sine_window_vec2f">
 
 #### `nibe_gpu::signal::window::sine_window_vec2f`
 
@@ -883,7 +903,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::sine_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-sine_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::sine_window_vec3f">
 
 #### `nibe_gpu::signal::window::sine_window_vec3f`
 
@@ -898,7 +918,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::sine_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-sine_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::sine_window_vec4f">
 
 #### `nibe_gpu::signal::window::sine_window_vec4f`
 
@@ -915,6 +935,8 @@ Works on each component separately.
 
 </div>
 
+<div id="signal-window--fn-family-triangular_window"></div>
+
 ### triangular_window
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L420" title="View the first implementation of triangular_window on GitHub">Source</a></p>
@@ -930,7 +952,7 @@ Requires `position` from `0` to `1`.
 
 <div class="nibe-variants" data-family="triangular_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::triangular_window_f32">
+<div class="nibe-variant" id="signal-window--fn-triangular_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::triangular_window_f32">
 
 #### `nibe_gpu::signal::window::triangular_window_f32`
 
@@ -943,7 +965,7 @@ public fn triangular_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::triangular_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-triangular_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::triangular_window_vec2f">
 
 #### `nibe_gpu::signal::window::triangular_window_vec2f`
 
@@ -958,7 +980,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::triangular_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-triangular_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::triangular_window_vec3f">
 
 #### `nibe_gpu::signal::window::triangular_window_vec3f`
 
@@ -973,7 +995,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::triangular_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-triangular_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::triangular_window_vec4f">
 
 #### `nibe_gpu::signal::window::triangular_window_vec4f`
 
@@ -989,6 +1011,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="signal-window--fn-family-tukey_window"></div>
 
 ### tukey_window
 
@@ -1013,7 +1037,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 <div class="nibe-variants" data-family="tukey_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::tukey_window_f32">
+<div class="nibe-variant" id="signal-window--fn-tukey_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::tukey_window_f32">
 
 #### `nibe_gpu::signal::window::tukey_window_f32`
 
@@ -1026,7 +1050,7 @@ public fn tukey_window_f32(position: f32, taper: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::tukey_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-tukey_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::tukey_window_vec2f">
 
 #### `nibe_gpu::signal::window::tukey_window_vec2f`
 
@@ -1042,7 +1066,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::tukey_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-tukey_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::tukey_window_vec3f">
 
 #### `nibe_gpu::signal::window::tukey_window_vec3f`
 
@@ -1058,7 +1082,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::tukey_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-tukey_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::tukey_window_vec4f">
 
 #### `nibe_gpu::signal::window::tukey_window_vec4f`
 
@@ -1076,6 +1100,8 @@ Works on each component separately, with the matching component of
 
 </div>
 
+<div id="signal-window--fn-family-welch_window"></div>
+
 ### welch_window
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L434" title="View the first implementation of welch_window on GitHub">Source</a></p>
@@ -1090,7 +1116,7 @@ Requires `position` from `0` to `1`.
 
 <div class="nibe-variants" data-family="welch_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::signal::window::welch_window_f32">
+<div class="nibe-variant" id="signal-window--fn-welch_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::welch_window_f32">
 
 #### `nibe_gpu::signal::window::welch_window_f32`
 
@@ -1103,7 +1129,7 @@ public fn welch_window_f32(position: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::welch_window_vec2f">
+<div class="nibe-variant" id="signal-window--fn-welch_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::welch_window_vec2f">
 
 #### `nibe_gpu::signal::window::welch_window_vec2f`
 
@@ -1118,7 +1144,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::welch_window_vec3f">
+<div class="nibe-variant" id="signal-window--fn-welch_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::welch_window_vec3f">
 
 #### `nibe_gpu::signal::window::welch_window_vec3f`
 
@@ -1133,7 +1159,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::welch_window_vec4f">
+<div class="nibe-variant" id="signal-window--fn-welch_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::welch_window_vec4f">
 
 #### `nibe_gpu::signal::window::welch_window_vec4f`
 

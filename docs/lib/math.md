@@ -37,6 +37,8 @@ fn dft_term(x: vec2f, j: u32, k: u32, n: u32) -> vec2f {
 }
 ```
 
+<div id="math-complex--fn-family-complex_abs"></div>
+
 ### complex_abs
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L380" title="View the first implementation of complex_abs on GitHub">Source</a></p>
@@ -48,7 +50,7 @@ known issue apply.
 
 <div class="nibe-variants" data-family="complex_abs" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_vec2f">
+<div class="nibe-variant" id="math-complex--fn-complex_abs_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_vec2f">
 
 #### `nibe_gpu::math::complex::complex_abs_vec2f`
 
@@ -66,7 +68,7 @@ component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_mat2x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_abs_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_mat2x2f">
 
 #### `nibe_gpu::math::complex::complex_abs_mat2x2f`
 
@@ -81,7 +83,7 @@ Returns |z|, the distance of `z` from zero, for each column.
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_mat3x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_abs_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_mat3x2f">
 
 #### `nibe_gpu::math::complex::complex_abs_mat3x2f`
 
@@ -96,7 +98,7 @@ Returns |z|, the distance of `z` from zero, for each column.
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_mat4x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_abs_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_abs_mat4x2f">
 
 #### `nibe_gpu::math::complex::complex_abs_mat4x2f`
 
@@ -112,6 +114,8 @@ Returns |z|, the distance of `z` from zero, for each column.
 </div>
 
 </div>
+
+<div id="math-complex--fn-complex_arg"></div>
 
 ### complex_arg
 
@@ -144,6 +148,8 @@ public fn complex_arg(z: vec2f) -> f32
 
 </div>
 
+<div id="math-complex--fn-family-complex_conj"></div>
+
 ### complex_conj
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L47" title="View the first implementation of complex_conj on GitHub">Source</a></p>
@@ -152,7 +158,7 @@ Returns the complex conjugate: the imaginary part negated.
 
 <div class="nibe-variants" data-family="complex_conj" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_vec2f">
+<div class="nibe-variant" id="math-complex--fn-complex_conj_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_vec2f">
 
 #### `nibe_gpu::math::complex::complex_conj_vec2f`
 
@@ -165,7 +171,7 @@ public fn complex_conj_vec2f(z: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_mat2x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_conj_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_mat2x2f">
 
 #### `nibe_gpu::math::complex::complex_conj_mat2x2f`
 
@@ -181,7 +187,7 @@ each column.
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_mat3x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_conj_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_mat3x2f">
 
 #### `nibe_gpu::math::complex::complex_conj_mat3x2f`
 
@@ -197,7 +203,7 @@ each column.
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_mat4x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_conj_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_conj_mat4x2f">
 
 #### `nibe_gpu::math::complex::complex_conj_mat4x2f`
 
@@ -214,6 +220,8 @@ each column.
 </div>
 
 </div>
+
+<div id="math-complex--fn-family-complex_div"></div>
 
 ### complex_div
 
@@ -235,7 +243,7 @@ can add error.
 
 <div class="nibe-variants" data-family="complex_div" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_div_vec2f">
+<div class="nibe-variant" id="math-complex--fn-complex_div_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_div_vec2f">
 
 #### `nibe_gpu::math::complex::complex_div_vec2f`
 
@@ -248,7 +256,7 @@ public fn complex_div_vec2f(a: vec2f, b: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_div_mat2x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_div_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_div_mat2x2f">
 
 #### `nibe_gpu::math::complex::complex_div_mat2x2f`
 
@@ -264,7 +272,7 @@ each column.
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_div_mat3x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_div_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_div_mat3x2f">
 
 #### `nibe_gpu::math::complex::complex_div_mat3x2f`
 
@@ -280,7 +288,7 @@ each column.
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_div_mat4x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_div_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_div_mat4x2f">
 
 #### `nibe_gpu::math::complex::complex_div_mat4x2f`
 
@@ -297,6 +305,8 @@ each column.
 </div>
 
 </div>
+
+<div id="math-complex--fn-family-complex_dot"></div>
 
 ### complex_dot
 
@@ -315,7 +325,7 @@ relative error can be large.
 
 <div class="nibe-variants" data-family="complex_dot" data-axes="type">
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_dot_mat2x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_dot_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_dot_mat2x2f">
 
 #### `nibe_gpu::math::complex::complex_dot_mat2x2f`
 
@@ -328,7 +338,7 @@ public fn complex_dot_mat2x2f(a: mat2x2f, b: mat2x2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_dot_mat3x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_dot_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_dot_mat3x2f">
 
 #### `nibe_gpu::math::complex::complex_dot_mat3x2f`
 
@@ -341,7 +351,7 @@ public fn complex_dot_mat3x2f(a: mat3x2f, b: mat3x2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_dot_mat4x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_dot_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_dot_mat4x2f">
 
 #### `nibe_gpu::math::complex::complex_dot_mat4x2f`
 
@@ -355,6 +365,8 @@ public fn complex_dot_mat4x2f(a: mat4x2f, b: mat4x2f) -> vec2f
 </div>
 
 </div>
+
+<div id="math-complex--fn-complex_exp"></div>
 
 ### complex_exp
 
@@ -385,6 +397,8 @@ public fn complex_exp(z: vec2f) -> vec2f
 
 </div>
 
+<div id="math-complex--fn-complex_from_angle"></div>
+
 ### complex_from_angle
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L588" title="View the first implementation of complex_from_angle on GitHub">Source</a></p>
@@ -413,6 +427,8 @@ public fn complex_from_angle(angle: f32) -> vec2f
 </div>
 
 </div>
+
+<div id="math-complex--fn-complex_from_polar"></div>
 
 ### complex_from_polar
 
@@ -443,6 +459,8 @@ public fn complex_from_polar(r: f32, angle: f32) -> vec2f
 </div>
 
 </div>
+
+<div id="math-complex--fn-complex_log"></div>
 
 ### complex_log
 
@@ -486,6 +504,8 @@ public fn complex_log(z: vec2f) -> vec2f
 
 </div>
 
+<div id="math-complex--fn-family-complex_mul"></div>
+
 ### complex_mul
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L108" title="View the first implementation of complex_mul on GitHub">Source</a></p>
@@ -498,7 +518,7 @@ component can be large.
 
 <div class="nibe-variants" data-family="complex_mul" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_mul_vec2f">
+<div class="nibe-variant" id="math-complex--fn-complex_mul_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::complex::complex_mul_vec2f">
 
 #### `nibe_gpu::math::complex::complex_mul_vec2f`
 
@@ -511,7 +531,7 @@ public fn complex_mul_vec2f(a: vec2f, b: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_mul_mat2x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_mul_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_mul_mat2x2f">
 
 #### `nibe_gpu::math::complex::complex_mul_mat2x2f`
 
@@ -527,7 +547,7 @@ each column.
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_mul_mat3x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_mul_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_mul_mat3x2f">
 
 #### `nibe_gpu::math::complex::complex_mul_mat3x2f`
 
@@ -543,7 +563,7 @@ each column.
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_mul_mat4x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_mul_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_mul_mat4x2f">
 
 #### `nibe_gpu::math::complex::complex_mul_mat4x2f`
 
@@ -560,6 +580,8 @@ each column.
 </div>
 
 </div>
+
+<div id="math-complex--fn-complex_pow"></div>
 
 ### complex_pow
 
@@ -599,6 +621,8 @@ public fn complex_pow(z: vec2f, p: f32) -> vec2f
 
 </div>
 
+<div id="math-complex--fn-complex_recip"></div>
+
 ### complex_recip
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L547" title="View the first implementation of complex_recip on GitHub">Source</a></p>
@@ -625,6 +649,8 @@ public fn complex_recip(z: vec2f) -> vec2f
 </div>
 
 </div>
+
+<div id="math-complex--fn-complex_root_of_unity"></div>
 
 ### complex_root_of_unity
 
@@ -660,6 +686,8 @@ public fn complex_root_of_unity(k: u32, n: u32) -> vec2f
 
 </div>
 
+<div id="math-complex--fn-family-complex_scale"></div>
+
 ### complex_scale
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L442" title="View the first implementation of complex_scale on GitHub">Source</a></p>
@@ -672,7 +700,7 @@ component can be large.
 
 <div class="nibe-variants" data-family="complex_scale" data-axes="type">
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_scale_mat2x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_scale_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::complex::complex_scale_mat2x2f">
 
 #### `nibe_gpu::math::complex::complex_scale_mat2x2f`
 
@@ -685,7 +713,7 @@ public fn complex_scale_mat2x2f(m: mat2x2f, w: vec2f) -> mat2x2f
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_scale_mat3x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_scale_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::complex::complex_scale_mat3x2f">
 
 #### `nibe_gpu::math::complex::complex_scale_mat3x2f`
 
@@ -698,7 +726,7 @@ public fn complex_scale_mat3x2f(m: mat3x2f, w: vec2f) -> mat3x2f
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_scale_mat4x2f">
+<div class="nibe-variant" id="math-complex--fn-complex_scale_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::complex::complex_scale_mat4x2f">
 
 #### `nibe_gpu::math::complex::complex_scale_mat4x2f`
 
@@ -712,6 +740,8 @@ public fn complex_scale_mat4x2f(m: mat4x2f, w: vec2f) -> mat4x2f
 </div>
 
 </div>
+
+<div id="math-complex--fn-complex_sqrt"></div>
 
 ### complex_sqrt
 
@@ -747,6 +777,8 @@ public fn complex_sqrt(z: vec2f) -> vec2f
 </div>
 
 </div>
+
+<div id="math-complex--fn-complex_to_real_matrix"></div>
 
 ### complex_to_real_matrix
 
@@ -792,6 +824,8 @@ value directly.
 
 Module: `nibe_gpu::math::consts`
 
+<div id="math-consts--const-pi"></div>
+
 #### `pi`
 
 ```wgsl
@@ -799,6 +833,8 @@ public const pi = 3.14159265358979323846264338327950288;
 ```
 
 Archimedes' constant (π)
+
+<div id="math-consts--const-below_pi_f32"></div>
 
 #### `below_pi_f32`
 
@@ -812,6 +848,8 @@ Scaling a value in [-1, 1] by this
 constant keeps the angle within [-π, π], the range where WGSL bounds the
 error of `cos` and `sin`.
 
+<div id="math-consts--const-tau"></div>
+
 #### `tau`
 
 ```wgsl
@@ -822,6 +860,8 @@ The full circle constant (τ)
 
 Equal to 2π.
 
+<div id="math-consts--const-golden_ratio"></div>
+
 #### `golden_ratio`
 
 ```wgsl
@@ -829,6 +869,8 @@ public const golden_ratio = 1.618033988749894848204586834365638118;
 ```
 
 The [golden ratio](https://en.wikipedia.org/wiki/Golden_ratio) (φ)
+
+<div id="math-consts--const-golden_angle"></div>
 
 #### `golden_angle`
 
@@ -841,6 +883,8 @@ The [golden angle](https://en.wikipedia.org/wiki/Golden_angle), in [radians](htt
 Equal to π(3 − √5), about 137.5°. It is the smaller of the two arcs that
 divide a full turn in the golden ratio.
 
+<div id="math-consts--const-euler_gamma"></div>
+
 #### `euler_gamma`
 
 ```wgsl
@@ -848,6 +892,8 @@ public const euler_gamma = 0.577215664901532860606512090082402431;
 ```
 
 The Euler-Mascheroni constant (γ)
+
+<div id="math-consts--const-e"></div>
 
 #### `e`
 
@@ -857,6 +903,8 @@ public const e = 2.7182818284590452353602874713526625;
 
 Euler's number (e)
 
+<div id="math-consts--const-sqrt_2"></div>
+
 #### `sqrt_2`
 
 ```wgsl
@@ -865,6 +913,8 @@ public const sqrt_2 = 1.414213562373095048801688724209698079;
 
 √2
 
+<div id="math-consts--const-sqrt_3"></div>
+
 #### `sqrt_3`
 
 ```wgsl
@@ -872,6 +922,8 @@ public const sqrt_3 = 1.732050807568877293527446341505872367;
 ```
 
 √3
+
+<div id="math-consts--const-frac_1_sqrt_2"></div>
 
 #### `frac_1_sqrt_2`
 
@@ -883,6 +935,8 @@ public const frac_1_sqrt_2 = 0.707106781186547524400844362104849039;
 
 Equal to √2/2.
 
+<div id="math-consts--const-log2_10"></div>
+
 #### `log2_10`
 
 ```wgsl
@@ -890,6 +944,8 @@ public const log2_10 = 3.32192809488736234787031942948939018;
 ```
 
 log<sub>2</sub>(10)
+
+<div id="math-consts--const-log2_e"></div>
 
 #### `log2_e`
 
@@ -899,6 +955,8 @@ public const log2_e = 1.44269504088896340735992468100189214;
 
 log<sub>2</sub>(e)
 
+<div id="math-consts--const-log10_2"></div>
+
 #### `log10_2`
 
 ```wgsl
@@ -906,6 +964,8 @@ public const log10_2 = 0.301029995663981195213738894724493027;
 ```
 
 log<sub>10</sub>(2)
+
+<div id="math-consts--const-log10_e"></div>
 
 #### `log10_e`
 
@@ -915,6 +975,8 @@ public const log10_e = 0.434294481903251827651128918916605082;
 
 log<sub>10</sub>(e)
 
+<div id="math-consts--const-ln_2"></div>
+
 #### `ln_2`
 
 ```wgsl
@@ -922,6 +984,8 @@ public const ln_2 = 0.693147180559945309417232121458176568;
 ```
 
 ln(2)
+
+<div id="math-consts--const-ln_10"></div>
 
 #### `ln_10`
 
@@ -952,6 +1016,8 @@ bits it is given, though: WGSL allows arithmetic that would produce a NaN or
 an infinity to produce a finite value instead, and the comparison can't
 detect that.
 
+<div id="math-float-comparison--fn-family-approx_eq"></div>
+
 ### approx_eq
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl#L373" title="View the first implementation of approx_eq on GitHub">Source</a></p>
@@ -973,7 +1039,7 @@ The comparison may report a match differently when values are close to the toler
 
 <div class="nibe-variants" data-family="approx_eq" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_f32">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_f32">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_f32`
 
@@ -986,7 +1052,7 @@ public fn approx_eq_f32(a: f32, b: f32, abs_tol: f32, rel_tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_vec2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_vec2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_vec2f`
 
@@ -999,7 +1065,7 @@ public fn approx_eq_vec2f(a: vec2f, b: vec2f, abs_tol: f32, rel_tol: f32) -> boo
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_vec3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_vec3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_vec3f`
 
@@ -1012,7 +1078,7 @@ public fn approx_eq_vec3f(a: vec3f, b: vec3f, abs_tol: f32, rel_tol: f32) -> boo
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_vec4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_vec4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_vec4f`
 
@@ -1025,7 +1091,7 @@ public fn approx_eq_vec4f(a: vec4f, b: vec4f, abs_tol: f32, rel_tol: f32) -> boo
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat2x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat2x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat2x2f`
 
@@ -1038,7 +1104,7 @@ public fn approx_eq_mat2x2f(a: mat2x2f, b: mat2x2f, abs_tol: f32, rel_tol: f32) 
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat2x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_mat2x3f" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat2x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat2x3f`
 
@@ -1051,7 +1117,7 @@ public fn approx_eq_mat2x3f(a: mat2x3f, b: mat2x3f, abs_tol: f32, rel_tol: f32) 
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat2x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_mat2x4f" data-type="mat2x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat2x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat2x4f`
 
@@ -1064,7 +1130,7 @@ public fn approx_eq_mat2x4f(a: mat2x4f, b: mat2x4f, abs_tol: f32, rel_tol: f32) 
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat3x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat3x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat3x2f`
 
@@ -1077,7 +1143,7 @@ public fn approx_eq_mat3x2f(a: mat3x2f, b: mat3x2f, abs_tol: f32, rel_tol: f32) 
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat3x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat3x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat3x3f`
 
@@ -1090,7 +1156,7 @@ public fn approx_eq_mat3x3f(a: mat3x3f, b: mat3x3f, abs_tol: f32, rel_tol: f32) 
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat3x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_mat3x4f" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat3x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat3x4f`
 
@@ -1103,7 +1169,7 @@ public fn approx_eq_mat3x4f(a: mat3x4f, b: mat3x4f, abs_tol: f32, rel_tol: f32) 
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat4x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat4x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat4x2f`
 
@@ -1116,7 +1182,7 @@ public fn approx_eq_mat4x2f(a: mat4x2f, b: mat4x2f, abs_tol: f32, rel_tol: f32) 
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat4x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_mat4x3f" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat4x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat4x3f`
 
@@ -1129,7 +1195,7 @@ public fn approx_eq_mat4x3f(a: mat4x3f, b: mat4x3f, abs_tol: f32, rel_tol: f32) 
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat4x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_mat4x4f" data-type="mat4x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_mat4x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_mat4x4f`
 
@@ -1143,6 +1209,8 @@ public fn approx_eq_mat4x4f(a: mat4x4f, b: mat4x4f, abs_tol: f32, rel_tol: f32) 
 </div>
 
 </div>
+
+<div id="math-float-comparison--fn-family-approx_eq_abs"></div>
 
 ### approx_eq_abs
 
@@ -1163,7 +1231,7 @@ The comparison may report a match differently when values are close to the toler
 
 <div class="nibe-variants" data-family="approx_eq_abs" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_f32">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_f32">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_f32`
 
@@ -1176,7 +1244,7 @@ public fn approx_eq_abs_f32(a: f32, b: f32, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_vec2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_vec2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_vec2f`
 
@@ -1189,7 +1257,7 @@ public fn approx_eq_abs_vec2f(a: vec2f, b: vec2f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_vec3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_vec3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_vec3f`
 
@@ -1202,7 +1270,7 @@ public fn approx_eq_abs_vec3f(a: vec3f, b: vec3f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_vec4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_vec4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_vec4f`
 
@@ -1215,7 +1283,7 @@ public fn approx_eq_abs_vec4f(a: vec4f, b: vec4f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat2x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat2x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat2x2f`
 
@@ -1228,7 +1296,7 @@ public fn approx_eq_abs_mat2x2f(a: mat2x2f, b: mat2x2f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat2x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_mat2x3f" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat2x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat2x3f`
 
@@ -1241,7 +1309,7 @@ public fn approx_eq_abs_mat2x3f(a: mat2x3f, b: mat2x3f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat2x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_mat2x4f" data-type="mat2x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat2x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat2x4f`
 
@@ -1254,7 +1322,7 @@ public fn approx_eq_abs_mat2x4f(a: mat2x4f, b: mat2x4f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat3x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat3x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat3x2f`
 
@@ -1267,7 +1335,7 @@ public fn approx_eq_abs_mat3x2f(a: mat3x2f, b: mat3x2f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat3x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat3x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat3x3f`
 
@@ -1280,7 +1348,7 @@ public fn approx_eq_abs_mat3x3f(a: mat3x3f, b: mat3x3f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat3x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_mat3x4f" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat3x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat3x4f`
 
@@ -1293,7 +1361,7 @@ public fn approx_eq_abs_mat3x4f(a: mat3x4f, b: mat3x4f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat4x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat4x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat4x2f`
 
@@ -1306,7 +1374,7 @@ public fn approx_eq_abs_mat4x2f(a: mat4x2f, b: mat4x2f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat4x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_mat4x3f" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat4x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat4x3f`
 
@@ -1319,7 +1387,7 @@ public fn approx_eq_abs_mat4x3f(a: mat4x3f, b: mat4x3f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat4x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_abs_mat4x4f" data-type="mat4x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_abs_mat4x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_abs_mat4x4f`
 
@@ -1333,6 +1401,8 @@ public fn approx_eq_abs_mat4x4f(a: mat4x4f, b: mat4x4f, tol: f32) -> bool
 </div>
 
 </div>
+
+<div id="math-float-comparison--fn-family-approx_eq_each"></div>
 
 ### approx_eq_each
 
@@ -1349,7 +1419,7 @@ The comparison may report a match differently when values are close to the toler
 
 <div class="nibe-variants" data-family="approx_eq_each" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_f32">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_f32">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_f32`
 
@@ -1367,7 +1437,7 @@ Returns `true` when `a` and `b` match.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_vec2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_vec2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_vec2f`
 
@@ -1385,7 +1455,7 @@ Returns a mask that is `true` in each component where `a` and `b` match.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_vec3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_vec3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_vec3f`
 
@@ -1403,7 +1473,7 @@ Returns a mask that is `true` in each component where `a` and `b` match.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_vec4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_vec4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_vec4f`
 
@@ -1421,7 +1491,7 @@ Returns a mask that is `true` in each component where `a` and `b` match.
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat2x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat2x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat2x2f`
 
@@ -1440,7 +1510,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat2x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_mat2x3f" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat2x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat2x3f`
 
@@ -1459,7 +1529,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat2x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_mat2x4f" data-type="mat2x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat2x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat2x4f`
 
@@ -1478,7 +1548,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat3x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat3x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat3x2f`
 
@@ -1497,7 +1567,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat3x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat3x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat3x3f`
 
@@ -1516,7 +1586,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat3x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_mat3x4f" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat3x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat3x4f`
 
@@ -1535,7 +1605,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat4x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat4x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat4x2f`
 
@@ -1554,7 +1624,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat4x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_mat4x3f" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat4x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat4x3f`
 
@@ -1573,7 +1643,7 @@ element where `a` and `b` match and `0.0` elsewhere.
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat4x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_each_mat4x4f" data-type="mat4x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_each_mat4x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_each_mat4x4f`
 
@@ -1593,6 +1663,8 @@ element where `a` and `b` match and `0.0` elsewhere.
 </div>
 
 </div>
+
+<div id="math-float-comparison--fn-family-approx_eq_rel"></div>
 
 ### approx_eq_rel
 
@@ -1616,7 +1688,7 @@ The comparison may report a match differently when values are close to the toler
 
 <div class="nibe-variants" data-family="approx_eq_rel" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_f32">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_f32">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_f32`
 
@@ -1629,7 +1701,7 @@ public fn approx_eq_rel_f32(a: f32, b: f32, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_vec2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_vec2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_vec2f`
 
@@ -1642,7 +1714,7 @@ public fn approx_eq_rel_vec2f(a: vec2f, b: vec2f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_vec3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_vec3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_vec3f`
 
@@ -1655,7 +1727,7 @@ public fn approx_eq_rel_vec3f(a: vec3f, b: vec3f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_vec4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_vec4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_vec4f`
 
@@ -1668,7 +1740,7 @@ public fn approx_eq_rel_vec4f(a: vec4f, b: vec4f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat2x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat2x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat2x2f`
 
@@ -1681,7 +1753,7 @@ public fn approx_eq_rel_mat2x2f(a: mat2x2f, b: mat2x2f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat2x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_mat2x3f" data-type="mat2x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat2x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat2x3f`
 
@@ -1694,7 +1766,7 @@ public fn approx_eq_rel_mat2x3f(a: mat2x3f, b: mat2x3f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat2x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat2x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_mat2x4f" data-type="mat2x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat2x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat2x4f`
 
@@ -1707,7 +1779,7 @@ public fn approx_eq_rel_mat2x4f(a: mat2x4f, b: mat2x4f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat3x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_mat3x2f" data-type="mat3x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat3x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat3x2f`
 
@@ -1720,7 +1792,7 @@ public fn approx_eq_rel_mat3x2f(a: mat3x2f, b: mat3x2f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat3x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat3x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat3x3f`
 
@@ -1733,7 +1805,7 @@ public fn approx_eq_rel_mat3x3f(a: mat3x3f, b: mat3x3f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat3x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_mat3x4f" data-type="mat3x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat3x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat3x4f`
 
@@ -1746,7 +1818,7 @@ public fn approx_eq_rel_mat3x4f(a: mat3x4f, b: mat3x4f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat4x2f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_mat4x2f" data-type="mat4x2f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat4x2f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat4x2f`
 
@@ -1759,7 +1831,7 @@ public fn approx_eq_rel_mat4x2f(a: mat4x2f, b: mat4x2f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat4x3f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_mat4x3f" data-type="mat4x3f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat4x3f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat4x3f`
 
@@ -1772,7 +1844,7 @@ public fn approx_eq_rel_mat4x3f(a: mat4x3f, b: mat4x3f, tol: f32) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="mat4x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat4x4f">
+<div class="nibe-variant" id="math-float-comparison--fn-approx_eq_rel_mat4x4f" data-type="mat4x4f" data-qualified-name="nibe_gpu::math::float::comparison::approx_eq_rel_mat4x4f">
 
 #### `nibe_gpu::math::float::comparison::approx_eq_rel_mat4x4f`
 
@@ -1804,6 +1876,8 @@ fallback components.
 
 WGSL division allows an error of up to 2.5 ULP (units in the last place).
 
+<div id="math-float-reciprocal--fn-family-div_or"></div>
+
 ### div_or
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L56" title="View the first implementation of div_or on GitHub">Source</a></p>
@@ -1813,7 +1887,7 @@ denominator is too small.
 
 <div class="nibe-variants" data-family="div_or" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_f32">
+<div class="nibe-variant" id="math-float-reciprocal--fn-div_or_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_f32">
 
 #### `nibe_gpu::math::float::reciprocal::div_or_f32`
 
@@ -1826,7 +1900,7 @@ public fn div_or_f32(numerator: f32, denominator: f32, fallback: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_vec2f">
+<div class="nibe-variant" id="math-float-reciprocal--fn-div_or_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_vec2f">
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec2f`
 
@@ -1839,7 +1913,7 @@ public fn div_or_vec2f(numerator: vec2f, denominator: vec2f, fallback: vec2f) ->
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_vec3f">
+<div class="nibe-variant" id="math-float-reciprocal--fn-div_or_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_vec3f">
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec3f`
 
@@ -1852,7 +1926,7 @@ public fn div_or_vec3f(numerator: vec3f, denominator: vec3f, fallback: vec3f) ->
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_vec4f">
+<div class="nibe-variant" id="math-float-reciprocal--fn-div_or_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::reciprocal::div_or_vec4f">
 
 #### `nibe_gpu::math::float::reciprocal::div_or_vec4f`
 
@@ -1867,6 +1941,8 @@ public fn div_or_vec4f(numerator: vec4f, denominator: vec4f, fallback: vec4f) ->
 
 </div>
 
+<div id="math-float-reciprocal--fn-family-recip_or"></div>
+
 ### recip_or
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/reciprocal.wesl#L23" title="View the first implementation of recip_or on GitHub">Source</a></p>
@@ -1875,7 +1951,7 @@ Returns `1 / value`, using `fallback` wherever `value` is too small.
 
 <div class="nibe-variants" data-family="recip_or" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_f32">
+<div class="nibe-variant" id="math-float-reciprocal--fn-recip_or_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_f32">
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_f32`
 
@@ -1888,7 +1964,7 @@ public fn recip_or_f32(value: f32, fallback: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_vec2f">
+<div class="nibe-variant" id="math-float-reciprocal--fn-recip_or_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_vec2f">
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_vec2f`
 
@@ -1901,7 +1977,7 @@ public fn recip_or_vec2f(value: vec2f, fallback: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_vec3f">
+<div class="nibe-variant" id="math-float-reciprocal--fn-recip_or_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_vec3f">
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_vec3f`
 
@@ -1914,7 +1990,7 @@ public fn recip_or_vec3f(value: vec3f, fallback: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_vec4f">
+<div class="nibe-variant" id="math-float-reciprocal--fn-recip_or_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::reciprocal::recip_or_vec4f">
 
 #### `nibe_gpu::math::float::reciprocal::recip_or_vec4f`
 
@@ -1952,6 +2028,8 @@ calculated as a real number without [floating-point](https://en.wikipedia.org/wi
   be stored exactly. Results have a bounded error, and inputs close to a
   multiple or halfway point can round to either neighbour.
 
+<div id="math-float-rounding--fn-family-ceil_to_multiple"></div>
+
 ### ceil_to_multiple
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L406" title="View the first implementation of ceil_to_multiple on GitHub">Source</a></p>
@@ -1983,7 +2061,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="ceil_to_multiple" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::rounding::ceil_to_multiple_f32">
+<div class="nibe-variant" id="math-float-rounding--fn-ceil_to_multiple_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::rounding::ceil_to_multiple_f32">
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_f32`
 
@@ -1996,7 +2074,7 @@ public fn ceil_to_multiple_f32(value: f32, step: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::ceil_to_multiple_vec2f">
+<div class="nibe-variant" id="math-float-rounding--fn-ceil_to_multiple_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::ceil_to_multiple_vec2f">
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_vec2f`
 
@@ -2011,7 +2089,7 @@ Rounds each component using the matching component of `step`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::rounding::ceil_to_multiple_vec3f">
+<div class="nibe-variant" id="math-float-rounding--fn-ceil_to_multiple_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::rounding::ceil_to_multiple_vec3f">
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_vec3f`
 
@@ -2026,7 +2104,7 @@ Rounds each component using the matching component of `step`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::ceil_to_multiple_vec4f">
+<div class="nibe-variant" id="math-float-rounding--fn-ceil_to_multiple_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::ceil_to_multiple_vec4f">
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_vec4f`
 
@@ -2042,6 +2120,8 @@ Rounds each component using the matching component of `step`.
 </div>
 
 </div>
+
+<div id="math-float-rounding--fn-family-floor_to_multiple"></div>
 
 ### floor_to_multiple
 
@@ -2074,7 +2154,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="floor_to_multiple" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_f32">
+<div class="nibe-variant" id="math-float-rounding--fn-floor_to_multiple_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_f32">
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_f32`
 
@@ -2087,7 +2167,7 @@ public fn floor_to_multiple_f32(value: f32, step: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_vec2f">
+<div class="nibe-variant" id="math-float-rounding--fn-floor_to_multiple_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_vec2f">
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_vec2f`
 
@@ -2102,7 +2182,7 @@ Rounds each component using the matching component of `step`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_vec3f">
+<div class="nibe-variant" id="math-float-rounding--fn-floor_to_multiple_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_vec3f">
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_vec3f`
 
@@ -2117,7 +2197,7 @@ Rounds each component using the matching component of `step`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_vec4f">
+<div class="nibe-variant" id="math-float-rounding--fn-floor_to_multiple_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::floor_to_multiple_vec4f">
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_vec4f`
 
@@ -2134,6 +2214,8 @@ Rounds each component using the matching component of `step`.
 
 </div>
 
+<div id="math-float-rounding--fn-family-round_half_away"></div>
+
 ### round_half_away
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L35" title="View the first implementation of round_half_away on GitHub">Source</a></p>
@@ -2147,7 +2229,7 @@ The result is exact for every finite input. Values with magnitude at least
 
 <div class="nibe-variants" data-family="round_half_away" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::rounding::round_half_away_f32">
+<div class="nibe-variant" id="math-float-rounding--fn-round_half_away_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::rounding::round_half_away_f32">
 
 #### `nibe_gpu::math::float::rounding::round_half_away_f32`
 
@@ -2160,7 +2242,7 @@ public fn round_half_away_f32(value: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::round_half_away_vec2f">
+<div class="nibe-variant" id="math-float-rounding--fn-round_half_away_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::round_half_away_vec2f">
 
 #### `nibe_gpu::math::float::rounding::round_half_away_vec2f`
 
@@ -2175,7 +2257,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::rounding::round_half_away_vec3f">
+<div class="nibe-variant" id="math-float-rounding--fn-round_half_away_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::rounding::round_half_away_vec3f">
 
 #### `nibe_gpu::math::float::rounding::round_half_away_vec3f`
 
@@ -2190,7 +2272,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::round_half_away_vec4f">
+<div class="nibe-variant" id="math-float-rounding--fn-round_half_away_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::round_half_away_vec4f">
 
 #### `nibe_gpu::math::float::rounding::round_half_away_vec4f`
 
@@ -2206,6 +2288,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-float-rounding--fn-family-round_to_multiple"></div>
 
 ### round_to_multiple
 
@@ -2240,7 +2324,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="round_to_multiple" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_f32">
+<div class="nibe-variant" id="math-float-rounding--fn-round_to_multiple_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_f32">
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_f32`
 
@@ -2253,7 +2337,7 @@ public fn round_to_multiple_f32(value: f32, step: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_vec2f">
+<div class="nibe-variant" id="math-float-rounding--fn-round_to_multiple_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_vec2f">
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_vec2f`
 
@@ -2268,7 +2352,7 @@ Rounds each component using the matching component of `step`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_vec3f">
+<div class="nibe-variant" id="math-float-rounding--fn-round_to_multiple_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_vec3f">
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_vec3f`
 
@@ -2283,7 +2367,7 @@ Rounds each component using the matching component of `step`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_vec4f">
+<div class="nibe-variant" id="math-float-rounding--fn-round_to_multiple_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::rounding::round_to_multiple_vec4f">
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_vec4f`
 
@@ -2316,6 +2400,8 @@ Accurate alternatives to common floating-point formulas.
   `sigmoid_derivative` its slope, without overflowing `exp` for inputs of
   any size.
 
+<div id="math-float-stable--fn-family-expm1"></div>
+
 ### expm1
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/stable.wesl#L569" title="View the first implementation of expm1 on GitHub">Source</a></p>
@@ -2343,7 +2429,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="expm1" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::expm1_f32">
+<div class="nibe-variant" id="math-float-stable--fn-expm1_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::expm1_f32">
 
 #### `nibe_gpu::math::float::stable::expm1_f32`
 
@@ -2356,7 +2442,7 @@ public fn expm1_f32(x: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::expm1_vec2f">
+<div class="nibe-variant" id="math-float-stable--fn-expm1_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::expm1_vec2f">
 
 #### `nibe_gpu::math::float::stable::expm1_vec2f`
 
@@ -2371,7 +2457,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::expm1_vec3f">
+<div class="nibe-variant" id="math-float-stable--fn-expm1_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::expm1_vec3f">
 
 #### `nibe_gpu::math::float::stable::expm1_vec3f`
 
@@ -2386,7 +2472,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::expm1_vec4f">
+<div class="nibe-variant" id="math-float-stable--fn-expm1_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::expm1_vec4f">
 
 #### `nibe_gpu::math::float::stable::expm1_vec4f`
 
@@ -2402,6 +2488,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-float-stable--fn-family-hypot"></div>
 
 ### hypot
 
@@ -2436,7 +2524,7 @@ overflow or lose accuracy as the direct formula does. See
 
 <div class="nibe-variants" data-family="hypot" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::hypot_f32">
+<div class="nibe-variant" id="math-float-stable--fn-hypot_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::hypot_f32">
 
 #### `nibe_gpu::math::float::stable::hypot_f32`
 
@@ -2449,7 +2537,7 @@ public fn hypot_f32(x: f32, y: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::hypot_vec2f">
+<div class="nibe-variant" id="math-float-stable--fn-hypot_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::hypot_vec2f">
 
 #### `nibe_gpu::math::float::stable::hypot_vec2f`
 
@@ -2464,7 +2552,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::hypot_vec3f">
+<div class="nibe-variant" id="math-float-stable--fn-hypot_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::hypot_vec3f">
 
 #### `nibe_gpu::math::float::stable::hypot_vec3f`
 
@@ -2479,7 +2567,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::hypot_vec4f">
+<div class="nibe-variant" id="math-float-stable--fn-hypot_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::hypot_vec4f">
 
 #### `nibe_gpu::math::float::stable::hypot_vec4f`
 
@@ -2495,6 +2583,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-float-stable--fn-family-log1p"></div>
 
 ### log1p
 
@@ -2520,7 +2610,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="log1p" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::log1p_f32">
+<div class="nibe-variant" id="math-float-stable--fn-log1p_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::log1p_f32">
 
 #### `nibe_gpu::math::float::stable::log1p_f32`
 
@@ -2533,7 +2623,7 @@ public fn log1p_f32(x: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::log1p_vec2f">
+<div class="nibe-variant" id="math-float-stable--fn-log1p_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::log1p_vec2f">
 
 #### `nibe_gpu::math::float::stable::log1p_vec2f`
 
@@ -2548,7 +2638,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::log1p_vec3f">
+<div class="nibe-variant" id="math-float-stable--fn-log1p_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::log1p_vec3f">
 
 #### `nibe_gpu::math::float::stable::log1p_vec3f`
 
@@ -2563,7 +2653,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::log1p_vec4f">
+<div class="nibe-variant" id="math-float-stable--fn-log1p_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::log1p_vec4f">
 
 #### `nibe_gpu::math::float::stable::log1p_vec4f`
 
@@ -2579,6 +2669,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-float-stable--fn-family-sigmoid"></div>
 
 ### sigmoid
 
@@ -2602,7 +2694,7 @@ evaluates the operations in the order written in the source:
 
 <div class="nibe-variants" data-family="sigmoid" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_f32">
+<div class="nibe-variant" id="math-float-stable--fn-sigmoid_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_f32">
 
 #### `nibe_gpu::math::float::stable::sigmoid_f32`
 
@@ -2615,7 +2707,7 @@ public fn sigmoid_f32(x: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_vec2f">
+<div class="nibe-variant" id="math-float-stable--fn-sigmoid_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_vec2f">
 
 #### `nibe_gpu::math::float::stable::sigmoid_vec2f`
 
@@ -2630,7 +2722,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_vec3f">
+<div class="nibe-variant" id="math-float-stable--fn-sigmoid_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_vec3f">
 
 #### `nibe_gpu::math::float::stable::sigmoid_vec3f`
 
@@ -2645,7 +2737,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_vec4f">
+<div class="nibe-variant" id="math-float-stable--fn-sigmoid_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_vec4f">
 
 #### `nibe_gpu::math::float::stable::sigmoid_vec4f`
 
@@ -2661,6 +2753,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-float-stable--fn-family-sigmoid_derivative"></div>
 
 ### sigmoid_derivative
 
@@ -2685,7 +2779,7 @@ evaluates the operations in the order written in the source:
 
 <div class="nibe-variants" data-family="sigmoid_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_derivative_f32">
+<div class="nibe-variant" id="math-float-stable--fn-sigmoid_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_derivative_f32">
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_f32`
 
@@ -2698,7 +2792,7 @@ public fn sigmoid_derivative_f32(x: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_derivative_vec2f">
+<div class="nibe-variant" id="math-float-stable--fn-sigmoid_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_derivative_vec2f">
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_vec2f`
 
@@ -2713,7 +2807,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_derivative_vec3f">
+<div class="nibe-variant" id="math-float-stable--fn-sigmoid_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_derivative_vec3f">
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_vec3f`
 
@@ -2728,7 +2822,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_derivative_vec4f">
+<div class="nibe-variant" id="math-float-stable--fn-sigmoid_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::stable::sigmoid_derivative_vec4f">
 
 #### `nibe_gpu::math::float::stable::sigmoid_derivative_vec4f`
 
@@ -2758,6 +2852,8 @@ answers near the ends of the range. These functions return the mathematically
 correct result for every input, or [clamp it](https://en.wikipedia.org/wiki/Saturation_arithmetic) to the type's range where the
 function name says so.
 
+<div id="math-integer-arith--fn-family-abs_diff"></div>
+
 ### abs_diff
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L157" title="View the first implementation of abs_diff on GitHub">Source</a></p>
@@ -2766,7 +2862,7 @@ Returns the distance between `a` and `b`, `|a - b|`, without overflow.
 
 <div class="nibe-variants" data-family="abs_diff" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_i32">
+<div class="nibe-variant" id="math-integer-arith--fn-abs_diff_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_i32">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_i32`
 
@@ -2781,7 +2877,7 @@ The distance from `-2147483648` to `2147483647` is `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_u32">
+<div class="nibe-variant" id="math-integer-arith--fn-abs_diff_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_u32">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_u32`
 
@@ -2794,7 +2890,7 @@ public fn abs_diff_u32(a: u32, b: u32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec2i">
+<div class="nibe-variant" id="math-integer-arith--fn-abs_diff_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec2i">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec2i`
 
@@ -2811,7 +2907,7 @@ The distance from `-2147483648` to `2147483647` is `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec2u">
+<div class="nibe-variant" id="math-integer-arith--fn-abs_diff_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec2u">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec2u`
 
@@ -2826,7 +2922,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec3i">
+<div class="nibe-variant" id="math-integer-arith--fn-abs_diff_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec3i">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec3i`
 
@@ -2843,7 +2939,7 @@ The distance from `-2147483648` to `2147483647` is `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec3u">
+<div class="nibe-variant" id="math-integer-arith--fn-abs_diff_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec3u">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec3u`
 
@@ -2858,7 +2954,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec4i">
+<div class="nibe-variant" id="math-integer-arith--fn-abs_diff_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec4i">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec4i`
 
@@ -2875,7 +2971,7 @@ The distance from `-2147483648` to `2147483647` is `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec4u">
+<div class="nibe-variant" id="math-integer-arith--fn-abs_diff_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::abs_diff_vec4u">
 
 #### `nibe_gpu::math::integer::arith::abs_diff_vec4u`
 
@@ -2892,6 +2988,8 @@ Works on each component separately.
 
 </div>
 
+<div id="math-integer-arith--fn-family-midpoint"></div>
+
 ### midpoint
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L33" title="View the first implementation of midpoint on GitHub">Source</a></p>
@@ -2902,7 +3000,7 @@ way, so a midpoint of `-1` and `0` is `-1`.
 
 <div class="nibe-variants" data-family="midpoint" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_i32">
+<div class="nibe-variant" id="math-integer-arith--fn-midpoint_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_i32">
 
 #### `nibe_gpu::math::integer::arith::midpoint_i32`
 
@@ -2915,7 +3013,7 @@ public fn midpoint_i32(a: i32, b: i32) -> i32
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_u32">
+<div class="nibe-variant" id="math-integer-arith--fn-midpoint_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_u32">
 
 #### `nibe_gpu::math::integer::arith::midpoint_u32`
 
@@ -2928,7 +3026,7 @@ public fn midpoint_u32(a: u32, b: u32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec2i">
+<div class="nibe-variant" id="math-integer-arith--fn-midpoint_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec2i">
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec2i`
 
@@ -2943,7 +3041,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec2u">
+<div class="nibe-variant" id="math-integer-arith--fn-midpoint_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec2u">
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec2u`
 
@@ -2958,7 +3056,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec3i">
+<div class="nibe-variant" id="math-integer-arith--fn-midpoint_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec3i">
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec3i`
 
@@ -2973,7 +3071,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec3u">
+<div class="nibe-variant" id="math-integer-arith--fn-midpoint_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec3u">
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec3u`
 
@@ -2988,7 +3086,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec4i">
+<div class="nibe-variant" id="math-integer-arith--fn-midpoint_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec4i">
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec4i`
 
@@ -3003,7 +3101,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec4u">
+<div class="nibe-variant" id="math-integer-arith--fn-midpoint_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::midpoint_vec4u">
 
 #### `nibe_gpu::math::integer::arith::midpoint_vec4u`
 
@@ -3020,6 +3118,8 @@ Works on each component separately.
 
 </div>
 
+<div id="math-integer-arith--fn-family-saturating_add"></div>
+
 ### saturating_add
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L312" title="View the first implementation of saturating_add on GitHub">Source</a></p>
@@ -3028,7 +3128,7 @@ Returns `a + b`, clamped to the type's range.
 
 <div class="nibe-variants" data-family="saturating_add" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_i32">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_add_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_i32">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_i32`
 
@@ -3044,7 +3144,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_u32">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_add_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_u32">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_u32`
 
@@ -3059,7 +3159,7 @@ Sums above `4294967295` return `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec2i">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_add_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec2i">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec2i`
 
@@ -3077,7 +3177,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec2u">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_add_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec2u">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec2u`
 
@@ -3094,7 +3194,7 @@ Sums above `4294967295` return `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec3i">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_add_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec3i">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec3i`
 
@@ -3112,7 +3212,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec3u">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_add_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec3u">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec3u`
 
@@ -3129,7 +3229,7 @@ Sums above `4294967295` return `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec4i">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_add_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec4i">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec4i`
 
@@ -3147,7 +3247,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec4u">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_add_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_add_vec4u">
 
 #### `nibe_gpu::math::integer::arith::saturating_add_vec4u`
 
@@ -3166,6 +3266,8 @@ Sums above `4294967295` return `4294967295`.
 
 </div>
 
+<div id="math-integer-arith--fn-family-saturating_mul"></div>
+
 ### saturating_mul
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L572" title="View the first implementation of saturating_mul on GitHub">Source</a></p>
@@ -3174,7 +3276,7 @@ Returns `a * b`, clamped to the type's range.
 
 <div class="nibe-variants" data-family="saturating_mul" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_i32">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_mul_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_i32">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_i32`
 
@@ -3190,7 +3292,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_u32">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_mul_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_u32">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_u32`
 
@@ -3205,7 +3307,7 @@ Products above `4294967295` return `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec2i">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_mul_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec2i">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec2i`
 
@@ -3223,7 +3325,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec2u">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_mul_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec2u">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec2u`
 
@@ -3240,7 +3342,7 @@ Products above `4294967295` return `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec3i">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_mul_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec3i">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec3i`
 
@@ -3258,7 +3360,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec3u">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_mul_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec3u">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec3u`
 
@@ -3275,7 +3377,7 @@ Products above `4294967295` return `4294967295`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec4i">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_mul_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec4i">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec4i`
 
@@ -3293,7 +3395,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec4u">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_mul_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_mul_vec4u">
 
 #### `nibe_gpu::math::integer::arith::saturating_mul_vec4u`
 
@@ -3312,6 +3414,8 @@ Products above `4294967295` return `4294967295`.
 
 </div>
 
+<div id="math-integer-arith--fn-family-saturating_sub"></div>
+
 ### saturating_sub
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L440" title="View the first implementation of saturating_sub on GitHub">Source</a></p>
@@ -3320,7 +3424,7 @@ Returns `a - b`, clamped to the type's range.
 
 <div class="nibe-variants" data-family="saturating_sub" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_i32">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_sub_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_i32">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_i32`
 
@@ -3336,7 +3440,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_u32">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_sub_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_u32">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_u32`
 
@@ -3351,7 +3455,7 @@ Differences below `0` return `0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec2i">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_sub_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec2i">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec2i`
 
@@ -3369,7 +3473,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec2u">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_sub_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec2u">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec2u`
 
@@ -3386,7 +3490,7 @@ Differences below `0` return `0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec3i">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_sub_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec3i">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec3i`
 
@@ -3404,7 +3508,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec3u">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_sub_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec3u">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec3u`
 
@@ -3421,7 +3525,7 @@ Differences below `0` return `0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec4i">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_sub_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec4i">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec4i`
 
@@ -3439,7 +3543,7 @@ below `-2147483648` return `-2147483648`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec4u">
+<div class="nibe-variant" id="math-integer-arith--fn-saturating_sub_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::arith::saturating_sub_vec4u">
 
 #### `nibe_gpu::math::integer::arith::saturating_sub_vec4u`
 
@@ -3458,6 +3562,8 @@ Differences below `0` return `0`.
 
 </div>
 
+<div id="math-integer-arith--fn-family-unsigned_abs"></div>
+
 ### unsigned_abs
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/arith.wesl#L250" title="View the first implementation of unsigned_abs on GitHub">Source</a></p>
@@ -3469,7 +3575,7 @@ The magnitude of `-2147483648` is `2147483648`.
 
 <div class="nibe-variants" data-family="unsigned_abs" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_i32">
+<div class="nibe-variant" id="math-integer-arith--fn-unsigned_abs_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_i32">
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_i32`
 
@@ -3482,7 +3588,7 @@ public fn unsigned_abs_i32(value: i32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec2i">
+<div class="nibe-variant" id="math-integer-arith--fn-unsigned_abs_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec2i">
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_vec2i`
 
@@ -3497,7 +3603,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec3i">
+<div class="nibe-variant" id="math-integer-arith--fn-unsigned_abs_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec3i">
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_vec3i`
 
@@ -3512,7 +3618,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec4i">
+<div class="nibe-variant" id="math-integer-arith--fn-unsigned_abs_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::arith::unsigned_abs_vec4i">
 
 #### `nibe_gpu::math::integer::arith::unsigned_abs_vec4i`
 
@@ -3533,7 +3639,7 @@ Works on each component separately.
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/integer/division.wesl.j2" title="View the template src/shaders/math/integer/division.wesl.j2 on GitHub">Source</a></p>
 
-Integer division and remainder: `div_ceil`, `div_floor`, `div_euclid`, and `rem_euclid`.
+Integer division and remainder: [`div_ceil`](math.md#math-integer-division--fn-family-div_ceil), [`div_floor`](math.md#math-integer-division--fn-family-div_floor), [`div_euclid`](math.md#math-integer-division--fn-family-div_euclid), and [`rem_euclid`](math.md#math-integer-division--fn-family-rem_euclid).
 
 The Euclidean nonnegative remainder is useful for wrapping indices that can go negative.
 For [Euclidean division](https://en.wikipedia.org/wiki/Euclidean_division), `value = quotient * divisor + remainder`, except for the
@@ -3541,6 +3647,8 @@ unrepresentable signed-minimum / `-1` quotient. The identity still holds with
 wrapping integer arithmetic in that case. Remainder bounds use the mathematical
 magnitude of `divisor`, which can exceed the signed integer range.
 For unsigned integers, `/` and `%` already give Euclidean division.
+
+<div id="math-integer-division--fn-family-div_ceil"></div>
 
 ### div_ceil
 
@@ -3553,7 +3661,7 @@ Preconditions: every component of `divisor` must be nonzero.
 
 <div class="nibe-variants" data-family="div_ceil" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_i32">
+<div class="nibe-variant" id="math-integer-division--fn-div_ceil_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_i32">
 
 #### `nibe_gpu::math::integer::division::div_ceil_i32`
 
@@ -3569,7 +3677,7 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_u32">
+<div class="nibe-variant" id="math-integer-division--fn-div_ceil_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_u32">
 
 #### `nibe_gpu::math::integer::division::div_ceil_u32`
 
@@ -3582,7 +3690,7 @@ public fn div_ceil_u32(value: u32, divisor: u32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec2i">
+<div class="nibe-variant" id="math-integer-division--fn-div_ceil_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec2i">
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec2i`
 
@@ -3600,7 +3708,7 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec2u">
+<div class="nibe-variant" id="math-integer-division--fn-div_ceil_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec2u">
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec2u`
 
@@ -3615,7 +3723,7 @@ Divides each component using the matching component of `divisor`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec3i">
+<div class="nibe-variant" id="math-integer-division--fn-div_ceil_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec3i">
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec3i`
 
@@ -3633,7 +3741,7 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec3u">
+<div class="nibe-variant" id="math-integer-division--fn-div_ceil_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec3u">
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec3u`
 
@@ -3648,7 +3756,7 @@ Divides each component using the matching component of `divisor`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec4i">
+<div class="nibe-variant" id="math-integer-division--fn-div_ceil_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec4i">
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec4i`
 
@@ -3666,7 +3774,7 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec4u">
+<div class="nibe-variant" id="math-integer-division--fn-div_ceil_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::division::div_ceil_vec4u">
 
 #### `nibe_gpu::math::integer::division::div_ceil_vec4u`
 
@@ -3683,12 +3791,14 @@ Divides each component using the matching component of `divisor`.
 
 </div>
 
+<div id="math-integer-division--fn-family-div_euclid"></div>
+
 ### div_euclid
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L441" title="View the first implementation of div_euclid on GitHub">Source</a></p>
 
 Euclidean quotient: `value / divisor`, rounded so that the matching
-`rem_euclid` is never negative. For a positive divisor this rounds down.
+[`rem_euclid`](math.md#math-integer-division--fn-family-rem_euclid) is never negative. For a positive divisor this rounds down.
 
 Preconditions: every component of `divisor` must be nonzero.
 
@@ -3697,7 +3807,7 @@ The one quotient that doesn't fit in `i32`, `-2147483648 / -1`, returns
 
 <div class="nibe-variants" data-family="div_euclid" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_i32">
+<div class="nibe-variant" id="math-integer-division--fn-div_euclid_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_i32">
 
 #### `nibe_gpu::math::integer::division::div_euclid_i32`
 
@@ -3710,7 +3820,7 @@ public fn div_euclid_i32(value: i32, divisor: i32) -> i32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_vec2i">
+<div class="nibe-variant" id="math-integer-division--fn-div_euclid_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_vec2i">
 
 #### `nibe_gpu::math::integer::division::div_euclid_vec2i`
 
@@ -3725,7 +3835,7 @@ Divides each component using the matching component of `divisor`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_vec3i">
+<div class="nibe-variant" id="math-integer-division--fn-div_euclid_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_vec3i">
 
 #### `nibe_gpu::math::integer::division::div_euclid_vec3i`
 
@@ -3740,7 +3850,7 @@ Divides each component using the matching component of `divisor`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_vec4i">
+<div class="nibe-variant" id="math-integer-division--fn-div_euclid_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::div_euclid_vec4i">
 
 #### `nibe_gpu::math::integer::division::div_euclid_vec4i`
 
@@ -3757,6 +3867,8 @@ Divides each component using the matching component of `divisor`.
 
 </div>
 
+<div id="math-integer-division--fn-family-div_floor"></div>
+
 ### div_floor
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L316" title="View the first implementation of div_floor on GitHub">Source</a></p>
@@ -3767,7 +3879,7 @@ Requires every component of `divisor` to be nonzero.
 
 <div class="nibe-variants" data-family="div_floor" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::div_floor_i32">
+<div class="nibe-variant" id="math-integer-division--fn-div_floor_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::div_floor_i32">
 
 #### `nibe_gpu::math::integer::division::div_floor_i32`
 
@@ -3783,7 +3895,7 @@ WGSL's signed division rule. All other quotients are representable.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::division::div_floor_u32">
+<div class="nibe-variant" id="math-integer-division--fn-div_floor_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::division::div_floor_u32">
 
 #### `nibe_gpu::math::integer::division::div_floor_u32`
 
@@ -3796,7 +3908,7 @@ public fn div_floor_u32(value: u32, divisor: u32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec2i">
+<div class="nibe-variant" id="math-integer-division--fn-div_floor_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec2i">
 
 #### `nibe_gpu::math::integer::division::div_floor_vec2i`
 
@@ -3814,7 +3926,7 @@ WGSL's signed division rule. All other quotients are representable.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec2u">
+<div class="nibe-variant" id="math-integer-division--fn-div_floor_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec2u">
 
 #### `nibe_gpu::math::integer::division::div_floor_vec2u`
 
@@ -3829,7 +3941,7 @@ Divides each component using the matching component of `divisor`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec3i">
+<div class="nibe-variant" id="math-integer-division--fn-div_floor_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec3i">
 
 #### `nibe_gpu::math::integer::division::div_floor_vec3i`
 
@@ -3847,7 +3959,7 @@ WGSL's signed division rule. All other quotients are representable.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec3u">
+<div class="nibe-variant" id="math-integer-division--fn-div_floor_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec3u">
 
 #### `nibe_gpu::math::integer::division::div_floor_vec3u`
 
@@ -3862,7 +3974,7 @@ Divides each component using the matching component of `divisor`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec4i">
+<div class="nibe-variant" id="math-integer-division--fn-div_floor_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec4i">
 
 #### `nibe_gpu::math::integer::division::div_floor_vec4i`
 
@@ -3880,7 +3992,7 @@ WGSL's signed division rule. All other quotients are representable.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec4u">
+<div class="nibe-variant" id="math-integer-division--fn-div_floor_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::division::div_floor_vec4u">
 
 #### `nibe_gpu::math::integer::division::div_floor_vec4u`
 
@@ -3897,11 +4009,13 @@ Divides each component using the matching component of `divisor`.
 
 </div>
 
+<div id="math-integer-division--fn-family-rem_euclid"></div>
+
 ### rem_euclid
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/division.wesl#L457" title="View the first implementation of rem_euclid on GitHub">Source</a></p>
 
-Euclidean remainder: the part of `value` left after `div_euclid`, always in
+Euclidean remainder: the part of `value` left after [`div_euclid`](math.md#math-integer-division--fn-family-div_euclid), always in
 `0 <= result <` the mathematical magnitude of `divisor`, including a minimum
 signed divisor.
 
@@ -3909,7 +4023,7 @@ Preconditions: every component of `divisor` must be nonzero.
 
 <div class="nibe-variants" data-family="rem_euclid" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::rem_euclid_i32">
+<div class="nibe-variant" id="math-integer-division--fn-rem_euclid_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::division::rem_euclid_i32">
 
 #### `nibe_gpu::math::integer::division::rem_euclid_i32`
 
@@ -3922,7 +4036,7 @@ public fn rem_euclid_i32(value: i32, divisor: i32) -> i32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::rem_euclid_vec2i">
+<div class="nibe-variant" id="math-integer-division--fn-rem_euclid_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::division::rem_euclid_vec2i">
 
 #### `nibe_gpu::math::integer::division::rem_euclid_vec2i`
 
@@ -3937,7 +4051,7 @@ Computes each remainder using the matching component of `divisor`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::rem_euclid_vec3i">
+<div class="nibe-variant" id="math-integer-division--fn-rem_euclid_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::division::rem_euclid_vec3i">
 
 #### `nibe_gpu::math::integer::division::rem_euclid_vec3i`
 
@@ -3952,7 +4066,7 @@ Computes each remainder using the matching component of `divisor`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::rem_euclid_vec4i">
+<div class="nibe-variant" id="math-integer-division--fn-rem_euclid_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::division::rem_euclid_vec4i">
 
 #### `nibe_gpu::math::integer::division::rem_euclid_vec4i`
 
@@ -3980,6 +4094,8 @@ Computes each remainder using the matching component of `divisor`.
 These functions use integer arithmetic, avoiding the loss of precision from
 converting large integers to floating point.
 
+<div id="math-integer-numeric--fn-family-gcd"></div>
+
 ### gcd
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L34" title="View the first implementation of gcd on GitHub">Source</a></p>
@@ -3991,7 +4107,7 @@ Returns `0` when both inputs are `0`.
 
 <div class="nibe-variants" data-family="gcd" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_i32">
+<div class="nibe-variant" id="math-integer-numeric--fn-gcd_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_i32">
 
 #### `nibe_gpu::math::integer::numeric::gcd_i32`
 
@@ -4006,7 +4122,7 @@ Ignores input signs and returns an unsigned result.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_u32">
+<div class="nibe-variant" id="math-integer-numeric--fn-gcd_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_u32">
 
 #### `nibe_gpu::math::integer::numeric::gcd_u32`
 
@@ -4023,7 +4139,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec2i">
+<div class="nibe-variant" id="math-integer-numeric--fn-gcd_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec2i">
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec2i`
 
@@ -4040,7 +4156,7 @@ Ignores input signs and returns an unsigned result.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec2u">
+<div class="nibe-variant" id="math-integer-numeric--fn-gcd_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec2u">
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec2u`
 
@@ -4059,7 +4175,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec3i">
+<div class="nibe-variant" id="math-integer-numeric--fn-gcd_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec3i`
 
@@ -4076,7 +4192,7 @@ Ignores input signs and returns an unsigned result.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec3u">
+<div class="nibe-variant" id="math-integer-numeric--fn-gcd_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec3u">
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec3u`
 
@@ -4095,7 +4211,7 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec4i">
+<div class="nibe-variant" id="math-integer-numeric--fn-gcd_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec4i`
 
@@ -4112,7 +4228,7 @@ Ignores input signs and returns an unsigned result.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec4u">
+<div class="nibe-variant" id="math-integer-numeric--fn-gcd_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::gcd_vec4u">
 
 #### `nibe_gpu::math::integer::numeric::gcd_vec4u`
 
@@ -4133,6 +4249,8 @@ See [known issues](../known_issues.md#unsigned-division-and-remainder-on-apple-s
 
 </div>
 
+<div id="math-integer-numeric--fn-family-ilog10"></div>
+
 ### ilog10
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L592" title="View the first implementation of ilog10 on GitHub">Source</a></p>
@@ -4141,7 +4259,7 @@ Returns the base-10 logarithm of positive `n`, rounded down.
 
 <div class="nibe-variants" data-family="ilog10" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_i32">
+<div class="nibe-variant" id="math-integer-numeric--fn-ilog10_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_i32">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_i32`
 
@@ -4156,7 +4274,7 @@ Returns `0` for `n <= 0`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_u32">
+<div class="nibe-variant" id="math-integer-numeric--fn-ilog10_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_u32">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_u32`
 
@@ -4171,7 +4289,7 @@ Returns `0` for `n == 0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec2i">
+<div class="nibe-variant" id="math-integer-numeric--fn-ilog10_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec2i">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec2i`
 
@@ -4188,7 +4306,7 @@ Returns `0` for `n <= 0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec2u">
+<div class="nibe-variant" id="math-integer-numeric--fn-ilog10_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec2u">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec2u`
 
@@ -4205,7 +4323,7 @@ Returns `0` for `n == 0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec3i">
+<div class="nibe-variant" id="math-integer-numeric--fn-ilog10_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec3i`
 
@@ -4222,7 +4340,7 @@ Returns `0` for `n <= 0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec3u">
+<div class="nibe-variant" id="math-integer-numeric--fn-ilog10_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec3u">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec3u`
 
@@ -4239,7 +4357,7 @@ Returns `0` for `n == 0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec4i">
+<div class="nibe-variant" id="math-integer-numeric--fn-ilog10_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec4i`
 
@@ -4256,7 +4374,7 @@ Returns `0` for `n <= 0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec4u">
+<div class="nibe-variant" id="math-integer-numeric--fn-ilog10_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::ilog10_vec4u">
 
 #### `nibe_gpu::math::integer::numeric::ilog10_vec4u`
 
@@ -4275,6 +4393,8 @@ Returns `0` for `n == 0`.
 
 </div>
 
+<div id="math-integer-numeric--fn-family-ipow"></div>
+
 ### ipow
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L455" title="View the first implementation of ipow on GitHub">Source</a></p>
@@ -4287,7 +4407,7 @@ Wraps on overflow.
 
 <div class="nibe-variants" data-family="ipow" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_i32">
+<div class="nibe-variant" id="math-integer-numeric--fn-ipow_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_i32">
 
 #### `nibe_gpu::math::integer::numeric::ipow_i32`
 
@@ -4300,7 +4420,7 @@ public fn ipow_i32(base: i32, exponent: u32) -> i32
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_u32">
+<div class="nibe-variant" id="math-integer-numeric--fn-ipow_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_u32">
 
 #### `nibe_gpu::math::integer::numeric::ipow_u32`
 
@@ -4313,7 +4433,7 @@ public fn ipow_u32(base: u32, exponent: u32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec2i">
+<div class="nibe-variant" id="math-integer-numeric--fn-ipow_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec2i">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec2i`
 
@@ -4328,7 +4448,7 @@ Raises each component of `base` to the matching component of `exponent`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec2u">
+<div class="nibe-variant" id="math-integer-numeric--fn-ipow_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec2u">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec2u`
 
@@ -4343,7 +4463,7 @@ Raises each component of `base` to the matching component of `exponent`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec3i">
+<div class="nibe-variant" id="math-integer-numeric--fn-ipow_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec3i`
 
@@ -4358,7 +4478,7 @@ Raises each component of `base` to the matching component of `exponent`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec3u">
+<div class="nibe-variant" id="math-integer-numeric--fn-ipow_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec3u">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec3u`
 
@@ -4373,7 +4493,7 @@ Raises each component of `base` to the matching component of `exponent`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec4i">
+<div class="nibe-variant" id="math-integer-numeric--fn-ipow_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec4i`
 
@@ -4388,7 +4508,7 @@ Raises each component of `base` to the matching component of `exponent`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec4u">
+<div class="nibe-variant" id="math-integer-numeric--fn-ipow_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::ipow_vec4u">
 
 #### `nibe_gpu::math::integer::numeric::ipow_vec4u`
 
@@ -4405,6 +4525,8 @@ Raises each component of `base` to the matching component of `exponent`.
 
 </div>
 
+<div id="math-integer-numeric--fn-family-isqrt"></div>
+
 ### isqrt
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L317" title="View the first implementation of isqrt on GitHub">Source</a></p>
@@ -4413,7 +4535,7 @@ Returns the square root of `n` rounded down to an integer.
 
 <div class="nibe-variants" data-family="isqrt" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_i32">
+<div class="nibe-variant" id="math-integer-numeric--fn-isqrt_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_i32">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_i32`
 
@@ -4428,7 +4550,7 @@ Requires `n >= 0`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_u32">
+<div class="nibe-variant" id="math-integer-numeric--fn-isqrt_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_u32">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_u32`
 
@@ -4441,7 +4563,7 @@ public fn isqrt_u32(n: u32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec2i">
+<div class="nibe-variant" id="math-integer-numeric--fn-isqrt_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec2i">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec2i`
 
@@ -4458,7 +4580,7 @@ Requires `n >= 0` in every component.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec2u">
+<div class="nibe-variant" id="math-integer-numeric--fn-isqrt_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec2u">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec2u`
 
@@ -4473,7 +4595,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec3i">
+<div class="nibe-variant" id="math-integer-numeric--fn-isqrt_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec3i`
 
@@ -4490,7 +4612,7 @@ Requires `n >= 0` in every component.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec3u">
+<div class="nibe-variant" id="math-integer-numeric--fn-isqrt_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec3u">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec3u`
 
@@ -4505,7 +4627,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec4i">
+<div class="nibe-variant" id="math-integer-numeric--fn-isqrt_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec4i`
 
@@ -4522,7 +4644,7 @@ Requires `n >= 0` in every component.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec4u">
+<div class="nibe-variant" id="math-integer-numeric--fn-isqrt_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::isqrt_vec4u">
 
 #### `nibe_gpu::math::integer::numeric::isqrt_vec4u`
 
@@ -4539,6 +4661,8 @@ Works on each component separately.
 
 </div>
 
+<div id="math-integer-numeric--fn-family-lcm"></div>
+
 ### lcm
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/numeric.wesl#L177" title="View the first implementation of lcm on GitHub">Source</a></p>
@@ -4551,7 +4675,7 @@ Wraps on overflow.
 
 <div class="nibe-variants" data-family="lcm" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_i32">
+<div class="nibe-variant" id="math-integer-numeric--fn-lcm_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_i32">
 
 #### `nibe_gpu::math::integer::numeric::lcm_i32`
 
@@ -4566,7 +4690,7 @@ Ignores input signs and returns an unsigned result.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_u32">
+<div class="nibe-variant" id="math-integer-numeric--fn-lcm_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_u32">
 
 #### `nibe_gpu::math::integer::numeric::lcm_u32`
 
@@ -4579,7 +4703,7 @@ public fn lcm_u32(a: u32, b: u32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec2i">
+<div class="nibe-variant" id="math-integer-numeric--fn-lcm_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec2i">
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec2i`
 
@@ -4596,7 +4720,7 @@ Ignores input signs and returns an unsigned result.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec2u">
+<div class="nibe-variant" id="math-integer-numeric--fn-lcm_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec2u">
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec2u`
 
@@ -4611,7 +4735,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec3i">
+<div class="nibe-variant" id="math-integer-numeric--fn-lcm_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec3i">
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec3i`
 
@@ -4628,7 +4752,7 @@ Ignores input signs and returns an unsigned result.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec3u">
+<div class="nibe-variant" id="math-integer-numeric--fn-lcm_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec3u">
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec3u`
 
@@ -4643,7 +4767,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec4i">
+<div class="nibe-variant" id="math-integer-numeric--fn-lcm_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec4i">
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec4i`
 
@@ -4660,7 +4784,7 @@ Ignores input signs and returns an unsigned result.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec4u">
+<div class="nibe-variant" id="math-integer-numeric--fn-lcm_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::numeric::lcm_vec4u">
 
 #### `nibe_gpu::math::integer::numeric::lcm_vec4u`
 
@@ -4700,13 +4824,15 @@ let order = cmp_ratio_u32(rank_a, weight_a, rank_b, weight_b);
 let full_order = select(cmp_lexicographic_vec2i(cell_a, cell_b), order, order != 0i);
 ```
 
+<div id="math-integer-order--fn-family-cmp_lexicographic"></div>
+
 ### cmp_lexicographic
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/order.wesl#L66" title="View the first implementation of cmp_lexicographic on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="cmp_lexicographic" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec2i">
+<div class="nibe-variant" id="math-integer-order--fn-cmp_lexicographic_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec2i">
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec2i`
 
@@ -4730,7 +4856,7 @@ when `order` is `0`:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec2u">
+<div class="nibe-variant" id="math-integer-order--fn-cmp_lexicographic_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec2u">
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec2u`
 
@@ -4754,7 +4880,7 @@ when `order` is `0`:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec3i">
+<div class="nibe-variant" id="math-integer-order--fn-cmp_lexicographic_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec3i">
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec3i`
 
@@ -4778,7 +4904,7 @@ when `order` is `0`:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec3u">
+<div class="nibe-variant" id="math-integer-order--fn-cmp_lexicographic_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec3u">
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec3u`
 
@@ -4802,7 +4928,7 @@ when `order` is `0`:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec4i">
+<div class="nibe-variant" id="math-integer-order--fn-cmp_lexicographic_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec4i">
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec4i`
 
@@ -4826,7 +4952,7 @@ when `order` is `0`:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec4u">
+<div class="nibe-variant" id="math-integer-order--fn-cmp_lexicographic_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::order::cmp_lexicographic_vec4u">
 
 #### `nibe_gpu::math::integer::order::cmp_lexicographic_vec4u`
 
@@ -4851,6 +4977,8 @@ when `order` is `0`:
 </div>
 
 </div>
+
+<div id="math-integer-order--fn-cmp_ratio_u32"></div>
 
 ### cmp_ratio_u32
 
@@ -4959,6 +5087,8 @@ fn sign_of_difference(a: i32, b: i32, c: i32, d: i32) -> i32 {
 }
 ```
 
+<div id="math-integer-wide--struct-i128"></div>
+
 ### I128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L314" title="View the first implementation of I128 on GitHub">Source</a></p>
@@ -4991,6 +5121,8 @@ Fields:
 </div>
 
 </div>
+
+<div id="math-integer-wide--struct-i192"></div>
 
 ### I192
 
@@ -5029,6 +5161,8 @@ Fields:
 
 </div>
 
+<div id="math-integer-wide--struct-i64"></div>
+
 ### I64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L305" title="View the first implementation of I64 on GitHub">Source</a></p>
@@ -5062,6 +5196,8 @@ Fields:
 
 </div>
 
+<div id="math-integer-wide--struct-u128"></div>
+
 ### U128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L296" title="View the first implementation of U128 on GitHub">Source</a></p>
@@ -5092,6 +5228,8 @@ Fields:
 </div>
 
 </div>
+
+<div id="math-integer-wide--struct-u64"></div>
 
 ### U64
 
@@ -5124,6 +5262,8 @@ Fields:
 
 </div>
 
+<div id="math-integer-wide--fn-family-add_carry"></div>
+
 ### add_carry
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L260" title="View the first implementation of add_carry on GitHub">Source</a></p>
@@ -5140,7 +5280,7 @@ Use `add_wide_u32` for the full sum of two `u32` values as a `U64`.
 
 <div class="nibe-variants" data-family="add_carry" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::wide::add_carry_u32">
+<div class="nibe-variant" id="math-integer-wide--fn-add_carry_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::wide::add_carry_u32">
 
 #### `nibe_gpu::math::integer::wide::add_carry_u32`
 
@@ -5154,6 +5294,8 @@ public fn add_carry_u32(a: u32, b: u32, carry_in: u32) -> vec2u
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-add_i128"></div>
 
 ### add_i128
 
@@ -5180,6 +5322,8 @@ public fn add_i128(a: I128, b: I128) -> I128
 
 </div>
 
+<div id="math-integer-wide--fn-add_i192"></div>
+
 ### add_i192
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L670" title="View the first implementation of add_i192 on GitHub">Source</a></p>
@@ -5204,6 +5348,8 @@ public fn add_i192(a: I192, b: I192) -> I192
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-add_i64"></div>
 
 ### add_i64
 
@@ -5230,6 +5376,8 @@ public fn add_i64(a: I64, b: I64) -> I64
 
 </div>
 
+<div id="math-integer-wide--fn-add_u128"></div>
+
 ### add_u128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L511" title="View the first implementation of add_u128 on GitHub">Source</a></p>
@@ -5254,6 +5402,8 @@ public fn add_u128(a: U128, b: U128) -> U128
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-add_u64"></div>
 
 ### add_u64
 
@@ -5280,6 +5430,8 @@ public fn add_u64(a: U64, b: U64) -> U64
 
 </div>
 
+<div id="math-integer-wide--fn-add_wide_u32"></div>
+
 ### add_wide_u32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L447" title="View the first implementation of add_wide_u32 on GitHub">Source</a></p>
@@ -5302,6 +5454,8 @@ public fn add_wide_u32(a: u32, b: u32) -> U64
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-cmp_i128"></div>
 
 ### cmp_i128
 
@@ -5326,6 +5480,8 @@ public fn cmp_i128(a: I128, b: I128) -> i32
 
 </div>
 
+<div id="math-integer-wide--fn-cmp_i64"></div>
+
 ### cmp_i64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L556" title="View the first implementation of cmp_i64 on GitHub">Source</a></p>
@@ -5348,6 +5504,8 @@ public fn cmp_i64(a: I64, b: I64) -> i32
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-cmp_u128"></div>
 
 ### cmp_u128
 
@@ -5372,6 +5530,8 @@ public fn cmp_u128(a: U128, b: U128) -> i32
 
 </div>
 
+<div id="math-integer-wide--fn-cmp_u64"></div>
+
 ### cmp_u64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L503" title="View the first implementation of cmp_u64 on GitHub">Source</a></p>
@@ -5394,6 +5554,8 @@ public fn cmp_u64(a: U64, b: U64) -> i32
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-count_leading_zeros_u64"></div>
 
 ### count_leading_zeros_u64
 
@@ -5423,6 +5585,8 @@ public fn count_leading_zeros_u64(value: U64) -> u32
 
 </div>
 
+<div id="math-integer-wide--fn-i128_from_i64"></div>
+
 ### i128_from_i64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L471" title="View the first implementation of i128_from_i64 on GitHub">Source</a></p>
@@ -5445,6 +5609,8 @@ public fn i128_from_i64(value: I64) -> I128
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-i64_from_i32"></div>
 
 ### i64_from_i32
 
@@ -5469,6 +5635,8 @@ public fn i64_from_i32(value: i32) -> I64
 
 </div>
 
+<div id="math-integer-wide--fn-family-mul_hi"></div>
+
 ### mul_hi
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L67" title="View the first implementation of mul_hi on GitHub">Source</a></p>
@@ -5477,7 +5645,7 @@ Returns the high 32 bits of the full 64-bit product `a * b`, the part that `a * 
 
 <div class="nibe-variants" data-family="mul_hi" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_i32">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_hi_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_i32">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_i32`
 
@@ -5493,7 +5661,7 @@ for example, `-1 * 1` returns `-1` and `-2147483648 * -1` returns `0`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_u32">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_hi_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_u32">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_u32`
 
@@ -5506,7 +5674,7 @@ public fn mul_hi_u32(a: u32, b: u32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec2i">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_hi_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec2i">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec2i`
 
@@ -5524,7 +5692,7 @@ for example, `-1 * 1` returns `-1` and `-2147483648 * -1` returns `0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec2u">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_hi_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec2u">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec2u`
 
@@ -5539,7 +5707,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec3i">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_hi_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec3i">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec3i`
 
@@ -5557,7 +5725,7 @@ for example, `-1 * 1` returns `-1` and `-2147483648 * -1` returns `0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec3u">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_hi_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec3u">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec3u`
 
@@ -5572,7 +5740,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec4i">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_hi_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec4i">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec4i`
 
@@ -5590,7 +5758,7 @@ for example, `-1 * 1` returns `-1` and `-2147483648 * -1` returns `0`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec4u">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_hi_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::math::integer::wide::mul_hi_vec4u">
 
 #### `nibe_gpu::math::integer::wide::mul_hi_vec4u`
 
@@ -5606,6 +5774,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-mul_i64"></div>
 
 ### mul_i64
 
@@ -5632,6 +5802,8 @@ public fn mul_i64(a: I64, b: I64) -> I64
 
 </div>
 
+<div id="math-integer-wide--fn-mul_u64"></div>
+
 ### mul_u64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L496" title="View the first implementation of mul_u64 on GitHub">Source</a></p>
@@ -5657,13 +5829,15 @@ public fn mul_u64(a: U64, b: U64) -> U64
 
 </div>
 
+<div id="math-integer-wide--fn-family-mul_wide"></div>
+
 ### mul_wide
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L426" title="View the first implementation of mul_wide on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="mul_wide" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::integer::wide::mul_wide_i32">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_wide_i32" data-type="i32" data-qualified-name="nibe_gpu::math::integer::wide::mul_wide_i32">
 
 #### `nibe_gpu::math::integer::wide::mul_wide_i32`
 
@@ -5683,7 +5857,7 @@ the 64-bit pattern of `-1`.
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::wide::mul_wide_u32">
+<div class="nibe-variant" id="math-integer-wide--fn-mul_wide_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::wide::mul_wide_u32">
 
 #### `nibe_gpu::math::integer::wide::mul_wide_u32`
 
@@ -5701,6 +5875,8 @@ The low word equals WGSL's `a * b`.
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-mul_wide_i128_i64"></div>
 
 ### mul_wide_i128_i64
 
@@ -5727,6 +5903,8 @@ public fn mul_wide_i128_i64(a: I128, b: I64) -> I192
 
 </div>
 
+<div id="math-integer-wide--fn-mul_wide_i64"></div>
+
 ### mul_wide_i64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L619" title="View the first implementation of mul_wide_i64 on GitHub">Source</a></p>
@@ -5752,6 +5930,8 @@ public fn mul_wide_i64(a: I64, b: I64) -> I128
 
 </div>
 
+<div id="math-integer-wide--fn-mul_wide_u64"></div>
+
 ### mul_wide_u64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L611" title="View the first implementation of mul_wide_u64 on GitHub">Source</a></p>
@@ -5774,6 +5954,8 @@ public fn mul_wide_u64(a: U64, b: U64) -> U128
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-neg_i128"></div>
 
 ### neg_i128
 
@@ -5800,6 +5982,8 @@ public fn neg_i128(value: I128) -> I128
 
 </div>
 
+<div id="math-integer-wide--fn-neg_i64"></div>
+
 ### neg_i64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L586" title="View the first implementation of neg_i64 on GitHub">Source</a></p>
@@ -5825,6 +6009,8 @@ public fn neg_i64(value: I64) -> I64
 
 </div>
 
+<div id="math-integer-wide--fn-sign_i128"></div>
+
 ### sign_i128
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L641" title="View the first implementation of sign_i128 on GitHub">Source</a></p>
@@ -5847,6 +6033,8 @@ public fn sign_i128(value: I128) -> i32
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-sign_i192"></div>
 
 ### sign_i192
 
@@ -5871,6 +6059,8 @@ public fn sign_i192(value: I192) -> i32
 
 </div>
 
+<div id="math-integer-wide--fn-sign_i64"></div>
+
 ### sign_i64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L592" title="View the first implementation of sign_i64 on GitHub">Source</a></p>
@@ -5894,6 +6084,8 @@ public fn sign_i64(value: I64) -> i32
 
 </div>
 
+<div id="math-integer-wide--fn-family-sub_borrow"></div>
+
 ### sub_borrow
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L280" title="View the first implementation of sub_borrow on GitHub">Source</a></p>
@@ -5910,7 +6102,7 @@ passing each call's `borrow_out` as the next call's `borrow_in`, and `0` for the
 
 <div class="nibe-variants" data-family="sub_borrow" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::integer::wide::sub_borrow_u32">
+<div class="nibe-variant" id="math-integer-wide--fn-sub_borrow_u32" data-type="u32" data-qualified-name="nibe_gpu::math::integer::wide::sub_borrow_u32">
 
 #### `nibe_gpu::math::integer::wide::sub_borrow_u32`
 
@@ -5924,6 +6116,8 @@ public fn sub_borrow_u32(a: u32, b: u32, borrow_in: u32) -> vec2u
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-sub_i128"></div>
 
 ### sub_i128
 
@@ -5950,6 +6144,8 @@ public fn sub_i128(a: I128, b: I128) -> I128
 
 </div>
 
+<div id="math-integer-wide--fn-sub_i64"></div>
+
 ### sub_i64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L541" title="View the first implementation of sub_i64 on GitHub">Source</a></p>
@@ -5974,6 +6170,8 @@ public fn sub_i64(a: I64, b: I64) -> I64
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-sub_u128"></div>
 
 ### sub_u128
 
@@ -6000,6 +6198,8 @@ public fn sub_u128(a: U128, b: U128) -> U128
 
 </div>
 
+<div id="math-integer-wide--fn-sub_u64"></div>
+
 ### sub_u64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L488" title="View the first implementation of sub_u64 on GitHub">Source</a></p>
@@ -6025,6 +6225,8 @@ public fn sub_u64(a: U64, b: U64) -> U64
 
 </div>
 
+<div id="math-integer-wide--fn-u128_from_u64"></div>
+
 ### u128_from_u64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/integer/wide.wesl#L465" title="View the first implementation of u128_from_u64 on GitHub">Source</a></p>
@@ -6047,6 +6249,8 @@ public fn u128_from_u64(value: U64) -> U128
 </div>
 
 </div>
+
+<div id="math-integer-wide--fn-u64_from_u32"></div>
 
 ### u64_from_u32
 
@@ -6118,6 +6322,8 @@ their ranges and extrapolate linearly. `inverse_lerp`, `remap`,
 first endpoint is the larger. Vector variants work component by component
 with vector endpoints.
 
+<div id="math-interpolation--fn-family-bilinear"></div>
+
 ### bilinear
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L232" title="View the first implementation of bilinear on GitHub">Source</a></p>
@@ -6140,7 +6346,7 @@ greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 <div class="nibe-variants" data-family="bilinear" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::bilinear_f32">
+<div class="nibe-variant" id="math-interpolation--fn-bilinear_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::bilinear_f32">
 
 #### `nibe_gpu::math::interpolation::bilinear_f32`
 
@@ -6153,7 +6359,7 @@ public fn bilinear_f32(c00: f32, c10: f32, c01: f32, c11: f32, t: vec2f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::bilinear_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-bilinear_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::bilinear_vec2f">
 
 #### `nibe_gpu::math::interpolation::bilinear_vec2f`
 
@@ -6169,7 +6375,7 @@ Each component blends the matching components of the corners, with the same
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::bilinear_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-bilinear_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::bilinear_vec3f">
 
 #### `nibe_gpu::math::interpolation::bilinear_vec3f`
 
@@ -6185,7 +6391,7 @@ Each component blends the matching components of the corners, with the same
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::bilinear_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-bilinear_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::bilinear_vec4f">
 
 #### `nibe_gpu::math::interpolation::bilinear_vec4f`
 
@@ -6202,6 +6408,8 @@ Each component blends the matching components of the corners, with the same
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in"></div>
 
 ### ease_in
 
@@ -6230,7 +6438,7 @@ confirmed on Metal only.
 
 <div class="nibe-variants" data-family="ease_in" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_f32`
 
@@ -6243,7 +6451,7 @@ public fn ease_in_f32(t: f32, power: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_vec2f`
 
@@ -6258,7 +6466,7 @@ Works on each component separately, with the matching component of `power`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_vec3f`
 
@@ -6273,7 +6481,7 @@ Works on each component separately, with the matching component of `power`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_vec4f`
 
@@ -6289,6 +6497,8 @@ Works on each component separately, with the matching component of `power`.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_back"></div>
 
 ### ease_in_back
 
@@ -6310,7 +6520,7 @@ largest term.
 
 <div class="nibe-variants" data-family="ease_in_back" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_back_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_back_f32`
 
@@ -6323,7 +6533,7 @@ public fn ease_in_back_f32(t: f32, overshoot: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_back_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_back_vec2f`
 
@@ -6339,7 +6549,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_back_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_back_vec3f`
 
@@ -6355,7 +6565,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_back_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_back_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_back_vec4f`
 
@@ -6372,6 +6582,8 @@ Works on each component separately, with the matching component of
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_bounce"></div>
 
 ### ease_in_bounce
 
@@ -6395,7 +6607,7 @@ absolute error of a few times `1e-7`.
 
 <div class="nibe-variants" data-family="ease_in_bounce" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_bounce_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_bounce_f32`
 
@@ -6408,7 +6620,7 @@ public fn ease_in_bounce_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_bounce_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_bounce_vec2f`
 
@@ -6423,7 +6635,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_bounce_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_bounce_vec3f`
 
@@ -6438,7 +6650,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_bounce_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_bounce_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_bounce_vec4f`
 
@@ -6454,6 +6666,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_cubic"></div>
 
 ### ease_in_cubic
 
@@ -6473,7 +6687,7 @@ few ULP of rounding error relative to the result.
 
 <div class="nibe-variants" data-family="ease_in_cubic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_cubic_f32`
 
@@ -6486,7 +6700,7 @@ public fn ease_in_cubic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_cubic_vec2f`
 
@@ -6501,7 +6715,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_cubic_vec3f`
 
@@ -6516,7 +6730,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_cubic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_cubic_vec4f`
 
@@ -6532,6 +6746,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_elastic"></div>
 
 ### ease_in_elastic
 
@@ -6559,7 +6775,7 @@ follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
 
 <div class="nibe-variants" data-family="ease_in_elastic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_elastic_f32`
 
@@ -6572,7 +6788,7 @@ public fn ease_in_elastic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_elastic_vec2f`
 
@@ -6587,7 +6803,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_elastic_vec3f`
 
@@ -6602,7 +6818,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_elastic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_elastic_vec4f`
 
@@ -6618,6 +6834,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_exponential"></div>
 
 ### ease_in_exponential
 
@@ -6643,7 +6861,7 @@ at most about `1.5e-6`.
 
 <div class="nibe-variants" data-family="ease_in_exponential" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_exponential_f32`
 
@@ -6656,7 +6874,7 @@ public fn ease_in_exponential_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_exponential_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_exponential_vec2f`
 
@@ -6671,7 +6889,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_exponential_vec3f`
 
@@ -6686,7 +6904,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_exponential_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_exponential_vec4f`
 
@@ -6702,6 +6920,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_out"></div>
 
 ### ease_in_out
 
@@ -6737,7 +6957,7 @@ confirmed on Metal only.
 
 <div class="nibe-variants" data-family="ease_in_out" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_f32`
 
@@ -6750,7 +6970,7 @@ public fn ease_in_out_f32(t: f32, power: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_vec2f`
 
@@ -6765,7 +6985,7 @@ Works on each component separately, with the matching component of `power`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_vec3f`
 
@@ -6780,7 +7000,7 @@ Works on each component separately, with the matching component of `power`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_vec4f`
 
@@ -6796,6 +7016,8 @@ Works on each component separately, with the matching component of `power`.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_out_back"></div>
 
 ### ease_in_out_back
 
@@ -6826,7 +7048,7 @@ polynomial's largest term.
 
 <div class="nibe-variants" data-family="ease_in_out_back" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_back_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_back_f32`
 
@@ -6839,7 +7061,7 @@ public fn ease_in_out_back_f32(t: f32, overshoot: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_back_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_back_vec2f`
 
@@ -6855,7 +7077,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_back_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_back_vec3f`
 
@@ -6871,7 +7093,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_back_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_back_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_back_vec4f`
 
@@ -6888,6 +7110,8 @@ Works on each component separately, with the matching component of
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_out_bounce"></div>
 
 ### ease_in_out_bounce
 
@@ -6912,7 +7136,7 @@ absolute error of a few times `1e-7`.
 
 <div class="nibe-variants" data-family="ease_in_out_bounce" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_bounce_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_bounce_f32`
 
@@ -6925,7 +7149,7 @@ public fn ease_in_out_bounce_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_bounce_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_bounce_vec2f`
 
@@ -6940,7 +7164,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_bounce_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_bounce_vec3f`
 
@@ -6955,7 +7179,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_bounce_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_bounce_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_bounce_vec4f`
 
@@ -6971,6 +7195,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_out_cubic"></div>
 
 ### ease_in_out_cubic
 
@@ -6996,7 +7222,7 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 <div class="nibe-variants" data-family="ease_in_out_cubic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_cubic_f32`
 
@@ -7009,7 +7235,7 @@ public fn ease_in_out_cubic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_cubic_vec2f`
 
@@ -7024,7 +7250,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_cubic_vec3f`
 
@@ -7039,7 +7265,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_cubic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_cubic_vec4f`
 
@@ -7055,6 +7281,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_out_elastic"></div>
 
 ### ease_in_out_elastic
 
@@ -7088,7 +7316,7 @@ follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
 
 <div class="nibe-variants" data-family="ease_in_out_elastic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_elastic_f32`
 
@@ -7101,7 +7329,7 @@ public fn ease_in_out_elastic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_elastic_vec2f`
 
@@ -7116,7 +7344,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_elastic_vec3f`
 
@@ -7131,7 +7359,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_elastic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_elastic_vec4f`
 
@@ -7147,6 +7375,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_out_exponential"></div>
 
 ### ease_in_out_exponential
 
@@ -7177,7 +7407,7 @@ at most about `1.5e-6`.
 
 <div class="nibe-variants" data-family="ease_in_out_exponential" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_exponential_f32`
 
@@ -7190,7 +7420,7 @@ public fn ease_in_out_exponential_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_exponential_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_exponential_vec2f`
 
@@ -7205,7 +7435,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_exponential_vec3f`
 
@@ -7220,7 +7450,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_exponential_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_exponential_vec4f`
 
@@ -7236,6 +7466,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_out_quadratic"></div>
 
 ### ease_in_out_quadratic
 
@@ -7261,7 +7493,7 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 <div class="nibe-variants" data-family="ease_in_out_quadratic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quadratic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quadratic_f32`
 
@@ -7274,7 +7506,7 @@ public fn ease_in_out_quadratic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quadratic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quadratic_vec2f`
 
@@ -7289,7 +7521,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quadratic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quadratic_vec3f`
 
@@ -7304,7 +7536,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quadratic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quadratic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quadratic_vec4f`
 
@@ -7320,6 +7552,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_out_quartic"></div>
 
 ### ease_in_out_quartic
 
@@ -7345,7 +7579,7 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 <div class="nibe-variants" data-family="ease_in_out_quartic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quartic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quartic_f32`
 
@@ -7358,7 +7592,7 @@ public fn ease_in_out_quartic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quartic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quartic_vec2f`
 
@@ -7373,7 +7607,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quartic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quartic_vec3f`
 
@@ -7388,7 +7622,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quartic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quartic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quartic_vec4f`
 
@@ -7404,6 +7638,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_out_quintic"></div>
 
 ### ease_in_out_quintic
 
@@ -7429,7 +7665,7 @@ inside [0, 1], the absolute error is at most about `4e-7`.
 
 <div class="nibe-variants" data-family="ease_in_out_quintic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quintic_f32`
 
@@ -7442,7 +7678,7 @@ public fn ease_in_out_quintic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quintic_vec2f`
 
@@ -7457,7 +7693,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quintic_vec3f`
 
@@ -7472,7 +7708,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_out_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_out_quintic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_out_quintic_vec4f`
 
@@ -7488,6 +7724,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_quadratic"></div>
 
 ### ease_in_quadratic
 
@@ -7507,7 +7745,7 @@ few ULP of rounding error relative to the result.
 
 <div class="nibe-variants" data-family="ease_in_quadratic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quadratic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_quadratic_f32`
 
@@ -7520,7 +7758,7 @@ public fn ease_in_quadratic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quadratic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quadratic_vec2f`
 
@@ -7535,7 +7773,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quadratic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quadratic_vec3f`
 
@@ -7550,7 +7788,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quadratic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quadratic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quadratic_vec4f`
 
@@ -7566,6 +7804,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_quartic"></div>
 
 ### ease_in_quartic
 
@@ -7585,7 +7825,7 @@ few ULP of rounding error relative to the result.
 
 <div class="nibe-variants" data-family="ease_in_quartic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quartic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_quartic_f32`
 
@@ -7598,7 +7838,7 @@ public fn ease_in_quartic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quartic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quartic_vec2f`
 
@@ -7613,7 +7853,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quartic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quartic_vec3f`
 
@@ -7628,7 +7868,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quartic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quartic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quartic_vec4f`
 
@@ -7644,6 +7884,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_in_quintic"></div>
 
 ### ease_in_quintic
 
@@ -7663,7 +7905,7 @@ few ULP of rounding error relative to the result.
 
 <div class="nibe-variants" data-family="ease_in_quintic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_in_quintic_f32`
 
@@ -7676,7 +7918,7 @@ public fn ease_in_quintic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quintic_vec2f`
 
@@ -7691,7 +7933,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quintic_vec3f`
 
@@ -7706,7 +7948,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_in_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_in_quintic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_in_quintic_vec4f`
 
@@ -7722,6 +7964,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_out"></div>
 
 ### ease_out
 
@@ -7750,7 +7994,7 @@ confirmed on Metal only.
 
 <div class="nibe-variants" data-family="ease_out" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_f32">
 
 #### `nibe_gpu::math::interpolation::ease_out_f32`
 
@@ -7763,7 +8007,7 @@ public fn ease_out_f32(t: f32, power: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_vec2f`
 
@@ -7778,7 +8022,7 @@ Works on each component separately, with the matching component of `power`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_out_vec3f`
 
@@ -7793,7 +8037,7 @@ Works on each component separately, with the matching component of `power`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_out_vec4f`
 
@@ -7809,6 +8053,8 @@ Works on each component separately, with the matching component of `power`.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_out_back"></div>
 
 ### ease_out_back
 
@@ -7831,7 +8077,7 @@ largest term.
 
 <div class="nibe-variants" data-family="ease_out_back" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_back_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_f32">
 
 #### `nibe_gpu::math::interpolation::ease_out_back_f32`
 
@@ -7844,7 +8090,7 @@ public fn ease_out_back_f32(t: f32, overshoot: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_back_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_back_vec2f`
 
@@ -7860,7 +8106,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_back_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_out_back_vec3f`
 
@@ -7876,7 +8122,7 @@ Works on each component separately, with the matching component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_back_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_back_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_out_back_vec4f`
 
@@ -7893,6 +8139,8 @@ Works on each component separately, with the matching component of
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_out_bounce"></div>
 
 ### ease_out_bounce
 
@@ -7922,7 +8170,7 @@ absolute error of a few times `1e-7`.
 
 <div class="nibe-variants" data-family="ease_out_bounce" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_bounce_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_f32">
 
 #### `nibe_gpu::math::interpolation::ease_out_bounce_f32`
 
@@ -7935,7 +8183,7 @@ public fn ease_out_bounce_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_bounce_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_bounce_vec2f`
 
@@ -7950,7 +8198,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_bounce_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_out_bounce_vec3f`
 
@@ -7965,7 +8213,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_bounce_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_bounce_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_out_bounce_vec4f`
 
@@ -7981,6 +8229,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_out_cubic"></div>
 
 ### ease_out_cubic
 
@@ -8001,7 +8251,7 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 <div class="nibe-variants" data-family="ease_out_cubic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_out_cubic_f32`
 
@@ -8014,7 +8264,7 @@ public fn ease_out_cubic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_cubic_vec2f`
 
@@ -8029,7 +8279,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_out_cubic_vec3f`
 
@@ -8044,7 +8294,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_cubic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_out_cubic_vec4f`
 
@@ -8060,6 +8310,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_out_elastic"></div>
 
 ### ease_out_elastic
 
@@ -8088,7 +8340,7 @@ follows WGSL's `sin` and `cos`, whose absolute error WGSL bounds only to
 
 <div class="nibe-variants" data-family="ease_out_elastic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_out_elastic_f32`
 
@@ -8101,7 +8353,7 @@ public fn ease_out_elastic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_elastic_vec2f`
 
@@ -8116,7 +8368,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_out_elastic_vec3f`
 
@@ -8131,7 +8383,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_elastic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_out_elastic_vec4f`
 
@@ -8147,6 +8399,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_out_exponential"></div>
 
 ### ease_out_exponential
 
@@ -8173,7 +8427,7 @@ at most about `1.5e-6`.
 
 <div class="nibe-variants" data-family="ease_out_exponential" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_f32">
 
 #### `nibe_gpu::math::interpolation::ease_out_exponential_f32`
 
@@ -8186,7 +8440,7 @@ public fn ease_out_exponential_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_exponential_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_exponential_vec2f`
 
@@ -8201,7 +8455,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_out_exponential_vec3f`
 
@@ -8216,7 +8470,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_exponential_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_out_exponential_vec4f`
 
@@ -8232,6 +8486,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_out_quadratic"></div>
 
 ### ease_out_quadratic
 
@@ -8252,7 +8508,7 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 <div class="nibe-variants" data-family="ease_out_quadratic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quadratic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_out_quadratic_f32`
 
@@ -8265,7 +8521,7 @@ public fn ease_out_quadratic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quadratic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quadratic_vec2f`
 
@@ -8280,7 +8536,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quadratic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quadratic_vec3f`
 
@@ -8295,7 +8551,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quadratic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quadratic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quadratic_vec4f`
 
@@ -8311,6 +8567,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_out_quartic"></div>
 
 ### ease_out_quartic
 
@@ -8331,7 +8589,7 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 <div class="nibe-variants" data-family="ease_out_quartic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quartic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_out_quartic_f32`
 
@@ -8344,7 +8602,7 @@ public fn ease_out_quartic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quartic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quartic_vec2f`
 
@@ -8359,7 +8617,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quartic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quartic_vec3f`
 
@@ -8374,7 +8632,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quartic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quartic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quartic_vec4f`
 
@@ -8390,6 +8648,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-ease_out_quintic"></div>
 
 ### ease_out_quintic
 
@@ -8410,7 +8670,7 @@ Results at `t = 0` and `t = 1` are exactly `0` and `1`. Elsewhere inside
 
 <div class="nibe-variants" data-family="ease_out_quintic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_f32">
 
 #### `nibe_gpu::math::interpolation::ease_out_quintic_f32`
 
@@ -8423,7 +8683,7 @@ public fn ease_out_quintic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec2f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quintic_vec2f`
 
@@ -8438,7 +8698,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec3f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quintic_vec3f`
 
@@ -8453,7 +8713,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-ease_out_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::ease_out_quintic_vec4f">
 
 #### `nibe_gpu::math::interpolation::ease_out_quintic_vec4f`
 
@@ -8469,6 +8729,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-fade_cubic"></div>
 
 ### fade_cubic
 
@@ -8487,7 +8749,7 @@ rounding error relative to the polynomial's largest term.
 
 <div class="nibe-variants" data-family="fade_cubic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_f32">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_f32`
 
@@ -8500,7 +8762,7 @@ public fn fade_cubic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_vec2f`
 
@@ -8515,7 +8777,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec3f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_vec3f`
 
@@ -8530,7 +8792,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_vec4f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_vec4f`
 
@@ -8547,6 +8809,8 @@ Works on each component separately.
 
 </div>
 
+<div id="math-interpolation--fn-family-fade_cubic_derivative"></div>
+
 ### fade_cubic_derivative
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L514" title="View the first implementation of fade_cubic_derivative on GitHub">Source</a></p>
@@ -8561,7 +8825,7 @@ rounding error relative to the polynomial's largest term.
 
 <div class="nibe-variants" data-family="fade_cubic_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_f32">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_f32">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_derivative_f32`
 
@@ -8574,7 +8838,7 @@ public fn fade_cubic_derivative_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_derivative_vec2f`
 
@@ -8589,7 +8853,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec3f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_derivative_vec3f`
 
@@ -8604,7 +8868,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_derivative_vec4f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_derivative_vec4f`
 
@@ -8620,6 +8884,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-fade_cubic_second_derivative"></div>
 
 ### fade_cubic_second_derivative
 
@@ -8637,7 +8903,7 @@ rounding error relative to the polynomial's largest term.
 
 <div class="nibe-variants" data-family="fade_cubic_second_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_f32">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_second_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_f32">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_f32`
 
@@ -8650,7 +8916,7 @@ public fn fade_cubic_second_derivative_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_second_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec2f`
 
@@ -8665,7 +8931,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_second_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec3f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec3f`
 
@@ -8680,7 +8946,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_cubic_second_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec4f">
 
 #### `nibe_gpu::math::interpolation::fade_cubic_second_derivative_vec4f`
 
@@ -8696,6 +8962,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-fade_quintic"></div>
 
 ### fade_quintic
 
@@ -8714,7 +8982,7 @@ rounding error relative to the polynomial's largest term.
 
 <div class="nibe-variants" data-family="fade_quintic" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_f32">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_f32">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_f32`
 
@@ -8727,7 +8995,7 @@ public fn fade_quintic_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_vec2f`
 
@@ -8742,7 +9010,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec3f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_vec3f`
 
@@ -8757,7 +9025,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_vec4f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_vec4f`
 
@@ -8774,6 +9042,8 @@ Works on each component separately.
 
 </div>
 
+<div id="math-interpolation--fn-family-fade_quintic_derivative"></div>
+
 ### fade_quintic_derivative
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L561" title="View the first implementation of fade_quintic_derivative on GitHub">Source</a></p>
@@ -8788,7 +9058,7 @@ rounding error relative to the polynomial's largest term.
 
 <div class="nibe-variants" data-family="fade_quintic_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_f32">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_f32">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_derivative_f32`
 
@@ -8801,7 +9071,7 @@ public fn fade_quintic_derivative_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_derivative_vec2f`
 
@@ -8816,7 +9086,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec3f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_derivative_vec3f`
 
@@ -8831,7 +9101,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_derivative_vec4f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_derivative_vec4f`
 
@@ -8848,6 +9118,8 @@ Works on each component separately.
 
 </div>
 
+<div id="math-interpolation--fn-family-fade_quintic_second_derivative"></div>
+
 ### fade_quintic_second_derivative
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L576" title="View the first implementation of fade_quintic_second_derivative on GitHub">Source</a></p>
@@ -8863,7 +9135,7 @@ rounding error relative to the polynomial's largest term.
 
 <div class="nibe-variants" data-family="fade_quintic_second_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_f32">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_second_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_f32">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_f32`
 
@@ -8876,7 +9148,7 @@ public fn fade_quintic_second_derivative_f32(t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_second_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec2f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec2f`
 
@@ -8891,7 +9163,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_second_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec3f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec3f`
 
@@ -8906,7 +9178,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-fade_quintic_second_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec4f">
 
 #### `nibe_gpu::math::interpolation::fade_quintic_second_derivative_vec4f`
 
@@ -8923,6 +9195,8 @@ Works on each component separately.
 
 </div>
 
+<div id="math-interpolation--fn-family-inverse_lerp"></div>
+
 ### inverse_lerp
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L57" title="View the first implementation of inverse_lerp on GitHub">Source</a></p>
@@ -8937,7 +9211,7 @@ division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 
 <div class="nibe-variants" data-family="inverse_lerp" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::inverse_lerp_f32">
+<div class="nibe-variant" id="math-interpolation--fn-inverse_lerp_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::inverse_lerp_f32">
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_f32`
 
@@ -8950,7 +9224,7 @@ public fn inverse_lerp_f32(a: f32, b: f32, value: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::inverse_lerp_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-inverse_lerp_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::inverse_lerp_vec2f">
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec2f`
 
@@ -8965,7 +9239,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::inverse_lerp_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-inverse_lerp_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::inverse_lerp_vec3f">
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec3f`
 
@@ -8980,7 +9254,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::inverse_lerp_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-inverse_lerp_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::inverse_lerp_vec4f">
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec4f`
 
@@ -8996,6 +9270,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-remap"></div>
 
 ### remap
 
@@ -9021,7 +9297,7 @@ have a large relative error. The results at `in_a` and `in_b` approximate
 
 <div class="nibe-variants" data-family="remap" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::remap_f32">
+<div class="nibe-variant" id="math-interpolation--fn-remap_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::remap_f32">
 
 #### `nibe_gpu::math::interpolation::remap_f32`
 
@@ -9034,7 +9310,7 @@ public fn remap_f32(value: f32, in_a: f32, in_b: f32, out_a: f32, out_b: f32) ->
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::remap_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-remap_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::remap_vec2f">
 
 #### `nibe_gpu::math::interpolation::remap_vec2f`
 
@@ -9049,7 +9325,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::remap_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-remap_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::remap_vec3f">
 
 #### `nibe_gpu::math::interpolation::remap_vec3f`
 
@@ -9064,7 +9340,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::remap_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-remap_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::remap_vec4f">
 
 #### `nibe_gpu::math::interpolation::remap_vec4f`
 
@@ -9080,6 +9356,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-smootherstep"></div>
 
 ### smootherstep
 
@@ -9098,7 +9376,7 @@ Requires `edge0` to differ from `edge1` in every component.
 
 <div class="nibe-variants" data-family="smootherstep" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_f32">
+<div class="nibe-variant" id="math-interpolation--fn-smootherstep_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_f32">
 
 #### `nibe_gpu::math::interpolation::smootherstep_f32`
 
@@ -9111,7 +9389,7 @@ public fn smootherstep_f32(edge0: f32, edge1: f32, x: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-smootherstep_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec2f">
 
 #### `nibe_gpu::math::interpolation::smootherstep_vec2f`
 
@@ -9126,7 +9404,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-smootherstep_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec3f">
 
 #### `nibe_gpu::math::interpolation::smootherstep_vec3f`
 
@@ -9141,7 +9419,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-smootherstep_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::smootherstep_vec4f">
 
 #### `nibe_gpu::math::interpolation::smootherstep_vec4f`
 
@@ -9157,6 +9435,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-smoothstep_or_step"></div>
 
 ### smoothstep_or_step
 
@@ -9181,7 +9461,7 @@ Follows WGSL `f32` evaluation. Inside the edges the division is within
 
 <div class="nibe-variants" data-family="smoothstep_or_step" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_f32">
+<div class="nibe-variant" id="math-interpolation--fn-smoothstep_or_step_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_f32">
 
 #### `nibe_gpu::math::interpolation::smoothstep_or_step_f32`
 
@@ -9194,7 +9474,7 @@ public fn smoothstep_or_step_f32(edge0: f32, edge1: f32, x: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-smoothstep_or_step_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec2f">
 
 #### `nibe_gpu::math::interpolation::smoothstep_or_step_vec2f`
 
@@ -9209,7 +9489,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-smoothstep_or_step_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec3f">
 
 #### `nibe_gpu::math::interpolation::smoothstep_or_step_vec3f`
 
@@ -9224,7 +9504,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-smoothstep_or_step_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::smoothstep_or_step_vec4f">
 
 #### `nibe_gpu::math::interpolation::smoothstep_or_step_vec4f`
 
@@ -9240,6 +9520,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="math-interpolation--fn-family-trilinear"></div>
 
 ### trilinear
 
@@ -9269,7 +9551,7 @@ greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 <div class="nibe-variants" data-family="trilinear" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::trilinear_f32">
+<div class="nibe-variant" id="math-interpolation--fn-trilinear_f32" data-type="f32" data-qualified-name="nibe_gpu::math::interpolation::trilinear_f32">
 
 #### `nibe_gpu::math::interpolation::trilinear_f32`
 
@@ -9282,7 +9564,7 @@ public fn trilinear_f32(c000: f32, c100: f32, c010: f32, c110: f32, c001: f32, c
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec2f">
+<div class="nibe-variant" id="math-interpolation--fn-trilinear_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec2f">
 
 #### `nibe_gpu::math::interpolation::trilinear_vec2f`
 
@@ -9298,7 +9580,7 @@ Each component blends the matching components of the corners, with the same
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec3f">
+<div class="nibe-variant" id="math-interpolation--fn-trilinear_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec3f">
 
 #### `nibe_gpu::math::interpolation::trilinear_vec3f`
 
@@ -9314,7 +9596,7 @@ Each component blends the matching components of the corners, with the same
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec4f">
+<div class="nibe-variant" id="math-interpolation--fn-trilinear_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::interpolation::trilinear_vec4f">
 
 #### `nibe_gpu::math::interpolation::trilinear_vec4f`
 
@@ -9348,6 +9630,8 @@ reliably. `angle_between` returns the angle between two vectors.
 another vector. For `vec2f`, `perp` turns a vector a quarter turn
 counter-clockwise, and `cross` returns the signed area spanned by two vectors.
 
+<div id="math-vector--fn-family-angle_between"></div>
+
 ### angle_between
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L248" title="View the first implementation of angle_between on GitHub">Source</a></p>
@@ -9363,7 +9647,7 @@ The error is at most 4096 ULP of the result's distance to the nearest of 0,
 
 <div class="nibe-variants" data-family="angle_between" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::angle_between_vec2f">
+<div class="nibe-variant" id="math-vector--fn-angle_between_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::angle_between_vec2f">
 
 #### `nibe_gpu::math::vector::angle_between_vec2f`
 
@@ -9380,7 +9664,7 @@ the cross and dot products both compute below 2^-126.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::angle_between_vec3f">
+<div class="nibe-variant" id="math-vector--fn-angle_between_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::angle_between_vec3f">
 
 #### `nibe_gpu::math::vector::angle_between_vec3f`
 
@@ -9401,6 +9685,8 @@ the cross and dot products both compute below 2^-126.
 
 </div>
 
+<div id="math-vector--fn-family-cross"></div>
+
 ### cross
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L429" title="View the first implementation of cross on GitHub">Source</a></p>
@@ -9420,7 +9706,7 @@ give a result of the wrong sign, and parallel ones a nonzero result.
 
 <div class="nibe-variants" data-family="cross" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::cross_vec2f">
+<div class="nibe-variant" id="math-vector--fn-cross_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::cross_vec2f">
 
 #### `nibe_gpu::math::vector::cross_vec2f`
 
@@ -9435,6 +9721,8 @@ public fn cross_vec2f(a: vec2f, b: vec2f) -> f32
 
 </div>
 
+<div id="math-vector--fn-family-distance_squared"></div>
+
 ### distance_squared
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L62" title="View the first implementation of distance_squared on GitHub">Source</a></p>
@@ -9446,7 +9734,7 @@ exactly representable, as for small integer components, the result is exact.
 
 <div class="nibe-variants" data-family="distance_squared" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::distance_squared_vec2f">
+<div class="nibe-variant" id="math-vector--fn-distance_squared_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::distance_squared_vec2f">
 
 #### `nibe_gpu::math::vector::distance_squared_vec2f`
 
@@ -9459,7 +9747,7 @@ public fn distance_squared_vec2f(a: vec2f, b: vec2f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::distance_squared_vec3f">
+<div class="nibe-variant" id="math-vector--fn-distance_squared_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::distance_squared_vec3f">
 
 #### `nibe_gpu::math::vector::distance_squared_vec3f`
 
@@ -9472,7 +9760,7 @@ public fn distance_squared_vec3f(a: vec3f, b: vec3f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::distance_squared_vec4f">
+<div class="nibe-variant" id="math-vector--fn-distance_squared_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::distance_squared_vec4f">
 
 #### `nibe_gpu::math::vector::distance_squared_vec4f`
 
@@ -9487,6 +9775,8 @@ public fn distance_squared_vec4f(a: vec4f, b: vec4f) -> f32
 
 </div>
 
+<div id="math-vector--fn-family-length_squared"></div>
+
 ### length_squared
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L29" title="View the first implementation of length_squared on GitHub">Source</a></p>
@@ -9498,7 +9788,7 @@ exactly representable, as for small integer components, the result is exact.
 
 <div class="nibe-variants" data-family="length_squared" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::length_squared_vec2f">
+<div class="nibe-variant" id="math-vector--fn-length_squared_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::length_squared_vec2f">
 
 #### `nibe_gpu::math::vector::length_squared_vec2f`
 
@@ -9511,7 +9801,7 @@ public fn length_squared_vec2f(value: vec2f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::length_squared_vec3f">
+<div class="nibe-variant" id="math-vector--fn-length_squared_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::length_squared_vec3f">
 
 #### `nibe_gpu::math::vector::length_squared_vec3f`
 
@@ -9524,7 +9814,7 @@ public fn length_squared_vec3f(value: vec3f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::length_squared_vec4f">
+<div class="nibe-variant" id="math-vector--fn-length_squared_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::length_squared_vec4f">
 
 #### `nibe_gpu::math::vector::length_squared_vec4f`
 
@@ -9538,6 +9828,8 @@ public fn length_squared_vec4f(value: vec4f) -> f32
 </div>
 
 </div>
+
+<div id="math-vector--fn-family-normalize_or"></div>
 
 ### normalize_or
 
@@ -9558,7 +9850,7 @@ squared length with correctly rounded steps and `inverseSqrt` within 2 ULP.
 
 <div class="nibe-variants" data-family="normalize_or" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::normalize_or_vec2f">
+<div class="nibe-variant" id="math-vector--fn-normalize_or_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::normalize_or_vec2f">
 
 #### `nibe_gpu::math::vector::normalize_or_vec2f`
 
@@ -9571,7 +9863,7 @@ public fn normalize_or_vec2f(value: vec2f, fallback: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::normalize_or_vec3f">
+<div class="nibe-variant" id="math-vector--fn-normalize_or_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::normalize_or_vec3f">
 
 #### `nibe_gpu::math::vector::normalize_or_vec3f`
 
@@ -9584,7 +9876,7 @@ public fn normalize_or_vec3f(value: vec3f, fallback: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::normalize_or_vec4f">
+<div class="nibe-variant" id="math-vector--fn-normalize_or_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::normalize_or_vec4f">
 
 #### `nibe_gpu::math::vector::normalize_or_vec4f`
 
@@ -9598,6 +9890,8 @@ public fn normalize_or_vec4f(value: vec4f, fallback: vec4f) -> vec4f
 </div>
 
 </div>
+
+<div id="math-vector--fn-family-normalize_or_zero"></div>
 
 ### normalize_or_zero
 
@@ -9616,7 +9910,7 @@ squared length with correctly rounded steps and `inverseSqrt` within 2 ULP.
 
 <div class="nibe-variants" data-family="normalize_or_zero" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::normalize_or_zero_vec2f">
+<div class="nibe-variant" id="math-vector--fn-normalize_or_zero_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::normalize_or_zero_vec2f">
 
 #### `nibe_gpu::math::vector::normalize_or_zero_vec2f`
 
@@ -9629,7 +9923,7 @@ public fn normalize_or_zero_vec2f(value: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::normalize_or_zero_vec3f">
+<div class="nibe-variant" id="math-vector--fn-normalize_or_zero_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::normalize_or_zero_vec3f">
 
 #### `nibe_gpu::math::vector::normalize_or_zero_vec3f`
 
@@ -9642,7 +9936,7 @@ public fn normalize_or_zero_vec3f(value: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::normalize_or_zero_vec4f">
+<div class="nibe-variant" id="math-vector--fn-normalize_or_zero_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::normalize_or_zero_vec4f">
 
 #### `nibe_gpu::math::vector::normalize_or_zero_vec4f`
 
@@ -9657,6 +9951,8 @@ public fn normalize_or_zero_vec4f(value: vec4f) -> vec4f
 
 </div>
 
+<div id="math-vector--fn-family-perp"></div>
+
 ### perp
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/vector.wesl#L410" title="View the first implementation of perp on GitHub">Source</a></p>
@@ -9669,7 +9965,7 @@ the same length as `v`. Treating `v` as a complex number, as
 
 <div class="nibe-variants" data-family="perp" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::perp_vec2f">
+<div class="nibe-variant" id="math-vector--fn-perp_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::perp_vec2f">
 
 #### `nibe_gpu::math::vector::perp_vec2f`
 
@@ -9683,6 +9979,8 @@ public fn perp_vec2f(v: vec2f) -> vec2f
 </div>
 
 </div>
+
+<div id="math-vector--fn-family-project"></div>
 
 ### project
 
@@ -9705,7 +10003,7 @@ less work.
 
 <div class="nibe-variants" data-family="project" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::project_vec2f">
+<div class="nibe-variant" id="math-vector--fn-project_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::project_vec2f">
 
 #### `nibe_gpu::math::vector::project_vec2f`
 
@@ -9718,7 +10016,7 @@ public fn project_vec2f(v: vec2f, onto: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::project_vec3f">
+<div class="nibe-variant" id="math-vector--fn-project_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::project_vec3f">
 
 #### `nibe_gpu::math::vector::project_vec3f`
 
@@ -9731,7 +10029,7 @@ public fn project_vec3f(v: vec3f, onto: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::project_vec4f">
+<div class="nibe-variant" id="math-vector--fn-project_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::project_vec4f">
 
 #### `nibe_gpu::math::vector::project_vec4f`
 
@@ -9745,6 +10043,8 @@ public fn project_vec4f(v: vec4f, onto: vec4f) -> vec4f
 </div>
 
 </div>
+
+<div id="math-vector--fn-family-reject"></div>
 
 ### reject
 
@@ -9768,7 +10068,7 @@ relative error is large when `v` is nearly parallel to `onto`.
 
 <div class="nibe-variants" data-family="reject" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::reject_vec2f">
+<div class="nibe-variant" id="math-vector--fn-reject_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::vector::reject_vec2f">
 
 #### `nibe_gpu::math::vector::reject_vec2f`
 
@@ -9781,7 +10081,7 @@ public fn reject_vec2f(v: vec2f, onto: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::reject_vec3f">
+<div class="nibe-variant" id="math-vector--fn-reject_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::vector::reject_vec3f">
 
 #### `nibe_gpu::math::vector::reject_vec3f`
 
@@ -9794,7 +10094,7 @@ public fn reject_vec3f(v: vec3f, onto: vec3f) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::reject_vec4f">
+<div class="nibe-variant" id="math-vector--fn-reject_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::vector::reject_vec4f">
 
 #### `nibe_gpu::math::vector::reject_vec4f`
 

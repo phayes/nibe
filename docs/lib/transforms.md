@@ -39,6 +39,8 @@ fn world_normal(world_from_local: mat4x4f, n: vec3f) -> vec3f {
 }
 ```
 
+<div id="transforms-affine--struct-similarity"></div>
+
 ### Similarity
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L44" title="View the first implementation of Similarity on GitHub">Source</a></p>
@@ -84,6 +86,8 @@ Fields:
 
 </div>
 
+<div id="transforms-affine--fn-affine_inverse"></div>
+
 ### affine_inverse
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L212" title="View the first implementation of affine_inverse on GitHub">Source</a></p>
@@ -119,6 +123,8 @@ public fn affine_inverse(m: mat4x4f) -> mat4x4f
 
 </div>
 
+<div id="transforms-affine--fn-affine_rows_compose"></div>
+
 ### affine_rows_compose
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L168" title="View the first implementation of affine_rows_compose on GitHub">Source</a></p>
@@ -146,6 +152,8 @@ public fn affine_rows_compose(a: mat3x4f, b: mat3x4f) -> mat3x4f
 
 </div>
 
+<div id="transforms-affine--fn-affine_rows_from_mat4"></div>
+
 ### affine_rows_from_mat4
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L126" title="View the first implementation of affine_rows_from_mat4 on GitHub">Source</a></p>
@@ -171,6 +179,8 @@ public fn affine_rows_from_mat4(m: mat4x4f) -> mat3x4f
 </div>
 
 </div>
+
+<div id="transforms-affine--fn-affine_rows_point"></div>
 
 ### affine_rows_point
 
@@ -198,6 +208,8 @@ public fn affine_rows_point(rows: mat3x4f, p: vec3f) -> vec3f
 
 </div>
 
+<div id="transforms-affine--fn-affine_rows_to_mat4"></div>
+
 ### affine_rows_to_mat4
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L136" title="View the first implementation of affine_rows_to_mat4 on GitHub">Source</a></p>
@@ -221,6 +233,8 @@ public fn affine_rows_to_mat4(rows: mat3x4f) -> mat4x4f
 </div>
 
 </div>
+
+<div id="transforms-affine--fn-affine_rows_vector"></div>
 
 ### affine_rows_vector
 
@@ -248,6 +262,8 @@ public fn affine_rows_vector(rows: mat3x4f, v: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="transforms-affine--fn-rigid_inverse"></div>
 
 ### rigid_inverse
 
@@ -280,6 +296,8 @@ public fn rigid_inverse(m: mat4x4f) -> mat4x4f
 
 </div>
 
+<div id="transforms-affine--fn-similarity_compose"></div>
+
 ### similarity_compose
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L85" title="View the first implementation of similarity_compose on GitHub">Source</a></p>
@@ -311,6 +329,8 @@ public fn similarity_compose(a: Similarity, b: Similarity) -> Similarity
 
 </div>
 
+<div id="transforms-affine--fn-similarity_inverse"></div>
+
 ### similarity_inverse
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L98" title="View the first implementation of similarity_inverse on GitHub">Source</a></p>
@@ -338,6 +358,8 @@ public fn similarity_inverse(s: Similarity) -> Similarity
 
 </div>
 
+<div id="transforms-affine--fn-similarity_point"></div>
+
 ### similarity_point
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L60" title="View the first implementation of similarity_point on GitHub">Source</a></p>
@@ -364,6 +386,8 @@ public fn similarity_point(s: Similarity, p: vec3f) -> vec3f
 
 </div>
 
+<div id="transforms-affine--fn-similarity_to_mat4"></div>
+
 ### similarity_to_mat4
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/affine.wesl#L112" title="View the first implementation of similarity_to_mat4 on GitHub">Source</a></p>
@@ -389,6 +413,8 @@ public fn similarity_to_mat4(s: Similarity) -> mat4x4f
 </div>
 
 </div>
+
+<div id="transforms-affine--fn-similarity_vector"></div>
 
 ### similarity_vector
 
@@ -419,6 +445,8 @@ public fn similarity_vector(s: Similarity, v: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="transforms-affine--fn-transform_normal"></div>
 
 ### transform_normal
 
@@ -519,6 +547,8 @@ fn keep_off_poles(p: vec3f, margin: f32) -> vec3f {
 }
 ```
 
+<div id="transforms-coordinates--fn-cartesian_to_cylindrical"></div>
+
 ### cartesian_to_cylindrical
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L120" title="View the first implementation of cartesian_to_cylindrical on GitHub">Source</a></p>
@@ -561,6 +591,8 @@ public fn cartesian_to_cylindrical(p: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="transforms-coordinates--fn-cartesian_to_spherical"></div>
 
 ### cartesian_to_spherical
 
@@ -608,6 +640,8 @@ public fn cartesian_to_spherical(p: vec3f) -> vec3f
 
 </div>
 
+<div id="transforms-coordinates--fn-cylindrical_to_cartesian"></div>
+
 ### cylindrical_to_cartesian
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/coordinates.wesl#L138" title="View the first implementation of cylindrical_to_cartesian on GitHub">Source</a></p>
@@ -643,6 +677,8 @@ public fn cylindrical_to_cartesian(c: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="transforms-coordinates--fn-spherical_to_cartesian"></div>
 
 ### spherical_to_cartesian
 
@@ -698,6 +734,8 @@ When the second direction is parallel to the first, or shorter than 2^-51
 the result is always a valid frame. The fallback is not continuous: frames on either side of it can
 differ by any turn about the first direction.
 
+<div id="transforms-frame--fn-frame_from_tangent"></div>
+
 ### frame_from_tangent
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L93" title="View the first implementation of frame_from_tangent on GitHub">Source</a></p>
@@ -740,6 +778,8 @@ public fn frame_from_tangent(tangent: vec3f, reference: vec3f) -> mat3x3f
 
 </div>
 
+<div id="transforms-frame--fn-look_at_basis"></div>
+
 ### look_at_basis
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L148" title="View the first implementation of look_at_basis on GitHub">Source</a></p>
@@ -780,6 +820,8 @@ public fn look_at_basis(forward: vec3f, up: vec3f) -> mat3x3f
 
 </div>
 
+<div id="transforms-frame--fn-orthonormal_basis"></div>
+
 ### orthonormal_basis
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/frame.wesl#L36" title="View the first implementation of orthonormal_basis on GitHub">Source</a></p>
@@ -814,6 +856,8 @@ public fn orthonormal_basis(n: vec3f) -> mat3x3f
 </div>
 
 </div>
+
+<div id="transforms-frame--fn-tangent_frame"></div>
 
 ### tangent_frame
 
@@ -893,6 +937,8 @@ fn widened(clip_from_view: mat4x4f, view_position: vec3f, width: f32, strip_widt
 }
 ```
 
+<div id="transforms-projection--fn-clip_to_uv"></div>
+
 ### clip_to_uv
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/projection.wesl#L256" title="View the first implementation of clip_to_uv on GitHub">Source</a></p>
@@ -919,6 +965,8 @@ public fn clip_to_uv(clip: vec4f) -> vec2f
 </div>
 
 </div>
+
+<div id="transforms-projection--fn-linear_depth"></div>
 
 ### linear_depth
 
@@ -957,6 +1005,8 @@ public fn linear_depth(clip_from_view: mat4x4f, depth: f32) -> f32
 
 </div>
 
+<div id="transforms-projection--fn-motion_vector"></div>
+
 ### motion_vector
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/projection.wesl#L269" title="View the first implementation of motion_vector on GitHub">Source</a></p>
@@ -988,6 +1038,8 @@ public fn motion_vector(clip: vec4f, previous_clip: vec4f) -> vec2f
 
 </div>
 
+<div id="transforms-projection--fn-orthographic_matrix"></div>
+
 ### orthographic_matrix
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/projection.wesl#L177" title="View the first implementation of orthographic_matrix on GitHub">Source</a></p>
@@ -1017,6 +1069,8 @@ public fn orthographic_matrix(left: f32, right: f32, bottom: f32, top: f32, near
 
 </div>
 
+<div id="transforms-projection--fn-orthographic_matrix_reversed"></div>
+
 ### orthographic_matrix_reversed
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/projection.wesl#L197" title="View the first implementation of orthographic_matrix_reversed on GitHub">Source</a></p>
@@ -1045,6 +1099,8 @@ public fn orthographic_matrix_reversed(left: f32, right: f32, bottom: f32, top: 
 </div>
 
 </div>
+
+<div id="transforms-projection--fn-perspective_matrix"></div>
 
 ### perspective_matrix
 
@@ -1100,6 +1156,8 @@ public fn perspective_matrix(fov_y: f32, aspect: f32, near: f32, far: f32) -> ma
 
 </div>
 
+<div id="transforms-projection--fn-perspective_matrix_infinite_reversed"></div>
+
 ### perspective_matrix_infinite_reversed
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/projection.wesl#L145" title="View the first implementation of perspective_matrix_infinite_reversed on GitHub">Source</a></p>
@@ -1139,6 +1197,8 @@ public fn perspective_matrix_infinite_reversed(fov_y: f32, aspect: f32, near: f3
 </div>
 
 </div>
+
+<div id="transforms-projection--fn-perspective_matrix_reversed"></div>
 
 ### perspective_matrix_reversed
 
@@ -1182,6 +1242,8 @@ public fn perspective_matrix_reversed(fov_y: f32, aspect: f32, near: f32, far: f
 </div>
 
 </div>
+
+<div id="transforms-projection--fn-world_units_per_pixel"></div>
 
 ### world_units_per_pixel
 
@@ -1254,6 +1316,8 @@ fn turn(v: vec3f, yaw: f32, pitch: f32) -> vec3f {
 
 Module: `nibe_gpu::transforms::quaternion`
 
+<div id="transforms-quaternion--const-quat_identity"></div>
+
 #### `quat_identity`
 
 ```wgsl
@@ -1261,6 +1325,8 @@ public const quat_identity = vec4f(0.0, 0.0, 0.0, 1.0);
 ```
 
 The identity rotation, `vec4f(0.0, 0.0, 0.0, 1.0)`.
+
+<div id="transforms-quaternion--struct-axisangle"></div>
 
 ### AxisAngle
 
@@ -1297,6 +1363,8 @@ Fields:
 
 </div>
 
+<div id="transforms-quaternion--fn-quat_conjugate"></div>
+
 ### quat_conjugate
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L92" title="View the first implementation of quat_conjugate on GitHub">Source</a></p>
@@ -1321,6 +1389,8 @@ public fn quat_conjugate(q: vec4f) -> vec4f
 </div>
 
 </div>
+
+<div id="transforms-quaternion--fn-quat_from_axis_angle"></div>
 
 ### quat_from_axis_angle
 
@@ -1350,6 +1420,8 @@ public fn quat_from_axis_angle(axis: vec3f, angle: f32) -> vec4f
 </div>
 
 </div>
+
+<div id="transforms-quaternion--fn-quat_from_mat3"></div>
 
 ### quat_from_mat3
 
@@ -1381,6 +1453,8 @@ public fn quat_from_mat3(m: mat3x3f) -> vec4f
 </div>
 
 </div>
+
+<div id="transforms-quaternion--fn-quat_from_to"></div>
 
 ### quat_from_to
 
@@ -1421,6 +1495,8 @@ public fn quat_from_to(from_dir: vec3f, to_dir: vec3f) -> vec4f
 
 </div>
 
+<div id="transforms-quaternion--fn-quat_inverse"></div>
+
 ### quat_inverse
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L102" title="View the first implementation of quat_inverse on GitHub">Source</a></p>
@@ -1449,6 +1525,8 @@ public fn quat_inverse(q: vec4f) -> vec4f
 
 </div>
 
+<div id="transforms-quaternion--fn-quat_mul"></div>
+
 ### quat_mul
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L85" title="View the first implementation of quat_mul on GitHub">Source</a></p>
@@ -1475,6 +1553,8 @@ public fn quat_mul(a: vec4f, b: vec4f) -> vec4f
 </div>
 
 </div>
+
+<div id="transforms-quaternion--fn-quat_nlerp"></div>
 
 ### quat_nlerp
 
@@ -1508,6 +1588,8 @@ public fn quat_nlerp(a: vec4f, b: vec4f, t: f32) -> vec4f
 
 </div>
 
+<div id="transforms-quaternion--fn-quat_normalize"></div>
+
 ### quat_normalize
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L112" title="View the first implementation of quat_normalize on GitHub">Source</a></p>
@@ -1535,6 +1617,8 @@ public fn quat_normalize(q: vec4f) -> vec4f
 </div>
 
 </div>
+
+<div id="transforms-quaternion--fn-quat_rotate"></div>
 
 ### quat_rotate
 
@@ -1564,6 +1648,8 @@ public fn quat_rotate(q: vec4f, v: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="transforms-quaternion--fn-quat_slerp"></div>
 
 ### quat_slerp
 
@@ -1603,6 +1689,8 @@ public fn quat_slerp(a: vec4f, b: vec4f, t: f32) -> vec4f
 
 </div>
 
+<div id="transforms-quaternion--fn-quat_to_axis_angle"></div>
+
 ### quat_to_axis_angle
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L72" title="View the first implementation of quat_to_axis_angle on GitHub">Source</a></p>
@@ -1637,6 +1725,8 @@ public fn quat_to_axis_angle(q: vec4f) -> AxisAngle
 </div>
 
 </div>
+
+<div id="transforms-quaternion--fn-quat_to_mat3"></div>
 
 ### quat_to_mat3
 
@@ -1684,6 +1774,8 @@ For quaternions, see `nibe_gpu::transforms::quaternion`.
 The `sin` and `cos` that these functions use are accurate to about 2^-11 by
 WGSL's bound for angles from -π to π, and have no bound outside that range.
 
+<div id="transforms-rotation--fn-rotate_2d"></div>
+
 ### rotate_2d
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L28" title="View the first implementation of rotate_2d on GitHub">Source</a></p>
@@ -1717,6 +1809,8 @@ public fn rotate_2d(v: vec2f, angle: f32) -> vec2f
 
 </div>
 
+<div id="transforms-rotation--fn-rotate_axis_angle"></div>
+
 ### rotate_axis_angle
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L55" title="View the first implementation of rotate_axis_angle on GitHub">Source</a></p>
@@ -1746,6 +1840,8 @@ public fn rotate_axis_angle(v: vec3f, axis: vec3f, angle: f32) -> vec3f
 
 </div>
 
+<div id="transforms-rotation--fn-rotation_matrix_2d"></div>
+
 ### rotation_matrix_2d
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/rotation.wesl#L39" title="View the first implementation of rotation_matrix_2d on GitHub">Source</a></p>
@@ -1772,6 +1868,8 @@ public fn rotation_matrix_2d(angle: f32) -> mat2x2f
 </div>
 
 </div>
+
+<div id="transforms-rotation--fn-rotation_matrix_axis_angle"></div>
 
 ### rotation_matrix_axis_angle
 
@@ -1800,6 +1898,8 @@ public fn rotation_matrix_axis_angle(axis: vec3f, angle: f32) -> mat3x3f
 </div>
 
 </div>
+
+<div id="transforms-rotation--fn-rotation_matrix_from_to"></div>
 
 ### rotation_matrix_from_to
 

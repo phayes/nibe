@@ -93,6 +93,8 @@ fn surface_normal(p: vec3f, h: f32) -> vec3f {
 sample rounds to the same value, the gradient is zero; check its length
 first if `p` can be there.
 
+<div id="diff-stencil--fn-family-central_curl"></div>
+
 ### central_curl
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L236" title="View the first implementation of central_curl on GitHub">Source</a></p>
@@ -101,7 +103,7 @@ Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="central_curl" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_curl_2d">
+<div class="nibe-variant" id="diff-stencil--fn-central_curl_2d" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_curl_2d">
 
 #### `nibe_gpu::diff::stencil::central_curl_2d`
 
@@ -120,7 +122,7 @@ right and y up, it is positive where the field turns counter-clockwise.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_curl_3d">
+<div class="nibe-variant" id="diff-stencil--fn-central_curl_3d" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_curl_3d">
 
 #### `nibe_gpu::diff::stencil::central_curl_3d`
 
@@ -139,6 +141,8 @@ values at the six neighbours:
 
 </div>
 
+<div id="diff-stencil--fn-family-central_divergence"></div>
+
 ### central_divergence
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L189" title="View the first implementation of central_divergence on GitHub">Source</a></p>
@@ -147,7 +151,7 @@ Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="central_divergence" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_divergence_2d">
+<div class="nibe-variant" id="diff-stencil--fn-central_divergence_2d" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_divergence_2d">
 
 #### `nibe_gpu::diff::stencil::central_divergence_2d`
 
@@ -166,7 +170,7 @@ Only the x components of `x_minus` and `x_plus`, and the y components of
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_divergence_3d">
+<div class="nibe-variant" id="diff-stencil--fn-central_divergence_3d" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_divergence_3d">
 
 #### `nibe_gpu::diff::stencil::central_divergence_3d`
 
@@ -187,6 +191,8 @@ components of the y and z samples, affect the result.
 
 </div>
 
+<div id="diff-stencil--fn-family-central_gradient"></div>
+
 ### central_gradient
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L91" title="View the first implementation of central_gradient on GitHub">Source</a></p>
@@ -195,7 +201,7 @@ Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="central_gradient" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_gradient_2d">
+<div class="nibe-variant" id="diff-stencil--fn-central_gradient_2d" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_gradient_2d">
 
 #### `nibe_gpu::diff::stencil::central_gradient_2d`
 
@@ -212,7 +218,7 @@ same along y.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_gradient_3d">
+<div class="nibe-variant" id="diff-stencil--fn-central_gradient_3d" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_gradient_3d">
 
 #### `nibe_gpu::diff::stencil::central_gradient_3d`
 
@@ -231,6 +237,8 @@ same along y and z.
 
 </div>
 
+<div id="diff-stencil--fn-family-central_laplacian"></div>
+
 ### central_laplacian
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L134" title="View the first implementation of central_laplacian on GitHub">Source</a></p>
@@ -242,7 +250,7 @@ can overflow when the spacing is tiny and the samples differ greatly.
 
 <div class="nibe-variants" data-family="central_laplacian" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_2d">
+<div class="nibe-variant" id="diff-stencil--fn-central_laplacian_2d" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_2d">
 
 #### `nibe_gpu::diff::stencil::central_laplacian_2d`
 
@@ -259,7 +267,7 @@ centre and its four neighbours: the sum over both axes of
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_3d">
+<div class="nibe-variant" id="diff-stencil--fn-central_laplacian_3d" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_laplacian_3d">
 
 #### `nibe_gpu::diff::stencil::central_laplacian_3d`
 

@@ -63,6 +63,8 @@ within three samples of an edge. For other boundary rules, such as
 reflecting at the edges, remap the tap coordinates with
 `nibe_gpu::memory::stride` and pass a full mask, `0x7fu`.
 
+<div id="filtering-binomial--fn-family-binomial7"></div>
+
 ### binomial7
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L144" title="View the first implementation of binomial7 on GitHub">Source</a></p>
@@ -84,7 +86,7 @@ magnitude, so it can be large relative to a result near zero.
 
 <div class="nibe-variants" data-family="binomial7" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_f32">
+<div class="nibe-variant" id="filtering-binomial--fn-binomial7_f32" data-type="f32" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_f32">
 
 #### `nibe_gpu::filtering::binomial::binomial7_f32`
 
@@ -97,7 +99,7 @@ public fn binomial7_f32(samples: array<f32, 7>, valid: u32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_vec2f">
+<div class="nibe-variant" id="filtering-binomial--fn-binomial7_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_vec2f">
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec2f`
 
@@ -112,7 +114,7 @@ Filters each component independently.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_vec3f">
+<div class="nibe-variant" id="filtering-binomial--fn-binomial7_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_vec3f">
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec3f`
 
@@ -127,7 +129,7 @@ Filters each component independently.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_vec4f">
+<div class="nibe-variant" id="filtering-binomial--fn-binomial7_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_vec4f">
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec4f`
 
@@ -143,6 +145,8 @@ Filters each component independently.
 </div>
 
 </div>
+
+<div id="filtering-binomial--fn-binomial7_range_mask"></div>
 
 ### binomial7_range_mask
 
@@ -176,6 +180,8 @@ public fn binomial7_range_mask(centre: u32, count: u32) -> u32
 
 </div>
 
+<div id="filtering-binomial--fn-family-binomial7_sum"></div>
+
 ### binomial7_sum
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L115" title="View the first implementation of binomial7_sum on GitHub">Source</a></p>
@@ -202,7 +208,7 @@ to keep the scale of a full filter.
 
 <div class="nibe-variants" data-family="binomial7_sum" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_sum_u32">
+<div class="nibe-variant" id="filtering-binomial--fn-binomial7_sum_u32" data-type="u32" data-qualified-name="nibe_gpu::filtering::binomial::binomial7_sum_u32">
 
 #### `nibe_gpu::filtering::binomial::binomial7_sum_u32`
 
@@ -216,6 +222,8 @@ public fn binomial7_sum_u32(samples: array<u32, 7>, valid: u32) -> u32
 </div>
 
 </div>
+
+<div id="filtering-binomial--fn-binomial7_weight_total"></div>
 
 ### binomial7_weight_total
 
@@ -331,6 +339,8 @@ For `i32` coordinates, such as a position on a world grid, pass
 zero, because the low bits of a negative coordinate wrap like those of a
 positive one.
 
+<div id="filtering-dither--fn-bayer_rank"></div>
+
 ### bayer_rank
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L91" title="View the first implementation of bayer_rank on GitHub">Source</a></p>
@@ -362,6 +372,8 @@ public fn bayer_rank(pixel: vec2u, size: u32) -> u32
 
 </div>
 
+<div id="filtering-dither--fn-bayer_threshold"></div>
+
 ### bayer_threshold
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl#L112" title="View the first implementation of bayer_threshold on GitHub">Source</a></p>
@@ -392,6 +404,8 @@ public fn bayer_threshold(pixel: vec2u, size: u32) -> f32
 </div>
 
 </div>
+
+<div id="filtering-dither--fn-family-dither"></div>
 
 ### dither
 
@@ -425,7 +439,7 @@ WGSL's `f32` division rules (ULP is floating-point spacing).
 
 <div class="nibe-variants" data-family="dither" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::filtering::dither::dither_f32">
+<div class="nibe-variant" id="filtering-dither--fn-dither_f32" data-type="f32" data-qualified-name="nibe_gpu::filtering::dither::dither_f32">
 
 #### `nibe_gpu::filtering::dither::dither_f32`
 
@@ -438,7 +452,7 @@ public fn dither_f32(value: f32, threshold: f32, levels: u32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::dither::dither_vec2f">
+<div class="nibe-variant" id="filtering-dither--fn-dither_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::dither::dither_vec2f">
 
 #### `nibe_gpu::filtering::dither::dither_vec2f`
 
@@ -455,7 +469,7 @@ threshold into a vector.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::dither::dither_vec3f">
+<div class="nibe-variant" id="filtering-dither--fn-dither_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::dither::dither_vec3f">
 
 #### `nibe_gpu::filtering::dither::dither_vec3f`
 
@@ -472,7 +486,7 @@ threshold into a vector.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::dither::dither_vec4f">
+<div class="nibe-variant" id="filtering-dither--fn-dither_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::dither::dither_vec4f">
 
 #### `nibe_gpu::filtering::dither::dither_vec4f`
 
@@ -614,6 +628,8 @@ For a volume, load the three rows at each of `z - 1`, `z` and `z + 1` the
 same way, and pass each group as a slice such as
 `array(row_minus, row_centre, row_plus)` to `sobel_gradient_3d`.
 
+<div id="filtering-edge--fn-family-prewitt_gradient"></div>
+
 ### prewitt_gradient
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L214" title="View the first implementation of prewitt_gradient on GitHub">Source</a></p>
@@ -639,7 +655,7 @@ Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="prewitt_gradient" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::prewitt_gradient_2d">
+<div class="nibe-variant" id="filtering-edge--fn-prewitt_gradient_2d" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::prewitt_gradient_2d">
 
 #### `nibe_gpu::filtering::edge::prewitt_gradient_2d`
 
@@ -654,6 +670,8 @@ public fn prewitt_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec
 
 </div>
 
+<div id="filtering-edge--fn-family-scharr_gradient"></div>
+
 ### scharr_gradient
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L175" title="View the first implementation of scharr_gradient on GitHub">Source</a></p>
@@ -662,7 +680,7 @@ Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="scharr_gradient" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_2d">
+<div class="nibe-variant" id="filtering-edge--fn-scharr_gradient_2d" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_2d">
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_2d`
 
@@ -692,7 +710,7 @@ Divide a threshold for that response by `32 * spacing` to use it here.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_3d">
+<div class="nibe-variant" id="filtering-edge--fn-scharr_gradient_3d" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_3d">
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_3d`
 
@@ -728,6 +746,8 @@ Divide a threshold for that response by `512 * spacing` to use it here.
 
 </div>
 
+<div id="filtering-edge--fn-family-sobel_gradient"></div>
+
 ### sobel_gradient
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L136" title="View the first implementation of sobel_gradient on GitHub">Source</a></p>
@@ -736,7 +756,7 @@ Every component of `spacing` must be positive.
 
 <div class="nibe-variants" data-family="sobel_gradient" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_2d">
+<div class="nibe-variant" id="filtering-edge--fn-sobel_gradient_2d" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_2d">
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_2d`
 
@@ -766,7 +786,7 @@ Divide a threshold for that response by `8 * spacing` to use it here.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_3d">
+<div class="nibe-variant" id="filtering-edge--fn-sobel_gradient_3d" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::sobel_gradient_3d">
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_3d`
 

@@ -69,6 +69,9 @@ For more complex functions, also document inline in the code instead, and break 
 
 Use backticks for things like function names, module names, literals, constants etc. 
 
+To link a name to its reference entry, put the code span in brackets, such as
+``[`div_euclid`]``. See [linking to other items](writing_shaders.md#link-to-other-items).
+
 Write equations in GitHub's math syntax, so they render both on GitHub and in
 the book:
 - Use ``$`...`$`` for inline equations, for example ``$`2^{32}`$``.

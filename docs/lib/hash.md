@@ -22,6 +22,8 @@ pass a hash, such as one from `nibe_gpu::hash::integer`. Both ignore the low
 8 bits, so inputs from `0`
 through `255` all map to `0.0`.
 
+<div id="hash-float--fn-family-hash_to_signed_unit"></div>
+
 ### hash_to_signed_unit
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/float.wesl#L108" title="View the first implementation of hash_to_signed_unit on GitHub">Source</a></p>
@@ -38,7 +40,7 @@ possible results, so the mean is `-2^-24`.
 
 <div class="nibe-variants" data-family="hash_to_signed_unit" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::hash::float::hash_to_signed_unit_f32">
+<div class="nibe-variant" id="hash-float--fn-hash_to_signed_unit_f32" data-type="f32" data-qualified-name="nibe_gpu::hash::float::hash_to_signed_unit_f32">
 
 #### `nibe_gpu::hash::float::hash_to_signed_unit_f32`
 
@@ -51,7 +53,7 @@ public fn hash_to_signed_unit_f32(bits: u32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::hash::float::hash_to_signed_unit_vec2f">
+<div class="nibe-variant" id="hash-float--fn-hash_to_signed_unit_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::hash::float::hash_to_signed_unit_vec2f">
 
 #### `nibe_gpu::hash::float::hash_to_signed_unit_vec2f`
 
@@ -66,7 +68,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::hash::float::hash_to_signed_unit_vec3f">
+<div class="nibe-variant" id="hash-float--fn-hash_to_signed_unit_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::hash::float::hash_to_signed_unit_vec3f">
 
 #### `nibe_gpu::hash::float::hash_to_signed_unit_vec3f`
 
@@ -81,7 +83,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::hash::float::hash_to_signed_unit_vec4f">
+<div class="nibe-variant" id="hash-float--fn-hash_to_signed_unit_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::hash::float::hash_to_signed_unit_vec4f">
 
 #### `nibe_gpu::hash::float::hash_to_signed_unit_vec4f`
 
@@ -97,6 +99,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="hash-float--fn-family-hash_to_unit"></div>
 
 ### hash_to_unit
 
@@ -114,7 +118,7 @@ possible results.
 
 <div class="nibe-variants" data-family="hash_to_unit" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::hash::float::hash_to_unit_f32">
+<div class="nibe-variant" id="hash-float--fn-hash_to_unit_f32" data-type="f32" data-qualified-name="nibe_gpu::hash::float::hash_to_unit_f32">
 
 #### `nibe_gpu::hash::float::hash_to_unit_f32`
 
@@ -127,7 +131,7 @@ public fn hash_to_unit_f32(bits: u32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::hash::float::hash_to_unit_vec2f">
+<div class="nibe-variant" id="hash-float--fn-hash_to_unit_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::hash::float::hash_to_unit_vec2f">
 
 #### `nibe_gpu::hash::float::hash_to_unit_vec2f`
 
@@ -142,7 +146,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::hash::float::hash_to_unit_vec3f">
+<div class="nibe-variant" id="hash-float--fn-hash_to_unit_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::hash::float::hash_to_unit_vec3f">
 
 #### `nibe_gpu::hash::float::hash_to_unit_vec3f`
 
@@ -157,7 +161,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::hash::float::hash_to_unit_vec4f">
+<div class="nibe-variant" id="hash-float--fn-hash_to_unit_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::hash::float::hash_to_unit_vec4f">
 
 #### `nibe_gpu::hash::float::hash_to_unit_vec4f`
 
@@ -235,6 +239,8 @@ fn choose_allowed_slot(key: u32, first: u32, count: u32) -> u32 {
 }
 ```
 
+<div id="hash-integer--fn-family-counter_stream"></div>
+
 ### counter_stream
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L242" title="View the first implementation of counter_stream on GitHub">Source</a></p>
@@ -263,7 +269,7 @@ For a generator that stores its position and draws values in order, use
 
 <div class="nibe-variants" data-family="counter_stream" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::counter_stream_u32">
+<div class="nibe-variant" id="hash-integer--fn-counter_stream_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::counter_stream_u32">
 
 #### `nibe_gpu::hash::integer::counter_stream_u32`
 
@@ -277,6 +283,8 @@ public fn counter_stream_u32(counter: u32, seed: u32, stream: u32) -> u32
 </div>
 
 </div>
+
+<div id="hash-integer--fn-family-hash_combine"></div>
 
 ### hash_combine
 
@@ -292,7 +300,7 @@ results, and for a fixed value, distinct seeds do too. The result equals
 
 <div class="nibe-variants" data-family="hash_combine" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::hash_combine_u32">
+<div class="nibe-variant" id="hash-integer--fn-hash_combine_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::hash_combine_u32">
 
 #### `nibe_gpu::hash::integer::hash_combine_u32`
 
@@ -306,6 +314,8 @@ public fn hash_combine_u32(seed: u32, value: u32) -> u32
 </div>
 
 </div>
+
+<div id="hash-integer--fn-family-hash_combine_xor"></div>
 
 ### hash_combine_xor
 
@@ -327,7 +337,7 @@ hashes of the same inputs.
 
 <div class="nibe-variants" data-family="hash_combine_xor" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::hash_combine_xor_u32">
+<div class="nibe-variant" id="hash-integer--fn-hash_combine_xor_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::hash_combine_xor_u32">
 
 #### `nibe_gpu::hash::integer::hash_combine_xor_u32`
 
@@ -341,6 +351,8 @@ public fn hash_combine_xor_u32(seed: u32, value: u32) -> u32
 </div>
 
 </div>
+
+<div id="hash-integer--fn-family-jump_slot"></div>
 
 ### jump_slot
 
@@ -378,7 +390,7 @@ values returns the same slots.
 
 <div class="nibe-variants" data-family="jump_slot" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::jump_slot_u32">
+<div class="nibe-variant" id="hash-integer--fn-jump_slot_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::jump_slot_u32">
 
 #### `nibe_gpu::hash::integer::jump_slot_u32`
 
@@ -393,6 +405,8 @@ public fn jump_slot_u32(key: u32, slot_count: u32) -> u32
 
 </div>
 
+<div id="hash-integer--fn-family-lowbias32"></div>
+
 ### lowbias32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L130" title="View the first implementation of lowbias32 on GitHub">Source</a></p>
@@ -406,7 +420,7 @@ add or combine a nonzero constant first if a zero input must not give zero.
 
 <div class="nibe-variants" data-family="lowbias32" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::lowbias32_u32">
+<div class="nibe-variant" id="hash-integer--fn-lowbias32_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::lowbias32_u32">
 
 #### `nibe_gpu::hash::integer::lowbias32_u32`
 
@@ -421,6 +435,8 @@ public fn lowbias32_u32(value: u32) -> u32
 
 </div>
 
+<div id="hash-integer--fn-family-pcg"></div>
+
 ### pcg
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L112" title="View the first implementation of pcg on GitHub">Source</a></p>
@@ -431,7 +447,7 @@ Distinct values always give distinct results.
 
 <div class="nibe-variants" data-family="pcg" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::pcg_u32">
+<div class="nibe-variant" id="hash-integer--fn-pcg_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::pcg_u32">
 
 #### `nibe_gpu::hash::integer::pcg_u32`
 
@@ -446,6 +462,8 @@ public fn pcg_u32(value: u32) -> u32
 
 </div>
 
+<div id="hash-integer--fn-family-pcg3d"></div>
+
 ### pcg3d
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L162" title="View the first implementation of pcg3d on GitHub">Source</a></p>
@@ -458,7 +476,7 @@ Distinct values always give distinct results.
 
 <div class="nibe-variants" data-family="pcg3d" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::hash::integer::pcg3d_vec3u">
+<div class="nibe-variant" id="hash-integer--fn-pcg3d_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::hash::integer::pcg3d_vec3u">
 
 #### `nibe_gpu::hash::integer::pcg3d_vec3u`
 
@@ -473,6 +491,8 @@ public fn pcg3d_vec3u(value: vec3u) -> vec3u
 
 </div>
 
+<div id="hash-integer--fn-family-pcg4d"></div>
+
 ### pcg4d
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl#L183" title="View the first implementation of pcg4d on GitHub">Source</a></p>
@@ -485,7 +505,7 @@ Distinct values always give distinct results.
 
 <div class="nibe-variants" data-family="pcg4d" data-axes="type">
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::hash::integer::pcg4d_vec4u">
+<div class="nibe-variant" id="hash-integer--fn-pcg4d_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::hash::integer::pcg4d_vec4u">
 
 #### `nibe_gpu::hash::integer::pcg4d_vec4u`
 
@@ -499,6 +519,8 @@ public fn pcg4d_vec4u(value: vec4u) -> vec4u
 </div>
 
 </div>
+
+<div id="hash-integer--fn-family-rendezvous_score"></div>
 
 ### rendezvous_score
 
@@ -524,7 +546,7 @@ The score equals `hash_combine_xor_u32(key, slot)`.
 
 <div class="nibe-variants" data-family="rendezvous_score" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::rendezvous_score_u32">
+<div class="nibe-variant" id="hash-integer--fn-rendezvous_score_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::rendezvous_score_u32">
 
 #### `nibe_gpu::hash::integer::rendezvous_score_u32`
 
@@ -538,6 +560,8 @@ public fn rendezvous_score_u32(key: u32, slot: u32) -> u32
 </div>
 
 </div>
+
+<div id="hash-integer--fn-family-rendezvous_slot"></div>
 
 ### rendezvous_slot
 
@@ -566,7 +590,7 @@ fit because it needs far fewer steps.
 
 <div class="nibe-variants" data-family="rendezvous_slot" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::rendezvous_slot_u32">
+<div class="nibe-variant" id="hash-integer--fn-rendezvous_slot_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::integer::rendezvous_slot_u32">
 
 #### `nibe_gpu::hash::integer::rendezvous_slot_u32`
 
@@ -580,6 +604,8 @@ public fn rendezvous_slot_u32(key: u32, slot_count: u32) -> u32
 </div>
 
 </div>
+
+<div id="hash-integer--fn-family-weighted_rendezvous_score"></div>
 
 ### weighted_rendezvous_score
 
@@ -622,7 +648,7 @@ example, comparing these scores and breaking ties as above. Use
 
 <div class="nibe-variants" data-family="weighted_rendezvous_score" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::hash::integer::weighted_rendezvous_score_f32">
+<div class="nibe-variant" id="hash-integer--fn-weighted_rendezvous_score_f32" data-type="f32" data-qualified-name="nibe_gpu::hash::integer::weighted_rendezvous_score_f32">
 
 #### `nibe_gpu::hash::integer::weighted_rendezvous_score_f32`
 
@@ -659,6 +685,8 @@ gives the same result on every device. They are not [cryptographic](https://en.w
 use them where someone could exploit predictable output.
 Different vectors can produce the same hash; hashes are not unique identifiers.
 
+<div id="hash-vector--fn-family-fmix32"></div>
+
 ### fmix32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L314" title="View the first implementation of fmix32 on GitHub">Source</a></p>
@@ -671,7 +699,7 @@ combine a nonzero constant first if a zero input must give a nonzero result.
 
 <div class="nibe-variants" data-family="fmix32" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::vector::fmix32_u32">
+<div class="nibe-variant" id="hash-vector--fn-fmix32_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::vector::fmix32_u32">
 
 #### `nibe_gpu::hash::vector::fmix32_u32`
 
@@ -686,6 +714,8 @@ public fn fmix32_u32(value: u32) -> u32
 
 </div>
 
+<div id="hash-vector--fn-family-hash"></div>
+
 ### hash
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L135" title="View the first implementation of hash on GitHub">Source</a></p>
@@ -695,7 +725,7 @@ result.
 
 <div class="nibe-variants" data-family="hash" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::hash::vector::hash_vec2u">
+<div class="nibe-variant" id="hash-vector--fn-hash_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::hash::vector::hash_vec2u">
 
 #### `nibe_gpu::hash::vector::hash_vec2u`
 
@@ -713,7 +743,7 @@ This is the same as `hash_combine_u32(value.x, value.y)` from
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::hash::vector::hash_vec3u">
+<div class="nibe-variant" id="hash-vector--fn-hash_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::hash::vector::hash_vec3u">
 
 #### `nibe_gpu::hash::vector::hash_vec3u`
 
@@ -728,7 +758,7 @@ Returns a hash combining all three components of `value`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::hash::vector::hash_vec4u">
+<div class="nibe-variant" id="hash-vector--fn-hash_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::hash::vector::hash_vec4u">
 
 #### `nibe_gpu::hash::vector::hash_vec4u`
 
@@ -745,13 +775,15 @@ Returns a hash combining all four components of `value`.
 
 </div>
 
+<div id="hash-vector--fn-family-hash_cell"></div>
+
 ### hash_cell
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L269" title="View the first implementation of hash_cell on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="hash_cell" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::hash::vector::hash_cell_vec2i">
+<div class="nibe-variant" id="hash-vector--fn-hash_cell_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::hash::vector::hash_cell_vec2i">
 
 #### `nibe_gpu::hash::vector::hash_cell_vec2i`
 
@@ -773,7 +805,7 @@ Distinct `(cell, seed)` pairs always give distinct results.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::hash::vector::hash_cell_vec3i">
+<div class="nibe-variant" id="hash-vector--fn-hash_cell_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::hash::vector::hash_cell_vec3i">
 
 #### `nibe_gpu::hash::vector::hash_cell_vec3i`
 
@@ -795,7 +827,7 @@ Distinct `(cell, seed)` pairs always give distinct results.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4i" data-qualified-name="nibe_gpu::hash::vector::hash_cell_vec4i">
+<div class="nibe-variant" id="hash-vector--fn-hash_cell_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::hash::vector::hash_cell_vec4i">
 
 #### `nibe_gpu::hash::vector::hash_cell_vec4i`
 
@@ -820,6 +852,8 @@ result as another cell under another seed.
 
 </div>
 
+<div id="hash-vector--fn-family-pcg2d"></div>
+
 ### pcg2d
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl#L113" title="View the first implementation of pcg2d on GitHub">Source</a></p>
@@ -832,7 +866,7 @@ Distinct input vectors always give distinct output vectors.
 
 <div class="nibe-variants" data-family="pcg2d" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::hash::vector::pcg2d_vec2u">
+<div class="nibe-variant" id="hash-vector--fn-pcg2d_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::hash::vector::pcg2d_vec2u">
 
 #### `nibe_gpu::hash::vector::pcg2d_vec2u`
 
@@ -846,6 +880,8 @@ public fn pcg2d_vec2u(value: vec2u) -> vec2u
 </div>
 
 </div>
+
+<div id="hash-vector--fn-family-xxhash32"></div>
 
 ### xxhash32
 
@@ -861,7 +897,7 @@ a host `XXH32` call.
 
 <div class="nibe-variants" data-family="xxhash32" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::hash::vector::xxhash32_u32">
+<div class="nibe-variant" id="hash-vector--fn-xxhash32_u32" data-type="u32" data-qualified-name="nibe_gpu::hash::vector::xxhash32_u32">
 
 #### `nibe_gpu::hash::vector::xxhash32_u32`
 
@@ -876,7 +912,7 @@ Distinct values always give distinct results.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::hash::vector::xxhash32_vec2u">
+<div class="nibe-variant" id="hash-vector--fn-xxhash32_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::hash::vector::xxhash32_vec2u">
 
 #### `nibe_gpu::hash::vector::xxhash32_vec2u`
 
@@ -894,7 +930,7 @@ When `value.x` is `0`, the result equals `xxhash32_u32(value.y)`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::hash::vector::xxhash32_vec3u">
+<div class="nibe-variant" id="hash-vector--fn-xxhash32_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::hash::vector::xxhash32_vec3u">
 
 #### `nibe_gpu::hash::vector::xxhash32_vec3u`
 
@@ -910,7 +946,7 @@ result.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4u" data-qualified-name="nibe_gpu::hash::vector::xxhash32_vec4u">
+<div class="nibe-variant" id="hash-vector--fn-xxhash32_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::hash::vector::xxhash32_vec4u">
 
 #### `nibe_gpu::hash::vector::xxhash32_vec4u`
 

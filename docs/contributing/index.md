@@ -53,7 +53,8 @@ niffer test
 ```
 
 `generate` updates the committed shaders and rendered tests. `check` rejects
-stale output, checks doc tags and links the consumer fixtures without a GPU.
+stale output, checks doc tags and documentation links, and links the consumer
+fixtures without a GPU.
 `check --tint` also compiles the library and fixtures with a local build of Tint, Chrome's WGSL compiler; see
 [checking with a local Tint
 build](architecture.md#checking-with-a-local-tint-build). `doc` renders the

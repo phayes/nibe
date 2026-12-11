@@ -37,6 +37,8 @@ then fill each cell's list with `histogram_claim`; that module's example
 builds such lists. Each cell takes two words of the histogram's pool: one for
 its count and one for its claim cursor.
 
+<div id="spatial-grid--fn-family-grid_cell"></div>
+
 ### grid_cell
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L111" title="View the first implementation of grid_cell on GitHub">Source</a></p>
@@ -69,7 +71,7 @@ two-cell rounding limits near cell boundaries. Results at or beyond
 
 <div class="nibe-variants" data-family="grid_cell" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::grid::grid_cell_2d">
+<div class="nibe-variant" id="spatial-grid--fn-grid_cell_2d" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::grid::grid_cell_2d">
 
 #### `nibe_gpu::spatial::grid::grid_cell_2d`
 
@@ -82,7 +84,7 @@ public fn grid_cell_2d(point: vec2f, low: vec2f, high: vec2f, cells_per_axis: u3
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::grid::grid_cell_3d">
+<div class="nibe-variant" id="spatial-grid--fn-grid_cell_3d" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::grid::grid_cell_3d">
 
 #### `nibe_gpu::spatial::grid::grid_cell_3d`
 
@@ -96,6 +98,8 @@ public fn grid_cell_3d(point: vec3f, low: vec3f, high: vec3f, cells_per_axis: u3
 </div>
 
 </div>
+
+<div id="spatial-grid--fn-family-grid_cell_range"></div>
 
 ### grid_cell_range
 
@@ -113,7 +117,7 @@ Requires:
 
 <div class="nibe-variants" data-family="grid_cell_range" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::grid::grid_cell_range_2d">
+<div class="nibe-variant" id="spatial-grid--fn-grid_cell_range_2d" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::grid::grid_cell_range_2d">
 
 #### `nibe_gpu::spatial::grid::grid_cell_range_2d`
 
@@ -142,7 +146,7 @@ that `grid_cell_2d` returns for points in the query box. See
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::grid::grid_cell_range_3d">
+<div class="nibe-variant" id="spatial-grid--fn-grid_cell_range_3d" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::grid::grid_cell_range_3d">
 
 #### `nibe_gpu::spatial::grid::grid_cell_range_3d`
 
@@ -173,6 +177,8 @@ that `grid_cell_3d` returns for points in the query box. See
 
 </div>
 
+<div id="spatial-grid--fn-family-unbounded_grid_cell"></div>
+
 ### unbounded_grid_cell
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L310" title="View the first implementation of unbounded_grid_cell on GitHub">Source</a></p>
@@ -200,7 +206,7 @@ guaranteed. See
 
 <div class="nibe-variants" data-family="unbounded_grid_cell" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::grid::unbounded_grid_cell_2d">
+<div class="nibe-variant" id="spatial-grid--fn-unbounded_grid_cell_2d" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::grid::unbounded_grid_cell_2d">
 
 #### `nibe_gpu::spatial::grid::unbounded_grid_cell_2d`
 
@@ -213,7 +219,7 @@ public fn unbounded_grid_cell_2d(point: vec2f, cell_size: vec2f) -> vec2i
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::grid::unbounded_grid_cell_3d">
+<div class="nibe-variant" id="spatial-grid--fn-unbounded_grid_cell_3d" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::grid::unbounded_grid_cell_3d">
 
 #### `nibe_gpu::spatial::grid::unbounded_grid_cell_3d`
 
@@ -228,6 +234,8 @@ public fn unbounded_grid_cell_3d(point: vec3f, cell_size: vec3f) -> vec3i
 
 </div>
 
+<div id="spatial-grid--fn-family-unbounded_grid_cell_range"></div>
+
 ### unbounded_grid_cell_range
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl#L338" title="View the first implementation of unbounded_grid_cell_range on GitHub">Source</a></p>
@@ -236,7 +244,7 @@ Requires:
 
 <div class="nibe-variants" data-family="unbounded_grid_cell_range" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::grid::unbounded_grid_cell_range_2d">
+<div class="nibe-variant" id="spatial-grid--fn-unbounded_grid_cell_range_2d" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::grid::unbounded_grid_cell_range_2d">
 
 #### `nibe_gpu::spatial::grid::unbounded_grid_cell_range_2d`
 
@@ -269,7 +277,7 @@ See
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::grid::unbounded_grid_cell_range_3d">
+<div class="nibe-variant" id="spatial-grid--fn-unbounded_grid_cell_range_3d" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::grid::unbounded_grid_cell_range_3d">
 
 #### `nibe_gpu::spatial::grid::unbounded_grid_cell_range_3d`
 
@@ -366,6 +374,8 @@ fn count_point(capacity: u32, point: vec3f, cell_size: f32) -> bool {
 }
 ```
 
+<div id="spatial-hash--fn-family-cell_bucket"></div>
+
 ### cell_bucket
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L91" title="View the first implementation of cell_bucket on GitHub">Source</a></p>
@@ -377,7 +387,7 @@ Requires `bucket_count` of at least `1`.
 
 <div class="nibe-variants" data-family="cell_bucket" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::spatial::hash::cell_bucket_2d">
+<div class="nibe-variant" id="spatial-hash--fn-cell_bucket_2d" data-type="vec2i" data-qualified-name="nibe_gpu::spatial::hash::cell_bucket_2d">
 
 #### `nibe_gpu::spatial::hash::cell_bucket_2d`
 
@@ -395,7 +405,7 @@ don't mix the two: pass `cell_hash_2d(cell)` to `probe_first`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::spatial::hash::cell_bucket_3d">
+<div class="nibe-variant" id="spatial-hash--fn-cell_bucket_3d" data-type="vec3i" data-qualified-name="nibe_gpu::spatial::hash::cell_bucket_3d">
 
 #### `nibe_gpu::spatial::hash::cell_bucket_3d`
 
@@ -415,6 +425,8 @@ don't mix the two: pass `cell_hash_3d(cell)` to `probe_first`.
 
 </div>
 
+<div id="spatial-hash--fn-family-cell_hash"></div>
+
 ### cell_hash
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl#L75" title="View the first implementation of cell_hash on GitHub">Source</a></p>
@@ -423,7 +435,7 @@ Returns a hash of the grid cell `cell`.
 
 <div class="nibe-variants" data-family="cell_hash" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::spatial::hash::cell_hash_2d">
+<div class="nibe-variant" id="spatial-hash--fn-cell_hash_2d" data-type="vec2i" data-qualified-name="nibe_gpu::spatial::hash::cell_hash_2d">
 
 #### `nibe_gpu::spatial::hash::cell_hash_2d`
 
@@ -441,7 +453,7 @@ hash, but distinct cells can still share a hash.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::spatial::hash::cell_hash_3d">
+<div class="nibe-variant" id="spatial-hash--fn-cell_hash_3d" data-type="vec3i" data-qualified-name="nibe_gpu::spatial::hash::cell_hash_3d">
 
 #### `nibe_gpu::spatial::hash::cell_hash_3d`
 
@@ -534,6 +546,8 @@ fn build_node(node: u32, count: u32) {
 Each search loads at most about `3 * log2(count) + 5` codes. Node bounding
 boxes are a separate pass, for example bottom-up with `nibe_gpu::geom::box`.
 
+<div id="spatial-lbvh--struct-lbvhnoderange"></div>
+
 ### LbvhNodeRange
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L124" title="View the first implementation of LbvhNodeRange on GitHub">Source</a></p>
@@ -576,6 +590,8 @@ Fields:
 
 </div>
 
+<div id="spatial-lbvh--struct-lbvhsearch"></div>
+
 ### LbvhSearch
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L92" title="View the first implementation of LbvhSearch on GitHub">Source</a></p>
@@ -610,6 +626,8 @@ public struct LbvhSearch {
 
 </div>
 
+<div id="spatial-lbvh--fn-lbvh_common_prefix"></div>
+
 ### lbvh_common_prefix
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L145" title="View the first implementation of lbvh_common_prefix on GitHub">Source</a></p>
@@ -640,6 +658,8 @@ public fn lbvh_common_prefix(code_a: u32, index_a: u32, code_b: u32, index_b: u3
 </div>
 
 </div>
+
+<div id="spatial-lbvh--fn-lbvh_common_prefix_64"></div>
 
 ### lbvh_common_prefix_64
 
@@ -672,6 +692,8 @@ public fn lbvh_common_prefix_64(code_a: U64, index_a: u32, code_b: U64, index_b:
 
 </div>
 
+<div id="spatial-lbvh--fn-lbvh_search_begin"></div>
+
 ### lbvh_search_begin
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L263" title="View the first implementation of lbvh_search_begin on GitHub">Source</a></p>
@@ -698,6 +720,8 @@ public fn lbvh_search_begin(node: u32, count: u32) -> LbvhSearch
 
 </div>
 
+<div id="spatial-lbvh--fn-lbvh_search_done"></div>
+
 ### lbvh_search_done
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L269" title="View the first implementation of lbvh_search_done on GitHub">Source</a></p>
@@ -720,6 +744,8 @@ public fn lbvh_search_done(search: LbvhSearch) -> bool
 </div>
 
 </div>
+
+<div id="spatial-lbvh--fn-lbvh_search_probe"></div>
 
 ### lbvh_search_probe
 
@@ -747,6 +773,8 @@ public fn lbvh_search_probe(search: LbvhSearch) -> u32
 
 </div>
 
+<div id="spatial-lbvh--fn-lbvh_search_result"></div>
+
 ### lbvh_search_result
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl#L303" title="View the first implementation of lbvh_search_result on GitHub">Source</a></p>
@@ -772,6 +800,8 @@ public fn lbvh_search_result(search: LbvhSearch) -> LbvhNodeRange
 </div>
 
 </div>
+
+<div id="spatial-lbvh--fn-lbvh_search_step"></div>
 
 ### lbvh_search_step
 
@@ -1092,6 +1122,8 @@ fn candidates(query_low: vec2f, query_high: vec2f, low: vec2f, high: vec2f, coun
 
 Module: `nibe_gpu::spatial::morton`
 
+<div id="spatial-morton--const-morton_shifted_cells_2d"></div>
+
 #### `morton_shifted_cells_2d`
 
 ```wgsl
@@ -1103,6 +1135,8 @@ Number of cells per axis before applying a shift: `32768`.
 Pass this to `grid_cell_2d` or `grid_cell_range_2d` as `cells_per_axis`
 to obtain cells for `morton_code_shifted_cell_2d`. The point encoder
 `morton_code_shifted_2d` uses this count automatically.
+
+<div id="spatial-morton--const-morton_shifted_cells_3d"></div>
 
 #### `morton_shifted_cells_3d`
 
@@ -1116,6 +1150,8 @@ Pass this to `grid_cell_3d` or `grid_cell_range_3d` as `cells_per_axis`
 to obtain cells for `morton_code_shifted_cell_3d`. The point encoder
 `morton_code_shifted_3d` uses this count automatically.
 
+<div id="spatial-morton--const-morton_shifted_cells_3d_64"></div>
+
 #### `morton_shifted_cells_3d_64`
 
 ```wgsl
@@ -1128,6 +1164,8 @@ per axis before the offset is added.
 Pass this as `cells_per_axis` to `grid_cell_3d` or `grid_cell_range_3d`
 when preparing cells for `morton_code_shifted_cell_3d_64`.
 `morton_code_shifted_3d_64` uses this count automatically.
+
+<div id="spatial-morton--struct-mortoncellrange64"></div>
 
 ### MortonCellRange64
 
@@ -1165,13 +1203,15 @@ Fields:
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_add"></div>
+
 ### morton_add
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L536" title="View the first implementation of morton_add on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="morton_add" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_add_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_add_2d" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_add_2d">
 
 #### `nibe_gpu::spatial::morton::morton_add_2d`
 
@@ -1196,7 +1236,7 @@ cell along `x`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_add_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_add_3d" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_add_3d">
 
 #### `nibe_gpu::spatial::morton::morton_add_3d`
 
@@ -1225,6 +1265,8 @@ cell along `x`.
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_cell_range"></div>
+
 ### morton_cell_range
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L368" title="View the first implementation of morton_cell_range on GitHub">Source</a></p>
@@ -1239,7 +1281,7 @@ include every copy of a code that appears more than once.
 
 <div class="nibe-variants" data-family="morton_cell_range" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_cell_range_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_cell_range_2d" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_cell_range_2d">
 
 #### `nibe_gpu::spatial::morton::morton_cell_range_2d`
 
@@ -1256,7 +1298,7 @@ as `16`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_cell_range_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_cell_range_3d" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_cell_range_3d">
 
 #### `nibe_gpu::spatial::morton::morton_cell_range_3d`
 
@@ -1277,6 +1319,8 @@ Bits `30` and `31` of `code` are ignored and are zero in both endpoints.
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_cell_range_64"></div>
+
 ### morton_cell_range_64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1061" title="View the first implementation of morton_cell_range_64 on GitHub">Source</a></p>
@@ -1295,7 +1339,7 @@ all duplicates of either endpoint.
 
 <div class="nibe-variants" data-family="morton_cell_range_64" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_cell_range_3d_64">
+<div class="nibe-variant" id="spatial-morton--fn-morton_cell_range_3d_64" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_cell_range_3d_64">
 
 #### `nibe_gpu::spatial::morton::morton_cell_range_3d_64`
 
@@ -1309,6 +1353,8 @@ public fn morton_cell_range_3d_64(code: U64, level: u32) -> MortonCellRange64
 </div>
 
 </div>
+
+<div id="spatial-morton--fn-family-morton_code"></div>
 
 ### morton_code
 
@@ -1335,7 +1381,7 @@ are not affected. See
 
 <div class="nibe-variants" data-family="morton_code" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_code_2d" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_2d">
 
 #### `nibe_gpu::spatial::morton::morton_code_2d`
 
@@ -1355,7 +1401,7 @@ The cell follows `grid_cell_2d`:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_code_3d" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_3d">
 
 #### `nibe_gpu::spatial::morton::morton_code_3d`
 
@@ -1376,6 +1422,8 @@ The cell follows `grid_cell_3d`:
 </div>
 
 </div>
+
+<div id="spatial-morton--fn-family-morton_code_64"></div>
 
 ### morton_code_64
 
@@ -1408,7 +1456,7 @@ and `high`, and on flat axes, are unaffected. See
 
 <div class="nibe-variants" data-family="morton_code_64" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_3d_64">
+<div class="nibe-variant" id="spatial-morton--fn-morton_code_3d_64" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_3d_64">
 
 #### `nibe_gpu::spatial::morton::morton_code_3d_64`
 
@@ -1422,6 +1470,8 @@ public fn morton_code_3d_64(point: vec3f, low: vec3f, high: vec3f) -> U64
 </div>
 
 </div>
+
+<div id="spatial-morton--fn-family-morton_code_shifted"></div>
 
 ### morton_code_shifted
 
@@ -1443,7 +1493,7 @@ are not affected. See
 
 <div class="nibe-variants" data-family="morton_code_shifted" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_code_shifted_2d" data-type="vec2f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_2d">
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_2d`
 
@@ -1470,7 +1520,7 @@ with `morton_code_shifted_cell_2d`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_code_shifted_3d" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_3d">
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_3d`
 
@@ -1498,6 +1548,8 @@ with `morton_code_shifted_cell_3d`.
 </div>
 
 </div>
+
+<div id="spatial-morton--fn-family-morton_code_shifted_64"></div>
 
 ### morton_code_shifted_64
 
@@ -1535,7 +1587,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="morton_code_shifted_64" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_3d_64">
+<div class="nibe-variant" id="spatial-morton--fn-morton_code_shifted_3d_64" data-type="vec3f" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_3d_64">
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_3d_64`
 
@@ -1550,6 +1602,8 @@ public fn morton_code_shifted_3d_64(point: vec3f, low: vec3f, high: vec3f, shift
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_code_shifted_cell"></div>
+
 ### morton_code_shifted_cell
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L584" title="View the first implementation of morton_code_shifted_cell on GitHub">Source</a></p>
@@ -1558,7 +1612,7 @@ Requires:
 
 <div class="nibe-variants" data-family="morton_code_shifted_cell" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_cell_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_code_shifted_cell_2d" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_cell_2d">
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_cell_2d`
 
@@ -1588,7 +1642,7 @@ substitute for that encoder.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_cell_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_code_shifted_cell_3d" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_cell_3d">
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_cell_3d`
 
@@ -1620,6 +1674,8 @@ substitute for that encoder.
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_code_shifted_cell_64"></div>
+
 ### morton_code_shifted_cell_64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1092" title="View the first implementation of morton_code_shifted_cell_64 on GitHub">Source</a></p>
@@ -1645,7 +1701,7 @@ Requires:
 
 <div class="nibe-variants" data-family="morton_code_shifted_cell_64" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_cell_3d_64">
+<div class="nibe-variant" id="spatial-morton--fn-morton_code_shifted_cell_3d_64" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_code_shifted_cell_3d_64">
 
 #### `nibe_gpu::spatial::morton::morton_code_shifted_cell_3d_64`
 
@@ -1660,6 +1716,8 @@ public fn morton_code_shifted_cell_3d_64(cell: vec3u, shift: u32, shift_count: u
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_common_level"></div>
+
 ### morton_common_level
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L347" title="View the first implementation of morton_common_level on GitHub">Source</a></p>
@@ -1671,7 +1729,7 @@ use the same `shift` and `shift_count` for both inputs.
 
 <div class="nibe-variants" data-family="morton_common_level" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_common_level_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_common_level_2d" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_common_level_2d">
 
 #### `nibe_gpu::spatial::morton::morton_common_level_2d`
 
@@ -1688,7 +1746,7 @@ level `16` contains just one code and is returned for equal codes.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_common_level_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_common_level_3d" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_common_level_3d">
 
 #### `nibe_gpu::spatial::morton::morton_common_level_3d`
 
@@ -1709,6 +1767,8 @@ Bits `30` and `31` are ignored, including when comparing codes for equality.
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_common_level_64"></div>
+
 ### morton_common_level_64
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L1028" title="View the first implementation of morton_common_level_64 on GitHub">Source</a></p>
@@ -1727,7 +1787,7 @@ also use the same `shift` and `shift_count`.
 
 <div class="nibe-variants" data-family="morton_common_level_64" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_common_level_3d_64">
+<div class="nibe-variant" id="spatial-morton--fn-morton_common_level_3d_64" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_common_level_3d_64">
 
 #### `nibe_gpu::spatial::morton::morton_common_level_3d_64`
 
@@ -1742,6 +1802,8 @@ public fn morton_common_level_3d_64(a: U64, b: U64) -> u32
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_in_box"></div>
+
 ### morton_in_box
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L394" title="View the first implementation of morton_in_box on GitHub">Source</a></p>
@@ -1751,7 +1813,7 @@ The codes `low` and `high` identify the lowest and highest corner cells.
 
 <div class="nibe-variants" data-family="morton_in_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_in_box_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_in_box_2d" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_in_box_2d">
 
 #### `nibe_gpu::spatial::morton::morton_in_box_2d`
 
@@ -1773,7 +1835,7 @@ For shifted codes, use `morton_code_shifted_cell_2d` with the same shift.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_in_box_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_in_box_3d" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_in_box_3d">
 
 #### `nibe_gpu::spatial::morton::morton_in_box_3d`
 
@@ -1799,6 +1861,8 @@ For shifted codes, use `morton_code_shifted_cell_3d` with the same shift.
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_next_in_box"></div>
+
 ### morton_next_in_box
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L419" title="View the first implementation of morton_next_in_box on GitHub">Source</a></p>
@@ -1816,7 +1880,7 @@ code exists in the box: exactly when `code >= high`.
 
 <div class="nibe-variants" data-family="morton_next_in_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_next_in_box_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_next_in_box_2d" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_next_in_box_2d">
 
 #### `nibe_gpu::spatial::morton::morton_next_in_box_2d`
 
@@ -1833,7 +1897,7 @@ Encode both corners in the same grid as `code`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_next_in_box_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_next_in_box_3d" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_next_in_box_3d">
 
 #### `nibe_gpu::spatial::morton::morton_next_in_box_3d`
 
@@ -1855,6 +1919,8 @@ Encode both corners in the same grid as `code`.
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_prev_in_box"></div>
+
 ### morton_prev_in_box
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L480" title="View the first implementation of morton_prev_in_box on GitHub">Source</a></p>
@@ -1867,7 +1933,7 @@ code exists in the box: exactly when `code <= low`.
 
 <div class="nibe-variants" data-family="morton_prev_in_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_prev_in_box_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_prev_in_box_2d" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_prev_in_box_2d">
 
 #### `nibe_gpu::spatial::morton::morton_prev_in_box_2d`
 
@@ -1892,7 +1958,7 @@ Encode both corners in the same grid as `code`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_prev_in_box_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_prev_in_box_3d" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_prev_in_box_3d">
 
 #### `nibe_gpu::spatial::morton::morton_prev_in_box_3d`
 
@@ -1922,13 +1988,15 @@ Encode both corners in the same grid as `code`.
 
 </div>
 
+<div id="spatial-morton--fn-family-morton_sub"></div>
+
 ### morton_sub
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl#L555" title="View the first implementation of morton_sub on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="morton_sub" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_sub_2d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_sub_2d" data-type="vec2u" data-qualified-name="nibe_gpu::spatial::morton::morton_sub_2d">
 
 #### `nibe_gpu::spatial::morton::morton_sub_2d`
 
@@ -1950,7 +2018,7 @@ Pass `offset` as cell counts along each axis, encoded with `interleave_2d`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_sub_3d">
+<div class="nibe-variant" id="spatial-morton--fn-morton_sub_3d" data-type="vec3u" data-qualified-name="nibe_gpu::spatial::morton::morton_sub_3d">
 
 #### `nibe_gpu::spatial::morton::morton_sub_3d`
 
@@ -2036,6 +2104,8 @@ boundary further than one cell, so the block search condition above is not
 guaranteed. See
 [known issues](../known_issues.md#fast-math-on-metal).
 
+<div id="spatial-neighbourhood--fn-neighbour_offset_2d"></div>
+
 ### neighbour_offset_2d
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl#L74" title="View the first implementation of neighbour_offset_2d on GitHub">Source</a></p>
@@ -2062,6 +2132,8 @@ public fn neighbour_offset_2d(k: u32) -> vec2i
 </div>
 
 </div>
+
+<div id="spatial-neighbourhood--fn-neighbour_offset_3d"></div>
 
 ### neighbour_offset_3d
 

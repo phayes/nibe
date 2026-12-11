@@ -174,6 +174,45 @@ requirements that vary by type in separate paragraphs. See
 Functions that use shared scratch also state how much they need. See
 [document scratch needs](collectives.md#document-scratch-needs).
 
+### Link to other items
+
+Refer to another documented item by name, as in Rust's intra-doc links.
+`nibe doc` turns each reference into an ordinary Markdown link to the item's
+entry in the reference. Links work in module introductions, item comments,
+and field comments:
+
+```jinja2
+/// See [`div_euclid`] for the matching quotient.
+/// See [`div_euclid_{{ t.name }}`] for this type's version.
+/// See [ceiling division](nibe_gpu::math::integer::division::div_ceil).
+```
+
+- Write a code span in brackets, such as ``[`div_euclid`]``, or give a
+  symbol path as the destination of an inline link.
+- A single name refers to an item of the same module. Name items of other
+  modules with their full `nibe_gpu::` path. A name is never looked up in
+  other modules.
+- Link targets are public functions, structs, constants, pipeline
+  overrides, type aliases, and families. A family name links to the
+  family's introduction; a declaration name such as `div_euclid_i32` links to
+  that version. A family with one declaration of the same name is one target.
+- A plain code span stays formatting. Links to URLs and files, reference-style
+  links with a definition, bracketed prose such as `[0, t)`, and anything
+  inside code blocks are left as written.
+- Imported names, other packages, WGSL built-ins, and declarations in
+  signatures cannot be linked yet.
+
+`nibe doc` and `nibe check` fail on a link whose name is missing, private, or
+ambiguous, such as a family that shares its name with a constant. The error
+names the generated file and line, the module, and the declaration whose
+comment holds the link.
+
+A paragraph with a family link can be shared across versions and appears once.
+A link that names each version's own declaration, such as
+``[`div_euclid_{{ t.name }}`]``, makes its paragraph differ between versions,
+so it stays with each version. Keep such links out of paragraphs that should be
+shared.
+
 ### Document fields
 
 Put field comments directly above the field's attributes, with no blank line

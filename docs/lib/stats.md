@@ -48,6 +48,8 @@ Notes:
   (Sandia report SAND2008-6212, 2008) for merges; Terriberry, *Computing higher-order
   moments online*, for pushes.
 
+<div id="stats-moments--struct-family-onlinemoments"></div>
+
 ### OnlineMoments
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L58" title="View the first implementation of OnlineMoments on GitHub">Source</a></p>
@@ -59,7 +61,7 @@ are public and can be read or set directly.
 
 <div class="nibe-variants" data-family="OnlineMoments" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::OnlineMoments_f32">
+<div class="nibe-variant" id="stats-moments--struct-onlinemoments_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::OnlineMoments_f32">
 
 #### `nibe_gpu::stats::moments::OnlineMoments_f32`
 
@@ -100,7 +102,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::OnlineMoments_vec2f">
+<div class="nibe-variant" id="stats-moments--struct-onlinemoments_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::OnlineMoments_vec2f">
 
 #### `nibe_gpu::stats::moments::OnlineMoments_vec2f`
 
@@ -143,7 +145,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::OnlineMoments_vec3f">
+<div class="nibe-variant" id="stats-moments--struct-onlinemoments_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::OnlineMoments_vec3f">
 
 #### `nibe_gpu::stats::moments::OnlineMoments_vec3f`
 
@@ -186,7 +188,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::OnlineMoments_vec4f">
+<div class="nibe-variant" id="stats-moments--struct-onlinemoments_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::OnlineMoments_vec4f">
 
 #### `nibe_gpu::stats::moments::OnlineMoments_vec4f`
 
@@ -231,6 +233,8 @@ Fields:
 
 </div>
 
+<div id="stats-moments--fn-family-online_moments_excess_kurtosis"></div>
+
 ### online_moments_excess_kurtosis
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L211" title="View the first implementation of online_moments_excess_kurtosis on GitHub">Source</a></p>
@@ -242,7 +246,7 @@ Returns exactly zero for fewer than two samples or where `m2` is zero.
 
 <div class="nibe-variants" data-family="online_moments_excess_kurtosis" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_excess_kurtosis_f32">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_excess_kurtosis_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_excess_kurtosis_f32">
 
 #### `nibe_gpu::stats::moments::online_moments_excess_kurtosis_f32`
 
@@ -255,7 +259,7 @@ public fn online_moments_excess_kurtosis_f32(moments: OnlineMoments_f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec2f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_excess_kurtosis_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec2f">
 
 #### `nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec2f`
 
@@ -270,7 +274,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec3f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_excess_kurtosis_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec3f">
 
 #### `nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec3f`
 
@@ -285,7 +289,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec4f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_excess_kurtosis_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec4f">
 
 #### `nibe_gpu::stats::moments::online_moments_excess_kurtosis_vec4f`
 
@@ -302,6 +306,8 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
+<div id="stats-moments--fn-family-online_moments_init"></div>
+
 ### online_moments_init
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L80" title="View the first implementation of online_moments_init on GitHub">Source</a></p>
@@ -310,7 +316,7 @@ Returns an empty accumulator, with every field zero.
 
 <div class="nibe-variants" data-family="online_moments_init" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_init_f32">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_init_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_init_f32">
 
 #### `nibe_gpu::stats::moments::online_moments_init_f32`
 
@@ -323,7 +329,7 @@ public fn online_moments_init_f32() -> OnlineMoments_f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_init_vec2f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_init_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_init_vec2f">
 
 #### `nibe_gpu::stats::moments::online_moments_init_vec2f`
 
@@ -336,7 +342,7 @@ public fn online_moments_init_vec2f() -> OnlineMoments_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_init_vec3f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_init_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_init_vec3f">
 
 #### `nibe_gpu::stats::moments::online_moments_init_vec3f`
 
@@ -349,7 +355,7 @@ public fn online_moments_init_vec3f() -> OnlineMoments_vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_init_vec4f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_init_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_init_vec4f">
 
 #### `nibe_gpu::stats::moments::online_moments_init_vec4f`
 
@@ -363,6 +369,8 @@ public fn online_moments_init_vec4f() -> OnlineMoments_vec4f
 </div>
 
 </div>
+
+<div id="stats-moments--fn-family-online_moments_merge"></div>
 
 ### online_moments_merge
 
@@ -388,7 +396,7 @@ into one accumulator, up to rounding.
 
 <div class="nibe-variants" data-family="online_moments_merge" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_merge_f32">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_merge_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_merge_f32">
 
 #### `nibe_gpu::stats::moments::online_moments_merge_f32`
 
@@ -401,7 +409,7 @@ public fn online_moments_merge_f32(a: OnlineMoments_f32, b: OnlineMoments_f32) -
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_merge_vec2f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_merge_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_merge_vec2f">
 
 #### `nibe_gpu::stats::moments::online_moments_merge_vec2f`
 
@@ -416,7 +424,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_merge_vec3f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_merge_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_merge_vec3f">
 
 #### `nibe_gpu::stats::moments::online_moments_merge_vec3f`
 
@@ -431,7 +439,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_merge_vec4f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_merge_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_merge_vec4f">
 
 #### `nibe_gpu::stats::moments::online_moments_merge_vec4f`
 
@@ -447,6 +455,8 @@ Vector components are separate statistics that share one `count`.
 </div>
 
 </div>
+
+<div id="stats-moments--fn-family-online_moments_push"></div>
 
 ### online_moments_push
 
@@ -472,7 +482,7 @@ For an empty accumulator, returns `count` one, `mean` exactly `value`, and `m2`,
 
 <div class="nibe-variants" data-family="online_moments_push" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_push_f32">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_push_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_push_f32">
 
 #### `nibe_gpu::stats::moments::online_moments_push_f32`
 
@@ -485,7 +495,7 @@ public fn online_moments_push_f32(moments: OnlineMoments_f32, value: f32) -> Onl
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_push_vec2f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_push_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_push_vec2f">
 
 #### `nibe_gpu::stats::moments::online_moments_push_vec2f`
 
@@ -500,7 +510,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_push_vec3f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_push_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_push_vec3f">
 
 #### `nibe_gpu::stats::moments::online_moments_push_vec3f`
 
@@ -515,7 +525,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_push_vec4f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_push_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_push_vec4f">
 
 #### `nibe_gpu::stats::moments::online_moments_push_vec4f`
 
@@ -532,6 +542,8 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
+<div id="stats-moments--fn-family-online_moments_skewness"></div>
+
 ### online_moments_skewness
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L194" title="View the first implementation of online_moments_skewness on GitHub">Source</a></p>
@@ -543,7 +555,7 @@ Returns exactly zero for fewer than two samples or where `m2` is zero.
 
 <div class="nibe-variants" data-family="online_moments_skewness" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_skewness_f32">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_skewness_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_skewness_f32">
 
 #### `nibe_gpu::stats::moments::online_moments_skewness_f32`
 
@@ -556,7 +568,7 @@ public fn online_moments_skewness_f32(moments: OnlineMoments_f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_skewness_vec2f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_skewness_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_skewness_vec2f">
 
 #### `nibe_gpu::stats::moments::online_moments_skewness_vec2f`
 
@@ -571,7 +583,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_skewness_vec3f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_skewness_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_skewness_vec3f">
 
 #### `nibe_gpu::stats::moments::online_moments_skewness_vec3f`
 
@@ -586,7 +598,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_skewness_vec4f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_skewness_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_skewness_vec4f">
 
 #### `nibe_gpu::stats::moments::online_moments_skewness_vec4f`
 
@@ -603,6 +615,8 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
+<div id="stats-moments--fn-family-online_moments_to_stats"></div>
+
 ### online_moments_to_stats
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/moments.wesl#L226" title="View the first implementation of online_moments_to_stats on GitHub">Source</a></p>
@@ -612,7 +626,7 @@ Returns the `count`, `mean` and `m2` of `moments` as an `OnlineStats` from
 
 <div class="nibe-variants" data-family="online_moments_to_stats" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_to_stats_f32">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_to_stats_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::moments::online_moments_to_stats_f32">
 
 #### `nibe_gpu::stats::moments::online_moments_to_stats_f32`
 
@@ -625,7 +639,7 @@ public fn online_moments_to_stats_f32(moments: OnlineMoments_f32) -> OnlineStats
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_to_stats_vec2f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_to_stats_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::moments::online_moments_to_stats_vec2f">
 
 #### `nibe_gpu::stats::moments::online_moments_to_stats_vec2f`
 
@@ -638,7 +652,7 @@ public fn online_moments_to_stats_vec2f(moments: OnlineMoments_vec2f) -> OnlineS
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_to_stats_vec3f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_to_stats_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::moments::online_moments_to_stats_vec3f">
 
 #### `nibe_gpu::stats::moments::online_moments_to_stats_vec3f`
 
@@ -651,7 +665,7 @@ public fn online_moments_to_stats_vec3f(moments: OnlineMoments_vec3f) -> OnlineS
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_to_stats_vec4f">
+<div class="nibe-variant" id="stats-moments--fn-online_moments_to_stats_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::moments::online_moments_to_stats_vec4f">
 
 #### `nibe_gpu::stats::moments::online_moments_to_stats_vec4f`
 
@@ -723,6 +737,8 @@ Notes:
   [Updating formulae and a pairwise algorithm for computing sample variances](https://doi.org/10.1007/978-3-642-51461-6_3)
   (COMPSTAT, 1982) for merges.
 
+<div id="stats-online--struct-family-onlinecovariance"></div>
+
 ### OnlineCovariance
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/online.wesl#L576" title="View the first implementation of OnlineCovariance on GitHub">Source</a></p>
@@ -734,7 +750,7 @@ fields are public and can be read or set directly.
 
 <div class="nibe-variants" data-family="OnlineCovariance" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::OnlineCovariance_f32">
+<div class="nibe-variant" id="stats-online--struct-onlinecovariance_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::OnlineCovariance_f32">
 
 #### `nibe_gpu::stats::online::OnlineCovariance_f32`
 
@@ -770,7 +786,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::OnlineCovariance_vec2f">
+<div class="nibe-variant" id="stats-online--struct-onlinecovariance_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::OnlineCovariance_vec2f">
 
 #### `nibe_gpu::stats::online::OnlineCovariance_vec2f`
 
@@ -808,7 +824,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::OnlineCovariance_vec3f">
+<div class="nibe-variant" id="stats-online--struct-onlinecovariance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::OnlineCovariance_vec3f">
 
 #### `nibe_gpu::stats::online::OnlineCovariance_vec3f`
 
@@ -846,7 +862,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::OnlineCovariance_vec4f">
+<div class="nibe-variant" id="stats-online--struct-onlinecovariance_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::OnlineCovariance_vec4f">
 
 #### `nibe_gpu::stats::online::OnlineCovariance_vec4f`
 
@@ -886,6 +902,8 @@ Fields:
 
 </div>
 
+<div id="stats-online--struct-family-onlinestats"></div>
+
 ### OnlineStats
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/online.wesl#L62" title="View the first implementation of OnlineStats on GitHub">Source</a></p>
@@ -897,7 +915,7 @@ are public and can be read or set directly.
 
 <div class="nibe-variants" data-family="OnlineStats" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::OnlineStats_f32">
+<div class="nibe-variant" id="stats-online--struct-onlinestats_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::OnlineStats_f32">
 
 #### `nibe_gpu::stats::online::OnlineStats_f32`
 
@@ -928,7 +946,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::OnlineStats_vec2f">
+<div class="nibe-variant" id="stats-online--struct-onlinestats_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::OnlineStats_vec2f">
 
 #### `nibe_gpu::stats::online::OnlineStats_vec2f`
 
@@ -961,7 +979,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::OnlineStats_vec3f">
+<div class="nibe-variant" id="stats-online--struct-onlinestats_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::OnlineStats_vec3f">
 
 #### `nibe_gpu::stats::online::OnlineStats_vec3f`
 
@@ -994,7 +1012,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::OnlineStats_vec4f">
+<div class="nibe-variant" id="stats-online--struct-onlinestats_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::OnlineStats_vec4f">
 
 #### `nibe_gpu::stats::online::OnlineStats_vec4f`
 
@@ -1029,6 +1047,8 @@ Fields:
 
 </div>
 
+<div id="stats-online--fn-family-online_covariance_init"></div>
+
 ### online_covariance_init
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/online.wesl#L595" title="View the first implementation of online_covariance_init on GitHub">Source</a></p>
@@ -1037,7 +1057,7 @@ Returns an empty accumulator, with every field zero.
 
 <div class="nibe-variants" data-family="online_covariance_init" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_init_f32">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_init_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_init_f32">
 
 #### `nibe_gpu::stats::online::online_covariance_init_f32`
 
@@ -1050,7 +1070,7 @@ public fn online_covariance_init_f32() -> OnlineCovariance_f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_init_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_init_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_init_vec2f">
 
 #### `nibe_gpu::stats::online::online_covariance_init_vec2f`
 
@@ -1063,7 +1083,7 @@ public fn online_covariance_init_vec2f() -> OnlineCovariance_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_init_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_init_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_init_vec3f">
 
 #### `nibe_gpu::stats::online::online_covariance_init_vec3f`
 
@@ -1076,7 +1096,7 @@ public fn online_covariance_init_vec3f() -> OnlineCovariance_vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_init_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_init_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_init_vec4f">
 
 #### `nibe_gpu::stats::online::online_covariance_init_vec4f`
 
@@ -1090,6 +1110,8 @@ public fn online_covariance_init_vec4f() -> OnlineCovariance_vec4f
 </div>
 
 </div>
+
+<div id="stats-online--fn-family-online_covariance_merge"></div>
 
 ### online_covariance_merge
 
@@ -1110,7 +1132,7 @@ into one accumulator, up to rounding.
 
 <div class="nibe-variants" data-family="online_covariance_merge" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_merge_f32">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_merge_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_merge_f32">
 
 #### `nibe_gpu::stats::online::online_covariance_merge_f32`
 
@@ -1123,7 +1145,7 @@ public fn online_covariance_merge_f32(a: OnlineCovariance_f32, b: OnlineCovarian
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_merge_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_merge_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_merge_vec2f">
 
 #### `nibe_gpu::stats::online::online_covariance_merge_vec2f`
 
@@ -1138,7 +1160,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_merge_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_merge_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_merge_vec3f">
 
 #### `nibe_gpu::stats::online::online_covariance_merge_vec3f`
 
@@ -1153,7 +1175,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_merge_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_merge_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_merge_vec4f">
 
 #### `nibe_gpu::stats::online::online_covariance_merge_vec4f`
 
@@ -1170,6 +1192,8 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
+<div id="stats-online--fn-family-online_covariance_population"></div>
+
 ### online_covariance_population
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/online.wesl#L682" title="View the first implementation of online_covariance_population on GitHub">Source</a></p>
@@ -1181,7 +1205,7 @@ Returns exactly zero for fewer than two pairs.
 
 <div class="nibe-variants" data-family="online_covariance_population" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_population_f32">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_population_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_population_f32">
 
 #### `nibe_gpu::stats::online::online_covariance_population_f32`
 
@@ -1194,7 +1218,7 @@ public fn online_covariance_population_f32(cov: OnlineCovariance_f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_population_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_population_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_population_vec2f">
 
 #### `nibe_gpu::stats::online::online_covariance_population_vec2f`
 
@@ -1209,7 +1233,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_population_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_population_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_population_vec3f">
 
 #### `nibe_gpu::stats::online::online_covariance_population_vec3f`
 
@@ -1224,7 +1248,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_population_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_population_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_population_vec4f">
 
 #### `nibe_gpu::stats::online::online_covariance_population_vec4f`
 
@@ -1240,6 +1264,8 @@ Vector components are separate statistics that share one `count`.
 </div>
 
 </div>
+
+<div id="stats-online--fn-family-online_covariance_push"></div>
 
 ### online_covariance_push
 
@@ -1259,7 +1285,7 @@ For an empty accumulator, returns `count` one, means exactly `x` and `y`, and `c
 
 <div class="nibe-variants" data-family="online_covariance_push" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_push_f32">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_push_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_push_f32">
 
 #### `nibe_gpu::stats::online::online_covariance_push_f32`
 
@@ -1272,7 +1298,7 @@ public fn online_covariance_push_f32(cov: OnlineCovariance_f32, x: f32, y: f32) 
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_push_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_push_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_push_vec2f">
 
 #### `nibe_gpu::stats::online::online_covariance_push_vec2f`
 
@@ -1287,7 +1313,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_push_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_push_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_push_vec3f">
 
 #### `nibe_gpu::stats::online::online_covariance_push_vec3f`
 
@@ -1302,7 +1328,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_push_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_push_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_push_vec4f">
 
 #### `nibe_gpu::stats::online::online_covariance_push_vec4f`
 
@@ -1319,6 +1345,8 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
+<div id="stats-online--fn-family-online_covariance_sample"></div>
+
 ### online_covariance_sample
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/online.wesl#L696" title="View the first implementation of online_covariance_sample on GitHub">Source</a></p>
@@ -1330,7 +1358,7 @@ Returns exactly zero for fewer than two pairs, where the estimate is undefined.
 
 <div class="nibe-variants" data-family="online_covariance_sample" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_sample_f32">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_sample_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_covariance_sample_f32">
 
 #### `nibe_gpu::stats::online::online_covariance_sample_f32`
 
@@ -1343,7 +1371,7 @@ public fn online_covariance_sample_f32(cov: OnlineCovariance_f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_sample_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_sample_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_covariance_sample_vec2f">
 
 #### `nibe_gpu::stats::online::online_covariance_sample_vec2f`
 
@@ -1358,7 +1386,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_sample_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_sample_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_covariance_sample_vec3f">
 
 #### `nibe_gpu::stats::online::online_covariance_sample_vec3f`
 
@@ -1373,7 +1401,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_sample_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_covariance_sample_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_covariance_sample_vec4f">
 
 #### `nibe_gpu::stats::online::online_covariance_sample_vec4f`
 
@@ -1390,6 +1418,8 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
+<div id="stats-online--fn-family-online_stats_init"></div>
+
 ### online_stats_init
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/online.wesl#L78" title="View the first implementation of online_stats_init on GitHub">Source</a></p>
@@ -1398,7 +1428,7 @@ Returns an empty accumulator, with every field zero.
 
 <div class="nibe-variants" data-family="online_stats_init" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_init_f32">
+<div class="nibe-variant" id="stats-online--fn-online_stats_init_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_init_f32">
 
 #### `nibe_gpu::stats::online::online_stats_init_f32`
 
@@ -1411,7 +1441,7 @@ public fn online_stats_init_f32() -> OnlineStats_f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_init_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_init_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_init_vec2f">
 
 #### `nibe_gpu::stats::online::online_stats_init_vec2f`
 
@@ -1424,7 +1454,7 @@ public fn online_stats_init_vec2f() -> OnlineStats_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_init_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_init_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_init_vec3f">
 
 #### `nibe_gpu::stats::online::online_stats_init_vec3f`
 
@@ -1437,7 +1467,7 @@ public fn online_stats_init_vec3f() -> OnlineStats_vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_init_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_init_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_init_vec4f">
 
 #### `nibe_gpu::stats::online::online_stats_init_vec4f`
 
@@ -1451,6 +1481,8 @@ public fn online_stats_init_vec4f() -> OnlineStats_vec4f
 </div>
 
 </div>
+
+<div id="stats-online--fn-family-online_stats_merge"></div>
 
 ### online_stats_merge
 
@@ -1471,7 +1503,7 @@ into one accumulator, up to rounding.
 
 <div class="nibe-variants" data-family="online_stats_merge" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_merge_f32">
+<div class="nibe-variant" id="stats-online--fn-online_stats_merge_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_merge_f32">
 
 #### `nibe_gpu::stats::online::online_stats_merge_f32`
 
@@ -1484,7 +1516,7 @@ public fn online_stats_merge_f32(a: OnlineStats_f32, b: OnlineStats_f32) -> Onli
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_merge_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_merge_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_merge_vec2f">
 
 #### `nibe_gpu::stats::online::online_stats_merge_vec2f`
 
@@ -1499,7 +1531,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_merge_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_merge_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_merge_vec3f">
 
 #### `nibe_gpu::stats::online::online_stats_merge_vec3f`
 
@@ -1514,7 +1546,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_merge_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_merge_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_merge_vec4f">
 
 #### `nibe_gpu::stats::online::online_stats_merge_vec4f`
 
@@ -1531,6 +1563,8 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
+<div id="stats-online--fn-family-online_stats_population_variance"></div>
+
 ### online_stats_population_variance
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/online.wesl#L152" title="View the first implementation of online_stats_population_variance on GitHub">Source</a></p>
@@ -1541,7 +1575,7 @@ Returns exactly zero for fewer than two samples.
 
 <div class="nibe-variants" data-family="online_stats_population_variance" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_population_variance_f32">
+<div class="nibe-variant" id="stats-online--fn-online_stats_population_variance_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_population_variance_f32">
 
 #### `nibe_gpu::stats::online::online_stats_population_variance_f32`
 
@@ -1554,7 +1588,7 @@ public fn online_stats_population_variance_f32(stats: OnlineStats_f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_population_variance_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_population_variance_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_population_variance_vec2f">
 
 #### `nibe_gpu::stats::online::online_stats_population_variance_vec2f`
 
@@ -1569,7 +1603,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_population_variance_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_population_variance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_population_variance_vec3f">
 
 #### `nibe_gpu::stats::online::online_stats_population_variance_vec3f`
 
@@ -1584,7 +1618,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_population_variance_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_population_variance_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_population_variance_vec4f">
 
 #### `nibe_gpu::stats::online::online_stats_population_variance_vec4f`
 
@@ -1600,6 +1634,8 @@ Vector components are separate statistics that share one `count`.
 </div>
 
 </div>
+
+<div id="stats-online--fn-family-online_stats_push"></div>
 
 ### online_stats_push
 
@@ -1619,7 +1655,7 @@ For an empty accumulator, returns `count` one, `mean` exactly `value`, and `m2` 
 
 <div class="nibe-variants" data-family="online_stats_push" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_push_f32">
+<div class="nibe-variant" id="stats-online--fn-online_stats_push_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_push_f32">
 
 #### `nibe_gpu::stats::online::online_stats_push_f32`
 
@@ -1632,7 +1668,7 @@ public fn online_stats_push_f32(stats: OnlineStats_f32, value: f32) -> OnlineSta
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_push_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_push_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_push_vec2f">
 
 #### `nibe_gpu::stats::online::online_stats_push_vec2f`
 
@@ -1647,7 +1683,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_push_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_push_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_push_vec3f">
 
 #### `nibe_gpu::stats::online::online_stats_push_vec3f`
 
@@ -1662,7 +1698,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_push_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_push_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_push_vec4f">
 
 #### `nibe_gpu::stats::online::online_stats_push_vec4f`
 
@@ -1679,6 +1715,8 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
+<div id="stats-online--fn-family-online_stats_sample_variance"></div>
+
 ### online_stats_sample_variance
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/online.wesl#L166" title="View the first implementation of online_stats_sample_variance on GitHub">Source</a></p>
@@ -1690,7 +1728,7 @@ Returns exactly zero for fewer than two samples, where the estimate is undefined
 
 <div class="nibe-variants" data-family="online_stats_sample_variance" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_sample_variance_f32">
+<div class="nibe-variant" id="stats-online--fn-online_stats_sample_variance_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::online::online_stats_sample_variance_f32">
 
 #### `nibe_gpu::stats::online::online_stats_sample_variance_f32`
 
@@ -1703,7 +1741,7 @@ public fn online_stats_sample_variance_f32(stats: OnlineStats_f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_sample_variance_vec2f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_sample_variance_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::online::online_stats_sample_variance_vec2f">
 
 #### `nibe_gpu::stats::online::online_stats_sample_variance_vec2f`
 
@@ -1718,7 +1756,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_sample_variance_vec3f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_sample_variance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::online::online_stats_sample_variance_vec3f">
 
 #### `nibe_gpu::stats::online::online_stats_sample_variance_vec3f`
 
@@ -1733,7 +1771,7 @@ Vector components are separate statistics that share one `count`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_sample_variance_vec4f">
+<div class="nibe-variant" id="stats-online--fn-online_stats_sample_variance_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::online::online_stats_sample_variance_vec4f">
 
 #### `nibe_gpu::stats::online::online_stats_sample_variance_vec4f`
 
@@ -1802,6 +1840,8 @@ Notes:
 - For a plain sum or mean of one value per lane, `reduce_sum` in
   `nibe_gpu::collectives::reduce` is cheaper.
 
+<div id="stats-workgroup--fn-family-reduce_online_covariance"></div>
+
 ### reduce_online_covariance
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/stats/workgroup.wesl#L275" title="View the first implementation of reduce_online_covariance on GitHub">Source</a></p>
@@ -1844,7 +1884,7 @@ Subtracting a rough center from the samples before pushing them helps. See
 
 <div class="nibe-variants" data-family="reduce_online_covariance" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_f32">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_covariance_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_f32">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_f32`
 
@@ -1865,7 +1905,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_vec2f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_covariance_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_vec2f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_vec2f`
 
@@ -1888,7 +1928,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_vec3f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_covariance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_vec3f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_vec3f`
 
@@ -1911,7 +1951,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_vec4f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_covariance_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_vec4f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_vec4f`
 
@@ -1935,6 +1975,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 </div>
 
 </div>
+
+<div id="stats-workgroup--fn-family-reduce_online_covariance_fast"></div>
 
 ### reduce_online_covariance_fast
 
@@ -1977,7 +2019,7 @@ loop that calls more collectives.
 
 <div class="nibe-variants" data-family="reduce_online_covariance_fast" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_f32">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_covariance_fast_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_f32">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_f32`
 
@@ -1998,7 +2040,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec2f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_covariance_fast_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec2f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec2f`
 
@@ -2021,7 +2063,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec3f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_covariance_fast_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec3f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec3f`
 
@@ -2044,7 +2086,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec4f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_covariance_fast_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec4f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_covariance_fast_vec4f`
 
@@ -2068,6 +2110,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 </div>
 
 </div>
+
+<div id="stats-workgroup--fn-family-reduce_online_moments"></div>
 
 ### reduce_online_moments
 
@@ -2104,7 +2148,7 @@ loop that calls more collectives.
 
 <div class="nibe-variants" data-family="reduce_online_moments" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_moments_f32">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_moments_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_moments_f32">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_f32`
 
@@ -2125,7 +2169,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_moments_vec2f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_moments_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_moments_vec2f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_vec2f`
 
@@ -2148,7 +2192,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_moments_vec3f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_moments_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_moments_vec3f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_vec3f`
 
@@ -2171,7 +2215,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_moments_vec4f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_moments_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_moments_vec4f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_moments_vec4f`
 
@@ -2195,6 +2239,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 </div>
 
 </div>
+
+<div id="stats-workgroup--fn-family-reduce_online_stats"></div>
 
 ### reduce_online_stats
 
@@ -2238,7 +2284,7 @@ Subtracting a rough center from the samples before pushing them helps. See
 
 <div class="nibe-variants" data-family="reduce_online_stats" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_f32">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_stats_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_f32">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_f32`
 
@@ -2259,7 +2305,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_vec2f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_stats_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_vec2f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_vec2f`
 
@@ -2282,7 +2328,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_vec3f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_stats_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_vec3f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_vec3f`
 
@@ -2305,7 +2351,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_vec4f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_stats_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_vec4f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_vec4f`
 
@@ -2329,6 +2375,8 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 </div>
 
 </div>
+
+<div id="stats-workgroup--fn-family-reduce_online_stats_fast"></div>
 
 ### reduce_online_stats_fast
 
@@ -2371,7 +2419,7 @@ loop that calls more collectives.
 
 <div class="nibe-variants" data-family="reduce_online_stats_fast" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_fast_f32">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_stats_fast_f32" data-type="f32" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_fast_f32">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_f32`
 
@@ -2392,7 +2440,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec2f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_stats_fast_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec2f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec2f`
 
@@ -2415,7 +2463,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec3f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_stats_fast_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec3f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec3f`
 
@@ -2438,7 +2486,7 @@ Discard the result if `scratch_max_missing(ctx)` is nonzero.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec4f">
+<div class="nibe-variant" id="stats-workgroup--fn-reduce_online_stats_fast_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec4f">
 
 #### `nibe_gpu::stats::workgroup::reduce_online_stats_fast_vec4f`
 

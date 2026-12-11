@@ -243,6 +243,14 @@
         }
         revealHash();
         window.addEventListener("hashchange", revealHash);
+        // A link to the fragment already in the address bar fires no
+        // hashchange, so reveal its target on click as well.
+        document.addEventListener("click", event => {
+            const link = event.target.closest?.("a[href*='#']");
+            if (!link || link.hash !== window.location.hash) return;
+            if (link.origin !== window.location.origin || link.pathname !== window.location.pathname) return;
+            revealHash();
+        });
     }
 
     if (document.readyState === "loading") {

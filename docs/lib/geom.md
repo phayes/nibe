@@ -31,13 +31,15 @@ the documented fallback when the computed area is below about 2^-126, the
 smallest normal `f32`. Nearly degenerate triangles give very large weights,
 which must stay within the finite `f32` range.
 
+<div id="geom-barycentric--fn-family-barycentric"></div>
+
 ### barycentric
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L56" title="View the first implementation of barycentric on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="barycentric" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_vec2f">
+<div class="nibe-variant" id="geom-barycentric--fn-barycentric_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_vec2f">
 
 #### `nibe_gpu::geom::barycentric::barycentric_vec2f`
 
@@ -62,7 +64,7 @@ nearly degenerate triangle can exceed.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_vec3f">
+<div class="nibe-variant" id="geom-barycentric--fn-barycentric_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_vec3f">
 
 #### `nibe_gpu::geom::barycentric::barycentric_vec3f`
 
@@ -90,6 +92,8 @@ stay within the finite `f32` range, which a point far from a nearly degenerate t
 
 </div>
 
+<div id="geom-barycentric--fn-family-barycentric_interpolate"></div>
+
 ### barycentric_interpolate
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/barycentric.wesl#L124" title="View the first implementation of barycentric_interpolate on GitHub">Source</a></p>
@@ -100,7 +104,7 @@ Returns `wa * a + wb * b + wc * c`, the value at barycentric coordinates
 
 <div class="nibe-variants" data-family="barycentric_interpolate" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_interpolate_f32">
+<div class="nibe-variant" id="geom-barycentric--fn-barycentric_interpolate_f32" data-type="f32" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_interpolate_f32">
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_f32`
 
@@ -113,7 +117,7 @@ public fn barycentric_interpolate_f32(weights: vec3f, a: f32, b: f32, c: f32) ->
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_interpolate_vec2f">
+<div class="nibe-variant" id="geom-barycentric--fn-barycentric_interpolate_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_interpolate_vec2f">
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_vec2f`
 
@@ -128,7 +132,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f">
+<div class="nibe-variant" id="geom-barycentric--fn-barycentric_interpolate_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f">
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f`
 
@@ -143,7 +147,7 @@ Works on each component separately.
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_interpolate_vec4f">
+<div class="nibe-variant" id="geom-barycentric--fn-barycentric_interpolate_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::geom::barycentric::barycentric_interpolate_vec4f">
 
 #### `nibe_gpu::geom::barycentric::barycentric_interpolate_vec4f`
 
@@ -159,6 +163,8 @@ Works on each component separately.
 </div>
 
 </div>
+
+<div id="geom-barycentric--fn-family-point_in_triangle"></div>
 
 ### point_in_triangle
 
@@ -181,7 +187,7 @@ points very close to an edge, so two backends may disagree there. See
 
 <div class="nibe-variants" data-family="point_in_triangle" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::point_in_triangle_vec2f">
+<div class="nibe-variant" id="geom-barycentric--fn-point_in_triangle_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::point_in_triangle_vec2f">
 
 #### `nibe_gpu::geom::barycentric::point_in_triangle_vec2f`
 
@@ -195,6 +201,8 @@ public fn point_in_triangle_vec2f(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> boo
 </div>
 
 </div>
+
+<div id="geom-barycentric--fn-family-triangle_gradient"></div>
 
 ### triangle_gradient
 
@@ -213,7 +221,7 @@ triangles can exceed.
 
 <div class="nibe-variants" data-family="triangle_gradient" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::triangle_gradient_vec2f">
+<div class="nibe-variant" id="geom-barycentric--fn-triangle_gradient_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::triangle_gradient_vec2f">
 
 #### `nibe_gpu::geom::barycentric::triangle_gradient_vec2f`
 
@@ -227,6 +235,8 @@ public fn triangle_gradient_vec2f(a: vec2f, b: vec2f, c: vec2f, heights: vec3f) 
 </div>
 
 </div>
+
+<div id="geom-barycentric--fn-family-triangle_height"></div>
 
 ### triangle_height
 
@@ -245,7 +255,7 @@ weights, within the finite `f32` range.
 
 <div class="nibe-variants" data-family="triangle_height" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::triangle_height_vec2f">
+<div class="nibe-variant" id="geom-barycentric--fn-triangle_height_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::barycentric::triangle_height_vec2f">
 
 #### `nibe_gpu::geom::barycentric::triangle_height_vec2f`
 
@@ -303,6 +313,8 @@ circle overlaps a box, use `circle_overlaps_box`
 from `nibe_gpu::geom::circle`. For a sphere, use `sphere_overlaps_box`
 from `nibe_gpu::geom::sphere`.
 
+<div id="geom-box--struct-family-box"></div>
+
 ### Box
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L48" title="View the first implementation of Box on GitHub">Source</a></p>
@@ -312,7 +324,7 @@ The box is empty when `low` is above `high` in any component.
 
 <div class="nibe-variants" data-family="Box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::Box_vec2f">
+<div class="nibe-variant" id="geom-box--struct-box_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::Box_vec2f">
 
 #### `nibe_gpu::geom::box::Box_vec2f`
 
@@ -337,7 +349,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::Box_vec2i">
+<div class="nibe-variant" id="geom-box--struct-box_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::Box_vec2i">
 
 #### `nibe_gpu::geom::box::Box_vec2i`
 
@@ -362,7 +374,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::Box_vec2u">
+<div class="nibe-variant" id="geom-box--struct-box_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::Box_vec2u">
 
 #### `nibe_gpu::geom::box::Box_vec2u`
 
@@ -387,7 +399,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::Box_vec3f">
+<div class="nibe-variant" id="geom-box--struct-box_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::Box_vec3f">
 
 #### `nibe_gpu::geom::box::Box_vec3f`
 
@@ -412,7 +424,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::Box_vec3i">
+<div class="nibe-variant" id="geom-box--struct-box_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::Box_vec3i">
 
 #### `nibe_gpu::geom::box::Box_vec3i`
 
@@ -437,7 +449,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::Box_vec3u">
+<div class="nibe-variant" id="geom-box--struct-box_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::Box_vec3u">
 
 #### `nibe_gpu::geom::box::Box_vec3u`
 
@@ -464,6 +476,8 @@ Fields:
 
 </div>
 
+<div id="geom-box--fn-family-box_centre"></div>
+
 ### box_centre
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L182" title="View the first implementation of box_centre on GitHub">Source</a></p>
@@ -476,7 +490,7 @@ Requires a non-empty box.
 
 <div class="nibe-variants" data-family="box_centre" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_centre_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_centre_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_centre_vec2f">
 
 #### `nibe_gpu::geom::box::box_centre_vec2f`
 
@@ -489,7 +503,7 @@ public fn box_centre_vec2f(box: Box_vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_centre_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_centre_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_centre_vec3f">
 
 #### `nibe_gpu::geom::box::box_centre_vec3f`
 
@@ -504,6 +518,8 @@ public fn box_centre_vec3f(box: Box_vec3f) -> vec3f
 
 </div>
 
+<div id="geom-box--fn-family-box_contains_point"></div>
+
 ### box_contains_point
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L121" title="View the first implementation of box_contains_point on GitHub">Source</a></p>
@@ -513,7 +529,7 @@ Returns whether `point` lies inside `box` or on its boundary. Returns
 
 <div class="nibe-variants" data-family="box_contains_point" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_contains_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec2f">
 
 #### `nibe_gpu::geom::box::box_contains_point_vec2f`
 
@@ -529,7 +545,7 @@ strictly inside.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec2i">
+<div class="nibe-variant" id="geom-box--fn-box_contains_point_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec2i">
 
 #### `nibe_gpu::geom::box::box_contains_point_vec2i`
 
@@ -545,7 +561,7 @@ strictly inside.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec2u">
+<div class="nibe-variant" id="geom-box--fn-box_contains_point_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec2u">
 
 #### `nibe_gpu::geom::box::box_contains_point_vec2u`
 
@@ -561,7 +577,7 @@ strictly inside.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_contains_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec3f">
 
 #### `nibe_gpu::geom::box::box_contains_point_vec3f`
 
@@ -577,7 +593,7 @@ strictly inside.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec3i">
+<div class="nibe-variant" id="geom-box--fn-box_contains_point_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec3i">
 
 #### `nibe_gpu::geom::box::box_contains_point_vec3i`
 
@@ -593,7 +609,7 @@ strictly inside.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec3u">
+<div class="nibe-variant" id="geom-box--fn-box_contains_point_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_contains_point_vec3u">
 
 #### `nibe_gpu::geom::box::box_contains_point_vec3u`
 
@@ -611,6 +627,8 @@ strictly inside.
 
 </div>
 
+<div id="geom-box--fn-family-box_distance_squared"></div>
+
 ### box_distance_squared
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L339" title="View the first implementation of box_distance_squared on GitHub">Source</a></p>
@@ -624,7 +642,7 @@ Requires a non-empty box.
 
 <div class="nibe-variants" data-family="box_distance_squared" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_distance_squared_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_distance_squared_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_distance_squared_vec2f">
 
 #### `nibe_gpu::geom::box::box_distance_squared_vec2f`
 
@@ -637,7 +655,7 @@ public fn box_distance_squared_vec2f(box: Box_vec2f, point: vec2f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_distance_squared_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_distance_squared_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_distance_squared_vec3f">
 
 #### `nibe_gpu::geom::box::box_distance_squared_vec3f`
 
@@ -652,6 +670,8 @@ public fn box_distance_squared_vec3f(box: Box_vec3f, point: vec3f) -> f32
 
 </div>
 
+<div id="geom-box--fn-family-box_empty"></div>
+
 ### box_empty
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L65" title="View the first implementation of box_empty on GitHub">Source</a></p>
@@ -662,7 +682,7 @@ with another box gives that box unchanged.
 
 <div class="nibe-variants" data-family="box_empty" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_empty_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_empty_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_empty_vec2f">
 
 #### `nibe_gpu::geom::box::box_empty_vec2f`
 
@@ -678,7 +698,7 @@ Every component of `low` is the largest finite `f32`; every component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_empty_vec2i">
+<div class="nibe-variant" id="geom-box--fn-box_empty_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_empty_vec2i">
 
 #### `nibe_gpu::geom::box::box_empty_vec2i`
 
@@ -694,7 +714,7 @@ of `high` is the smallest.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_empty_vec2u">
+<div class="nibe-variant" id="geom-box--fn-box_empty_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_empty_vec2u">
 
 #### `nibe_gpu::geom::box::box_empty_vec2u`
 
@@ -710,7 +730,7 @@ of `high` is the smallest.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_empty_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_empty_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_empty_vec3f">
 
 #### `nibe_gpu::geom::box::box_empty_vec3f`
 
@@ -726,7 +746,7 @@ Every component of `low` is the largest finite `f32`; every component of
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_empty_vec3i">
+<div class="nibe-variant" id="geom-box--fn-box_empty_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_empty_vec3i">
 
 #### `nibe_gpu::geom::box::box_empty_vec3i`
 
@@ -742,7 +762,7 @@ of `high` is the smallest.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_empty_vec3u">
+<div class="nibe-variant" id="geom-box--fn-box_empty_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_empty_vec3u">
 
 #### `nibe_gpu::geom::box::box_empty_vec3u`
 
@@ -760,6 +780,8 @@ of `high` is the smallest.
 
 </div>
 
+<div id="geom-box--fn-family-box_expand"></div>
+
 ### box_expand
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L82" title="View the first implementation of box_expand on GitHub">Source</a></p>
@@ -769,7 +791,7 @@ box gives the box containing only `point`.
 
 <div class="nibe-variants" data-family="box_expand" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_expand_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_expand_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_expand_vec2f">
 
 #### `nibe_gpu::geom::box::box_expand_vec2f`
 
@@ -782,7 +804,7 @@ public fn box_expand_vec2f(box: Box_vec2f, point: vec2f) -> Box_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_expand_vec2i">
+<div class="nibe-variant" id="geom-box--fn-box_expand_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_expand_vec2i">
 
 #### `nibe_gpu::geom::box::box_expand_vec2i`
 
@@ -795,7 +817,7 @@ public fn box_expand_vec2i(box: Box_vec2i, point: vec2i) -> Box_vec2i
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_expand_vec2u">
+<div class="nibe-variant" id="geom-box--fn-box_expand_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_expand_vec2u">
 
 #### `nibe_gpu::geom::box::box_expand_vec2u`
 
@@ -808,7 +830,7 @@ public fn box_expand_vec2u(box: Box_vec2u, point: vec2u) -> Box_vec2u
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_expand_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_expand_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_expand_vec3f">
 
 #### `nibe_gpu::geom::box::box_expand_vec3f`
 
@@ -821,7 +843,7 @@ public fn box_expand_vec3f(box: Box_vec3f, point: vec3f) -> Box_vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_expand_vec3i">
+<div class="nibe-variant" id="geom-box--fn-box_expand_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_expand_vec3i">
 
 #### `nibe_gpu::geom::box::box_expand_vec3i`
 
@@ -834,7 +856,7 @@ public fn box_expand_vec3i(box: Box_vec3i, point: vec3i) -> Box_vec3i
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_expand_vec3u">
+<div class="nibe-variant" id="geom-box--fn-box_expand_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_expand_vec3u">
 
 #### `nibe_gpu::geom::box::box_expand_vec3u`
 
@@ -848,6 +870,8 @@ public fn box_expand_vec3u(box: Box_vec3u, point: vec3u) -> Box_vec3u
 </div>
 
 </div>
+
+<div id="geom-box--fn-family-box_from_centre_half_extents"></div>
 
 ### box_from_centre_half_extents
 
@@ -863,7 +887,7 @@ Requires every component of `half_extents` to be nonnegative.
 
 <div class="nibe-variants" data-family="box_from_centre_half_extents" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_from_centre_half_extents_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_from_centre_half_extents_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_from_centre_half_extents_vec2f">
 
 #### `nibe_gpu::geom::box::box_from_centre_half_extents_vec2f`
 
@@ -879,7 +903,7 @@ Use `box_empty_vec2f` for a box containing no points.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_from_centre_half_extents_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_from_centre_half_extents_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_from_centre_half_extents_vec3f">
 
 #### `nibe_gpu::geom::box::box_from_centre_half_extents_vec3f`
 
@@ -897,6 +921,8 @@ Use `box_empty_vec3f` for a box containing no points.
 
 </div>
 
+<div id="geom-box--fn-family-box_from_point"></div>
+
 ### box_from_point
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L73" title="View the first implementation of box_from_point on GitHub">Source</a></p>
@@ -905,7 +931,7 @@ Returns the box containing only `point`.
 
 <div class="nibe-variants" data-family="box_from_point" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_from_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec2f">
 
 #### `nibe_gpu::geom::box::box_from_point_vec2f`
 
@@ -918,7 +944,7 @@ public fn box_from_point_vec2f(point: vec2f) -> Box_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec2i">
+<div class="nibe-variant" id="geom-box--fn-box_from_point_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec2i">
 
 #### `nibe_gpu::geom::box::box_from_point_vec2i`
 
@@ -931,7 +957,7 @@ public fn box_from_point_vec2i(point: vec2i) -> Box_vec2i
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec2u">
+<div class="nibe-variant" id="geom-box--fn-box_from_point_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec2u">
 
 #### `nibe_gpu::geom::box::box_from_point_vec2u`
 
@@ -944,7 +970,7 @@ public fn box_from_point_vec2u(point: vec2u) -> Box_vec2u
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_from_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec3f">
 
 #### `nibe_gpu::geom::box::box_from_point_vec3f`
 
@@ -957,7 +983,7 @@ public fn box_from_point_vec3f(point: vec3f) -> Box_vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec3i">
+<div class="nibe-variant" id="geom-box--fn-box_from_point_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec3i">
 
 #### `nibe_gpu::geom::box::box_from_point_vec3i`
 
@@ -970,7 +996,7 @@ public fn box_from_point_vec3i(point: vec3i) -> Box_vec3i
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec3u">
+<div class="nibe-variant" id="geom-box--fn-box_from_point_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_from_point_vec3u">
 
 #### `nibe_gpu::geom::box::box_from_point_vec3u`
 
@@ -985,6 +1011,8 @@ public fn box_from_point_vec3u(point: vec3u) -> Box_vec3u
 
 </div>
 
+<div id="geom-box--fn-family-box_half_extents"></div>
+
 ### box_half_extents
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L198" title="View the first implementation of box_half_extents on GitHub">Source</a></p>
@@ -996,7 +1024,7 @@ Requires a non-empty box.
 
 <div class="nibe-variants" data-family="box_half_extents" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_half_extents_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_half_extents_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_half_extents_vec2f">
 
 #### `nibe_gpu::geom::box::box_half_extents_vec2f`
 
@@ -1014,7 +1042,7 @@ rebuilt box with a margin large enough to cover the rounding error.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_half_extents_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_half_extents_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_half_extents_vec3f">
 
 #### `nibe_gpu::geom::box::box_half_extents_vec3f`
 
@@ -1034,6 +1062,8 @@ rebuilt box with a margin large enough to cover the rounding error.
 
 </div>
 
+<div id="geom-box--fn-family-box_intersection"></div>
+
 ### box_intersection
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L168" title="View the first implementation of box_intersection on GitHub">Source</a></p>
@@ -1043,7 +1073,7 @@ Use it to limit a search box to the bounds of a scene, for example.
 
 <div class="nibe-variants" data-family="box_intersection" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_intersection_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec2f">
 
 #### `nibe_gpu::geom::box::box_intersection_vec2f`
 
@@ -1063,7 +1093,7 @@ To check for overlap with positive size along every axis, use
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec2i">
+<div class="nibe-variant" id="geom-box--fn-box_intersection_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec2i">
 
 #### `nibe_gpu::geom::box::box_intersection_vec2i`
 
@@ -1082,7 +1112,7 @@ one layer of cells, the result is one cell thick along that axis.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec2u">
+<div class="nibe-variant" id="geom-box--fn-box_intersection_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec2u">
 
 #### `nibe_gpu::geom::box::box_intersection_vec2u`
 
@@ -1101,7 +1131,7 @@ one layer of cells, the result is one cell thick along that axis.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_intersection_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec3f">
 
 #### `nibe_gpu::geom::box::box_intersection_vec3f`
 
@@ -1121,7 +1151,7 @@ To check for overlap with positive size along every axis, use
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec3i">
+<div class="nibe-variant" id="geom-box--fn-box_intersection_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec3i">
 
 #### `nibe_gpu::geom::box::box_intersection_vec3i`
 
@@ -1140,7 +1170,7 @@ one layer of cells, the result is one cell thick along that axis.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec3u">
+<div class="nibe-variant" id="geom-box--fn-box_intersection_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_intersection_vec3u">
 
 #### `nibe_gpu::geom::box::box_intersection_vec3u`
 
@@ -1161,6 +1191,8 @@ one layer of cells, the result is one cell thick along that axis.
 
 </div>
 
+<div id="geom-box--fn-family-box_is_empty"></div>
+
 ### box_is_empty
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L109" title="View the first implementation of box_is_empty on GitHub">Source</a></p>
@@ -1169,7 +1201,7 @@ Returns whether `box` is empty: `low` is above `high` in some component.
 
 <div class="nibe-variants" data-family="box_is_empty" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_is_empty_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec2f">
 
 #### `nibe_gpu::geom::box::box_is_empty_vec2f`
 
@@ -1182,7 +1214,7 @@ public fn box_is_empty_vec2f(box: Box_vec2f) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec2i">
+<div class="nibe-variant" id="geom-box--fn-box_is_empty_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec2i">
 
 #### `nibe_gpu::geom::box::box_is_empty_vec2i`
 
@@ -1195,7 +1227,7 @@ public fn box_is_empty_vec2i(box: Box_vec2i) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec2u">
+<div class="nibe-variant" id="geom-box--fn-box_is_empty_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec2u">
 
 #### `nibe_gpu::geom::box::box_is_empty_vec2u`
 
@@ -1208,7 +1240,7 @@ public fn box_is_empty_vec2u(box: Box_vec2u) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_is_empty_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec3f">
 
 #### `nibe_gpu::geom::box::box_is_empty_vec3f`
 
@@ -1221,7 +1253,7 @@ public fn box_is_empty_vec3f(box: Box_vec3f) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec3i">
+<div class="nibe-variant" id="geom-box--fn-box_is_empty_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec3i">
 
 #### `nibe_gpu::geom::box::box_is_empty_vec3i`
 
@@ -1234,7 +1266,7 @@ public fn box_is_empty_vec3i(box: Box_vec3i) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec3u">
+<div class="nibe-variant" id="geom-box--fn-box_is_empty_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_is_empty_vec3u">
 
 #### `nibe_gpu::geom::box::box_is_empty_vec3u`
 
@@ -1249,6 +1281,8 @@ public fn box_is_empty_vec3u(box: Box_vec3u) -> bool
 
 </div>
 
+<div id="geom-box--fn-family-box_overlaps"></div>
+
 ### box_overlaps
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L151" title="View the first implementation of box_overlaps on GitHub">Source</a></p>
@@ -1258,7 +1292,7 @@ touch on their boundaries overlap. An empty box overlaps nothing.
 
 <div class="nibe-variants" data-family="box_overlaps" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_overlaps_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec2f">
 
 #### `nibe_gpu::geom::box::box_overlaps_vec2f`
 
@@ -1271,7 +1305,7 @@ public fn box_overlaps_vec2f(a: Box_vec2f, b: Box_vec2f) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec2i">
+<div class="nibe-variant" id="geom-box--fn-box_overlaps_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec2i">
 
 #### `nibe_gpu::geom::box::box_overlaps_vec2i`
 
@@ -1284,7 +1318,7 @@ public fn box_overlaps_vec2i(a: Box_vec2i, b: Box_vec2i) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec2u">
+<div class="nibe-variant" id="geom-box--fn-box_overlaps_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec2u">
 
 #### `nibe_gpu::geom::box::box_overlaps_vec2u`
 
@@ -1297,7 +1331,7 @@ public fn box_overlaps_vec2u(a: Box_vec2u, b: Box_vec2u) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_overlaps_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec3f">
 
 #### `nibe_gpu::geom::box::box_overlaps_vec3f`
 
@@ -1310,7 +1344,7 @@ public fn box_overlaps_vec3f(a: Box_vec3f, b: Box_vec3f) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec3i">
+<div class="nibe-variant" id="geom-box--fn-box_overlaps_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec3i">
 
 #### `nibe_gpu::geom::box::box_overlaps_vec3i`
 
@@ -1323,7 +1357,7 @@ public fn box_overlaps_vec3i(a: Box_vec3i, b: Box_vec3i) -> bool
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec3u">
+<div class="nibe-variant" id="geom-box--fn-box_overlaps_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_overlaps_vec3u">
 
 #### `nibe_gpu::geom::box::box_overlaps_vec3u`
 
@@ -1337,6 +1371,8 @@ public fn box_overlaps_vec3u(a: Box_vec3u, b: Box_vec3u) -> bool
 </div>
 
 </div>
+
+<div id="geom-box--fn-family-box_pad"></div>
 
 ### box_pad
 
@@ -1353,7 +1389,7 @@ margin may leave a coordinate unchanged.
 
 <div class="nibe-variants" data-family="box_pad" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_pad_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_pad_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_pad_vec2f">
 
 #### `nibe_gpu::geom::box::box_pad_vec2f`
 
@@ -1366,7 +1402,7 @@ public fn box_pad_vec2f(box: Box_vec2f, margin: vec2f) -> Box_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_pad_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_pad_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_pad_vec3f">
 
 #### `nibe_gpu::geom::box::box_pad_vec3f`
 
@@ -1380,6 +1416,8 @@ public fn box_pad_vec3f(box: Box_vec3f, margin: vec3f) -> Box_vec3f
 </div>
 
 </div>
+
+<div id="geom-box--fn-family-box_pad_ulp"></div>
 
 ### box_pad_ulp
 
@@ -1402,7 +1440,7 @@ beyond the largest finite `f32` in either direction.
 
 <div class="nibe-variants" data-family="box_pad_ulp" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_pad_ulp_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_pad_ulp_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_pad_ulp_vec2f">
 
 #### `nibe_gpu::geom::box::box_pad_ulp_vec2f`
 
@@ -1431,7 +1469,7 @@ distance with `box_pad_vec2f` in that case.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_pad_ulp_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_pad_ulp_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_pad_ulp_vec3f">
 
 #### `nibe_gpu::geom::box::box_pad_ulp_vec3f`
 
@@ -1462,6 +1500,8 @@ distance with `box_pad_vec3f` in that case.
 
 </div>
 
+<div id="geom-box--fn-family-box_point_side"></div>
+
 ### box_point_side
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L140" title="View the first implementation of box_point_side on GitHub">Source</a></p>
@@ -1475,7 +1515,7 @@ it contains gives `0`.
 
 <div class="nibe-variants" data-family="box_point_side" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_point_side_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec2f">
 
 #### `nibe_gpu::geom::box::box_point_side_vec2f`
 
@@ -1494,7 +1534,7 @@ inside the box, excluding its boundary.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec2i">
+<div class="nibe-variant" id="geom-box--fn-box_point_side_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec2i">
 
 #### `nibe_gpu::geom::box::box_point_side_vec2i`
 
@@ -1512,7 +1552,7 @@ inside the box, excluding its boundary.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec2u">
+<div class="nibe-variant" id="geom-box--fn-box_point_side_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec2u">
 
 #### `nibe_gpu::geom::box::box_point_side_vec2u`
 
@@ -1530,7 +1570,7 @@ inside the box, excluding its boundary.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_point_side_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec3f">
 
 #### `nibe_gpu::geom::box::box_point_side_vec3f`
 
@@ -1549,7 +1589,7 @@ inside the box, excluding its boundary.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec3i">
+<div class="nibe-variant" id="geom-box--fn-box_point_side_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec3i">
 
 #### `nibe_gpu::geom::box::box_point_side_vec3i`
 
@@ -1567,7 +1607,7 @@ inside the box, excluding its boundary.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec3u">
+<div class="nibe-variant" id="geom-box--fn-box_point_side_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_point_side_vec3u">
 
 #### `nibe_gpu::geom::box::box_point_side_vec3u`
 
@@ -1586,6 +1626,8 @@ inside the box, excluding its boundary.
 </div>
 
 </div>
+
+<div id="geom-box--fn-family-box_ray_interval"></div>
 
 ### box_ray_interval
 
@@ -1606,7 +1648,7 @@ The ray hits the box when `t_enter <= t_exit`:
 
 <div class="nibe-variants" data-family="box_ray_interval" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_ray_interval_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_vec2f">
 
 #### `nibe_gpu::geom::box::box_ray_interval_vec2f`
 
@@ -1619,7 +1661,7 @@ public fn box_ray_interval_vec2f(box: Box_vec2f, origin: vec2f, direction: vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_ray_interval_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_vec3f">
 
 #### `nibe_gpu::geom::box::box_ray_interval_vec3f`
 
@@ -1633,6 +1675,8 @@ public fn box_ray_interval_vec3f(box: Box_vec3f, origin: vec3f, direction: vec3f
 </div>
 
 </div>
+
+<div id="geom-box--fn-family-box_ray_interval_conservative"></div>
 
 ### box_ray_interval_conservative
 
@@ -1666,7 +1710,7 @@ box can then miss it. See
 
 <div class="nibe-variants" data-family="box_ray_interval_conservative" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_conservative_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_ray_interval_conservative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_conservative_vec2f">
 
 #### `nibe_gpu::geom::box::box_ray_interval_conservative_vec2f`
 
@@ -1690,7 +1734,7 @@ error, or the ray can still miss. For example, pad a box from
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_conservative_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_ray_interval_conservative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_ray_interval_conservative_vec3f">
 
 #### `nibe_gpu::geom::box::box_ray_interval_conservative_vec3f`
 
@@ -1716,6 +1760,8 @@ error, or the ray can still miss. For example, pad a box from
 
 </div>
 
+<div id="geom-box--fn-family-box_transform"></div>
+
 ### box_transform
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L302" title="View the first implementation of box_transform on GitHub">Source</a></p>
@@ -1733,7 +1779,7 @@ mirroring axes, provided the translation introduces no rounding.
 
 <div class="nibe-variants" data-family="box_transform" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_transform_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_transform_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_transform_vec2f">
 
 #### `nibe_gpu::geom::box::box_transform_vec2f`
 
@@ -1756,7 +1802,7 @@ to cover that error.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_transform_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_transform_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_transform_vec3f">
 
 #### `nibe_gpu::geom::box::box_transform_vec3f`
 
@@ -1781,6 +1827,8 @@ to cover that error.
 
 </div>
 
+<div id="geom-box--fn-family-box_union"></div>
+
 ### box_union
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/box.wesl#L94" title="View the first implementation of box_union on GitHub">Source</a></p>
@@ -1790,7 +1838,7 @@ nothing, and uniting two empty boxes gives an empty box.
 
 <div class="nibe-variants" data-family="box_union" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_union_vec2f">
+<div class="nibe-variant" id="geom-box--fn-box_union_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::box::box_union_vec2f">
 
 #### `nibe_gpu::geom::box::box_union_vec2f`
 
@@ -1803,7 +1851,7 @@ public fn box_union_vec2f(a: Box_vec2f, b: Box_vec2f) -> Box_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_union_vec2i">
+<div class="nibe-variant" id="geom-box--fn-box_union_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::box::box_union_vec2i">
 
 #### `nibe_gpu::geom::box::box_union_vec2i`
 
@@ -1816,7 +1864,7 @@ public fn box_union_vec2i(a: Box_vec2i, b: Box_vec2i) -> Box_vec2i
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_union_vec2u">
+<div class="nibe-variant" id="geom-box--fn-box_union_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::geom::box::box_union_vec2u">
 
 #### `nibe_gpu::geom::box::box_union_vec2u`
 
@@ -1829,7 +1877,7 @@ public fn box_union_vec2u(a: Box_vec2u, b: Box_vec2u) -> Box_vec2u
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_union_vec3f">
+<div class="nibe-variant" id="geom-box--fn-box_union_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::box::box_union_vec3f">
 
 #### `nibe_gpu::geom::box::box_union_vec3f`
 
@@ -1842,7 +1890,7 @@ public fn box_union_vec3f(a: Box_vec3f, b: Box_vec3f) -> Box_vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_union_vec3i">
+<div class="nibe-variant" id="geom-box--fn-box_union_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::box::box_union_vec3i">
 
 #### `nibe_gpu::geom::box::box_union_vec3i`
 
@@ -1855,7 +1903,7 @@ public fn box_union_vec3i(a: Box_vec3i, b: Box_vec3i) -> Box_vec3i
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_union_vec3u">
+<div class="nibe-variant" id="geom-box--fn-box_union_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::geom::box::box_union_vec3u">
 
 #### `nibe_gpu::geom::box::box_union_vec3u`
 
@@ -1942,6 +1990,8 @@ fn blocks(a: Candidate, b: Candidate) -> bool {
 }
 ```
 
+<div id="geom-circle--fn-family-circle_bounds"></div>
+
 ### circle_bounds
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L157" title="View the first implementation of circle_bounds on GitHub">Source</a></p>
@@ -1951,7 +2001,7 @@ and `radius`: from `centre - radius` to `centre + radius` on every axis.
 
 <div class="nibe-variants" data-family="circle_bounds" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_bounds_vec2f">
+<div class="nibe-variant" id="geom-circle--fn-circle_bounds_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_bounds_vec2f">
 
 #### `nibe_gpu::geom::circle::circle_bounds_vec2f`
 
@@ -1970,7 +2020,7 @@ Pass the corners to `grid_cell_range` or `unbounded_grid_cell_range` in
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circle_bounds_vec2i">
+<div class="nibe-variant" id="geom-circle--fn-circle_bounds_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circle_bounds_vec2i">
 
 #### `nibe_gpu::geom::circle::circle_bounds_vec2i`
 
@@ -1988,6 +2038,8 @@ every grid point of the circle.
 
 </div>
 
+<div id="geom-circle--fn-family-circle_contains_point"></div>
+
 ### circle_contains_point
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L122" title="View the first implementation of circle_contains_point on GitHub">Source</a></p>
@@ -2001,7 +2053,7 @@ To check whether two points are closer than a distance `d`, pass one as
 
 <div class="nibe-variants" data-family="circle_contains_point" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_contains_point_vec2f">
+<div class="nibe-variant" id="geom-circle--fn-circle_contains_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_contains_point_vec2f">
 
 #### `nibe_gpu::geom::circle::circle_contains_point_vec2f`
 
@@ -2017,7 +2069,7 @@ reported either way.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circle_contains_point_vec2i">
+<div class="nibe-variant" id="geom-circle--fn-circle_contains_point_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circle_contains_point_vec2i">
 
 #### `nibe_gpu::geom::circle::circle_contains_point_vec2i`
 
@@ -2035,6 +2087,8 @@ points on the edge from points outside.
 
 </div>
 
+<div id="geom-circle--fn-family-circle_overlaps_box"></div>
+
 ### circle_overlaps_box
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L139" title="View the first implementation of circle_overlaps_box on GitHub">Source</a></p>
@@ -2048,7 +2102,7 @@ overlaps nothing, and an empty box overlaps nothing.
 
 <div class="nibe-variants" data-family="circle_overlaps_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_overlaps_box_vec2f">
+<div class="nibe-variant" id="geom-circle--fn-circle_overlaps_box_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_overlaps_box_vec2f">
 
 #### `nibe_gpu::geom::circle::circle_overlaps_box_vec2f`
 
@@ -2064,7 +2118,7 @@ touches, the box may be reported either way.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circle_overlaps_box_vec2i">
+<div class="nibe-variant" id="geom-circle--fn-circle_overlaps_box_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circle_overlaps_box_vec2i">
 
 #### `nibe_gpu::geom::circle::circle_overlaps_box_vec2i`
 
@@ -2081,6 +2135,8 @@ The result is exact for every input.
 
 </div>
 
+<div id="geom-circle--fn-family-circle_point_side"></div>
+
 ### circle_point_side
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L292" title="View the first implementation of circle_point_side on GitHub">Source</a></p>
@@ -2096,7 +2152,7 @@ The result is exact for every input.
 
 <div class="nibe-variants" data-family="circle_point_side" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circle_point_side_vec2i">
+<div class="nibe-variant" id="geom-circle--fn-circle_point_side_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circle_point_side_vec2i">
 
 #### `nibe_gpu::geom::circle::circle_point_side_vec2i`
 
@@ -2110,6 +2166,8 @@ public fn circle_point_side_vec2i(centre: vec2i, radius: u32, point: vec2i) -> i
 </div>
 
 </div>
+
+<div id="geom-circle--fn-family-circle_ray_interval"></div>
 
 ### circle_ray_interval
 
@@ -2138,7 +2196,7 @@ Requires a radius that is not negative.
 
 <div class="nibe-variants" data-family="circle_ray_interval" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_ray_interval_vec2f">
+<div class="nibe-variant" id="geom-circle--fn-circle_ray_interval_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circle_ray_interval_vec2f">
 
 #### `nibe_gpu::geom::circle::circle_ray_interval_vec2f`
 
@@ -2152,6 +2210,8 @@ public fn circle_ray_interval_vec2f(centre: vec2f, radius: f32, origin: vec2f, d
 </div>
 
 </div>
+
+<div id="geom-circle--fn-family-circles_gap_sign"></div>
 
 ### circles_gap_sign
 
@@ -2171,7 +2231,7 @@ the `i32` range and radii whose sum exceeds the `u32` range.
 
 <div class="nibe-variants" data-family="circles_gap_sign" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circles_gap_sign_vec2i">
+<div class="nibe-variant" id="geom-circle--fn-circles_gap_sign_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circles_gap_sign_vec2i">
 
 #### `nibe_gpu::geom::circle::circles_gap_sign_vec2i`
 
@@ -2186,6 +2246,8 @@ public fn circles_gap_sign_vec2i(centre_a: vec2i, radius_a: u32, centre_b: vec2i
 
 </div>
 
+<div id="geom-circle--fn-family-circles_overlap"></div>
+
 ### circles_overlap
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circle.wesl#L98" title="View the first implementation of circles_overlap on GitHub">Source</a></p>
@@ -2196,7 +2258,7 @@ only touch do not overlap, so two circles of radius `0` never do.
 
 <div class="nibe-variants" data-family="circles_overlap" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circles_overlap_vec2f">
+<div class="nibe-variant" id="geom-circle--fn-circles_overlap_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circle::circles_overlap_vec2f">
 
 #### `nibe_gpu::geom::circle::circles_overlap_vec2f`
 
@@ -2212,7 +2274,7 @@ may be reported either way.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circles_overlap_vec2i">
+<div class="nibe-variant" id="geom-circle--fn-circles_overlap_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::geom::circle::circles_overlap_vec2i">
 
 #### `nibe_gpu::geom::circle::circles_overlap_vec2i`
 
@@ -2248,6 +2310,8 @@ the midpoint of a longest edge, and its radius is half that edge's length.
 This includes coincident corners. Every function applies this rule before
 anything else. Near that area, rounding decides which way a triangle counts.
 
+<div id="geom-circumcircle--fn-family-circumcentre"></div>
+
 ### circumcentre
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circumcircle.wesl#L56" title="View the first implementation of circumcentre on GitHub">Source</a></p>
@@ -2259,7 +2323,7 @@ module defines it.
 
 <div class="nibe-variants" data-family="circumcentre" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circumcircle::circumcentre_vec2f">
+<div class="nibe-variant" id="geom-circumcircle--fn-circumcentre_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circumcircle::circumcentre_vec2f">
 
 #### `nibe_gpu::geom::circumcircle::circumcentre_vec2f`
 
@@ -2278,7 +2342,7 @@ away.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::circumcircle::circumcentre_vec3f">
+<div class="nibe-variant" id="geom-circumcircle--fn-circumcentre_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::circumcircle::circumcentre_vec3f">
 
 #### `nibe_gpu::geom::circumcircle::circumcentre_vec3f`
 
@@ -2299,6 +2363,8 @@ away.
 
 </div>
 
+<div id="geom-circumcircle--fn-family-circumradius"></div>
+
 ### circumradius
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/circumcircle.wesl#L89" title="View the first implementation of circumradius on GitHub">Source</a></p>
@@ -2310,7 +2376,7 @@ module defines it.
 
 <div class="nibe-variants" data-family="circumradius" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circumcircle::circumradius_vec2f">
+<div class="nibe-variant" id="geom-circumcircle--fn-circumradius_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::circumcircle::circumradius_vec2f">
 
 #### `nibe_gpu::geom::circumcircle::circumradius_vec2f`
 
@@ -2329,7 +2395,7 @@ large.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::circumcircle::circumradius_vec3f">
+<div class="nibe-variant" id="geom-circumcircle--fn-circumradius_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::circumcircle::circumradius_vec3f">
 
 #### `nibe_gpu::geom::circumcircle::circumradius_vec3f`
 
@@ -2362,6 +2428,8 @@ exceeds π by more than a tolerance, so replacing the edge with the other
 diagonal of the two triangles improves the mesh. It uses no trigonometric
 functions, and the two triangles need not lie in one plane.
 
+<div id="geom-delaunay--fn-family-delaunay_flip_needed"></div>
+
 ### delaunay_flip_needed
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/delaunay.wesl#L50" title="View the first implementation of delaunay_flip_needed on GitHub">Source</a></p>
@@ -2391,7 +2459,7 @@ Otherwise underflow can add error.
 
 <div class="nibe-variants" data-family="delaunay_flip_needed" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::delaunay::delaunay_flip_needed_vec3f">
+<div class="nibe-variant" id="geom-delaunay--fn-delaunay_flip_needed_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::delaunay::delaunay_flip_needed_vec3f">
 
 #### `nibe_gpu::geom::delaunay::delaunay_flip_needed_vec3f`
 
@@ -2495,6 +2563,8 @@ are needed.
 
 Module: `nibe_gpu::geom::frustum`
 
+<div id="geom-frustum--const-frustum_all_planes"></div>
+
 #### `frustum_all_planes`
 
 ```wgsl
@@ -2502,6 +2572,8 @@ public const frustum_all_planes = 0x3fu;
 ```
 
 Selects every frustum plane: the six lowest bits are set (`0x3fu`).
+
+<div id="geom-frustum--const-frustum_outside"></div>
 
 #### `frustum_outside`
 
@@ -2512,6 +2584,8 @@ public const frustum_outside = 0xffffffffu;
 Rejection result from `frustum_classify_sphere_vec3f` and
 `frustum_classify_box_vec3f`: `0xffffffffu`. This is distinct from every
 mask of crossed planes; check for it before reusing a result as a mask.
+
+<div id="geom-frustum--struct-family-frustum"></div>
 
 ### Frustum
 
@@ -2536,7 +2610,7 @@ In a buffer, this struct occupies 96 bytes, with 16 bytes per plane.
 
 <div class="nibe-variants" data-family="Frustum" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::Frustum_vec3f">
+<div class="nibe-variant" id="geom-frustum--struct-frustum_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::Frustum_vec3f">
 
 #### `nibe_gpu::geom::frustum::Frustum_vec3f`
 
@@ -2557,6 +2631,8 @@ Fields:
 </div>
 
 </div>
+
+<div id="geom-frustum--fn-family-frustum_bounds"></div>
 
 ### frustum_bounds
 
@@ -2584,7 +2660,7 @@ such boxes, widen the result with `box_pad_vec3f`.
 
 <div class="nibe-variants" data-family="frustum_bounds" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_bounds_vec3f">
+<div class="nibe-variant" id="geom-frustum--fn-frustum_bounds_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_bounds_vec3f">
 
 #### `nibe_gpu::geom::frustum::frustum_bounds_vec3f`
 
@@ -2598,6 +2674,8 @@ public fn frustum_bounds_vec3f(frustum: Frustum_vec3f) -> Box_vec3f
 </div>
 
 </div>
+
+<div id="geom-frustum--fn-family-frustum_classify_box"></div>
 
 ### frustum_classify_box
 
@@ -2622,7 +2700,7 @@ plane may be classified either way. Plane normals need not have unit length.
 
 <div class="nibe-variants" data-family="frustum_classify_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_classify_box_vec3f">
+<div class="nibe-variant" id="geom-frustum--fn-frustum_classify_box_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_classify_box_vec3f">
 
 #### `nibe_gpu::geom::frustum::frustum_classify_box_vec3f`
 
@@ -2636,6 +2714,8 @@ public fn frustum_classify_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mas
 </div>
 
 </div>
+
+<div id="geom-frustum--fn-family-frustum_classify_oriented_box"></div>
 
 ### frustum_classify_oriented_box
 
@@ -2664,7 +2744,7 @@ length, and the same magnitude limit applies.
 
 <div class="nibe-variants" data-family="frustum_classify_oriented_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_classify_oriented_box_vec3f">
+<div class="nibe-variant" id="geom-frustum--fn-frustum_classify_oriented_box_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_classify_oriented_box_vec3f">
 
 #### `nibe_gpu::geom::frustum::frustum_classify_oriented_box_vec3f`
 
@@ -2678,6 +2758,8 @@ public fn frustum_classify_oriented_box_vec3f(frustum: Frustum_vec3f, box: Box_v
 </div>
 
 </div>
+
+<div id="geom-frustum--fn-family-frustum_classify_sphere"></div>
 
 ### frustum_classify_sphere
 
@@ -2710,7 +2792,7 @@ clear unless `radius` exceeds the offset.
 
 <div class="nibe-variants" data-family="frustum_classify_sphere" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_classify_sphere_vec3f">
+<div class="nibe-variant" id="geom-frustum--fn-frustum_classify_sphere_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_classify_sphere_vec3f">
 
 #### `nibe_gpu::geom::frustum::frustum_classify_sphere_vec3f`
 
@@ -2724,6 +2806,8 @@ public fn frustum_classify_sphere_vec3f(frustum: Frustum_vec3f, centre: vec3f, r
 </div>
 
 </div>
+
+<div id="geom-frustum--fn-family-frustum_corners"></div>
 
 ### frustum_corners
 
@@ -2751,7 +2835,7 @@ plane, as at the corners of a frustum with a very narrow field of view.
 
 <div class="nibe-variants" data-family="frustum_corners" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_corners_vec3f">
+<div class="nibe-variant" id="geom-frustum--fn-frustum_corners_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_corners_vec3f">
 
 #### `nibe_gpu::geom::frustum::frustum_corners_vec3f`
 
@@ -2765,6 +2849,8 @@ public fn frustum_corners_vec3f(frustum: Frustum_vec3f) -> array<vec3f, 8>
 </div>
 
 </div>
+
+<div id="geom-frustum--fn-family-frustum_from_matrix"></div>
 
 ### frustum_from_matrix
 
@@ -2797,7 +2883,7 @@ $`2^{16}`$. Reversed-depth matrices do not have this loss.
 
 <div class="nibe-variants" data-family="frustum_from_matrix" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_from_matrix_vec3f">
+<div class="nibe-variant" id="geom-frustum--fn-frustum_from_matrix_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_from_matrix_vec3f">
 
 #### `nibe_gpu::geom::frustum::frustum_from_matrix_vec3f`
 
@@ -2811,6 +2897,8 @@ public fn frustum_from_matrix_vec3f(clip_from_world: mat4x4f) -> Frustum_vec3f
 </div>
 
 </div>
+
+<div id="geom-frustum--fn-family-frustum_overlaps_box"></div>
 
 ### frustum_overlaps_box
 
@@ -2830,7 +2918,7 @@ reported either way. Plane normals need not have unit length.
 
 <div class="nibe-variants" data-family="frustum_overlaps_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_overlaps_box_vec3f">
+<div class="nibe-variant" id="geom-frustum--fn-frustum_overlaps_box_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_overlaps_box_vec3f">
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_box_vec3f`
 
@@ -2844,6 +2932,8 @@ public fn frustum_overlaps_box_vec3f(frustum: Frustum_vec3f, box: Box_vec3f, mas
 </div>
 
 </div>
+
+<div id="geom-frustum--fn-family-frustum_overlaps_oriented_box"></div>
 
 ### frustum_overlaps_oriented_box
 
@@ -2880,7 +2970,7 @@ that products of three of them stay finite.
 
 <div class="nibe-variants" data-family="frustum_overlaps_oriented_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_overlaps_oriented_box_vec3f">
+<div class="nibe-variant" id="geom-frustum--fn-frustum_overlaps_oriented_box_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_overlaps_oriented_box_vec3f">
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_oriented_box_vec3f`
 
@@ -2894,6 +2984,8 @@ public fn frustum_overlaps_oriented_box_vec3f(frustum: Frustum_vec3f, box: Box_v
 </div>
 
 </div>
+
+<div id="geom-frustum--fn-family-frustum_overlaps_sphere"></div>
 
 ### frustum_overlaps_sphere
 
@@ -2918,7 +3010,7 @@ a zero normal and a positive offset, such as the plane at infinity from
 
 <div class="nibe-variants" data-family="frustum_overlaps_sphere" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_overlaps_sphere_vec3f">
+<div class="nibe-variant" id="geom-frustum--fn-frustum_overlaps_sphere_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::frustum::frustum_overlaps_sphere_vec3f">
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_sphere_vec3f`
 
@@ -2948,6 +3040,8 @@ Two points whose difference has a computed squared length below 2^-126, the
 smallest normal `f32`, define no line: roughly, points closer than 2^-63,
 about 1.1e-19. Every function applies this rule before anything else.
 
+<div id="geom-line--struct-family-lineintersection"></div>
+
 ### LineIntersection
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L28" title="View the first implementation of LineIntersection on GitHub">Source</a></p>
@@ -2962,7 +3056,7 @@ unique intersection point.
 
 <div class="nibe-variants" data-family="LineIntersection" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::LineIntersection_vec2f">
+<div class="nibe-variant" id="geom-line--struct-lineintersection_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::LineIntersection_vec2f">
 
 #### `nibe_gpu::geom::line::LineIntersection_vec2f`
 
@@ -3002,6 +3096,8 @@ Fields:
 
 </div>
 
+<div id="geom-line--fn-family-line_distance"></div>
+
 ### line_distance
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/line.wesl#L139" title="View the first implementation of line_distance on GitHub">Source</a></p>
@@ -3014,7 +3110,7 @@ distance from `p` to `a`.
 
 <div class="nibe-variants" data-family="line_distance" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::line_distance_vec2f">
+<div class="nibe-variant" id="geom-line--fn-line_distance_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::line_distance_vec2f">
 
 #### `nibe_gpu::geom::line::line_distance_vec2f`
 
@@ -3031,7 +3127,7 @@ result. This covers some distances up to about 1.4 × 2^-63, sqrt(2) times that 
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::line::line_distance_vec3f">
+<div class="nibe-variant" id="geom-line--fn-line_distance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::line::line_distance_vec3f">
 
 #### `nibe_gpu::geom::line::line_distance_vec3f`
 
@@ -3049,6 +3145,8 @@ result. This covers some distances up to about 1.7 × 2^-63, sqrt(3) times that 
 </div>
 
 </div>
+
+<div id="geom-line--fn-family-line_intersection"></div>
 
 ### line_intersection
 
@@ -3079,7 +3177,7 @@ lines can exceed.
 
 <div class="nibe-variants" data-family="line_intersection" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::line_intersection_vec2f">
+<div class="nibe-variant" id="geom-line--fn-line_intersection_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::line_intersection_vec2f">
 
 #### `nibe_gpu::geom::line::line_intersection_vec2f`
 
@@ -3093,6 +3191,8 @@ public fn line_intersection_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) ->
 </div>
 
 </div>
+
+<div id="geom-line--fn-family-line_signed_distance"></div>
 
 ### line_signed_distance
 
@@ -3111,7 +3211,7 @@ exact.
 
 <div class="nibe-variants" data-family="line_signed_distance" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::line_signed_distance_vec2f">
+<div class="nibe-variant" id="geom-line--fn-line_signed_distance_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::line::line_signed_distance_vec2f">
 
 #### `nibe_gpu::geom::line::line_signed_distance_vec2f`
 
@@ -3155,6 +3255,8 @@ fn hit_point(a: vec3f, b: vec3f, c: vec3f, origin: vec3f, direction: vec3f) -> v
 
 For camera frustums built from planes, see `nibe_gpu::geom::frustum`.
 
+<div id="geom-plane--struct-family-plane"></div>
+
 ### Plane
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L47" title="View the first implementation of Plane on GitHub">Source</a></p>
@@ -3168,7 +3270,7 @@ In a buffer, this struct occupies 16 bytes, with the layout of a `vec4f`:
 
 <div class="nibe-variants" data-family="Plane" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::Plane_vec3f">
+<div class="nibe-variant" id="geom-plane--struct-plane_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::Plane_vec3f">
 
 #### `nibe_gpu::geom::plane::Plane_vec3f`
 
@@ -3197,6 +3299,8 @@ Fields:
 
 </div>
 
+<div id="geom-plane--fn-family-plane_from_point_normal"></div>
+
 ### plane_from_point_normal
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/plane.wesl#L66" title="View the first implementation of plane_from_point_normal on GitHub">Source</a></p>
@@ -3210,7 +3314,7 @@ scales signed-distance results. To measure distances in the same units as
 
 <div class="nibe-variants" data-family="plane_from_point_normal" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_from_point_normal_vec3f">
+<div class="nibe-variant" id="geom-plane--fn-plane_from_point_normal_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_from_point_normal_vec3f">
 
 #### `nibe_gpu::geom::plane::plane_from_point_normal_vec3f`
 
@@ -3224,6 +3328,8 @@ public fn plane_from_point_normal_vec3f(point: vec3f, normal: vec3f) -> Plane_ve
 </div>
 
 </div>
+
+<div id="geom-plane--fn-family-plane_from_points"></div>
 
 ### plane_from_points
 
@@ -3243,7 +3349,7 @@ large edge products can exceed this limit even for a small or zero true area.
 
 <div class="nibe-variants" data-family="plane_from_points" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_from_points_vec3f">
+<div class="nibe-variant" id="geom-plane--fn-plane_from_points_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_from_points_vec3f">
 
 #### `nibe_gpu::geom::plane::plane_from_points_vec3f`
 
@@ -3257,6 +3363,8 @@ public fn plane_from_points_vec3f(a: vec3f, b: vec3f, c: vec3f) -> Plane_vec3f
 </div>
 
 </div>
+
+<div id="geom-plane--fn-family-plane_normalize"></div>
 
 ### plane_normalize
 
@@ -3274,7 +3382,7 @@ This includes zero normals. With a zero normal, the value
 
 <div class="nibe-variants" data-family="plane_normalize" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_normalize_vec3f">
+<div class="nibe-variant" id="geom-plane--fn-plane_normalize_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_normalize_vec3f">
 
 #### `nibe_gpu::geom::plane::plane_normalize_vec3f`
 
@@ -3288,6 +3396,8 @@ public fn plane_normalize_vec3f(plane: Plane_vec3f) -> Plane_vec3f
 </div>
 
 </div>
+
+<div id="geom-plane--fn-family-plane_project_point"></div>
 
 ### plane_project_point
 
@@ -3307,7 +3417,7 @@ The result's error comes mostly from the signed distance; see
 
 <div class="nibe-variants" data-family="plane_project_point" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_project_point_vec3f">
+<div class="nibe-variant" id="geom-plane--fn-plane_project_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_project_point_vec3f">
 
 #### `nibe_gpu::geom::plane::plane_project_point_vec3f`
 
@@ -3321,6 +3431,8 @@ public fn plane_project_point_vec3f(plane: Plane_vec3f, point: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="geom-plane--fn-family-plane_ray_interval"></div>
 
 ### plane_ray_interval
 
@@ -3350,7 +3462,7 @@ normal needs unit length.
 
 <div class="nibe-variants" data-family="plane_ray_interval" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_ray_interval_vec3f">
+<div class="nibe-variant" id="geom-plane--fn-plane_ray_interval_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_ray_interval_vec3f">
 
 #### `nibe_gpu::geom::plane::plane_ray_interval_vec3f`
 
@@ -3364,6 +3476,8 @@ public fn plane_ray_interval_vec3f(plane: Plane_vec3f, origin: vec3f, direction:
 </div>
 
 </div>
+
+<div id="geom-plane--fn-family-plane_signed_distance"></div>
 
 ### plane_signed_distance
 
@@ -3384,7 +3498,7 @@ result.
 
 <div class="nibe-variants" data-family="plane_signed_distance" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_signed_distance_vec3f">
+<div class="nibe-variant" id="geom-plane--fn-plane_signed_distance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_signed_distance_vec3f">
 
 #### `nibe_gpu::geom::plane::plane_signed_distance_vec3f`
 
@@ -3398,6 +3512,8 @@ public fn plane_signed_distance_vec3f(plane: Plane_vec3f, point: vec3f) -> f32
 </div>
 
 </div>
+
+<div id="geom-plane--fn-family-plane_to_local"></div>
 
 ### plane_to_local
 
@@ -3444,7 +3560,7 @@ representable values) of the sum of the magnitudes of its terms.
 
 <div class="nibe-variants" data-family="plane_to_local" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_to_local_vec3f">
+<div class="nibe-variant" id="geom-plane--fn-plane_to_local_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_to_local_vec3f">
 
 #### `nibe_gpu::geom::plane::plane_to_local_vec3f`
 
@@ -3458,6 +3574,8 @@ public fn plane_to_local_vec3f(plane: Plane_vec3f, linear: mat3x3f, translation:
 </div>
 
 </div>
+
+<div id="geom-plane--fn-family-plane_transform"></div>
 
 ### plane_transform
 
@@ -3490,7 +3608,7 @@ magnitude, so that products of four of them stay finite.
 
 <div class="nibe-variants" data-family="plane_transform" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_transform_vec3f">
+<div class="nibe-variant" id="geom-plane--fn-plane_transform_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::plane::plane_transform_vec3f">
 
 #### `nibe_gpu::geom::plane::plane_transform_vec3f`
 
@@ -3548,6 +3666,8 @@ coordinate among their arguments differ by at most 2^31 - 1 grid steps.
 Every coordinate difference then fits in an `i32`. Points that span more
 give unspecified results.
 
+<div id="geom-predicates--fn-family-incircle_estimate"></div>
+
 ### incircle_estimate
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L244" title="View the first implementation of incircle_estimate on GitHub">Source</a></p>
@@ -3566,7 +3686,7 @@ No error bound is promised, so the sign of a small result can be wrong. Use
 
 <div class="nibe-variants" data-family="incircle_estimate" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::predicates::incircle_estimate_vec2f">
+<div class="nibe-variant" id="geom-predicates--fn-incircle_estimate_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::predicates::incircle_estimate_vec2f">
 
 #### `nibe_gpu::geom::predicates::incircle_estimate_vec2f`
 
@@ -3580,6 +3700,8 @@ public fn incircle_estimate_vec2f(a: vec2f, b: vec2f, c: vec2f, d: vec2f) -> f32
 </div>
 
 </div>
+
+<div id="geom-predicates--fn-incircle_grid_i32"></div>
 
 ### incircle_grid_i32
 
@@ -3620,6 +3742,8 @@ public fn incircle_grid_i32(a: vec2i, b: vec2i, c: vec2i, d: vec2i) -> i32
 </div>
 
 </div>
+
+<div id="geom-predicates--fn-insphere_grid_i32"></div>
 
 ### insphere_grid_i32
 
@@ -3662,6 +3786,8 @@ public fn insphere_grid_i32(a: vec3i, b: vec3i, c: vec3i, d: vec3i, e: vec3i) ->
 
 </div>
 
+<div id="geom-predicates--fn-family-orient2d_estimate"></div>
+
 ### orient2d_estimate
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L224" title="View the first implementation of orient2d_estimate on GitHub">Source</a></p>
@@ -3675,7 +3801,7 @@ No error bound is promised, so the sign of a small result can be wrong. Use
 
 <div class="nibe-variants" data-family="orient2d_estimate" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::predicates::orient2d_estimate_vec2f">
+<div class="nibe-variant" id="geom-predicates--fn-orient2d_estimate_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::predicates::orient2d_estimate_vec2f">
 
 #### `nibe_gpu::geom::predicates::orient2d_estimate_vec2f`
 
@@ -3689,6 +3815,8 @@ public fn orient2d_estimate_vec2f(a: vec2f, b: vec2f, c: vec2f) -> f32
 </div>
 
 </div>
+
+<div id="geom-predicates--fn-orient2d_grid_i32"></div>
 
 ### orient2d_grid_i32
 
@@ -3721,6 +3849,8 @@ public fn orient2d_grid_i32(a: vec2i, b: vec2i, c: vec2i) -> i32
 
 </div>
 
+<div id="geom-predicates--fn-family-orient3d_estimate"></div>
+
 ### orient3d_estimate
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/predicates.wesl#L267" title="View the first implementation of orient3d_estimate on GitHub">Source</a></p>
@@ -3738,7 +3868,7 @@ No error bound is promised, so the sign of a small result can be wrong. Use
 
 <div class="nibe-variants" data-family="orient3d_estimate" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::predicates::orient3d_estimate_vec3f">
+<div class="nibe-variant" id="geom-predicates--fn-orient3d_estimate_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::predicates::orient3d_estimate_vec3f">
 
 #### `nibe_gpu::geom::predicates::orient3d_estimate_vec3f`
 
@@ -3752,6 +3882,8 @@ public fn orient3d_estimate_vec3f(a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> f32
 </div>
 
 </div>
+
+<div id="geom-predicates--fn-orient3d_grid_i32"></div>
 
 ### orient3d_grid_i32
 
@@ -3806,6 +3938,8 @@ function applies this rule before anything else.
 segments on integer grid coordinates meet; see `nibe_gpu::geom::predicates`
 for the grid contract.
 
+<div id="geom-segment--struct-family-segmentintersection"></div>
+
 ### SegmentIntersection
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L280" title="View the first implementation of SegmentIntersection on GitHub">Source</a></p>
@@ -3820,7 +3954,7 @@ collinear segments, the result identifies the shared point closest to
 
 <div class="nibe-variants" data-family="SegmentIntersection" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::SegmentIntersection_vec2f">
+<div class="nibe-variant" id="geom-segment--struct-segmentintersection_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::SegmentIntersection_vec2f">
 
 #### `nibe_gpu::geom::segment::SegmentIntersection_vec2f`
 
@@ -3854,6 +3988,8 @@ Fields:
 
 </div>
 
+<div id="geom-segment--fn-family-segment_closest_parameter"></div>
+
 ### segment_closest_parameter
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L44" title="View the first implementation of segment_closest_parameter on GitHub">Source</a></p>
@@ -3866,7 +4002,7 @@ Returns 0 for a zero-length segment, as the module defines it.
 
 <div class="nibe-variants" data-family="segment_closest_parameter" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_parameter_vec2f">
+<div class="nibe-variant" id="geom-segment--fn-segment_closest_parameter_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_parameter_vec2f">
 
 #### `nibe_gpu::geom::segment::segment_closest_parameter_vec2f`
 
@@ -3879,7 +4015,7 @@ public fn segment_closest_parameter_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_parameter_vec3f">
+<div class="nibe-variant" id="geom-segment--fn-segment_closest_parameter_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_parameter_vec3f">
 
 #### `nibe_gpu::geom::segment::segment_closest_parameter_vec3f`
 
@@ -3893,6 +4029,8 @@ public fn segment_closest_parameter_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
 </div>
 
 </div>
+
+<div id="geom-segment--fn-family-segment_closest_parameters"></div>
 
 ### segment_closest_parameters
 
@@ -3919,7 +4057,7 @@ products of four differences stay normal and their sums stay finite.
 
 <div class="nibe-variants" data-family="segment_closest_parameters" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_parameters_vec2f">
+<div class="nibe-variant" id="geom-segment--fn-segment_closest_parameters_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_parameters_vec2f">
 
 #### `nibe_gpu::geom::segment::segment_closest_parameters_vec2f`
 
@@ -3935,7 +4073,7 @@ rounding. Use `segment_intersection_vec2f` to test whether they cross.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_parameters_vec3f">
+<div class="nibe-variant" id="geom-segment--fn-segment_closest_parameters_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_parameters_vec3f">
 
 #### `nibe_gpu::geom::segment::segment_closest_parameters_vec3f`
 
@@ -3950,6 +4088,8 @@ public fn segment_closest_parameters_vec3f(p0: vec3f, p1: vec3f, q0: vec3f, q1: 
 
 </div>
 
+<div id="geom-segment--fn-family-segment_closest_point"></div>
+
 ### segment_closest_point
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L59" title="View the first implementation of segment_closest_point on GitHub">Source</a></p>
@@ -3960,7 +4100,7 @@ Returns `a` for a zero-length segment, as the module defines it.
 
 <div class="nibe-variants" data-family="segment_closest_point" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_point_vec2f">
+<div class="nibe-variant" id="geom-segment--fn-segment_closest_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_point_vec2f">
 
 #### `nibe_gpu::geom::segment::segment_closest_point_vec2f`
 
@@ -3973,7 +4113,7 @@ public fn segment_closest_point_vec2f(p: vec2f, a: vec2f, b: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_point_vec3f">
+<div class="nibe-variant" id="geom-segment--fn-segment_closest_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_closest_point_vec3f">
 
 #### `nibe_gpu::geom::segment::segment_closest_point_vec3f`
 
@@ -3988,6 +4128,8 @@ public fn segment_closest_point_vec3f(p: vec3f, a: vec3f, b: vec3f) -> vec3f
 
 </div>
 
+<div id="geom-segment--fn-family-segment_distance"></div>
+
 ### segment_distance
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L86" title="View the first implementation of segment_distance on GitHub">Source</a></p>
@@ -3997,7 +4139,7 @@ to `b`.
 
 <div class="nibe-variants" data-family="segment_distance" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_distance_vec2f">
+<div class="nibe-variant" id="geom-segment--fn-segment_distance_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_distance_vec2f">
 
 #### `nibe_gpu::geom::segment::segment_distance_vec2f`
 
@@ -4014,7 +4156,7 @@ so may the result. This covers some distances up to about 1.4 × 2^-63, sqrt(2) 
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_distance_vec3f">
+<div class="nibe-variant" id="geom-segment--fn-segment_distance_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_distance_vec3f">
 
 #### `nibe_gpu::geom::segment::segment_distance_vec3f`
 
@@ -4033,6 +4175,8 @@ so may the result. This covers some distances up to about 1.7 × 2^-63, sqrt(3) 
 
 </div>
 
+<div id="geom-segment--fn-family-segment_distance_squared"></div>
+
 ### segment_distance_squared
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L71" title="View the first implementation of segment_distance_squared on GitHub">Source</a></p>
@@ -4045,7 +4189,7 @@ segment without a square root.
 
 <div class="nibe-variants" data-family="segment_distance_squared" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_distance_squared_vec2f">
+<div class="nibe-variant" id="geom-segment--fn-segment_distance_squared_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_distance_squared_vec2f">
 
 #### `nibe_gpu::geom::segment::segment_distance_squared_vec2f`
 
@@ -4058,7 +4202,7 @@ public fn segment_distance_squared_vec2f(p: vec2f, a: vec2f, b: vec2f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_distance_squared_vec3f">
+<div class="nibe-variant" id="geom-segment--fn-segment_distance_squared_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::segment::segment_distance_squared_vec3f">
 
 #### `nibe_gpu::geom::segment::segment_distance_squared_vec3f`
 
@@ -4072,6 +4216,8 @@ public fn segment_distance_squared_vec3f(p: vec3f, a: vec3f, b: vec3f) -> f32
 </div>
 
 </div>
+
+<div id="geom-segment--fn-family-segment_intersection"></div>
 
 ### segment_intersection
 
@@ -4104,7 +4250,7 @@ disagree there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="segment_intersection" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_intersection_vec2f">
+<div class="nibe-variant" id="geom-segment--fn-segment_intersection_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::segment::segment_intersection_vec2f">
 
 #### `nibe_gpu::geom::segment::segment_intersection_vec2f`
 
@@ -4118,6 +4264,8 @@ public fn segment_intersection_vec2f(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f)
 </div>
 
 </div>
+
+<div id="geom-segment--fn-segments_intersect_grid_i32"></div>
 
 ### segments_intersect_grid_i32
 
@@ -4222,6 +4370,8 @@ fn blocks(a: Candidate, b: Candidate) -> bool {
 }
 ```
 
+<div id="geom-sphere--fn-family-sphere_bounds"></div>
+
 ### sphere_bounds
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L157" title="View the first implementation of sphere_bounds on GitHub">Source</a></p>
@@ -4231,7 +4381,7 @@ and `radius`: from `centre - radius` to `centre + radius` on every axis.
 
 <div class="nibe-variants" data-family="sphere_bounds" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_bounds_vec3f">
+<div class="nibe-variant" id="geom-sphere--fn-sphere_bounds_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_bounds_vec3f">
 
 #### `nibe_gpu::geom::sphere::sphere_bounds_vec3f`
 
@@ -4250,7 +4400,7 @@ Pass the corners to `grid_cell_range` or `unbounded_grid_cell_range` in
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::sphere_bounds_vec3i">
+<div class="nibe-variant" id="geom-sphere--fn-sphere_bounds_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::sphere_bounds_vec3i">
 
 #### `nibe_gpu::geom::sphere::sphere_bounds_vec3i`
 
@@ -4268,6 +4418,8 @@ every grid point of the sphere.
 
 </div>
 
+<div id="geom-sphere--fn-family-sphere_contains_point"></div>
+
 ### sphere_contains_point
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L122" title="View the first implementation of sphere_contains_point on GitHub">Source</a></p>
@@ -4281,7 +4433,7 @@ To check whether two points are closer than a distance `d`, pass one as
 
 <div class="nibe-variants" data-family="sphere_contains_point" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_contains_point_vec3f">
+<div class="nibe-variant" id="geom-sphere--fn-sphere_contains_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_contains_point_vec3f">
 
 #### `nibe_gpu::geom::sphere::sphere_contains_point_vec3f`
 
@@ -4297,7 +4449,7 @@ reported either way.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::sphere_contains_point_vec3i">
+<div class="nibe-variant" id="geom-sphere--fn-sphere_contains_point_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::sphere_contains_point_vec3i">
 
 #### `nibe_gpu::geom::sphere::sphere_contains_point_vec3i`
 
@@ -4315,6 +4467,8 @@ points on the edge from points outside.
 
 </div>
 
+<div id="geom-sphere--fn-family-sphere_overlaps_box"></div>
+
 ### sphere_overlaps_box
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L139" title="View the first implementation of sphere_overlaps_box on GitHub">Source</a></p>
@@ -4328,7 +4482,7 @@ overlaps nothing, and an empty box overlaps nothing.
 
 <div class="nibe-variants" data-family="sphere_overlaps_box" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_overlaps_box_vec3f">
+<div class="nibe-variant" id="geom-sphere--fn-sphere_overlaps_box_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_overlaps_box_vec3f">
 
 #### `nibe_gpu::geom::sphere::sphere_overlaps_box_vec3f`
 
@@ -4344,7 +4498,7 @@ touches, the box may be reported either way.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::sphere_overlaps_box_vec3i">
+<div class="nibe-variant" id="geom-sphere--fn-sphere_overlaps_box_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::sphere_overlaps_box_vec3i">
 
 #### `nibe_gpu::geom::sphere::sphere_overlaps_box_vec3i`
 
@@ -4361,6 +4515,8 @@ The result is exact for every input.
 
 </div>
 
+<div id="geom-sphere--fn-family-sphere_point_side"></div>
+
 ### sphere_point_side
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L293" title="View the first implementation of sphere_point_side on GitHub">Source</a></p>
@@ -4376,7 +4532,7 @@ The result is exact for every input.
 
 <div class="nibe-variants" data-family="sphere_point_side" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::sphere_point_side_vec3i">
+<div class="nibe-variant" id="geom-sphere--fn-sphere_point_side_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::sphere_point_side_vec3i">
 
 #### `nibe_gpu::geom::sphere::sphere_point_side_vec3i`
 
@@ -4390,6 +4546,8 @@ public fn sphere_point_side_vec3i(centre: vec3i, radius: u32, point: vec3i) -> i
 </div>
 
 </div>
+
+<div id="geom-sphere--fn-family-sphere_ray_interval"></div>
 
 ### sphere_ray_interval
 
@@ -4418,7 +4576,7 @@ Requires a radius that is not negative.
 
 <div class="nibe-variants" data-family="sphere_ray_interval" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_ray_interval_vec3f">
+<div class="nibe-variant" id="geom-sphere--fn-sphere_ray_interval_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::sphere_ray_interval_vec3f">
 
 #### `nibe_gpu::geom::sphere::sphere_ray_interval_vec3f`
 
@@ -4432,6 +4590,8 @@ public fn sphere_ray_interval_vec3f(centre: vec3f, radius: f32, origin: vec3f, d
 </div>
 
 </div>
+
+<div id="geom-sphere--fn-family-spheres_gap_sign"></div>
 
 ### spheres_gap_sign
 
@@ -4451,7 +4611,7 @@ the `i32` range and radii whose sum exceeds the `u32` range.
 
 <div class="nibe-variants" data-family="spheres_gap_sign" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::spheres_gap_sign_vec3i">
+<div class="nibe-variant" id="geom-sphere--fn-spheres_gap_sign_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::spheres_gap_sign_vec3i">
 
 #### `nibe_gpu::geom::sphere::spheres_gap_sign_vec3i`
 
@@ -4466,6 +4626,8 @@ public fn spheres_gap_sign_vec3i(centre_a: vec3i, radius_a: u32, centre_b: vec3i
 
 </div>
 
+<div id="geom-sphere--fn-family-spheres_overlap"></div>
+
 ### spheres_overlap
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L98" title="View the first implementation of spheres_overlap on GitHub">Source</a></p>
@@ -4476,7 +4638,7 @@ only touch do not overlap, so two spheres of radius `0` never do.
 
 <div class="nibe-variants" data-family="spheres_overlap" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::spheres_overlap_vec3f">
+<div class="nibe-variant" id="geom-sphere--fn-spheres_overlap_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::sphere::spheres_overlap_vec3f">
 
 #### `nibe_gpu::geom::sphere::spheres_overlap_vec3f`
 
@@ -4492,7 +4654,7 @@ may be reported either way.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::spheres_overlap_vec3i">
+<div class="nibe-variant" id="geom-sphere--fn-spheres_overlap_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::geom::sphere::spheres_overlap_vec3i">
 
 #### `nibe_gpu::geom::sphere::spheres_overlap_vec3i`
 
@@ -4557,13 +4719,15 @@ For corners with small integer coordinates the area vector is exact, so
 corners, rounding can make the computed area vector zero or point the wrong
 way.
 
+<div id="geom-triangle--struct-family-triangleclosestpoint"></div>
+
 ### TriangleClosestPoint
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L771" title="View the first implementation of TriangleClosestPoint on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="TriangleClosestPoint" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::TriangleClosestPoint_vec2f">
+<div class="nibe-variant" id="geom-triangle--struct-triangleclosestpoint_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::TriangleClosestPoint_vec2f">
 
 #### `nibe_gpu::geom::triangle::TriangleClosestPoint_vec2f`
 
@@ -4593,7 +4757,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::TriangleClosestPoint_vec3f">
+<div class="nibe-variant" id="geom-triangle--struct-triangleclosestpoint_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::TriangleClosestPoint_vec3f">
 
 #### `nibe_gpu::geom::triangle::TriangleClosestPoint_vec3f`
 
@@ -4625,6 +4789,8 @@ Fields:
 
 </div>
 
+<div id="geom-triangle--struct-family-trianglerayhit"></div>
+
 ### TriangleRayHit
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L422" title="View the first implementation of TriangleRayHit on GitHub">Source</a></p>
@@ -4634,7 +4800,7 @@ the hit location and which face was hit.
 
 <div class="nibe-variants" data-family="TriangleRayHit" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::TriangleRayHit_vec3f">
+<div class="nibe-variant" id="geom-triangle--struct-trianglerayhit_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::TriangleRayHit_vec3f">
 
 #### `nibe_gpu::geom::triangle::TriangleRayHit_vec3f`
 
@@ -4675,13 +4841,15 @@ Fields:
 
 </div>
 
+<div id="geom-triangle--fn-family-triangle_area"></div>
+
 ### triangle_area
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L154" title="View the first implementation of triangle_area on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="triangle_area" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_area_vec2f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_area_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_area_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_area_vec2f`
 
@@ -4701,7 +4869,7 @@ nearly on a straight line, rounding can give zero or a small nonzero area.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_area_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_area_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_area_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_area_vec3f`
 
@@ -4727,6 +4895,8 @@ as squares underflow, and may compute as zero.
 
 </div>
 
+<div id="geom-triangle--fn-family-triangle_area_vector"></div>
+
 ### triangle_area_vector
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L119" title="View the first implementation of triangle_area_vector on GitHub">Source</a></p>
@@ -4736,7 +4906,7 @@ with length twice its area. A zero-area triangle gives the zero vector.
 
 <div class="nibe-variants" data-family="triangle_area_vector" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_area_vector_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_area_vector_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_area_vector_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_area_vector_vec3f`
 
@@ -4750,6 +4920,8 @@ public fn triangle_area_vector_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="geom-triangle--fn-family-triangle_centroid"></div>
 
 ### triangle_centroid
 
@@ -4769,7 +4941,7 @@ can then give an infinite result. See
 
 <div class="nibe-variants" data-family="triangle_centroid" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_centroid_vec2f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_centroid_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_centroid_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_centroid_vec2f`
 
@@ -4782,7 +4954,7 @@ public fn triangle_centroid_vec2f(a: vec2f, b: vec2f, c: vec2f) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_centroid_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_centroid_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_centroid_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_centroid_vec3f`
 
@@ -4796,6 +4968,8 @@ public fn triangle_centroid_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 </div>
 
 </div>
+
+<div id="geom-triangle--fn-family-triangle_closest_point"></div>
 
 ### triangle_closest_point
 
@@ -4826,7 +5000,7 @@ This keeps products of four differences normal and their sums finite.
 
 <div class="nibe-variants" data-family="triangle_closest_point" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_closest_point_vec2f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_closest_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_closest_point_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_closest_point_vec2f`
 
@@ -4853,7 +5027,7 @@ distance is zero unless `p` is within rounding of an edge.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_closest_point_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_closest_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_closest_point_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_closest_point_vec3f`
 
@@ -4887,6 +5061,8 @@ the triangle, that is the closest point.
 
 </div>
 
+<div id="geom-triangle--fn-family-triangle_corner_angle"></div>
+
 ### triangle_corner_angle
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L172" title="View the first implementation of triangle_corner_angle on GitHub">Source</a></p>
@@ -4901,7 +5077,7 @@ The error is at most about 2.5e-4 radians.
 
 <div class="nibe-variants" data-family="triangle_corner_angle" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_angle_vec2f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_corner_angle_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_angle_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_corner_angle_vec2f`
 
@@ -4918,7 +5094,7 @@ For smaller products, underflow can increase the error.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_angle_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_corner_angle_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_angle_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_corner_angle_vec3f`
 
@@ -4940,6 +5116,8 @@ For smaller products, underflow can increase the error.
 
 </div>
 
+<div id="geom-triangle--fn-family-triangle_corner_cotangent"></div>
+
 ### triangle_corner_cotangent
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L203" title="View the first implementation of triangle_corner_cotangent on GitHub">Source</a></p>
@@ -4960,7 +5138,7 @@ or π, rounding of the cross product dominates; no error bound is promised.
 
 <div class="nibe-variants" data-family="triangle_corner_cotangent" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_cotangent_vec2f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_corner_cotangent_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_cotangent_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_corner_cotangent_vec2f`
 
@@ -4984,7 +5162,7 @@ For smaller products, underflow can increase the error.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_cotangent_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_corner_cotangent_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_corner_cotangent_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_corner_cotangent_vec3f`
 
@@ -5013,6 +5191,8 @@ For smaller products, underflow can increase the error.
 
 </div>
 
+<div id="geom-triangle--fn-family-triangle_normal"></div>
+
 ### triangle_normal
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L137" title="View the first implementation of triangle_normal on GitHub">Source</a></p>
@@ -5031,7 +5211,7 @@ true area is small or zero.
 
 <div class="nibe-variants" data-family="triangle_normal" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_normal_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_normal_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_normal_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_normal_vec3f`
 
@@ -5046,6 +5226,8 @@ public fn triangle_normal_vec3f(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 
 </div>
 
+<div id="geom-triangle--fn-family-triangle_quality"></div>
+
 ### triangle_quality
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L312" title="View the first implementation of triangle_quality on GitHub">Source</a></p>
@@ -5059,7 +5241,7 @@ order up to rounding.
 
 <div class="nibe-variants" data-family="triangle_quality" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_quality_vec2f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_quality_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_quality_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_quality_vec2f`
 
@@ -5076,7 +5258,7 @@ collinear triangles whose doubled area underflows.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_quality_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_quality_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_quality_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_quality_vec3f`
 
@@ -5099,6 +5281,8 @@ differences stay normal and their sums stay finite.
 </div>
 
 </div>
+
+<div id="geom-triangle--fn-family-triangle_ray_intersection"></div>
 
 ### triangle_ray_intersection
 
@@ -5174,7 +5358,7 @@ for the two triangles, so the watertight guarantee is not promised there. See
 
 <div class="nibe-variants" data-family="triangle_ray_intersection" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_ray_intersection_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_ray_intersection_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_ray_intersection_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_ray_intersection_vec3f`
 
@@ -5188,6 +5372,8 @@ public fn triangle_ray_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, origin: 
 </div>
 
 </div>
+
+<div id="geom-triangle--fn-triangle_segment_crossing_grid_i32"></div>
 
 ### triangle_segment_crossing_grid_i32
 
@@ -5243,6 +5429,8 @@ public fn triangle_segment_crossing_grid_i32(a: vec3i, b: vec3i, c: vec3i, p0: v
 </div>
 
 </div>
+
+<div id="geom-triangle--fn-family-triangle_segment_intersection"></div>
 
 ### triangle_segment_intersection
 
@@ -5302,7 +5490,7 @@ there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 <div class="nibe-variants" data-family="triangle_segment_intersection" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_segment_intersection_vec3f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_segment_intersection_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::geom::triangle::triangle_segment_intersection_vec3f">
 
 #### `nibe_gpu::geom::triangle::triangle_segment_intersection_vec3f`
 
@@ -5316,6 +5504,8 @@ public fn triangle_segment_intersection_vec3f(a: vec3f, b: vec3f, c: vec3f, p0: 
 </div>
 
 </div>
+
+<div id="geom-triangle--fn-family-triangle_signed_area"></div>
 
 ### triangle_signed_area
 
@@ -5335,7 +5525,7 @@ exact.
 
 <div class="nibe-variants" data-family="triangle_signed_area" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_signed_area_vec2f">
+<div class="nibe-variant" id="geom-triangle--fn-triangle_signed_area_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::geom::triangle::triangle_signed_area_vec2f">
 
 #### `nibe_gpu::geom::triangle::triangle_signed_area_vec2f`
 

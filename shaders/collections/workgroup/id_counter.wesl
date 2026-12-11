@@ -210,7 +210,7 @@ public fn id_counter_take_batch(
 }
 
 /// 2 counters in `atomic_scratch` that hand out IDs together. Create them
-/// with `id_counter_set_create_vec2u`.
+/// with [`id_counter_set_create_vec2u`].
 /// @family WorkgroupIdCounterSet
 /// @variant type=vec2u
 public struct WorkgroupIdCounterSet_vec2u {
@@ -357,7 +357,7 @@ public fn id_counter_set_take_up_to_batch_vec2u(
 }
 
 /// 3 counters in `atomic_scratch` that hand out IDs together. Create them
-/// with `id_counter_set_create_vec3u`.
+/// with [`id_counter_set_create_vec3u`].
 /// @family WorkgroupIdCounterSet
 /// @variant type=vec3u
 public struct WorkgroupIdCounterSet_vec3u {
@@ -504,7 +504,7 @@ public fn id_counter_set_take_up_to_batch_vec3u(
 }
 
 /// 4 counters in `atomic_scratch` that hand out IDs together. Create them
-/// with `id_counter_set_create_vec4u`.
+/// with [`id_counter_set_create_vec4u`].
 /// @family WorkgroupIdCounterSet
 /// @variant type=vec4u
 public struct WorkgroupIdCounterSet_vec4u {

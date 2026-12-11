@@ -259,6 +259,8 @@ fn height_slope(uv: vec2f) -> vec2f {
 }
 ```
 
+<div id="sampling-filter_weights--struct-family-catmullromlineartaps"></div>
+
 ### CatmullRomLinearTaps
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1131" title="View the first implementation of CatmullRomLinearTaps on GitHub">Source</a></p>
@@ -268,7 +270,7 @@ together give a Catmull–Rom filter.
 
 <div class="nibe-variants" data-family="CatmullRomLinearTaps" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_f32">
+<div class="nibe-variant" id="sampling-filter_weights--struct-catmullromlineartaps_f32" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_f32">
 
 #### `nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_f32`
 
@@ -316,7 +318,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_vec2f">
+<div class="nibe-variant" id="sampling-filter_weights--struct-catmullromlineartaps_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_vec2f">
 
 #### `nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_vec2f`
 
@@ -364,7 +366,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_vec3f">
+<div class="nibe-variant" id="sampling-filter_weights--struct-catmullromlineartaps_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_vec3f">
 
 #### `nibe_gpu::sampling::filter_weights::CatmullRomLinearTaps_vec3f`
 
@@ -414,6 +416,8 @@ Fields:
 
 </div>
 
+<div id="sampling-filter_weights--struct-family-cubicbsplinederivativelineartaps"></div>
+
 ### CubicBsplineDerivativeLinearTaps
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L850" title="View the first implementation of CubicBsplineDerivativeLinearTaps on GitHub">Source</a></p>
@@ -424,7 +428,7 @@ weigh the difference.
 
 <div class="nibe-variants" data-family="CubicBsplineDerivativeLinearTaps" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_f32">
+<div class="nibe-variant" id="sampling-filter_weights--struct-cubicbsplinederivativelineartaps_f32" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_f32">
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_f32`
 
@@ -459,7 +463,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_vec2f">
+<div class="nibe-variant" id="sampling-filter_weights--struct-cubicbsplinederivativelineartaps_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_vec2f">
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_vec2f`
 
@@ -494,7 +498,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_vec3f">
+<div class="nibe-variant" id="sampling-filter_weights--struct-cubicbsplinederivativelineartaps_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_vec3f">
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineDerivativeLinearTaps_vec3f`
 
@@ -531,6 +535,8 @@ Fields:
 
 </div>
 
+<div id="sampling-filter_weights--struct-family-cubicbsplinelineartaps"></div>
+
 ### CubicBsplineLinearTaps
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L665" title="View the first implementation of CubicBsplineLinearTaps on GitHub">Source</a></p>
@@ -540,7 +546,7 @@ B-spline filter, and how to blend them.
 
 <div class="nibe-variants" data-family="CubicBsplineLinearTaps" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_f32">
+<div class="nibe-variant" id="sampling-filter_weights--struct-cubicbsplinelineartaps_f32" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_f32">
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_f32`
 
@@ -573,7 +579,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_vec2f">
+<div class="nibe-variant" id="sampling-filter_weights--struct-cubicbsplinelineartaps_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_vec2f">
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_vec2f`
 
@@ -606,7 +612,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_vec3f">
+<div class="nibe-variant" id="sampling-filter_weights--struct-cubicbsplinelineartaps_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_vec3f">
 
 #### `nibe_gpu::sampling::filter_weights::CubicBsplineLinearTaps_vec3f`
 
@@ -641,6 +647,8 @@ Fields:
 
 </div>
 
+<div id="sampling-filter_weights--struct-family-filtertaps"></div>
+
 ### FilterTaps
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L256" title="View the first implementation of FilterTaps on GitHub">Source</a></p>
@@ -650,7 +658,7 @@ coordinate between their centres.
 
 <div class="nibe-variants" data-family="FilterTaps" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::FilterTaps_f32">
+<div class="nibe-variant" id="sampling-filter_weights--struct-filtertaps_f32" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::FilterTaps_f32">
 
 #### `nibe_gpu::sampling::filter_weights::FilterTaps_f32`
 
@@ -679,7 +687,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::FilterTaps_vec2f">
+<div class="nibe-variant" id="sampling-filter_weights--struct-filtertaps_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::FilterTaps_vec2f">
 
 #### `nibe_gpu::sampling::filter_weights::FilterTaps_vec2f`
 
@@ -708,7 +716,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::FilterTaps_vec3f">
+<div class="nibe-variant" id="sampling-filter_weights--struct-filtertaps_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::FilterTaps_vec3f">
 
 #### `nibe_gpu::sampling::filter_weights::FilterTaps_vec3f`
 
@@ -738,6 +746,8 @@ Fields:
 </div>
 
 </div>
+
+<div id="sampling-filter_weights--fn-catmull_rom_derivative_weights"></div>
 
 ### catmull_rom_derivative_weights
 
@@ -783,6 +793,8 @@ public fn catmull_rom_derivative_weights(fraction: f32) -> vec4f
 
 </div>
 
+<div id="sampling-filter_weights--fn-family-catmull_rom_linear_taps"></div>
+
 ### catmull_rom_linear_taps
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L1178" title="View the first implementation of catmull_rom_linear_taps on GitHub">Source</a></p>
@@ -804,7 +816,7 @@ range the coordinates lose too many bits for the filter to hold.
 
 <div class="nibe-variants" data-family="catmull_rom_linear_taps" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_1d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-catmull_rom_linear_taps_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_1d">
 
 #### `nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_1d`
 
@@ -824,7 +836,7 @@ samples multiplied by `low_weight`, `middle_weight` and `high_weight`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_2d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-catmull_rom_linear_taps_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_2d">
 
 #### `nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_2d`
 
@@ -848,7 +860,7 @@ The sample at `(low.x, middle.y)`, for instance, has the weight
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_3d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-catmull_rom_linear_taps_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_3d">
 
 #### `nibe_gpu::sampling::filter_weights::catmull_rom_linear_taps_3d`
 
@@ -873,6 +885,8 @@ The sample at `(low.x, middle.y, high.z)`, for instance, has the weight
 </div>
 
 </div>
+
+<div id="sampling-filter_weights--fn-catmull_rom_weights"></div>
 
 ### catmull_rom_weights
 
@@ -909,6 +923,8 @@ public fn catmull_rom_weights(fraction: f32) -> vec4f
 
 </div>
 
+<div id="sampling-filter_weights--fn-family-cubic_bspline_derivative_linear_taps"></div>
+
 ### cubic_bspline_derivative_linear_taps
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L892" title="View the first implementation of cubic_bspline_derivative_linear_taps on GitHub">Source</a></p>
@@ -930,7 +946,7 @@ range the coordinates lose too many bits for the filter to hold.
 
 <div class="nibe-variants" data-family="cubic_bspline_derivative_linear_taps" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_1d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-cubic_bspline_derivative_linear_taps_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_1d">
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_1d`
 
@@ -952,7 +968,7 @@ with `cubic_bspline_derivative_weights`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_2d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-cubic_bspline_derivative_linear_taps_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_2d">
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_2d`
 
@@ -995,7 +1011,7 @@ the texels with `cubic_bspline_derivative_weights` on both axes.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_3d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-cubic_bspline_derivative_linear_taps_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_3d">
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_linear_taps_3d`
 
@@ -1044,6 +1060,8 @@ slope along `x`:
 
 </div>
 
+<div id="sampling-filter_weights--fn-cubic_bspline_derivative_weights"></div>
+
 ### cubic_bspline_derivative_weights
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L468" title="View the first implementation of cubic_bspline_derivative_weights on GitHub">Source</a></p>
@@ -1084,6 +1102,8 @@ public fn cubic_bspline_derivative_weights(fraction: f32) -> vec4f
 
 </div>
 
+<div id="sampling-filter_weights--fn-family-cubic_bspline_linear_taps"></div>
+
 ### cubic_bspline_linear_taps
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L699" title="View the first implementation of cubic_bspline_linear_taps on GitHub">Source</a></p>
@@ -1099,7 +1119,7 @@ range the coordinates lose too many bits for the filter to hold.
 
 <div class="nibe-variants" data-family="cubic_bspline_linear_taps" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_1d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-cubic_bspline_linear_taps_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_1d">
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_1d`
 
@@ -1121,7 +1141,7 @@ That is `mix(low_sample, high_sample, fraction)`.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_2d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-cubic_bspline_linear_taps_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_2d">
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_2d`
 
@@ -1145,7 +1165,7 @@ the samples at `(low.x, low.y)`, `(high.x, low.y)`, `(low.x, high.y)` and
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_3d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-cubic_bspline_linear_taps_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_3d">
 
 #### `nibe_gpu::sampling::filter_weights::cubic_bspline_linear_taps_3d`
 
@@ -1170,6 +1190,8 @@ the eight samples in the order of its corners: `x` changes fastest, then
 </div>
 
 </div>
+
+<div id="sampling-filter_weights--fn-cubic_bspline_second_derivative_weights"></div>
 
 ### cubic_bspline_second_derivative_weights
 
@@ -1232,6 +1254,8 @@ public fn cubic_bspline_second_derivative_weights(fraction: f32) -> vec4f
 
 </div>
 
+<div id="sampling-filter_weights--fn-cubic_bspline_weights"></div>
+
 ### cubic_bspline_weights
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L415" title="View the first implementation of cubic_bspline_weights on GitHub">Source</a></p>
@@ -1262,6 +1286,8 @@ public fn cubic_bspline_weights(fraction: f32) -> vec4f
 
 </div>
 
+<div id="sampling-filter_weights--fn-family-filter_taps"></div>
+
 ### filter_taps
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl#L285" title="View the first implementation of filter_taps on GitHub">Source</a></p>
@@ -1283,7 +1309,7 @@ resolves only half a texel.
 
 <div class="nibe-variants" data-family="filter_taps" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::filter_taps_1d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-filter_taps_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::filter_weights::filter_taps_1d">
 
 #### `nibe_gpu::sampling::filter_weights::filter_taps_1d`
 
@@ -1296,7 +1322,7 @@ public fn filter_taps_1d(texel: f32) -> FilterTaps_f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::filter_taps_2d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-filter_taps_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::filter_weights::filter_taps_2d">
 
 #### `nibe_gpu::sampling::filter_weights::filter_taps_2d`
 
@@ -1309,7 +1335,7 @@ public fn filter_taps_2d(texel: vec2f) -> FilterTaps_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::filter_taps_3d">
+<div class="nibe-variant" id="sampling-filter_weights--fn-filter_taps_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::filter_weights::filter_taps_3d">
 
 #### `nibe_gpu::sampling::filter_weights::filter_taps_3d`
 
@@ -1323,6 +1349,8 @@ public fn filter_taps_3d(texel: vec3f) -> FilterTaps_vec3f
 </div>
 
 </div>
+
+<div id="sampling-filter_weights--fn-mitchell_netravali_derivative_weights"></div>
 
 ### mitchell_netravali_derivative_weights
 
@@ -1366,6 +1394,8 @@ public fn mitchell_netravali_derivative_weights(fraction: f32, b: f32, c: f32) -
 </div>
 
 </div>
+
+<div id="sampling-filter_weights--fn-mitchell_netravali_weights"></div>
 
 ### mitchell_netravali_weights
 
@@ -1524,6 +1554,8 @@ fn sample_tile(uv: vec2f, tile_origin: vec2u, tile_dims: vec2u) -> vec4f {
 }
 ```
 
+<div id="sampling-texel--fn-family-clamp_to_edge_uv"></div>
+
 ### clamp_to_edge_uv
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L223" title="View the first implementation of clamp_to_edge_uv on GitHub">Source</a></p>
@@ -1536,7 +1568,7 @@ outside the texture. An axis of one texel always gives `0.5`.
 
 <div class="nibe-variants" data-family="clamp_to_edge_uv" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::clamp_to_edge_uv_1d">
+<div class="nibe-variant" id="sampling-texel--fn-clamp_to_edge_uv_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::clamp_to_edge_uv_1d">
 
 #### `nibe_gpu::sampling::texel::clamp_to_edge_uv_1d`
 
@@ -1552,7 +1584,7 @@ axis, `nearest_texel_1d` of the result is inside the texture.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::clamp_to_edge_uv_2d">
+<div class="nibe-variant" id="sampling-texel--fn-clamp_to_edge_uv_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::clamp_to_edge_uv_2d">
 
 #### `nibe_gpu::sampling::texel::clamp_to_edge_uv_2d`
 
@@ -1568,7 +1600,7 @@ axis, `nearest_texel_2d` of the result is inside the texture.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::clamp_to_edge_uv_3d">
+<div class="nibe-variant" id="sampling-texel--fn-clamp_to_edge_uv_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::clamp_to_edge_uv_3d">
 
 #### `nibe_gpu::sampling::texel::clamp_to_edge_uv_3d`
 
@@ -1586,6 +1618,8 @@ axis, `nearest_texel_3d` of the result is inside the texture.
 
 </div>
 
+<div id="sampling-texel--fn-family-mip_count"></div>
+
 ### mip_count
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L251" title="View the first implementation of mip_count on GitHub">Source</a></p>
@@ -1599,7 +1633,7 @@ Every component of `dims` must be positive.
 
 <div class="nibe-variants" data-family="mip_count" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::sampling::texel::mip_count_1d">
+<div class="nibe-variant" id="sampling-texel--fn-mip_count_1d" data-type="u32" data-qualified-name="nibe_gpu::sampling::texel::mip_count_1d">
 
 #### `nibe_gpu::sampling::texel::mip_count_1d`
 
@@ -1612,7 +1646,7 @@ public fn mip_count_1d(dims: u32) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::sampling::texel::mip_count_2d">
+<div class="nibe-variant" id="sampling-texel--fn-mip_count_2d" data-type="vec2u" data-qualified-name="nibe_gpu::sampling::texel::mip_count_2d">
 
 #### `nibe_gpu::sampling::texel::mip_count_2d`
 
@@ -1625,7 +1659,7 @@ public fn mip_count_2d(dims: vec2u) -> u32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::sampling::texel::mip_count_3d">
+<div class="nibe-variant" id="sampling-texel--fn-mip_count_3d" data-type="vec3u" data-qualified-name="nibe_gpu::sampling::texel::mip_count_3d">
 
 #### `nibe_gpu::sampling::texel::mip_count_3d`
 
@@ -1640,6 +1674,8 @@ public fn mip_count_3d(dims: vec3u) -> u32
 
 </div>
 
+<div id="sampling-texel--fn-family-mip_level_dims"></div>
+
 ### mip_level_dims
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L238" title="View the first implementation of mip_level_dims on GitHub">Source</a></p>
@@ -1650,7 +1686,7 @@ rounding down, and stops at one texel.
 
 <div class="nibe-variants" data-family="mip_level_dims" data-axes="type">
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::sampling::texel::mip_level_dims_1d">
+<div class="nibe-variant" id="sampling-texel--fn-mip_level_dims_1d" data-type="u32" data-qualified-name="nibe_gpu::sampling::texel::mip_level_dims_1d">
 
 #### `nibe_gpu::sampling::texel::mip_level_dims_1d`
 
@@ -1667,7 +1703,7 @@ counts it, give one texel on every axis.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2u" data-qualified-name="nibe_gpu::sampling::texel::mip_level_dims_2d">
+<div class="nibe-variant" id="sampling-texel--fn-mip_level_dims_2d" data-type="vec2u" data-qualified-name="nibe_gpu::sampling::texel::mip_level_dims_2d">
 
 #### `nibe_gpu::sampling::texel::mip_level_dims_2d`
 
@@ -1684,7 +1720,7 @@ counts it, give one texel on every axis.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3u" data-qualified-name="nibe_gpu::sampling::texel::mip_level_dims_3d">
+<div class="nibe-variant" id="sampling-texel--fn-mip_level_dims_3d" data-type="vec3u" data-qualified-name="nibe_gpu::sampling::texel::mip_level_dims_3d">
 
 #### `nibe_gpu::sampling::texel::mip_level_dims_3d`
 
@@ -1703,6 +1739,8 @@ counts it, give one texel on every axis.
 
 </div>
 
+<div id="sampling-texel--fn-family-mirror_repeat_uv"></div>
+
 ### mirror_repeat_uv
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L202" title="View the first implementation of mirror_repeat_uv on GitHub">Source</a></p>
@@ -1714,7 +1752,7 @@ repeats every two units with every other copy flipped: `1.25` gives `0.75`,
 
 <div class="nibe-variants" data-family="mirror_repeat_uv" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::mirror_repeat_uv_1d">
+<div class="nibe-variant" id="sampling-texel--fn-mirror_repeat_uv_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::mirror_repeat_uv_1d">
 
 #### `nibe_gpu::sampling::texel::mirror_repeat_uv_1d`
 
@@ -1740,7 +1778,7 @@ from `nearest_texel_1d` instead.
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::mirror_repeat_uv_2d">
+<div class="nibe-variant" id="sampling-texel--fn-mirror_repeat_uv_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::mirror_repeat_uv_2d">
 
 #### `nibe_gpu::sampling::texel::mirror_repeat_uv_2d`
 
@@ -1766,7 +1804,7 @@ from `nearest_texel_2d` instead.
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::mirror_repeat_uv_3d">
+<div class="nibe-variant" id="sampling-texel--fn-mirror_repeat_uv_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::mirror_repeat_uv_3d">
 
 #### `nibe_gpu::sampling::texel::mirror_repeat_uv_3d`
 
@@ -1794,6 +1832,8 @@ from `nearest_texel_3d` instead.
 
 </div>
 
+<div id="sampling-texel--fn-family-nearest_texel"></div>
+
 ### nearest_texel
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L154" title="View the first implementation of nearest_texel on GitHub">Source</a></p>
@@ -1811,7 +1851,7 @@ texels may give either of them.
 
 <div class="nibe-variants" data-family="nearest_texel" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::nearest_texel_1d">
+<div class="nibe-variant" id="sampling-texel--fn-nearest_texel_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::nearest_texel_1d">
 
 #### `nibe_gpu::sampling::texel::nearest_texel_1d`
 
@@ -1824,7 +1864,7 @@ public fn nearest_texel_1d(uv: f32, dims: u32) -> i32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::nearest_texel_2d">
+<div class="nibe-variant" id="sampling-texel--fn-nearest_texel_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::nearest_texel_2d">
 
 #### `nibe_gpu::sampling::texel::nearest_texel_2d`
 
@@ -1837,7 +1877,7 @@ public fn nearest_texel_2d(uv: vec2f, dims: vec2u) -> vec2i
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::nearest_texel_3d">
+<div class="nibe-variant" id="sampling-texel--fn-nearest_texel_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::nearest_texel_3d">
 
 #### `nibe_gpu::sampling::texel::nearest_texel_3d`
 
@@ -1851,6 +1891,8 @@ public fn nearest_texel_3d(uv: vec3f, dims: vec3u) -> vec3i
 </div>
 
 </div>
+
+<div id="sampling-texel--fn-family-repeat_uv"></div>
 
 ### repeat_uv
 
@@ -1867,7 +1909,7 @@ below `1`, `0.99999994`.
 
 <div class="nibe-variants" data-family="repeat_uv" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::repeat_uv_1d">
+<div class="nibe-variant" id="sampling-texel--fn-repeat_uv_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::repeat_uv_1d">
 
 #### `nibe_gpu::sampling::texel::repeat_uv_1d`
 
@@ -1887,7 +1929,7 @@ of two. For an index that is always inside, apply `wrap_index` from
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::repeat_uv_2d">
+<div class="nibe-variant" id="sampling-texel--fn-repeat_uv_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::repeat_uv_2d">
 
 #### `nibe_gpu::sampling::texel::repeat_uv_2d`
 
@@ -1907,7 +1949,7 @@ of two. For an index that is always inside, apply `wrap_index` from
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::repeat_uv_3d">
+<div class="nibe-variant" id="sampling-texel--fn-repeat_uv_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::repeat_uv_3d">
 
 #### `nibe_gpu::sampling::texel::repeat_uv_3d`
 
@@ -1929,6 +1971,8 @@ of two. For an index that is always inside, apply `wrap_index` from
 
 </div>
 
+<div id="sampling-texel--fn-family-texel_centre_uv"></div>
+
 ### texel_centre_uv
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L137" title="View the first implementation of texel_centre_uv on GitHub">Source</a></p>
@@ -1939,7 +1983,7 @@ returns that texel's value alone.
 
 <div class="nibe-variants" data-family="texel_centre_uv" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::texel_centre_uv_1d">
+<div class="nibe-variant" id="sampling-texel--fn-texel_centre_uv_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::texel_centre_uv_1d">
 
 #### `nibe_gpu::sampling::texel::texel_centre_uv_1d`
 
@@ -1957,7 +2001,7 @@ indices below `dims`, with up to 2^20 texels on each axis,
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::texel_centre_uv_2d">
+<div class="nibe-variant" id="sampling-texel--fn-texel_centre_uv_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::texel_centre_uv_2d">
 
 #### `nibe_gpu::sampling::texel::texel_centre_uv_2d`
 
@@ -1975,7 +2019,7 @@ indices below `dims`, with up to 2^20 texels on each axis,
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::texel_centre_uv_3d">
+<div class="nibe-variant" id="sampling-texel--fn-texel_centre_uv_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::texel_centre_uv_3d">
 
 #### `nibe_gpu::sampling::texel::texel_centre_uv_3d`
 
@@ -1995,6 +2039,8 @@ indices below `dims`, with up to 2^20 texels on each axis,
 
 </div>
 
+<div id="sampling-texel--fn-family-texel_to_uv"></div>
+
 ### texel_to_uv
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L122" title="View the first implementation of texel_to_uv on GitHub">Source</a></p>
@@ -2004,7 +2050,7 @@ which is exact up to 2^24.
 
 <div class="nibe-variants" data-family="texel_to_uv" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::texel_to_uv_1d">
+<div class="nibe-variant" id="sampling-texel--fn-texel_to_uv_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::texel_to_uv_1d">
 
 #### `nibe_gpu::sampling::texel::texel_to_uv_1d`
 
@@ -2020,7 +2066,7 @@ Returns the UV of the continuous texel coordinate `texel` in a texture of
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::texel_to_uv_2d">
+<div class="nibe-variant" id="sampling-texel--fn-texel_to_uv_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::texel_to_uv_2d">
 
 #### `nibe_gpu::sampling::texel::texel_to_uv_2d`
 
@@ -2036,7 +2082,7 @@ Returns the UV of the continuous texel coordinate `texel` in a texture of
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::texel_to_uv_3d">
+<div class="nibe-variant" id="sampling-texel--fn-texel_to_uv_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::texel_to_uv_3d">
 
 #### `nibe_gpu::sampling::texel::texel_to_uv_3d`
 
@@ -2054,6 +2100,8 @@ Returns the UV of the continuous texel coordinate `texel` in a texture of
 
 </div>
 
+<div id="sampling-texel--fn-family-uv_to_texel"></div>
+
 ### uv_to_texel
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl#L110" title="View the first implementation of uv_to_texel on GitHub">Source</a></p>
@@ -2065,7 +2113,7 @@ texels: `uv * dims`. Texel `i` covers the coordinates from `i` to `i + 1`.
 
 <div class="nibe-variants" data-family="uv_to_texel" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::uv_to_texel_1d">
+<div class="nibe-variant" id="sampling-texel--fn-uv_to_texel_1d" data-type="f32" data-qualified-name="nibe_gpu::sampling::texel::uv_to_texel_1d">
 
 #### `nibe_gpu::sampling::texel::uv_to_texel_1d`
 
@@ -2078,7 +2126,7 @@ public fn uv_to_texel_1d(uv: f32, dims: u32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::uv_to_texel_2d">
+<div class="nibe-variant" id="sampling-texel--fn-uv_to_texel_2d" data-type="vec2f" data-qualified-name="nibe_gpu::sampling::texel::uv_to_texel_2d">
 
 #### `nibe_gpu::sampling::texel::uv_to_texel_2d`
 
@@ -2091,7 +2139,7 @@ public fn uv_to_texel_2d(uv: vec2f, dims: vec2u) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::uv_to_texel_3d">
+<div class="nibe-variant" id="sampling-texel--fn-uv_to_texel_3d" data-type="vec3f" data-qualified-name="nibe_gpu::sampling::texel::uv_to_texel_3d">
 
 #### `nibe_gpu::sampling::texel::uv_to_texel_3d`
 
@@ -2206,6 +2254,8 @@ fn shade(position: vec3f, normal: vec3f, tile_size: f32) -> Shaded {
 }
 ```
 
+<div id="sampling-triplanar--struct-triplanaruvs"></div>
+
 ### TriplanarUvs
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L108" title="View the first implementation of TriplanarUvs on GitHub">Source</a></p>
@@ -2247,6 +2297,8 @@ Fields:
 </div>
 
 </div>
+
+<div id="sampling-triplanar--fn-triplanar_height_weights"></div>
 
 ### triplanar_height_weights
 
@@ -2304,6 +2356,8 @@ public fn triplanar_height_weights(normal: vec3f, heights: vec3f, facing_scale: 
 
 </div>
 
+<div id="sampling-triplanar--fn-triplanar_normal_whiteout"></div>
+
 ### triplanar_normal_whiteout
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L282" title="View the first implementation of triplanar_normal_whiteout on GitHub">Source</a></p>
@@ -2357,6 +2411,8 @@ public fn triplanar_normal_whiteout(detail_x: vec3f, detail_y: vec3f, detail_z: 
 
 </div>
 
+<div id="sampling-triplanar--fn-triplanar_top_normal_whiteout"></div>
+
 ### triplanar_top_normal_whiteout
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L321" title="View the first implementation of triplanar_top_normal_whiteout on GitHub">Source</a></p>
@@ -2398,6 +2454,8 @@ public fn triplanar_top_normal_whiteout(detail_y: vec3f, normal: vec3f) -> vec3f
 
 </div>
 
+<div id="sampling-triplanar--fn-triplanar_uvs"></div>
+
 ### triplanar_uvs
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl#L133" title="View the first implementation of triplanar_uvs on GitHub">Source</a></p>
@@ -2433,6 +2491,8 @@ public fn triplanar_uvs(p: vec3f) -> TriplanarUvs
 </div>
 
 </div>
+
+<div id="sampling-triplanar--fn-triplanar_weights"></div>
 
 ### triplanar_weights
 

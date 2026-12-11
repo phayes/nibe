@@ -34,6 +34,8 @@ fn point_light_illuminance(light_position: vec3f, intensity: f32, range: f32, po
 }
 ```
 
+<div id="light-attenuation--fn-family-inverse_square_attenuation"></div>
+
 ### inverse_square_attenuation
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl#L51" title="View the first implementation of inverse_square_attenuation on GitHub">Source</a></p>
@@ -59,7 +61,7 @@ to fade a light out at a limited range.
 
 <div class="nibe-variants" data-family="inverse_square_attenuation" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::light::attenuation::inverse_square_attenuation_f32">
+<div class="nibe-variant" id="light-attenuation--fn-inverse_square_attenuation_f32" data-type="f32" data-qualified-name="nibe_gpu::light::attenuation::inverse_square_attenuation_f32">
 
 #### `nibe_gpu::light::attenuation::inverse_square_attenuation_f32`
 
@@ -73,6 +75,8 @@ public fn inverse_square_attenuation_f32(distance_squared: f32, min_distance: f3
 </div>
 
 </div>
+
+<div id="light-attenuation--fn-family-range_falloff_window"></div>
 
 ### range_falloff_window
 
@@ -100,7 +104,7 @@ cull it from tiles or clusters beyond its range.
 
 <div class="nibe-variants" data-family="range_falloff_window" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::light::attenuation::range_falloff_window_f32">
+<div class="nibe-variant" id="light-attenuation--fn-range_falloff_window_f32" data-type="f32" data-qualified-name="nibe_gpu::light::attenuation::range_falloff_window_f32">
 
 #### `nibe_gpu::light::attenuation::range_falloff_window_f32`
 
@@ -114,6 +118,8 @@ public fn range_falloff_window_f32(distance_squared: f32, range: f32) -> f32
 </div>
 
 </div>
+
+<div id="light-attenuation--fn-family-windowed_inverse_square_attenuation"></div>
 
 ### windowed_inverse_square_attenuation
 
@@ -134,7 +140,7 @@ multiplied by `range_falloff_window(distance_squared, range)`.
 
 <div class="nibe-variants" data-family="windowed_inverse_square_attenuation" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::light::attenuation::windowed_inverse_square_attenuation_f32">
+<div class="nibe-variant" id="light-attenuation--fn-windowed_inverse_square_attenuation_f32" data-type="f32" data-qualified-name="nibe_gpu::light::attenuation::windowed_inverse_square_attenuation_f32">
 
 #### `nibe_gpu::light::attenuation::windowed_inverse_square_attenuation_f32`
 
@@ -194,6 +200,8 @@ fn glass_specular(view: vec3f, to_light: vec3f, highlight: f32) -> f32 {
 }
 ```
 
+<div id="light-fresnel--fn-family-f0_from_ior"></div>
+
 ### f0_from_ior
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/fresnel.wesl#L120" title="View the first implementation of f0_from_ior on GitHub">Source</a></p>
@@ -215,7 +223,7 @@ gives the same result, so `ior` and `1 / ior` agree.
 
 <div class="nibe-variants" data-family="f0_from_ior" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::f0_from_ior_f32">
+<div class="nibe-variant" id="light-fresnel--fn-f0_from_ior_f32" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::f0_from_ior_f32">
 
 #### `nibe_gpu::light::fresnel::f0_from_ior_f32`
 
@@ -228,7 +236,7 @@ public fn f0_from_ior_f32(ior: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::f0_from_ior_vec3f">
+<div class="nibe-variant" id="light-fresnel--fn-f0_from_ior_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::f0_from_ior_vec3f">
 
 #### `nibe_gpu::light::fresnel::f0_from_ior_vec3f`
 
@@ -245,6 +253,8 @@ differs between colour channels.
 </div>
 
 </div>
+
+<div id="light-fresnel--fn-family-fresnel_conductor"></div>
 
 ### fresnel_conductor
 
@@ -274,7 +284,7 @@ transparent material, with no extinction, use `fresnel_dielectric`.
 
 <div class="nibe-variants" data-family="fresnel_conductor" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::fresnel_conductor_f32">
+<div class="nibe-variant" id="light-fresnel--fn-fresnel_conductor_f32" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::fresnel_conductor_f32">
 
 #### `nibe_gpu::light::fresnel::fresnel_conductor_f32`
 
@@ -287,7 +297,7 @@ public fn fresnel_conductor_f32(cos_theta: f32, eta: f32, k: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::fresnel_conductor_vec3f">
+<div class="nibe-variant" id="light-fresnel--fn-fresnel_conductor_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::fresnel_conductor_vec3f">
 
 #### `nibe_gpu::light::fresnel::fresnel_conductor_vec3f`
 
@@ -305,6 +315,8 @@ which gives gold and copper their colour.
 </div>
 
 </div>
+
+<div id="light-fresnel--fn-family-fresnel_dielectric"></div>
 
 ### fresnel_dielectric
 
@@ -342,7 +354,7 @@ denser medium.
 
 <div class="nibe-variants" data-family="fresnel_dielectric" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::fresnel_dielectric_f32">
+<div class="nibe-variant" id="light-fresnel--fn-fresnel_dielectric_f32" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::fresnel_dielectric_f32">
 
 #### `nibe_gpu::light::fresnel::fresnel_dielectric_f32`
 
@@ -356,6 +368,8 @@ public fn fresnel_dielectric_f32(cos_theta: f32, eta: f32) -> f32
 </div>
 
 </div>
+
+<div id="light-fresnel--fn-family-fresnel_schlick"></div>
 
 ### fresnel_schlick
 
@@ -386,7 +400,7 @@ internal reflection, so it does not suit light leaving a denser medium; use
 
 <div class="nibe-variants" data-family="fresnel_schlick" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::fresnel_schlick_f32">
+<div class="nibe-variant" id="light-fresnel--fn-fresnel_schlick_f32" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::fresnel_schlick_f32">
 
 #### `nibe_gpu::light::fresnel::fresnel_schlick_f32`
 
@@ -399,7 +413,7 @@ public fn fresnel_schlick_f32(cos_theta: f32, f0: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::fresnel_schlick_vec3f">
+<div class="nibe-variant" id="light-fresnel--fn-fresnel_schlick_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::fresnel_schlick_vec3f">
 
 #### `nibe_gpu::light::fresnel::fresnel_schlick_vec3f`
 
@@ -416,6 +430,8 @@ a metal, and the result has the same channels.
 </div>
 
 </div>
+
+<div id="light-fresnel--fn-family-fresnel_schlick_f90"></div>
 
 ### fresnel_schlick_f90
 
@@ -439,7 +455,7 @@ grazing highlight, for example to account for occluded specular light.
 
 <div class="nibe-variants" data-family="fresnel_schlick_f90" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::fresnel_schlick_f90_f32">
+<div class="nibe-variant" id="light-fresnel--fn-fresnel_schlick_f90_f32" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::fresnel_schlick_f90_f32">
 
 #### `nibe_gpu::light::fresnel::fresnel_schlick_f90_f32`
 
@@ -452,7 +468,7 @@ public fn fresnel_schlick_f90_f32(cos_theta: f32, f0: f32, f90: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::fresnel_schlick_f90_vec3f">
+<div class="nibe-variant" id="light-fresnel--fn-fresnel_schlick_f90_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::fresnel_schlick_f90_vec3f">
 
 #### `nibe_gpu::light::fresnel::fresnel_schlick_f90_vec3f`
 
@@ -469,6 +485,8 @@ the same channels.
 </div>
 
 </div>
+
+<div id="light-fresnel--fn-family-ior_from_f0"></div>
 
 ### ior_from_f0
 
@@ -493,7 +511,7 @@ convert back.
 
 <div class="nibe-variants" data-family="ior_from_f0" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::ior_from_f0_f32">
+<div class="nibe-variant" id="light-fresnel--fn-ior_from_f0_f32" data-type="f32" data-qualified-name="nibe_gpu::light::fresnel::ior_from_f0_f32">
 
 #### `nibe_gpu::light::fresnel::ior_from_f0_f32`
 
@@ -506,7 +524,7 @@ public fn ior_from_f0_f32(f0: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::ior_from_f0_vec3f">
+<div class="nibe-variant" id="light-fresnel--fn-ior_from_f0_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::fresnel::ior_from_f0_vec3f">
 
 #### `nibe_gpu::light::fresnel::ior_from_f0_vec3f`
 

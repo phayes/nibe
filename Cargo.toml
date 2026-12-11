@@ -17,6 +17,7 @@ minijinja = { version = "2.12", features = ["loader"] }
 # wgsl-analyzer's WGSL/WESL parser and formatter (wgslfmt) are not published on
 # crates.io; both are pinned to the same commit so generated output stays stable.
 parser = { git = "https://github.com/wgsl-analyzer/wgsl-analyzer", rev = "80733ae34d7b972a45a185df68ca9c2adf5bda5b" }
+pulldown-cmark = { version = "0.13", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 tempfile = "3.27"
 toml = "1.1"

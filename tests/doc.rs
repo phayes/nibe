@@ -340,12 +340,12 @@ public fn after() { }
     // constants and before the functions. Private ones are left out.
     assert!(page.contains(
         "### Pipeline overrides\n\nModule: `nibe_gpu::math::example`\n\n\
-         #### `tunable`\n\n```wgsl\npublic override tunable: u32 = 1u;\n```\n\n\
+         <div id=\"math-example--override-tunable\"></div>\n\n#### `tunable`\n\n```wgsl\npublic override tunable: u32 = 1u;\n```\n\n\
          Override documentation.\n"
     ));
     assert!(page.contains(
         "### Type aliases\n\nModule: `nibe_gpu::math::example`\n\n\
-         #### `Buffer`\n\n```wgsl\npublic alias Buffer = array<u32, tunable>;\n```\n\n\
+         <div id=\"math-example--alias-buffer\"></div>\n\n#### `Buffer`\n\n```wgsl\npublic alias Buffer = array<u32, tunable>;\n```\n\n\
          Alias documentation.\n"
     ));
     let overrides = page.find("### Pipeline overrides").unwrap();
@@ -487,6 +487,8 @@ public struct Plain { a: u32, b: vec3f }
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/math/example.wesl.j2" title="View the template src/shaders/math/example.wesl.j2 on GitHub">Source</a></p>
 
+<div id="math-example--struct-plain"></div>
+
 ### Plain
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L3" title="View the first implementation of Plain on GitHub">Source</a></p>
@@ -600,7 +602,9 @@ public struct Pair_{{ t.name }} {
     // The reference should list `i32` before `u32`, following the type order in
     // `src/types.toml`, even though the template declares the `u32` version first.
     // The family links to the `u32` version, which comes first in the module.
-    let expected = r#"### Pair
+    let expected = r#"<div id="math-example--struct-family-pair"></div>
+
+### Pair
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/example.wesl#L7" title="View the first implementation of Pair on GitHub">Source</a></p>
 
@@ -608,7 +612,7 @@ Shared description.
 
 <div class="nibe-variants" data-family="Pair" data-axes="type">
 
-<div class="nibe-variant" data-type="i32" data-qualified-name="nibe_gpu::math::example::Pair_i32">
+<div class="nibe-variant" id="math-example--struct-pair_i32" data-type="i32" data-qualified-name="nibe_gpu::math::example::Pair_i32">
 
 #### `nibe_gpu::math::example::Pair_i32`
 
@@ -633,7 +637,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="u32" data-qualified-name="nibe_gpu::math::example::Pair_u32">
+<div class="nibe-variant" id="math-example--struct-pair_u32" data-type="u32" data-qualified-name="nibe_gpu::math::example::Pair_u32">
 
 #### `nibe_gpu::math::example::Pair_u32`
 
@@ -825,4 +829,344 @@ Fields:
 
 "#;
     assert!(page.ends_with(expected), "{page}");
+}
+
+/// Writes `source` as the template of the library module at `path`, such as
+/// `math/other`, in the fixture repository `repo`.
+fn module(repo: &TempDir, path: &str, source: &str) {
+    let file = repo.path().join(format!("src/shaders/{path}.wesl.j2"));
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, source).unwrap();
+}
+
+/// Returns the generated reference page `name`, such as `math.md`.
+fn page(repo: &TempDir, name: &str) -> String {
+    fs::read_to_string(repo.path().join("docs/lib").join(name)).unwrap()
+}
+
+const LINKED: &str = r#"//! Start with [`example`] or [`Pair`].
+{% for t in types(lanes=1, kind="integer") | reverse %}
+/// Returns `value`. See [`example`] for the family and [`Count`] for the alias.
+///
+/// The [`example_{{ t.name }}`] version.
+{{ variant("example", type=t) }}
+public fn example_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} { return value; }
+{% endfor %}
+{% for t in types(lanes=1, kind="integer") %}
+/// A pair. Measure it with [area](nibe_gpu::geom::shape::area).
+{{ variant("Pair", type=t) }}
+public struct Pair_{{ t.name }} {
+    /// Counted by [`LIMIT`].
+    first: {{ t.wgsl }},
+}
+{% endfor %}
+/// A count.
+public alias Count = u32;
+/// The largest count.
+public const LIMIT = 4u;
+/// Ties the [`example_i32`] version to [`Pair_u32`].
+public fn solo() {}
+"#;
+
+#[test]
+fn symbol_links_reach_families_variants_items_and_other_sections() {
+    let repo = fixture(LINKED);
+    module(
+        &repo,
+        "geom/shape",
+        "/// Returns an area.\npublic fn area() -> f32 { return 1.0; }",
+    );
+    success(run(repo.path(), "doc"));
+    let math = page(&repo, "math.md");
+
+    // Each link points at the page and anchor of the target it names.
+    for expected in [
+        "Start with [`example`](math.md#math-example--fn-family-example) \
+         or [`Pair`](math.md#math-example--struct-family-pair).",
+        "See [`example`](math.md#math-example--fn-family-example) for the family \
+         and [`Count`](math.md#math-example--alias-count) for the alias.",
+        "The [`example_u32`](math.md#math-example--fn-example_u32) version.",
+        "The [`example_i32`](math.md#math-example--fn-example_i32) version.",
+        "Measure it with [area](geom.md#geom-shape--fn-area).",
+        "  Counted by [`LIMIT`](math.md#math-example--const-limit).",
+        "Ties the [`example_i32`](math.md#math-example--fn-example_i32) version \
+         to [`Pair_u32`](math.md#math-example--struct-pair_u32).",
+    ] {
+        assert!(math.contains(expected), "missing {expected:?} in {math}");
+    }
+
+    // Each anchor sits just before its heading, or on its variant's panel.
+    for expected in [
+        "<div id=\"math-example--fn-family-example\"></div>\n\n### example\n",
+        "<div id=\"math-example--struct-family-pair\"></div>\n\n### Pair\n",
+        "<div id=\"math-example--alias-count\"></div>\n\n#### `Count`\n",
+        "<div id=\"math-example--const-limit\"></div>\n\n#### `LIMIT`\n",
+        "<div class=\"nibe-variant\" id=\"math-example--fn-example_u32\" data-type=\"u32\" \
+         data-qualified-name=\"nibe_gpu::math::example::example_u32\">\n\n\
+         #### `nibe_gpu::math::example::example_u32`",
+        "<div class=\"nibe-variant\" id=\"math-example--struct-pair_u32\" data-type=\"u32\" \
+         data-qualified-name=\"nibe_gpu::math::example::Pair_u32\">",
+    ] {
+        assert!(math.contains(expected), "missing {expected:?} in {math}");
+    }
+    assert!(
+        page(&repo, "geom.md").contains("<div id=\"geom-shape--fn-area\"></div>\n\n### area\n")
+    );
+}
+
+#[test]
+fn shared_links_appear_once_and_variant_links_stay_with_their_variant() {
+    let repo = fixture(LINKED);
+    module(
+        &repo,
+        "geom/shape",
+        "public fn area() -> f32 { return 1.0; }",
+    );
+    success(run(repo.path(), "doc"));
+    let math = page(&repo, "math.md");
+    let shared = "See [`example`](math.md#math-example--fn-family-example) for the family";
+    assert_eq!(math.matches(shared).count(), 1);
+    // The shared paragraph comes before the panels; each version's own link
+    // is inside its own panel.
+    let panels = math.find("data-family=\"example\"").unwrap();
+    assert!(math.find(shared).unwrap() < panels);
+    for ty in ["i32", "u32"] {
+        let panel = math
+            .find(&format!("id=\"math-example--fn-example_{ty}\""))
+            .unwrap();
+        let end = panel + math[panel..].find("</div>").unwrap();
+        assert!(
+            math[panel..end].contains(&format!(
+                "The [`example_{ty}`](math.md#math-example--fn-example_{ty}) version."
+            )),
+            "{}",
+            &math[panel..end]
+        );
+    }
+}
+
+#[test]
+fn identical_names_in_different_modules_link_to_their_own_module() {
+    let repo = fixture(
+        "/// Calls [`twin`], not [the other](nibe_gpu::math::other::twin).\npublic fn twin() {}",
+    );
+    module(
+        &repo,
+        "math/other",
+        "/// Calls [`twin`].\npublic fn twin() {}",
+    );
+    success(run(repo.path(), "doc"));
+    let math = page(&repo, "math.md");
+    assert!(math.contains(
+        "Calls [`twin`](math.md#math-example--fn-twin), \
+         not [the other](math.md#math-other--fn-twin)."
+    ));
+    assert!(math.contains("Calls [`twin`](math.md#math-other--fn-twin)."));
+    assert!(math.contains("<div id=\"math-example--fn-twin\"></div>\n\n### twin\n"));
+    assert!(math.contains("<div id=\"math-other--fn-twin\"></div>\n\n### twin\n"));
+}
+
+#[test]
+fn a_singleton_family_and_its_declaration_are_one_target() {
+    let repo = fixture(
+        r#"/// Pairs with [`single`] and [`typed`].
+public fn single() {}
+/// Only for `u32`.
+{{ variant("typed", type="u32") }}
+public fn typed() {}
+"#,
+    );
+    success(run(repo.path(), "doc"));
+    let math = page(&repo, "math.md");
+    assert!(math.contains(
+        "Pairs with [`single`](math.md#math-example--fn-single) \
+         and [`typed`](math.md#math-example--fn-typed)."
+    ));
+    // The anchor is at the heading; the panel needs none of its own.
+    assert!(math.contains("<div id=\"math-example--fn-single\"></div>\n\n### single\n"));
+    assert!(math.contains("<div id=\"math-example--fn-typed\"></div>\n\n### typed\n"));
+    assert!(math.contains(
+        "<div class=\"nibe-variant\" data-type=\"u32\" \
+         data-qualified-name=\"nibe_gpu::math::example::typed\">"
+    ));
+    assert_eq!(math.matches("id=\"math-example--fn-typed\"").count(), 1);
+}
+
+#[test]
+fn markdown_that_is_not_a_symbol_link_is_left_alone() {
+    let text = "Plain `twin`, [0, `t`], [`t`, 1], [`a + b`], [prose] and \
+                [issues](../known_issues.md#fast-math-on-metal), \
+                [web](https://example.com), [ref][docs] and [`defined`].\n\
+                ///\n\
+                /// ```wgsl\n\
+                /// let x = [`twin`];\n\
+                /// ```\n\
+                ///\n\
+                /// [docs]: https://example.com/docs\n\
+                /// [`defined`]: https://example.com/defined";
+    let repo = fixture(&format!("/// {text}\npublic fn twin() {{}}"));
+    success(run(repo.path(), "doc"));
+    let math = page(&repo, "math.md");
+    let expected = text.replace("\n///\n", "\n\n").replace("\n/// ", "\n");
+    assert!(math.contains(&expected), "missing {expected:?} in {math}");
+    assert!(!math.contains("](math.md#"));
+}
+
+#[test]
+fn anchors_survive_reordering_and_unstable_labels() {
+    const STABLE: &str = r#"
+{% for t in types(lanes=1, kind="integer") %}
+/// Doc.
+{{ variant("example", type=t) }}
+public fn example_{{ t.name }}() {}
+{% endfor %}
+/// Doc.
+public struct Plain { a: u32 }
+/// Doc.
+public const LIMIT = 1u;
+"#;
+    const MOVED: &str = r#"{% from "unstable.j2" import unstable -%}
+/// Doc.
+///
+{{ unstable("Reason.") }}
+public const LIMIT = 1u;
+{{ unstable("Reason.") }}
+public struct Plain { a: u32 }
+{% for t in types(lanes=1, kind="integer") | reverse %}
+/// Doc.
+///
+{{ unstable("Reason.") }}
+{{ variant("example", type=t) }}
+public fn example_{{ t.name }}() {}
+{% endfor %}
+"#;
+    let ids = |page: &str| -> Vec<String> {
+        let mut ids: Vec<_> = page
+            .match_indices(" id=\"")
+            .map(|(index, _)| {
+                let rest = &page[index + 5..];
+                rest[..rest.find('"').unwrap()].to_owned()
+            })
+            .collect();
+        ids.sort();
+        ids
+    };
+    let repo = fixture(STABLE);
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/shaders/unstable.j2"),
+        repo.path().join("src/shaders/unstable.j2"),
+    )
+    .unwrap();
+    success(run(repo.path(), "doc"));
+    let expected = [
+        "math-example--const-limit",
+        "math-example--fn-example_i32",
+        "math-example--fn-example_u32",
+        "math-example--fn-family-example",
+        "math-example--struct-plain",
+    ];
+    assert_eq!(ids(&page(&repo, "math.md")), expected);
+    module(&repo, "math/example", MOVED);
+    success(run(repo.path(), "doc"));
+    let math = page(&repo, "math.md");
+    assert!(math.contains("### example (unstable)"));
+    assert_eq!(ids(&math), expected);
+    assert!(math.contains(
+        "<div id=\"math-example--fn-family-example\"></div>\n\n### example (unstable)\n"
+    ));
+}
+
+#[test]
+fn broken_links_fail_doc_and_check_and_leave_output_untouched() {
+    let repo = fixture("public fn f() {}");
+    module(&repo, "math/other", "public fn elsewhere() {}");
+    success(run(repo.path(), "generate"));
+    success(run(repo.path(), "doc"));
+    let before = fs::read(repo.path().join("docs/lib/math.md")).unwrap();
+    for (source, expected) in [
+        (
+            "public fn f() {}\n/// Calls\n/// [`missing`].\npublic fn g() {}",
+            "shaders/math/example.wesl:4: link [`missing`] in function g of module \
+             math/example: cannot resolve `missing`: module math/example documents \
+             nothing named missing",
+        ),
+        (
+            "fn hidden() {}\n/// See [`hidden`].\npublic fn f() {}",
+            "shaders/math/example.wesl:3: link [`hidden`] in function f of module \
+             math/example: cannot resolve `hidden`: hidden is private to module \
+             math/example",
+        ),
+        (
+            "/// Uses [`sample`].\n{{ variant('sample', type='u32') }}\npublic fn f() {}\n\
+             public const sample = 1u;",
+            "cannot resolve `sample`: sample is ambiguous in module math/example: \
+             it names a constant and a function family",
+        ),
+        (
+            "/// Uses [`elsewhere`].\npublic fn f() {}",
+            "cannot resolve `elsewhere`: module math/example documents nothing named elsewhere",
+        ),
+        (
+            "/// Uses [`workgroup::context::WORKGROUP_SIZE`].\npublic fn f() {}",
+            "cannot resolve `workgroup::context::WORKGROUP_SIZE`: only items of this module \
+             and nibe_gpu:: paths can be linked",
+        ),
+        (
+            "//! See [it](nibe_gpu::math::nowhere::f).\npublic fn f() {}",
+            "shaders/math/example.wesl:2: link [it](nibe_gpu::math::nowhere::f) in the module \
+             introduction of module math/example: cannot resolve `nibe_gpu::math::nowhere::f`: \
+             there is no library module math/nowhere",
+        ),
+        (
+            "/// Part of [the module](nibe_gpu::math).\npublic fn f() {}",
+            "cannot resolve `nibe_gpu::math`: links can name items, but not modules",
+        ),
+        (
+            "public struct S {\n    /// Counted by [`N`].\n    a: u32,\n}",
+            "shaders/math/example.wesl:3: link [`N`] in field S.a of module math/example",
+        ),
+        (
+            "/// Same [x](f \"title\").\npublic fn f() {}",
+            "write a link to f as [text](f)",
+        ),
+        (
+            "public const X = 1u;\npublic const x = 2u;",
+            "math.md: constant X in module math/example and constant x in module \
+             math/example would share the anchor #math-example--const-x",
+        ),
+    ] {
+        module(&repo, "math/example", source);
+        let result = run(repo.path(), "doc");
+        assert!(!result.status.success(), "doc accepted {source}");
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(stderr.contains(expected), "{stderr}");
+        assert_eq!(
+            before,
+            fs::read(repo.path().join("docs/lib/math.md")).unwrap()
+        );
+
+        // `check` reports the same problem in the generated library.
+        success(run(repo.path(), "generate"));
+        let result = run(repo.path(), "check");
+        assert!(!result.status.success(), "check accepted {source}");
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(stderr.contains(expected), "{stderr}");
+        assert_eq!(
+            before,
+            fs::read(repo.path().join("docs/lib/math.md")).unwrap()
+        );
+    }
+}
+
+#[test]
+fn every_broken_link_is_reported() {
+    let repo = fixture("/// See [`one`] and [`two`].\npublic fn f() {}");
+    let result = run(repo.path(), "doc");
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains("2 broken documentation link(s)"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("cannot resolve `one`") && stderr.contains("cannot resolve `two`"));
 }

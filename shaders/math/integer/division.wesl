@@ -1,5 +1,5 @@
 // Generated from src/shaders/math/integer/division.wesl.j2. Do not edit.
-//! Integer division and remainder: `div_ceil`, `div_floor`, `div_euclid`, and `rem_euclid`.
+//! Integer division and remainder: [`div_ceil`], [`div_floor`], [`div_euclid`], and [`rem_euclid`].
 //!
 //! The Euclidean nonnegative remainder is useful for wrapping indices that can go negative.
 //! For [Euclidean division](https://en.wikipedia.org/wiki/Euclidean_division), `value = quotient * divisor + remainder`, except for the
@@ -429,7 +429,7 @@ fn floor_quotient_vec4u(value: vec4u, divisor: vec4u) -> vec4u {
 }
 
 /// Euclidean quotient: `value / divisor`, rounded so that the matching
-/// `rem_euclid` is never negative. For a positive divisor this rounds down.
+/// [`rem_euclid`] is never negative. For a positive divisor this rounds down.
 ///
 /// Preconditions: every component of `divisor` must be nonzero.
 ///
@@ -446,7 +446,7 @@ fn floor_quotient_vec4u(value: vec4u, divisor: vec4u) -> vec4u {
     return quotient - select(0i, sign(divisor), value % divisor < 0i);
 }
 
-/// Euclidean remainder: the part of `value` left after `div_euclid`, always in
+/// Euclidean remainder: the part of `value` left after [`div_euclid`], always in
 /// `0 <= result <` the mathematical magnitude of `divisor`, including a minimum
 /// signed divisor.
 ///
@@ -463,7 +463,7 @@ fn floor_quotient_vec4u(value: vec4u, divisor: vec4u) -> vec4u {
 }
 
 /// Euclidean quotient: `value / divisor`, rounded so that the matching
-/// `rem_euclid` is never negative. For a positive divisor this rounds down.
+/// [`rem_euclid`] is never negative. For a positive divisor this rounds down.
 ///
 /// Divides each component using the matching component of `divisor`.
 ///
@@ -482,7 +482,7 @@ fn floor_quotient_vec4u(value: vec4u, divisor: vec4u) -> vec4u {
     return quotient - select(vec2i(0i), sign(divisor), value % divisor < vec2i(0i));
 }
 
-/// Euclidean remainder: the part of `value` left after `div_euclid`, always in
+/// Euclidean remainder: the part of `value` left after [`div_euclid`], always in
 /// `0 <= result <` the mathematical magnitude of `divisor`, including a minimum
 /// signed divisor.
 ///
@@ -501,7 +501,7 @@ fn floor_quotient_vec4u(value: vec4u, divisor: vec4u) -> vec4u {
 }
 
 /// Euclidean quotient: `value / divisor`, rounded so that the matching
-/// `rem_euclid` is never negative. For a positive divisor this rounds down.
+/// [`rem_euclid`] is never negative. For a positive divisor this rounds down.
 ///
 /// Divides each component using the matching component of `divisor`.
 ///
@@ -520,7 +520,7 @@ fn floor_quotient_vec4u(value: vec4u, divisor: vec4u) -> vec4u {
     return quotient - select(vec3i(0i), sign(divisor), value % divisor < vec3i(0i));
 }
 
-/// Euclidean remainder: the part of `value` left after `div_euclid`, always in
+/// Euclidean remainder: the part of `value` left after [`div_euclid`], always in
 /// `0 <= result <` the mathematical magnitude of `divisor`, including a minimum
 /// signed divisor.
 ///
@@ -539,7 +539,7 @@ fn floor_quotient_vec4u(value: vec4u, divisor: vec4u) -> vec4u {
 }
 
 /// Euclidean quotient: `value / divisor`, rounded so that the matching
-/// `rem_euclid` is never negative. For a positive divisor this rounds down.
+/// [`rem_euclid`] is never negative. For a positive divisor this rounds down.
 ///
 /// Divides each component using the matching component of `divisor`.
 ///
@@ -558,7 +558,7 @@ fn floor_quotient_vec4u(value: vec4u, divisor: vec4u) -> vec4u {
     return quotient - select(vec4i(0i), sign(divisor), value % divisor < vec4i(0i));
 }
 
-/// Euclidean remainder: the part of `value` left after `div_euclid`, always in
+/// Euclidean remainder: the part of `value` left after [`div_euclid`], always in
 /// `0 <= result <` the mathematical magnitude of `divisor`, including a minimum
 /// signed divisor.
 ///

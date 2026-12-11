@@ -17,6 +17,8 @@ split the parameter range and add the lengths of the pieces.
 To convert [Hermite](https://en.wikipedia.org/wiki/Cubic_Hermite_spline) and [Catmull–Rom](https://en.wikipedia.org/wiki/Cubic_Hermite_spline#Catmull%E2%80%93Rom_spline) segments to cubic Bézier curves, see
 `nibe_gpu::curve::hermite`.
 
+<div id="curve-arc_length--fn-family-cubic_bezier_arc_length"></div>
+
 ### cubic_bezier_arc_length
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/arc_length.wesl#L113" title="View the first implementation of cubic_bezier_arc_length on GitHub">Source</a></p>
@@ -49,7 +51,7 @@ adds a few ULP of the result.
 
 <div class="nibe-variants" data-family="cubic_bezier_arc_length" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::arc_length::cubic_bezier_arc_length_vec2f">
+<div class="nibe-variant" id="curve-arc_length--fn-cubic_bezier_arc_length_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::arc_length::cubic_bezier_arc_length_vec2f">
 
 #### `nibe_gpu::curve::arc_length::cubic_bezier_arc_length_vec2f`
 
@@ -62,7 +64,7 @@ public fn cubic_bezier_arc_length_vec2f(curve: CubicBezier_vec2f, t0: f32, t1: f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::arc_length::cubic_bezier_arc_length_vec3f">
+<div class="nibe-variant" id="curve-arc_length--fn-cubic_bezier_arc_length_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::arc_length::cubic_bezier_arc_length_vec3f">
 
 #### `nibe_gpu::curve::arc_length::cubic_bezier_arc_length_vec3f`
 
@@ -75,7 +77,7 @@ public fn cubic_bezier_arc_length_vec3f(curve: CubicBezier_vec3f, t0: f32, t1: f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::arc_length::cubic_bezier_arc_length_vec4f">
+<div class="nibe-variant" id="curve-arc_length--fn-cubic_bezier_arc_length_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::arc_length::cubic_bezier_arc_length_vec4f">
 
 #### `nibe_gpu::curve::arc_length::cubic_bezier_arc_length_vec4f`
 
@@ -89,6 +91,8 @@ public fn cubic_bezier_arc_length_vec4f(curve: CubicBezier_vec4f, t0: f32, t1: f
 </div>
 
 </div>
+
+<div id="curve-arc_length--fn-family-quadratic_bezier_arc_length"></div>
 
 ### quadratic_bezier_arc_length
 
@@ -121,7 +125,7 @@ adds a few ULP of the result.
 
 <div class="nibe-variants" data-family="quadratic_bezier_arc_length" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::arc_length::quadratic_bezier_arc_length_vec2f">
+<div class="nibe-variant" id="curve-arc_length--fn-quadratic_bezier_arc_length_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::arc_length::quadratic_bezier_arc_length_vec2f">
 
 #### `nibe_gpu::curve::arc_length::quadratic_bezier_arc_length_vec2f`
 
@@ -134,7 +138,7 @@ public fn quadratic_bezier_arc_length_vec2f(curve: QuadraticBezier_vec2f, t0: f3
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::arc_length::quadratic_bezier_arc_length_vec3f">
+<div class="nibe-variant" id="curve-arc_length--fn-quadratic_bezier_arc_length_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::arc_length::quadratic_bezier_arc_length_vec3f">
 
 #### `nibe_gpu::curve::arc_length::quadratic_bezier_arc_length_vec3f`
 
@@ -147,7 +151,7 @@ public fn quadratic_bezier_arc_length_vec3f(curve: QuadraticBezier_vec3f, t0: f3
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::arc_length::quadratic_bezier_arc_length_vec4f">
+<div class="nibe-variant" id="curve-arc_length--fn-quadratic_bezier_arc_length_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::arc_length::quadratic_bezier_arc_length_vec4f">
 
 #### `nibe_gpu::curve::arc_length::quadratic_bezier_arc_length_vec4f`
 
@@ -185,6 +189,8 @@ fn ahead(p0: vec3f, p1: vec3f, p2: vec3f, p3: vec3f, t: f32, along: f32) -> vec3
 }
 ```
 
+<div id="curve-bezier--struct-family-cubicbezier"></div>
+
 ### CubicBezier
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L49" title="View the first implementation of CubicBezier on GitHub">Source</a></p>
@@ -194,7 +200,7 @@ A cubic Bézier curve: it starts at `p0`, ends at `p3`, and is pulled toward
 
 <div class="nibe-variants" data-family="CubicBezier" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::CubicBezier_f32">
+<div class="nibe-variant" id="curve-bezier--struct-cubicbezier_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::CubicBezier_f32">
 
 #### `nibe_gpu::curve::bezier::CubicBezier_f32`
 
@@ -229,7 +235,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::CubicBezier_vec2f">
+<div class="nibe-variant" id="curve-bezier--struct-cubicbezier_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::CubicBezier_vec2f">
 
 #### `nibe_gpu::curve::bezier::CubicBezier_vec2f`
 
@@ -264,7 +270,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::CubicBezier_vec3f">
+<div class="nibe-variant" id="curve-bezier--struct-cubicbezier_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::CubicBezier_vec3f">
 
 #### `nibe_gpu::curve::bezier::CubicBezier_vec3f`
 
@@ -299,7 +305,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::CubicBezier_vec4f">
+<div class="nibe-variant" id="curve-bezier--struct-cubicbezier_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::CubicBezier_vec4f">
 
 #### `nibe_gpu::curve::bezier::CubicBezier_vec4f`
 
@@ -336,6 +342,8 @@ Fields:
 
 </div>
 
+<div id="curve-bezier--struct-family-quadraticbezier"></div>
+
 ### QuadraticBezier
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L34" title="View the first implementation of QuadraticBezier on GitHub">Source</a></p>
@@ -345,7 +353,7 @@ toward `p1`.
 
 <div class="nibe-variants" data-family="QuadraticBezier" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::QuadraticBezier_f32">
+<div class="nibe-variant" id="curve-bezier--struct-quadraticbezier_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::QuadraticBezier_f32">
 
 #### `nibe_gpu::curve::bezier::QuadraticBezier_f32`
 
@@ -375,7 +383,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::QuadraticBezier_vec2f">
+<div class="nibe-variant" id="curve-bezier--struct-quadraticbezier_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::QuadraticBezier_vec2f">
 
 #### `nibe_gpu::curve::bezier::QuadraticBezier_vec2f`
 
@@ -405,7 +413,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::QuadraticBezier_vec3f">
+<div class="nibe-variant" id="curve-bezier--struct-quadraticbezier_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::QuadraticBezier_vec3f">
 
 #### `nibe_gpu::curve::bezier::QuadraticBezier_vec3f`
 
@@ -435,7 +443,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::QuadraticBezier_vec4f">
+<div class="nibe-variant" id="curve-bezier--struct-quadraticbezier_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::QuadraticBezier_vec4f">
 
 #### `nibe_gpu::curve::bezier::QuadraticBezier_vec4f`
 
@@ -467,6 +475,8 @@ Fields:
 
 </div>
 
+<div id="curve-bezier--fn-family-cubic_bezier_derivative"></div>
+
 ### cubic_bezier_derivative
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L120" title="View the first implementation of cubic_bezier_derivative on GitHub">Source</a></p>
@@ -480,7 +490,7 @@ with no accuracy bound.
 
 <div class="nibe-variants" data-family="cubic_bezier_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_derivative_f32">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_derivative_f32">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_derivative_f32`
 
@@ -493,7 +503,7 @@ public fn cubic_bezier_derivative_f32(curve: CubicBezier_f32, t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_derivative_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_derivative_vec2f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_derivative_vec2f`
 
@@ -506,7 +516,7 @@ public fn cubic_bezier_derivative_vec2f(curve: CubicBezier_vec2f, t: f32) -> vec
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_derivative_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_derivative_vec3f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_derivative_vec3f`
 
@@ -519,7 +529,7 @@ public fn cubic_bezier_derivative_vec3f(curve: CubicBezier_vec3f, t: f32) -> vec
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_derivative_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_derivative_vec4f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_derivative_vec4f`
 
@@ -533,6 +543,8 @@ public fn cubic_bezier_derivative_vec4f(curve: CubicBezier_vec4f, t: f32) -> vec
 </div>
 
 </div>
+
+<div id="curve-bezier--fn-family-cubic_bezier_point"></div>
 
 ### cubic_bezier_point
 
@@ -549,7 +561,7 @@ with no accuracy bound.
 
 <div class="nibe-variants" data-family="cubic_bezier_point" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_point_f32">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_point_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_point_f32">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_point_f32`
 
@@ -562,7 +574,7 @@ public fn cubic_bezier_point_f32(curve: CubicBezier_f32, t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_point_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_point_vec2f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_point_vec2f`
 
@@ -575,7 +587,7 @@ public fn cubic_bezier_point_vec2f(curve: CubicBezier_vec2f, t: f32) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_point_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_point_vec3f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_point_vec3f`
 
@@ -588,7 +600,7 @@ public fn cubic_bezier_point_vec3f(curve: CubicBezier_vec3f, t: f32) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_point_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_point_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_point_vec4f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_point_vec4f`
 
@@ -602,6 +614,8 @@ public fn cubic_bezier_point_vec4f(curve: CubicBezier_vec4f, t: f32) -> vec4f
 </div>
 
 </div>
+
+<div id="curve-bezier--fn-family-cubic_bezier_second_derivative"></div>
 
 ### cubic_bezier_second_derivative
 
@@ -618,7 +632,7 @@ with no accuracy bound.
 
 <div class="nibe-variants" data-family="cubic_bezier_second_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_second_derivative_f32">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_second_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_second_derivative_f32">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_second_derivative_f32`
 
@@ -631,7 +645,7 @@ public fn cubic_bezier_second_derivative_f32(curve: CubicBezier_f32, t: f32) -> 
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_second_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec2f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec2f`
 
@@ -644,7 +658,7 @@ public fn cubic_bezier_second_derivative_vec2f(curve: CubicBezier_vec2f, t: f32)
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_second_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec3f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec3f`
 
@@ -657,7 +671,7 @@ public fn cubic_bezier_second_derivative_vec3f(curve: CubicBezier_vec3f, t: f32)
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_second_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec4f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_second_derivative_vec4f`
 
@@ -671,6 +685,8 @@ public fn cubic_bezier_second_derivative_vec4f(curve: CubicBezier_vec4f, t: f32)
 </div>
 
 </div>
+
+<div id="curve-bezier--fn-family-cubic_bezier_split"></div>
 
 ### cubic_bezier_split
 
@@ -688,7 +704,7 @@ Requires `t` from 0 to 1.
 
 <div class="nibe-variants" data-family="cubic_bezier_split" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_split_f32">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_split_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_split_f32">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_split_f32`
 
@@ -701,7 +717,7 @@ public fn cubic_bezier_split_f32(curve: CubicBezier_f32, t: f32) -> array<CubicB
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_split_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_split_vec2f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_split_vec2f`
 
@@ -714,7 +730,7 @@ public fn cubic_bezier_split_vec2f(curve: CubicBezier_vec2f, t: f32) -> array<Cu
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_split_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_split_vec3f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_split_vec3f`
 
@@ -727,7 +743,7 @@ public fn cubic_bezier_split_vec3f(curve: CubicBezier_vec3f, t: f32) -> array<Cu
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_split_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_split_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_split_vec4f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_split_vec4f`
 
@@ -741,6 +757,8 @@ public fn cubic_bezier_split_vec4f(curve: CubicBezier_vec4f, t: f32) -> array<Cu
 </div>
 
 </div>
+
+<div id="curve-bezier--fn-family-cubic_bezier_tangent"></div>
 
 ### cubic_bezier_tangent
 
@@ -760,7 +778,7 @@ Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
 
 <div class="nibe-variants" data-family="cubic_bezier_tangent" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_tangent_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_tangent_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_tangent_vec2f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_tangent_vec2f`
 
@@ -773,7 +791,7 @@ public fn cubic_bezier_tangent_vec2f(curve: CubicBezier_vec2f, t: f32) -> vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_tangent_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_tangent_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_tangent_vec3f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_tangent_vec3f`
 
@@ -786,7 +804,7 @@ public fn cubic_bezier_tangent_vec3f(curve: CubicBezier_vec3f, t: f32) -> vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_tangent_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-cubic_bezier_tangent_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::cubic_bezier_tangent_vec4f">
 
 #### `nibe_gpu::curve::bezier::cubic_bezier_tangent_vec4f`
 
@@ -801,6 +819,8 @@ public fn cubic_bezier_tangent_vec4f(curve: CubicBezier_vec4f, t: f32) -> vec4f
 
 </div>
 
+<div id="curve-bezier--fn-family-quadratic_bezier_derivative"></div>
+
 ### quadratic_bezier_derivative
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L107" title="View the first implementation of quadratic_bezier_derivative on GitHub">Source</a></p>
@@ -814,7 +834,7 @@ with no accuracy bound.
 
 <div class="nibe-variants" data-family="quadratic_bezier_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_derivative_f32">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_derivative_f32">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_derivative_f32`
 
@@ -827,7 +847,7 @@ public fn quadratic_bezier_derivative_f32(curve: QuadraticBezier_f32, t: f32) ->
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec2f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec2f`
 
@@ -840,7 +860,7 @@ public fn quadratic_bezier_derivative_vec2f(curve: QuadraticBezier_vec2f, t: f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec3f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec3f`
 
@@ -853,7 +873,7 @@ public fn quadratic_bezier_derivative_vec3f(curve: QuadraticBezier_vec3f, t: f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec4f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_derivative_vec4f`
 
@@ -867,6 +887,8 @@ public fn quadratic_bezier_derivative_vec4f(curve: QuadraticBezier_vec4f, t: f32
 </div>
 
 </div>
+
+<div id="curve-bezier--fn-family-quadratic_bezier_length_estimate"></div>
 
 ### quadratic_bezier_length_estimate
 
@@ -891,7 +913,7 @@ accurate length use `quadratic_bezier_arc_length` in `nibe_gpu::curve::arc_lengt
 
 <div class="nibe-variants" data-family="quadratic_bezier_length_estimate" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_length_estimate_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec2f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec2f`
 
@@ -904,7 +926,7 @@ public fn quadratic_bezier_length_estimate_vec2f(curve: QuadraticBezier_vec2f) -
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_length_estimate_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec3f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec3f`
 
@@ -917,7 +939,7 @@ public fn quadratic_bezier_length_estimate_vec3f(curve: QuadraticBezier_vec3f) -
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_length_estimate_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec4f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_length_estimate_vec4f`
 
@@ -931,6 +953,8 @@ public fn quadratic_bezier_length_estimate_vec4f(curve: QuadraticBezier_vec4f) -
 </div>
 
 </div>
+
+<div id="curve-bezier--fn-family-quadratic_bezier_point"></div>
 
 ### quadratic_bezier_point
 
@@ -947,7 +971,7 @@ with no accuracy bound.
 
 <div class="nibe-variants" data-family="quadratic_bezier_point" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_point_f32">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_point_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_point_f32">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_point_f32`
 
@@ -960,7 +984,7 @@ public fn quadratic_bezier_point_f32(curve: QuadraticBezier_f32, t: f32) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_point_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_point_vec2f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_point_vec2f`
 
@@ -973,7 +997,7 @@ public fn quadratic_bezier_point_vec2f(curve: QuadraticBezier_vec2f, t: f32) -> 
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_point_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_point_vec3f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_point_vec3f`
 
@@ -986,7 +1010,7 @@ public fn quadratic_bezier_point_vec3f(curve: QuadraticBezier_vec3f, t: f32) -> 
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_point_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_point_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_point_vec4f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_point_vec4f`
 
@@ -1001,6 +1025,8 @@ public fn quadratic_bezier_point_vec4f(curve: QuadraticBezier_vec4f, t: f32) -> 
 
 </div>
 
+<div id="curve-bezier--fn-family-quadratic_bezier_second_derivative"></div>
+
 ### quadratic_bezier_second_derivative
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl#L133" title="View the first implementation of quadratic_bezier_second_derivative on GitHub">Source</a></p>
@@ -1010,7 +1036,7 @@ same at every `t`: `2 * (p0 - 2 * p1 + p2)`.
 
 <div class="nibe-variants" data-family="quadratic_bezier_second_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_f32">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_second_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_f32">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_f32`
 
@@ -1023,7 +1049,7 @@ public fn quadratic_bezier_second_derivative_f32(curve: QuadraticBezier_f32) -> 
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_second_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec2f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec2f`
 
@@ -1036,7 +1062,7 @@ public fn quadratic_bezier_second_derivative_vec2f(curve: QuadraticBezier_vec2f)
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_second_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec3f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec3f`
 
@@ -1049,7 +1075,7 @@ public fn quadratic_bezier_second_derivative_vec3f(curve: QuadraticBezier_vec3f)
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_second_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec4f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_second_derivative_vec4f`
 
@@ -1063,6 +1089,8 @@ public fn quadratic_bezier_second_derivative_vec4f(curve: QuadraticBezier_vec4f)
 </div>
 
 </div>
+
+<div id="curve-bezier--fn-family-quadratic_bezier_split"></div>
 
 ### quadratic_bezier_split
 
@@ -1080,7 +1108,7 @@ Requires `t` from 0 to 1.
 
 <div class="nibe-variants" data-family="quadratic_bezier_split" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_split_f32">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_split_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_split_f32">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_split_f32`
 
@@ -1093,7 +1121,7 @@ public fn quadratic_bezier_split_f32(curve: QuadraticBezier_f32, t: f32) -> arra
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_split_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_split_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_split_vec2f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_split_vec2f`
 
@@ -1106,7 +1134,7 @@ public fn quadratic_bezier_split_vec2f(curve: QuadraticBezier_vec2f, t: f32) -> 
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_split_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_split_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_split_vec3f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_split_vec3f`
 
@@ -1119,7 +1147,7 @@ public fn quadratic_bezier_split_vec3f(curve: QuadraticBezier_vec3f, t: f32) -> 
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_split_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_split_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_split_vec4f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_split_vec4f`
 
@@ -1133,6 +1161,8 @@ public fn quadratic_bezier_split_vec4f(curve: QuadraticBezier_vec4f, t: f32) -> 
 </div>
 
 </div>
+
+<div id="curve-bezier--fn-family-quadratic_bezier_tangent"></div>
 
 ### quadratic_bezier_tangent
 
@@ -1152,7 +1182,7 @@ Requires `t` from 0 to 1. The result has the accuracy of `normalize_or` in
 
 <div class="nibe-variants" data-family="quadratic_bezier_tangent" data-axes="type">
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec2f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_tangent_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec2f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec2f`
 
@@ -1165,7 +1195,7 @@ public fn quadratic_bezier_tangent_vec2f(curve: QuadraticBezier_vec2f, t: f32) -
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec3f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_tangent_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec3f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec3f`
 
@@ -1178,7 +1208,7 @@ public fn quadratic_bezier_tangent_vec3f(curve: QuadraticBezier_vec3f, t: f32) -
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec4f">
+<div class="nibe-variant" id="curve-bezier--fn-quadratic_bezier_tangent_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec4f">
 
 #### `nibe_gpu::curve::bezier::quadratic_bezier_tangent_vec4f`
 
@@ -1223,6 +1253,8 @@ fn displaced(surface: BicubicBezierPatch_vec3f, uv: vec2f, offset: f32) -> vec3f
 }
 ```
 
+<div id="curve-bezier_patch--struct-family-bicubicbezierpatch"></div>
+
 ### BicubicBezierPatch
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L83" title="View the first implementation of BicubicBezierPatch on GitHub">Source</a></p>
@@ -1239,7 +1271,7 @@ its other twelve control points.
 
 <div class="nibe-variants" data-family="BicubicBezierPatch" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::BicubicBezierPatch_f32">
+<div class="nibe-variant" id="curve-bezier_patch--struct-bicubicbezierpatch_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::BicubicBezierPatch_f32">
 
 #### `nibe_gpu::curve::bezier_patch::BicubicBezierPatch_f32`
 
@@ -1274,7 +1306,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--struct-bicubicbezierpatch_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec2f`
 
@@ -1309,7 +1341,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--struct-bicubicbezierpatch_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec3f`
 
@@ -1344,7 +1376,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--struct-bicubicbezierpatch_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::BicubicBezierPatch_vec4f`
 
@@ -1381,6 +1413,8 @@ Fields:
 
 </div>
 
+<div id="curve-bezier_patch--struct-family-bilinearpatch"></div>
+
 ### BilinearPatch
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L57" title="View the first implementation of BilinearPatch on GitHub">Source</a></p>
@@ -1394,7 +1428,7 @@ lie in one plane, the surface is curved, a
 
 <div class="nibe-variants" data-family="BilinearPatch" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::BilinearPatch_f32">
+<div class="nibe-variant" id="curve-bezier_patch--struct-bilinearpatch_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::BilinearPatch_f32">
 
 #### `nibe_gpu::curve::bezier_patch::BilinearPatch_f32`
 
@@ -1429,7 +1463,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::BilinearPatch_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--struct-bilinearpatch_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::BilinearPatch_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::BilinearPatch_vec2f`
 
@@ -1464,7 +1498,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::BilinearPatch_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--struct-bilinearpatch_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::BilinearPatch_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::BilinearPatch_vec3f`
 
@@ -1499,7 +1533,7 @@ Fields:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::BilinearPatch_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--struct-bilinearpatch_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::BilinearPatch_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::BilinearPatch_vec4f`
 
@@ -1536,6 +1570,8 @@ Fields:
 
 </div>
 
+<div id="curve-bezier_patch--fn-family-bicubic_bezier_patch_derivative_u"></div>
+
 ### bicubic_bezier_patch_derivative_u
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L203" title="View the first implementation of bicubic_bezier_patch_derivative_u on GitHub">Source</a></p>
@@ -1551,7 +1587,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bicubic_bezier_patch_derivative_u" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_derivative_u_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_f32`
 
@@ -1564,7 +1600,7 @@ public fn bicubic_bezier_patch_derivative_u_f32(surface: BicubicBezierPatch_f32,
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_derivative_u_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec2f`
 
@@ -1577,7 +1613,7 @@ public fn bicubic_bezier_patch_derivative_u_vec2f(surface: BicubicBezierPatch_ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_derivative_u_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec3f`
 
@@ -1590,7 +1626,7 @@ public fn bicubic_bezier_patch_derivative_u_vec3f(surface: BicubicBezierPatch_ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_derivative_u_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_u_vec4f`
 
@@ -1605,6 +1641,8 @@ public fn bicubic_bezier_patch_derivative_u_vec4f(surface: BicubicBezierPatch_ve
 
 </div>
 
+<div id="curve-bezier_patch--fn-family-bicubic_bezier_patch_derivative_v"></div>
+
 ### bicubic_bezier_patch_derivative_v
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L224" title="View the first implementation of bicubic_bezier_patch_derivative_v on GitHub">Source</a></p>
@@ -1618,7 +1656,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bicubic_bezier_patch_derivative_v" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_derivative_v_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_f32`
 
@@ -1631,7 +1669,7 @@ public fn bicubic_bezier_patch_derivative_v_f32(surface: BicubicBezierPatch_f32,
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_derivative_v_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec2f`
 
@@ -1644,7 +1682,7 @@ public fn bicubic_bezier_patch_derivative_v_vec2f(surface: BicubicBezierPatch_ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_derivative_v_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec3f`
 
@@ -1657,7 +1695,7 @@ public fn bicubic_bezier_patch_derivative_v_vec3f(surface: BicubicBezierPatch_ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_derivative_v_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_derivative_v_vec4f`
 
@@ -1671,6 +1709,8 @@ public fn bicubic_bezier_patch_derivative_v_vec4f(surface: BicubicBezierPatch_ve
 </div>
 
 </div>
+
+<div id="curve-bezier_patch--fn-family-bicubic_bezier_patch_normal"></div>
 
 ### bicubic_bezier_patch_normal
 
@@ -1716,7 +1756,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bicubic_bezier_patch_normal" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_normal_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_normal_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_normal_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_normal_vec3f`
 
@@ -1730,6 +1770,8 @@ public fn bicubic_bezier_patch_normal_vec3f(surface: BicubicBezierPatch_vec3f, u
 </div>
 
 </div>
+
+<div id="curve-bezier_patch--fn-family-bicubic_bezier_patch_point"></div>
 
 ### bicubic_bezier_patch_point
 
@@ -1748,7 +1790,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bicubic_bezier_patch_point" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_point_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_f32`
 
@@ -1761,7 +1803,7 @@ public fn bicubic_bezier_patch_point_f32(surface: BicubicBezierPatch_f32, uv: ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec2f`
 
@@ -1774,7 +1816,7 @@ public fn bicubic_bezier_patch_point_vec2f(surface: BicubicBezierPatch_vec2f, uv
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec3f`
 
@@ -1787,7 +1829,7 @@ public fn bicubic_bezier_patch_point_vec3f(surface: BicubicBezierPatch_vec3f, uv
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_point_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_point_vec4f`
 
@@ -1801,6 +1843,8 @@ public fn bicubic_bezier_patch_point_vec4f(surface: BicubicBezierPatch_vec4f, uv
 </div>
 
 </div>
+
+<div id="curve-bezier_patch--fn-family-bicubic_bezier_patch_second_derivative_uu"></div>
 
 ### bicubic_bezier_patch_second_derivative_uu
 
@@ -1818,7 +1862,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bicubic_bezier_patch_second_derivative_uu" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_uu_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_f32`
 
@@ -1831,7 +1875,7 @@ public fn bicubic_bezier_patch_second_derivative_uu_f32(surface: BicubicBezierPa
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_uu_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec2f`
 
@@ -1844,7 +1888,7 @@ public fn bicubic_bezier_patch_second_derivative_uu_vec2f(surface: BicubicBezier
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_uu_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec3f`
 
@@ -1857,7 +1901,7 @@ public fn bicubic_bezier_patch_second_derivative_uu_vec3f(surface: BicubicBezier
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_uu_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uu_vec4f`
 
@@ -1871,6 +1915,8 @@ public fn bicubic_bezier_patch_second_derivative_uu_vec4f(surface: BicubicBezier
 </div>
 
 </div>
+
+<div id="curve-bezier_patch--fn-family-bicubic_bezier_patch_second_derivative_uv"></div>
 
 ### bicubic_bezier_patch_second_derivative_uv
 
@@ -1887,7 +1933,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bicubic_bezier_patch_second_derivative_uv" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_uv_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_f32`
 
@@ -1900,7 +1946,7 @@ public fn bicubic_bezier_patch_second_derivative_uv_f32(surface: BicubicBezierPa
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_uv_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec2f`
 
@@ -1913,7 +1959,7 @@ public fn bicubic_bezier_patch_second_derivative_uv_vec2f(surface: BicubicBezier
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_uv_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec3f`
 
@@ -1926,7 +1972,7 @@ public fn bicubic_bezier_patch_second_derivative_uv_vec3f(surface: BicubicBezier
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_uv_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_uv_vec4f`
 
@@ -1940,6 +1986,8 @@ public fn bicubic_bezier_patch_second_derivative_uv_vec4f(surface: BicubicBezier
 </div>
 
 </div>
+
+<div id="curve-bezier_patch--fn-family-bicubic_bezier_patch_second_derivative_vv"></div>
 
 ### bicubic_bezier_patch_second_derivative_vv
 
@@ -1956,7 +2004,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bicubic_bezier_patch_second_derivative_vv" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_vv_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_f32`
 
@@ -1969,7 +2017,7 @@ public fn bicubic_bezier_patch_second_derivative_vv_f32(surface: BicubicBezierPa
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_vv_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec2f`
 
@@ -1982,7 +2030,7 @@ public fn bicubic_bezier_patch_second_derivative_vv_vec2f(surface: BicubicBezier
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_vv_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec3f`
 
@@ -1995,7 +2043,7 @@ public fn bicubic_bezier_patch_second_derivative_vv_vec3f(surface: BicubicBezier
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bicubic_bezier_patch_second_derivative_vv_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_second_derivative_vv_vec4f`
 
@@ -2009,6 +2057,8 @@ public fn bicubic_bezier_patch_second_derivative_vv_vec4f(surface: BicubicBezier
 </div>
 
 </div>
+
+<div id="curve-bezier_patch--fn-family-bilinear_patch_derivative_u"></div>
 
 ### bilinear_patch_derivative_u
 
@@ -2024,7 +2074,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bilinear_patch_derivative_u" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_derivative_u_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_f32`
 
@@ -2037,7 +2087,7 @@ public fn bilinear_patch_derivative_u_f32(surface: BilinearPatch_f32, uv: vec2f)
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_derivative_u_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec2f`
 
@@ -2050,7 +2100,7 @@ public fn bilinear_patch_derivative_u_vec2f(surface: BilinearPatch_vec2f, uv: ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_derivative_u_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec3f`
 
@@ -2063,7 +2113,7 @@ public fn bilinear_patch_derivative_u_vec3f(surface: BilinearPatch_vec3f, uv: ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_derivative_u_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_u_vec4f`
 
@@ -2077,6 +2127,8 @@ public fn bilinear_patch_derivative_u_vec4f(surface: BilinearPatch_vec4f, uv: ve
 </div>
 
 </div>
+
+<div id="curve-bezier_patch--fn-family-bilinear_patch_derivative_v"></div>
 
 ### bilinear_patch_derivative_v
 
@@ -2092,7 +2144,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bilinear_patch_derivative_v" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_derivative_v_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_f32`
 
@@ -2105,7 +2157,7 @@ public fn bilinear_patch_derivative_v_f32(surface: BilinearPatch_f32, uv: vec2f)
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_derivative_v_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec2f`
 
@@ -2118,7 +2170,7 @@ public fn bilinear_patch_derivative_v_vec2f(surface: BilinearPatch_vec2f, uv: ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_derivative_v_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec3f`
 
@@ -2131,7 +2183,7 @@ public fn bilinear_patch_derivative_v_vec3f(surface: BilinearPatch_vec3f, uv: ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_derivative_v_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_derivative_v_vec4f`
 
@@ -2145,6 +2197,8 @@ public fn bilinear_patch_derivative_v_vec4f(surface: BilinearPatch_vec4f, uv: ve
 </div>
 
 </div>
+
+<div id="curve-bezier_patch--fn-family-bilinear_patch_normal"></div>
 
 ### bilinear_patch_normal
 
@@ -2191,7 +2245,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bilinear_patch_normal" data-axes="type">
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_normal_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_normal_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_normal_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_normal_vec3f`
 
@@ -2205,6 +2259,8 @@ public fn bilinear_patch_normal_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) -
 </div>
 
 </div>
+
+<div id="curve-bezier_patch--fn-family-bilinear_patch_point"></div>
 
 ### bilinear_patch_point
 
@@ -2227,7 +2283,7 @@ the polynomial is extrapolated, with no accuracy bound.
 
 <div class="nibe-variants" data-family="bilinear_patch_point" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_point_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_point_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_point_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_point_f32`
 
@@ -2240,7 +2296,7 @@ public fn bilinear_patch_point_f32(surface: BilinearPatch_f32, uv: vec2f) -> f32
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec2f`
 
@@ -2253,7 +2309,7 @@ public fn bilinear_patch_point_vec2f(surface: BilinearPatch_vec2f, uv: vec2f) ->
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec3f`
 
@@ -2266,7 +2322,7 @@ public fn bilinear_patch_point_vec3f(surface: BilinearPatch_vec3f, uv: vec2f) ->
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_point_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_point_vec4f`
 
@@ -2281,6 +2337,8 @@ public fn bilinear_patch_point_vec4f(surface: BilinearPatch_vec4f, uv: vec2f) ->
 
 </div>
 
+<div id="curve-bezier_patch--fn-family-bilinear_patch_second_derivative_uv"></div>
+
 ### bilinear_patch_second_derivative_uv
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl#L163" title="View the first implementation of bilinear_patch_second_derivative_uv on GitHub">Source</a></p>
@@ -2294,7 +2352,7 @@ patch is linear in each parameter.
 
 <div class="nibe-variants" data-family="bilinear_patch_second_derivative_uv" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_f32">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_second_derivative_uv_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_f32">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_f32`
 
@@ -2307,7 +2365,7 @@ public fn bilinear_patch_second_derivative_uv_f32(surface: BilinearPatch_f32) ->
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec2f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_second_derivative_uv_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec2f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec2f`
 
@@ -2320,7 +2378,7 @@ public fn bilinear_patch_second_derivative_uv_vec2f(surface: BilinearPatch_vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec3f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_second_derivative_uv_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec3f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec3f`
 
@@ -2333,7 +2391,7 @@ public fn bilinear_patch_second_derivative_uv_vec3f(surface: BilinearPatch_vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec4f">
+<div class="nibe-variant" id="curve-bezier_patch--fn-bilinear_patch_second_derivative_uv_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec4f">
 
 #### `nibe_gpu::curve::bezier_patch::bilinear_patch_second_derivative_uv_vec4f`
 
@@ -2382,6 +2440,8 @@ fn reference_at_end(curve: CubicBezier_vec3f, steps: u32) -> vec3f {
     return reference;
 }
 ```
+
+<div id="curve-frame--fn-rotation_minimizing_step"></div>
 
 ### rotation_minimizing_step
 
@@ -2463,6 +2523,8 @@ fn animate(p0: vec3f, v0: vec3f, t0: f32, p1: vec3f, v1: vec3f, t1: f32, time: f
 }
 ```
 
+<div id="curve-hermite--fn-family-catmull_rom_derivative"></div>
+
 ### catmull_rom_derivative
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L114" title="View the first implementation of catmull_rom_derivative on GitHub">Source</a></p>
@@ -2477,7 +2539,7 @@ Requires `t` from 0 to 1.
 
 <div class="nibe-variants" data-family="catmull_rom_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_derivative_f32">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_derivative_f32">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_derivative_f32`
 
@@ -2490,7 +2552,7 @@ public fn catmull_rom_derivative_f32(p0: f32, p1: f32, p2: f32, p3: f32, t: f32)
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_derivative_vec2f">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_derivative_vec2f">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_derivative_vec2f`
 
@@ -2503,7 +2565,7 @@ public fn catmull_rom_derivative_vec2f(p0: vec2f, p1: vec2f, p2: vec2f, p3: vec2
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_derivative_vec3f">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_derivative_vec3f">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_derivative_vec3f`
 
@@ -2516,7 +2578,7 @@ public fn catmull_rom_derivative_vec3f(p0: vec3f, p1: vec3f, p2: vec3f, p3: vec3
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_derivative_vec4f">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_derivative_vec4f">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_derivative_vec4f`
 
@@ -2530,6 +2592,8 @@ public fn catmull_rom_derivative_vec4f(p0: vec4f, p1: vec4f, p2: vec4f, p3: vec4
 </div>
 
 </div>
+
+<div id="curve-hermite--fn-family-catmull_rom_point"></div>
 
 ### catmull_rom_point
 
@@ -2545,7 +2609,7 @@ Requires `t` from 0 to 1.
 
 <div class="nibe-variants" data-family="catmull_rom_point" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_point_f32">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_point_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_point_f32">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_point_f32`
 
@@ -2558,7 +2622,7 @@ public fn catmull_rom_point_f32(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_point_vec2f">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_point_vec2f">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_point_vec2f`
 
@@ -2571,7 +2635,7 @@ public fn catmull_rom_point_vec2f(p0: vec2f, p1: vec2f, p2: vec2f, p3: vec2f, t:
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_point_vec3f">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_point_vec3f">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_point_vec3f`
 
@@ -2584,7 +2648,7 @@ public fn catmull_rom_point_vec3f(p0: vec3f, p1: vec3f, p2: vec3f, p3: vec3f, t:
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_point_vec4f">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_point_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_point_vec4f">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_point_vec4f`
 
@@ -2599,6 +2663,8 @@ public fn catmull_rom_point_vec4f(p0: vec4f, p1: vec4f, p2: vec4f, p3: vec4f, t:
 
 </div>
 
+<div id="curve-hermite--fn-family-catmull_rom_to_bezier"></div>
+
 ### catmull_rom_to_bezier
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L124" title="View the first implementation of catmull_rom_to_bezier on GitHub">Source</a></p>
@@ -2609,7 +2675,7 @@ control points `p1`, `p1 + (p2 - p0) / 6`, `p2 - (p3 - p1) / 6`, and `p2`.
 
 <div class="nibe-variants" data-family="catmull_rom_to_bezier" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_to_bezier_f32">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_to_bezier_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_to_bezier_f32">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_to_bezier_f32`
 
@@ -2622,7 +2688,7 @@ public fn catmull_rom_to_bezier_f32(p0: f32, p1: f32, p2: f32, p3: f32) -> Cubic
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec2f">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_to_bezier_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec2f">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec2f`
 
@@ -2635,7 +2701,7 @@ public fn catmull_rom_to_bezier_vec2f(p0: vec2f, p1: vec2f, p2: vec2f, p3: vec2f
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec3f">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_to_bezier_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec3f">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec3f`
 
@@ -2648,7 +2714,7 @@ public fn catmull_rom_to_bezier_vec3f(p0: vec3f, p1: vec3f, p2: vec3f, p3: vec3f
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec4f">
+<div class="nibe-variant" id="curve-hermite--fn-catmull_rom_to_bezier_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec4f">
 
 #### `nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec4f`
 
@@ -2662,6 +2728,8 @@ public fn catmull_rom_to_bezier_vec4f(p0: vec4f, p1: vec4f, p2: vec4f, p3: vec4f
 </div>
 
 </div>
+
+<div id="curve-hermite--fn-family-cubic_hermite_derivative"></div>
 
 ### cubic_hermite_derivative
 
@@ -2677,7 +2745,7 @@ with no accuracy bound.
 
 <div class="nibe-variants" data-family="cubic_hermite_derivative" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_derivative_f32">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_derivative_f32">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_derivative_f32`
 
@@ -2690,7 +2758,7 @@ public fn cubic_hermite_derivative_f32(p0: f32, m0: f32, p1: f32, m1: f32, t: f3
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_derivative_vec2f">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_derivative_vec2f">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_derivative_vec2f`
 
@@ -2703,7 +2771,7 @@ public fn cubic_hermite_derivative_vec2f(p0: vec2f, m0: vec2f, p1: vec2f, m1: ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_derivative_vec3f">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_derivative_vec3f">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_derivative_vec3f`
 
@@ -2716,7 +2784,7 @@ public fn cubic_hermite_derivative_vec3f(p0: vec3f, m0: vec3f, p1: vec3f, m1: ve
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_derivative_vec4f">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_derivative_vec4f">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_derivative_vec4f`
 
@@ -2730,6 +2798,8 @@ public fn cubic_hermite_derivative_vec4f(p0: vec4f, m0: vec4f, p1: vec4f, m1: ve
 </div>
 
 </div>
+
+<div id="curve-hermite--fn-family-cubic_hermite_point"></div>
 
 ### cubic_hermite_point
 
@@ -2745,7 +2815,7 @@ with no accuracy bound.
 
 <div class="nibe-variants" data-family="cubic_hermite_point" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_point_f32">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_point_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_point_f32">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_point_f32`
 
@@ -2758,7 +2828,7 @@ public fn cubic_hermite_point_f32(p0: f32, m0: f32, p1: f32, m1: f32, t: f32) ->
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_point_vec2f">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_point_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_point_vec2f">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_point_vec2f`
 
@@ -2771,7 +2841,7 @@ public fn cubic_hermite_point_vec2f(p0: vec2f, m0: vec2f, p1: vec2f, m1: vec2f, 
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_point_vec3f">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_point_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_point_vec3f">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_point_vec3f`
 
@@ -2784,7 +2854,7 @@ public fn cubic_hermite_point_vec3f(p0: vec3f, m0: vec3f, p1: vec3f, m1: vec3f, 
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_point_vec4f">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_point_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_point_vec4f">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_point_vec4f`
 
@@ -2799,6 +2869,8 @@ public fn cubic_hermite_point_vec4f(p0: vec4f, m0: vec4f, p1: vec4f, m1: vec4f, 
 
 </div>
 
+<div id="curve-hermite--fn-family-cubic_hermite_to_bezier"></div>
+
 ### cubic_hermite_to_bezier
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl#L85" title="View the first implementation of cubic_hermite_to_bezier on GitHub">Source</a></p>
@@ -2812,7 +2884,7 @@ Hermite segment.
 
 <div class="nibe-variants" data-family="cubic_hermite_to_bezier" data-axes="type">
 
-<div class="nibe-variant" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_to_bezier_f32">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_to_bezier_f32" data-type="f32" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_to_bezier_f32">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_to_bezier_f32`
 
@@ -2825,7 +2897,7 @@ public fn cubic_hermite_to_bezier_f32(p0: f32, m0: f32, p1: f32, m1: f32) -> Cub
 
 </div>
 
-<div class="nibe-variant" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec2f">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_to_bezier_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec2f">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec2f`
 
@@ -2838,7 +2910,7 @@ public fn cubic_hermite_to_bezier_vec2f(p0: vec2f, m0: vec2f, p1: vec2f, m1: vec
 
 </div>
 
-<div class="nibe-variant" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec3f">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_to_bezier_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec3f">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec3f`
 
@@ -2851,7 +2923,7 @@ public fn cubic_hermite_to_bezier_vec3f(p0: vec3f, m0: vec3f, p1: vec3f, m1: vec
 
 </div>
 
-<div class="nibe-variant" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec4f">
+<div class="nibe-variant" id="curve-hermite--fn-cubic_hermite_to_bezier_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec4f">
 
 #### `nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec4f`
 
