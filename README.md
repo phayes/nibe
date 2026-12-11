@@ -50,32 +50,32 @@ Nibe is part of a larger effort to enable general purpose GPU programming using 
 
 | Domain | Description | Status |
 |---|---|:---:|
-| Animation | Spring dynamics, spline interpolation, and skinning. |  |
+| Animation | Easing, spring dynamics, spline interpolation, and skinning. |  |
 | Atomic | Atomic operations, compare-and-exchange utilities, and synchronization patterns. |  |
-| [Bits](https://phayes.github.io/nibe/lib/bits.html) | Bit fields, masks, powers of two and alignment, 32- and 64-bit interleaving, float classification and comparison, ordered float encoding, and ULP stepping. | ✅ |
-| [Collections](https://phayes.github.io/nibe/lib/collections.html) | Workgroup and device bitsets, hash maps, and ID counters; CSR rows; hash-table probing; and binary search over sorted keys. | 🚧 |
-| [Collectives](https://phayes.github.io/nibe/lib/collectives.html) | Workgroup reductions, argmin and argmax, scans, segmented scans and reductions, votes, broadcasts, k-ary search, range allocation, histograms, and sort ranks and segment sorting. | ✅ |
-| [Colour](https://phayes.github.io/nibe/lib/colour.html) | sRGB transfer curves, luminance, HSL and HSV with hue rotation and blending, tone mapping, cosine palettes, tinting, and luminance banding. | 🚧 |
-| [Curve](https://phayes.github.io/nibe/lib/curve.html) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, rotation-minimizing frames, and bilinear and bicubic Bézier patches. | ✅ |
-| [Diff](https://phayes.github.io/nibe/lib/diff.html) | Grid stencils for gradients, Laplacians, divergence, and curl. | 🚧 |
+| [Bits](https://phayes.github.io/nibe/lib/bits.html) | Bit fields, masks, packing, powers of two and alignment, 32- and 64-bit interleaving, float classification and comparison, ordered float encoding, and ULP stepping. | ✅ |
+| [Collections](https://phayes.github.io/nibe/lib/collections.html) | Workgroup and device bitsets, hash maps, and ID counters; hash sets, queues, and sparse arrays; CSR structures; hash-table probing; and binary search over sorted keys. | 🚧 |
+| [Collectives](https://phayes.github.io/nibe/lib/collectives.html) | Workgroup reductions, argmin and argmax, scans, segmented scans and reductions, votes, broadcasts, k-ary search, range allocation and compaction, histograms, and sorting. | ✅ |
+| [Colour](https://phayes.github.io/nibe/lib/colour.html) | Colour spaces including HSL and HSV, sRGB transfer curves, luminance, hue rotation, blending, tone mapping, cosine palettes, tinting, and luminance banding. | 🚧 |
+| [Curve](https://phayes.github.io/nibe/lib/curve.html) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, rotation-minimizing frames, and parametric surfaces such as bilinear and bicubic Bézier patches. | ✅ |
+| [Diff](https://phayes.github.io/nibe/lib/diff.html) | Finite differences and grid stencils for gradients, Jacobians, divergence, curl, and Laplacians. | 🚧 |
 | [Dispatch](https://phayes.github.io/nibe/lib/dispatch.html) | Workgroup counts, invocation indices, and grid-stride loops for compute dispatches. | ✅ |
 | Draw | Analytical shapes, strokes, fills, and antialiasing. |  |
-| [Encoding](https://phayes.github.io/nibe/lib/encoding.html) | Quantization, normalized integers, octahedral and spherical-cap encoding, value packing, and packed texture formats. | ✅ |
-| [Filtering](https://phayes.github.io/nibe/lib/filtering.html) | Binomial filtering, Sobel, Scharr, and Prewitt edge gradients, and ordered dithering. | 🚧 |
-| [Geom](https://phayes.github.io/nibe/lib/geom.html) | Triangles, segments, lines, planes, boxes, circles, spheres, and frustums; barycentric coordinates; exact predicates; distances and intersections; and culling. | 🚧 |
+| [Encoding](https://phayes.github.io/nibe/lib/encoding.html) | Quantization, normalized integers, octahedral and spherical-cap encoding, value packing, and compact numeric and texture formats. | ✅ |
+| [Filtering](https://phayes.github.io/nibe/lib/filtering.html) | Gaussian, bilateral, and binomial filtering, Sobel, Scharr, and Prewitt edge detection, ordered dithering, and morphology. | 🚧 |
+| [Geom](https://phayes.github.io/nibe/lib/geom.html) | Geometric primitives (triangles, segments, lines, planes, circles, and frustums); bounding volumes (boxes and spheres); barycentric coordinates; exact predicates; distances and intersections; and culling. | 🚧 |
 | [Hash](https://phayes.github.io/nibe/lib/hash.html) | Integer, floating-point, and vector hash functions. | ✅ |
-| [Light](https://phayes.github.io/nibe/lib/light.html) | Fresnel reflectance and light distance attenuation. | 🚧 |
-| [Linalg](https://phayes.github.io/nibe/lib/linalg.html) | 2×2, 3×3, and 4×4 matrix inverses, cofactors, and adjugates, outer products, and cross-product matrices. | 🚧 |
-| [Math](https://phayes.github.io/nibe/lib/math.html) | Constants, float comparison, rounding, and stable arithmetic, integer and wide-integer arithmetic, interpolation and easing, vector operations, and complex numbers. | ✅ |
-| [Memory](https://phayes.github.io/nibe/lib/memory.html) | Multidimensional indexing, strides, and boundary index modes. | ✅ |
-| [Noise](https://phayes.github.io/nibe/lib/noise.html) | Gradient, value, simplex, and cellular noise, periodic noise, and fBm, ridged, turbulence, and domain-warp fractals. | ✅ |
+| [Light](https://phayes.github.io/nibe/lib/light.html) | BRDFs, Fresnel reflectance, light attenuation, and physically based shading. | 🚧 |
+| [Linalg](https://phayes.github.io/nibe/lib/linalg.html) | 2×2, 3×3, and 4×4 matrix inverses, cofactors, and adjugates, outer products, cross-product matrices, decompositions, linear systems, and eigenvalues. | 🚧 |
+| [Math](https://phayes.github.io/nibe/lib/math.html) | Constants, float comparison, rounding, and stable arithmetic, integer and wide-integer arithmetic, interpolation and easing, numerical functions, vector operations, and complex numbers. | ✅ |
+| [Memory](https://phayes.github.io/nibe/lib/memory.html) | Multidimensional indexing, strides, boundary index modes, alignment, and buffer layout utilities. | ✅ |
+| [Noise](https://phayes.github.io/nibe/lib/noise.html) | Gradient (Perlin), value, simplex, and cellular (Worley) noise, periodic noise, and fBm, ridged, turbulence, and domain-warp fractals. | ✅ |
 | Numerics | Root finding, numerical integration, optimization, and differential equation solvers. |  |
 | [Rand](https://phayes.github.io/nibe/lib/rand.html) | PCG32 and Philox generators, probability distributions, shape sampling, and low-discrepancy sequences. | ✅ |
-| [Sampling](https://phayes.github.io/nibe/lib/sampling.html) | Texel coordinates and mip sizes, filter weights for linear, B-spline, Catmull–Rom, and Mitchell–Netravali filtering, and triplanar projection. | 🚧 |
-| [SDF](https://phayes.github.io/nibe/lib/sdf.html) | Signed distance primitives, operators that combine, round, repeat, and mirror them, distance gradients, and antialiased fill and stroke coverage. | 🚧 |
-| [Signal](https://phayes.github.io/nibe/lib/signal.html) | Window functions. | 🚧 |
-| [Spatial](https://phayes.github.io/nibe/lib/spatial.html) | Grid cells, spatial hashing, Morton codes, neighbourhood offsets, and LBVH node search. | 🚧 |
-| [Stats](https://phayes.github.io/nibe/lib/stats.html) | Online mean, variance, covariance, skewness, and kurtosis, with merging and workgroup-wide combination. | ✅ |
+| [Sampling](https://phayes.github.io/nibe/lib/sampling.html) | Texel coordinates and mip sizes, boundary handling, filter weights for linear, B-spline, Catmull–Rom, and Mitchell–Netravali reconstruction, triplanar projection, texture interpolation, and importance sampling. | 🚧 |
+| [SDF](https://phayes.github.io/nibe/lib/sdf.html) | Signed distance primitives, operators that combine (including smooth unions), round, repeat, and mirror them, distance gradients, and antialiased fill and stroke coverage. | 🚧 |
+| [Signal](https://phayes.github.io/nibe/lib/signal.html) | Fourier transforms, convolution, correlation, and window functions. | 🚧 |
+| [Spatial](https://phayes.github.io/nibe/lib/spatial.html) | Grid cells, spatial hashing, Morton codes, neighbourhood offsets and queries, and bounding volume hierarchies. | 🚧 |
+| [Stats](https://phayes.github.io/nibe/lib/stats.html) | Statistical moments (mean, variance, covariance, skewness, and kurtosis) as online statistics, with merging and workgroup-wide combination. | ✅ |
 | [Transforms](https://phayes.github.io/nibe/lib/transforms.html) | Quaternions, rotations, frames, affine and similarity transforms, projections, depth, and coordinate systems. | ✅ |
 
 ✅ Done · 🚧 Work in progress · Blank: not started.
