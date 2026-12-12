@@ -461,3 +461,146 @@ The strongest initial demonstration would be a large interactive environment con
 - [Nibe consumer shader example](https://github.com/phayes/nibe/blob/master/crates/nibe_gpu/tests/shaders/consumer.wesl)
 
 Repository observations reflect the inspection on December 9, 2026. All physics APIs, solvers and development phases described here are proposals. The original interactive diagrams and calculators are represented by Markdown, Mermaid, equations and static tables for portability.
+
+## Appendix A. Design notes: solver scope, a Nibe physics domain, mesh conversion and learned solvers
+
+These notes come from a design discussion on December 12, 2026. They are proposals, not decisions, and they revise parts of sections 6, 8 and 11 where marked.
+
+### A.1 Gale is a position-based solver with SDF collision as one constraint
+
+The main body treats SDF collision (section 6) and XPBD (section 8) as separate topics. In practice they are the same mechanism.
+
+In PBD, a constraint is a function $C(x)$ that must satisfy $C(x)=0$ or $C(x)\geq 0$. A violation is corrected by moving positions along $\nabla C$, then velocities are derived from the change in position. An SDF contact is exactly such a constraint:
+
+$$
+C(x)=\phi(x)-r\geq 0.
+$$
+
+Projecting a penetrating particle out along the SDF gradient by the penetration depth is a PBD projection step. Deriving velocity from displacement, then limiting tangential motion for friction, completes the usual PBD loop. The curve-to-SDF collision in section 5 already has this form.
+
+Impulse-based solvers are the ones that differ: they change velocities first, and positions only follow from integration.
+
+**Proposal:** frame Gale as an XPBD solver at its core, with SDF environmental collision as its primary, first-class constraint type. Distance, bending, attachment, area, volume and shape-matching constraints share the same loop, so ropes, cloth, vegetation and soft objects follow naturally. The solver core must not assume that every constraint is an SDF query.
+
+### A.2 Scope: stay focused
+
+Gale should not grow into a general physics engine with separate PBD, impulse and SDF solver subsystems. Its value is a focused, GPU-resident, visual-effects solver. Supporting several solving methods would multiply the API surface, tests and maintenance, and would put Gale in competition with Rapier, Jolt and similar engines, which section 13 rules out.
+
+If an impulse-based or other solver is ever needed, it should be a sibling package that shares building blocks through Nibe (A.3), not a subsection of Gale.
+
+### A.3 Candidate `physics` domain in Nibe
+
+Some physics building blocks are general enough for any solver. A Nibe `physics` domain could hold them, so that Gale and other engines reuse them without depending on each other.
+
+Two tests decide placement:
+
+1. **Does it know about bodies, time or solving?** Pure geometry (SDF evaluation, gradients, ray marching, closest points, overlap tests, bounding volumes) belongs in existing Nibe domains such as `sdf`, `geom` and `spatial`, because rendering and tools use it too. Anything with mass, velocity, contacts or integration is a physics candidate.
+2. **Could a PBD solver and an impulse solver both use it without changes?** If yes, it belongs in Nibe `physics`. If it encodes a solving method, it belongs in the solver package.
+
+| Candidate | Contents | Notes |
+|---|---|---|
+| Integrators | Semi-implicit Euler, Verlet and RK4 steps as pure functions of state and time step | Overlaps with the proposed `numerics::integration` in section 2; decide which domain owns them |
+| Rigid-body mathematics | Inertia tensors for common shapes, world-space inertia, quaternion integration of angular velocity | Builds on `transforms::quaternion` and `linalg` |
+| Contact representation | A shared contact struct: point, normal, depth and optional feature IDs | Lets any detector feed any solver; feature IDs matter for persistent manifolds, not for SDF contacts |
+| Narrow-phase helpers | Closest points, GJK and EPA, SAT, SDF-versus-point and SDF-versus-sphere queries | Pure-geometry parts may fit better in `geom` or `sdf` under test 1 |
+| Broad phase | Uniform grids, BVHs, GPU spatial hashing | Mostly existing `spatial` work; physics adds nothing body-specific |
+| Impulse basics | Restitution and Coulomb friction-cone clamping | Friction clamping is also used by PBD contact velocity updates |
+
+**Stays in Gale:** the XPBD iteration scheme and stepping policy, SDF push-out and contact response, constraint scheduling (workgroup islands, colouring, Jacobi), and everything else listed under "Keep in Gale" in section 2.
+
+This refines the boundary table in section 11: "generic ODE integration" and "general damped spring mathematics" could move from a general numerics domain to Nibe `physics`, if that domain is created.
+
+### A.4 Mesh-to-SDF conversion choices
+
+Gale only needs SDFs for environmental collision. It never needs an editable CSG tree, so research on inferring CSG trees from meshes (CSGNet, InverseCSG and similar) is not relevant.
+
+| Source geometry | Recommended representation | Reason |
+|---|---|---|
+| Static or rigid closed mesh | Sampled distance grid in local space, reused across instances by transform | Handles any closed mesh, gives true distances near the surface, costs the same to query whatever the mesh looks like. Matches the MOPMesh plan in section 6 |
+| Skinned character | A few capsules per bone, combined by union or smooth union | Follows animation without rebaking, inexpensive to evaluate, clean normals. Matches "bone-attached analytical SDFs" in section 6 |
+| Simple rigid prop, if grid memory becomes a problem | Convex decomposition (for example V-HACD): a union of intersections of half-spaces | Compact and analytic, but the result is only a distance bound with false creases at edges, so collisions need more iterations. Defer |
+| Noisy scans | RANSAC primitive fitting | Not recommended: designed for scanned point clouds; sampled grids are simpler and more accurate for authored meshes |
+
+For sampled grids, define behaviour outside the narrow band, especially deep inside a mesh.
+
+### A.5 Points to keep in mind
+
+- **Bounds under-correct.** Union by `min` is exact only outside. Intersection, subtraction, smooth blends, twisting and bending generally give bounds. A bound is safe for ray marching, but a push-out that moves by a bounded depth under-corrects and needs more iterations. Gradients near creases can also point the wrong way. Prefer simple collision shapes, and document the distance quality each collider provides (section 6 already requires this for sampled fields).
+- **Share code between rendering and collision.** Using the same Nibe SDF functions for drawing and colliding means what you see is what you collide with.
+- **Thin geometry and tunnelling.** A sampled grid cannot represent features thinner than about two cells, and fast elements can pass through thin features between steps. Use substeps or swept queries (section 5) and choose grid resolution for the thinnest feature that matters.
+- **Runtime SDF trees only if needed.** Nibe's SDF module is a set of functions composed in shader code. If scenes must be built or edited at runtime, the usual approach is a flattened postfix instruction list in a buffer, evaluated by a stack machine in one loop, because WGSL has no recursion. Build this only when a real use case needs it.
+
+### A.6 Learned solvers and future GPU matrix hardware
+
+#### NeDO
+
+[NeDO (Neural Deformable Optimizer)](https://zhoujingyu.com/nedo/), from Dalian University of Technology and NVIDIA, was released on December 6, 2026 ([paper](https://zhoujingyu.com/nedo.pdf), [code](https://github.com/zhojyu/nedo), Apache-2.0). It is a learned iterative solver for cloth: it does not replace physics with a network that predicts the next frame.
+
+- **What it does:** each iteration is a learned update that minimizes the implicit Euler incremental potential, the same objective that classical solvers such as VBD minimize. That potential is also the training loss, so no labelled simulation data is needed.
+- **Size and training:** about 110K parameters (HOOD has 5.15M). It trains in about 98 minutes on one RTX 4090, from 15 garment assets and 56 motion sequences.
+- **Generalisation, as reported:** it was trained on single-layer garments, but works without retraining on multi-layer garments, stitching, plasticity, tearing and robot manipulation.
+- **Performance, as reported:** for the same wall-clock time, its residual is about two orders of magnitude lower than VBD's. A two-layer outfit of 45.4K triangles runs at about 65 frames per second with 5 iterations.
+- **Contact:** a two-layer demonstration shows zero intersections. Classical steps such as penetration truncation can run between learned iterations, but no formal guarantee is claimed.
+
+These figures come from the release's own reporting and have not been independently checked.
+
+#### Fit with Gale
+
+Because NeDO keeps the iterate-until-converged structure, it occupies the same slot as an XPBD solve iteration: the same particles, the same time step and, in principle, the same collision handling. That suggests:
+
+- **A pluggable solve step.** Structure Gale's solver so that the step that improves positions within a time step is replaceable. Classical XPBD is the default; a learned stepper is an optional alternative backend. Integration, collision against SDFs, constraint data and stepping policy stay shared.
+- **Same package, eventually.** A learned stepper belongs inside Gale (or a small companion package that plugs into it), not in a separate system, because it consumes and produces the same state.
+- **Formulation mismatch to resolve.** NeDO minimizes an implicit Euler incremental potential over triangle meshes; Gale's XPBD projects constraints. A learned stepper for Gale needs a training objective, which is what the network is taught to minimize. Either express Gale's constraints as energies (A.6.1), or train against XPBD's own constraint error. The energy route is the closer match to what NeDO has demonstrated.
+- **Contact remains classical.** Keep SDF collision projection as a classical step between learned iterations, as NeDO does with penetration truncation. This preserves the SDF contact contract from section 6.
+
+#### A.6.1 An energy formulation for Gale
+
+Expressing Gale's constraints as energies changes how the problem is described, not the simulation data. Particles, constraint definitions and SDF colliders stay the same.
+
+Each time step, Gale would minimize one scalar, the incremental potential:
+
+$$
+E(x)=\frac{1}{2h^2}\,\lVert x-\tilde{x}\rVert_M^2+\sum_j U_j(x),
+$$
+
+where $h$ is the time step, $\tilde{x}$ is where momentum and external forces would carry the particles, and $M$ is the mass matrix.
+
+- **Inertia term:** keeps particles near their predicted positions $\tilde{x}$.
+- **Equality constraints:** each contributes $U_j=\dfrac{C_j(x)^2}{2\alpha_j}$, where $\alpha_j$ is its XPBD compliance. XPBD is derived from this same energy, so compliance carries over directly as inverse stiffness.
+- **Inequality constraints such as SDF contact:** penalize only violation, for example $U=\tfrac{k}{2}\min(C,0)^2$ with $C=\phi(x)-r$, or use a barrier that grows without bound as $C$ approaches zero.
+
+This makes Gale an optimization-based implicit solver, in the same family as projective dynamics and VBD. XPBD does not disappear: it becomes one way of approximately minimizing $E$. VBD is another, and a learned stepper is a third. All three share the same particles and constraint definitions, which is what the pluggable solve step needs.
+
+**Hard constraints.** Zero compliance, which XPBD handles directly, means infinite energy. Inextensible ropes, pinned attachments and non-penetrating contact therefore cannot be expressed as finite energies without very stiff terms or barriers, which can be hard to keep stable.
+
+The pragmatic approach is a hybrid:
+
+- **Soft constraints** (finite compliance) go into $E$ and are handled by whichever solve step is selected.
+- **Hard constraints** (zero compliance) are applied as direct projections between energy iterations, snapping particles back onto the constraint. NeDO's penetration truncation between learned iterations is this pattern, and SDF contact projection would be too.
+
+Trade-offs of the hybrid:
+
+- The solver no longer minimizes one energy, so convergence guarantees from the energy view are lost.
+- A hard projection can fight the soft solve when they disagree strongly, for example a stiff soft constraint pulling against a pinned particle. This can show up as jitter or slow convergence.
+
+If those problems matter, the more principled alternative is an augmented Lagrangian method: hard constraints carry Lagrange multipliers that are updated, and penalty weights that stiffen, across iterations, so hard constraints are satisfied in the limit while the solve remains an energy minimization. For a visual-effects solver, start with the hybrid and adopt augmented Lagrangian only if projection conflicts are visible in practice.
+
+#### WGSL and matrix hardware
+
+A network of about 110K parameters can run as ordinary compute shaders today; no tensor or matrix cores are required. WebGPU matrix-unit access is in progress: Dawn has an experimental [subgroup matrix](https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/dawn/features/subgroup_matrix.md) extension (`chromium_experimental_subgroup_matrix`) that maps to Vulkan cooperative matrices and Metal simdgroup matrices, with no Direct3D mapping yet. It is for prototyping and is not standardised.
+
+When matrix hardware becomes available, it should be a speed-up behind the same solve-step interface, not a redesign. To prepare:
+
+- Keep per-element state in layouts that batch well into small matrix tiles (contiguous, aligned, structure-of-arrays where practical).
+- Put small dense matrix multiplication and activation helpers in Nibe (`linalg` or a future `nn` domain), with a portable scalar path now and a subgroup-matrix path behind a feature check later. These are general-purpose, not physics-specific.
+
+### A.7 Open questions
+
+- Should Nibe gain a `physics` domain, or should these building blocks be spread across `numerics`, `geom`, `sdf` and `transforms`?
+- Which domain owns integrators: `numerics::integration` or `physics`?
+- Is a shared contact struct worth standardising before a second solver exists to test it?
+- What narrow-band width and out-of-band policy should the sampled SDF contract specify?
+- Should Gale's solve-step interface be defined now, before a learned stepper exists?
+- Should Gale adopt the energy formulation (A.6.1) from the start, so XPBD, VBD and learned steppers can share it, or keep pure XPBD until a second solve step is needed?
+- Which constraints are hard (projected) and which are soft (in the energy) by default? Is SDF contact always hard?
+- Does Nibe want a small `nn` domain for dense layers and activations, or should that live in `linalg`?
