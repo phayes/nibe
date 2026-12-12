@@ -1,42 +1,21 @@
-# Histogram storage in a shared workgroup arena
+# Histograms without atomics
 
-Design note and measurements | 2026-12-07
+On the Apple M1 Max, counting in chunks took 2–160 times as long as
+atomic updates. Comparing every pair of keys also lost to atomics.
+Both methods assign slots in round and lane order.
 
-## Decision
+The [benchmark](histogram_bench/) from 7 December 2026 uses the histogram
+API from that experiment.
 
-Library functions that take workgroup storage use one buffer type,
-`array<atomic<u32>, ATOMIC_SCRATCH_SIZE>`, with `ATOMIC_SCRATCH_SIZE` declared in
-`workgroup::scratch`. An application declares one such buffer and manages it
-with an arena. Histograms and other code take regions of the same storage.
+## Methods
 
-We kept atomics in the histogram and made the shared buffer atomic.
-On the one machine measured, the faster atomic-free variant (chunks) was 2 to
-160 times slower than the atomic histogram, and the other (pairs) slower still,
-while atomic words cost other users of the buffer at most about 12%.
+Each round stages one item per lane in plain workgroup memory.
+The [prototypes](histogram_bench/plain.wesl) count the staged items in two ways.
 
-## Options considered
-
-1. **Plain `u32` buffer, atomic-free histogram.** Each add and claim becomes a
-   workgroup collective that stages one item per lane per round. Two ways to
-   count a round were prototyped in [`plain.wesl`](histogram_bench/plain.wesl):
-   - *pairs*: every lane compares its bin with every staged bin (any bin
-     count, 2 barriers per round);
-   - *chunks*: lanes form `WORKGROUP_SIZE / bins` chunks, each lane counts one
-     bin in one chunk, and bin owners scan the resulting table
-     (`bins <= WORKGROUP_SIZE`, 4 barriers per add round and 5 per claim
-     round).
-
-   Both give claims in (round, lane) order, which the atomic histogram does
-   not.
-2. **Atomic buffer, atomic histogram (chosen).** The histogram is unchanged.
-   Other users access words with `atomicLoad` and `atomicStore`, store `f32`
-   through `bitcast`, and split vectors into words.
-
-Interleaving the staged bins and the table in `scratch_2a` was rejected before
-prototyping. WGSL lets a write to one vector component touch the whole vector
-(§8.5.1.3), so lanes writing `.y` while others read `.x` race. Cross-lane
-writes to two-word elements also hit the Apple compiler defect in
-[metal-vec2-threadgroup-exchange](../../issues/metal-vec2-threadgroup-exchange/README.md).
+- **Pairs** compares each lane’s bin with every staged bin.
+- **Chunks** divides the workgroup into groups of one lane per bin.
+  Each group counts its own items, then the bin owners scan the counts.
+  This requires at least as many lanes as bins.
 
 ## Why the atomic-free histogram lost
 
@@ -108,18 +87,3 @@ word-addressed buffer requires.
 - The subgroup path of `histogram_finish`, and a subgroup ballot path for the
   atomic-free histogram (bins matched with one ballot per key bit). The work
   per item decided the result.
-
-## Reproduce
-
-[`histogram_bench`](histogram_bench/) holds the prototype and the harness.
-Copy it to `examples/histogram_bench/` at the repository root, then run:
-
-```sh
-cargo run --release --example histogram_bench
-cargo run --release --example histogram_bench -- --access
-```
-
-Both modes first check every kernel against a CPU reference. Set
-`NIBE_BENCH_CHECKS` to `no-bounds`, `no-loop-bounds` or `none` to turn off
-Naga's runtime checks. Remove the copy afterwards, so it does not join the
-repository's lint runs.

@@ -1,6 +1,8 @@
 # Shifted Morton indices for GPU spatial queries
 
-**Technical design note — WESL / WebGPU**
+Build and query sorted indices on the GPU using
+[shifted Morton codes](../../lib/spatial.md#morton_code_shifted).
+The open work is batching queries, testing candidates and compacting hits.
 
 ## 1. Recommended architecture
 
@@ -55,7 +57,7 @@ A recursive Hilbert curve traverses the same dyadic cells as Morton, but rotates
 
 For a fixed translated grid, both encoders produce one contiguous integer range per complete dyadic cell. For any conservative query envelope, the deepest cell containing its opposite corners is identical geometrically for both encoders. With identical quantization, shifts and tie-breaking, both therefore select the same index, depth and candidate IDs. The numeric range endpoints and the order of the IDs inside that range differ. Neither curve reduces the number of candidate tests merely by changing the encoding.
 
-The common-prefix calculation in Section 5.2 also works for a hierarchical Hilbert encoding with the same meaningful key width and one group of d bits per level. Its correctness does not require numeric monotonicity along each axis: sharing a whole-cell prefix means that both endpoints belong to the same axis-aligned cell, which also contains their entire coordinate-wise envelope. Do not mistake the Hilbert keys of the opposite corners for the minimum and maximum keys of an arbitrary rectangle. Expand to the common ancestor interval first, or use an orientation-aware recursive range decomposition.
+The common-prefix calculation in Section 5 also works for a hierarchical Hilbert encoding with the same meaningful key width and one group of d bits per level. Its correctness does not require numeric monotonicity along each axis: sharing a whole-cell prefix means that both endpoints belong to the same axis-aligned cell, which also contains their entire coordinate-wise envelope. Do not mistake the Hilbert keys of the opposite corners for the minimum and maximum keys of an arbitrary rectangle. Expand to the common ancestor interval first, or use an orientation-aware recursive range decomposition.
 
 #### Workloads that can benefit
 
@@ -112,8 +114,7 @@ optimizing one does not automatically optimize the other.
 
 Keep quantization, integer translation, prefix selection, binary search, and
 exact intersection independent of the curve. Bind one encoder implementation at
-build/link time. For example, move the existing `morton(q)` implementation
-behind `encode(q)` in an encoder module and call that function in `shifted_key`.
+build time and use it for both stored keys and query corners.
 The optional Hilbert implementation must map the same translated lattice to a
 hierarchical d-bit-per-level u32 key, with 32 meaningful bits in 2D or 30 in 3D.
 Skilling [11] describes efficient multidimensional Hilbert bit transformations;
@@ -225,157 +226,19 @@ Quantization deliberately permits duplicate keys. Keep every object ID and use l
 
 For robust floating-point inputs, reject NaN/infinity and invalid boxes; rebase large world coordinates before f32 conversion; clip query envelopes to the indexed domain; use identical normalization parameters and arithmetic for build and query. If bounds or transformed coordinates have numerical uncertainty, enlarge the query outward using a justified error bound. Do not assume that an arbitrary epsilon guarantees correctness. Exact integer coordinates are preferable when available.
 
-## 5. WESL implementation
+## 5. Select a candidate range
 
-The following core is ordinary WGSL syntax suitable for a WESL module.
-Specialize the dimension at link/build time. A 2D specialization uses `vec3u` as
-a convenience and ignores Z; a production 2D implementation can use `vec2u`
-throughout. The illustrative code awaits compilation as a shader package.
-
-### 5.1 Encoding and translation
-
-`spatial/shifted_morton.wesl`
-
-```wgsl
-// Set DIM to 2u or 3u at build time.
-const DIM: u32 = 2u;
-const AXIS_BITS: u32 = select(10u, 16u, DIM == 2u);
-const GRID: u32 = 1u << (AXIS_BITS - 1u);
-const SHIFT_COUNT: u32 = select(5u, 3u, DIM == 2u);
-
-fn spread2(x: u32) -> u32 {
-    var v = x & 0x0000ffffu;
-    v = (v | (v << 8u)) & 0x00ff00ffu;
-    v = (v | (v << 4u)) & 0x0f0f0f0fu;
-    v = (v | (v << 2u)) & 0x33333333u;
-    v = (v | (v << 1u)) & 0x55555555u;
-    return v;
-}
-
-fn spread3(x: u32) -> u32 {
-    var v = x & 0x000003ffu;
-    v = (v | (v << 16u)) & 0x030000ffu;
-    v = (v | (v << 8u)) & 0x0300f00fu;
-    v = (v | (v << 4u)) & 0x030c30c3u;
-    v = (v | (v << 2u)) & 0x09249249u;
-    return v;
-}
-
-fn morton(q: vec3u) -> u32 {
-    if DIM == 2u {
-        return spread2(q.x) | (spread2(q.y) << 1u);
-    }
-    return spread3(q.x) | (spread3(q.y) << 1u)
-        | (spread3(q.z) << 2u);
-}
-
-// p is finite, normalized relative to the original cube.
-// Clamp is intended for endpoints of already-clipped queries
-// and for the closed upper boundary of the index domain.
-fn quantize(p: vec3f) -> vec3u {
-    let scaled = clamp(p, vec3f(0.0), vec3f(1.0)) * f32(GRID);
-    return min(vec3u(scaled), vec3u(GRID - 1u));
-}
-
-fn shifted_key(q: vec3u, shift_id: u32) -> u32 {
-    let offset = (shift_id * GRID) / SHIFT_COUNT;
-    return morton(q + vec3u(offset));
-}
-```
-
-`select` is used only for scalar constants; there are no runtime divisions other than translation by a compile-time constant. Precomputing the three or five integer offsets is also straightforward. For real world input, compute `p = (world - origin) / L` with a positive finite L.
-
-### 5.2 Choose one containing prefix interval
-
-Compute two keys per shifted index from the quantized minimum and maximum query corners. Count the differing low bits and round up to a whole quadtree/octree level. The shift with the smallest number of free bits gives the smallest containing cell.
-
-```wgsl
-struct KeyRange {
-    shift_id: u32,
-    first: u32,
-    last: u32,       // inclusive
-    free_bits: u32,
-}
-
-fn low_mask(n: u32) -> u32 {
-    // Avoid shifts by the full u32 width.
-    if n == 32u { return 0xffffffffu; }
-    return (1u << n) - 1u;
-}
-
-fn containing_range(lo: vec3u, hi: vec3u, s: u32) -> KeyRange {
-    let a = shifted_key(lo, s);
-    let b = shifted_key(hi, s);
-    let diff_bits = 32u - countLeadingZeros(a ^ b);
-    let free = ((diff_bits + DIM - 1u) / DIM) * DIM;
-    let mask = low_mask(free);
-    let first = a & ~mask;
-    return KeyRange(s, first, first | mask, free);
-}
-
-fn choose_range(lo: vec3u, hi: vec3u) -> KeyRange {
-    var best = containing_range(lo, hi, 0u);
-    for (var s = 1u; s < SHIFT_COUNT; s++) {
-        let r = containing_range(lo, hi, s);
-        if r.free_bits < best.free_bits { best = r; }
-    }
-    return best;
-}
-```
-
-`countLeadingZeros(0u)` is 32, so a single finest-cell query has zero free bits. In 3D the unused top two bits are automatically excluded: the XOR has at most 30 meaningful bits and rounding is to multiples of three. `low_mask` explicitly handles the 32-bit root case in 2D. Equal-sized cells use a deterministic first-shift tie-breaker.
-
-Selecting the smallest cell minimizes the geometric side length. Occupancy
-depends on the data. It is a cheap default without measuring all candidate
-counts; dense or skewed data may merit evaluating occupancy in a future
-optimization.
-
-### 5.3 Locate the interval in a sorted buffer
-
-Store each shift's N records consecutively; sort each segment by key. A `KeyId` record has an eight-byte stride. The following kernel helpers operate on this layout.
-
-```wesl
-import package::spatial::shifted_morton::{KeyRange, choose_range};
-
-struct KeyId {
-    key: u32,
-    object_id: u32,
-}
-
-@group(0) @binding(0)
-var<storage, read> sorted: array<KeyId>;
-
-// upper=false: first key >= target
-// upper=true:  first key > target
-fn bound(base: u32, n: u32, target: u32, upper: bool) -> u32 {
-    var lo = 0u;
-    var hi = n;
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2u;
-        let k = sorted[base + mid].key;
-        if k < target || (upper && k == target) {
-            lo = mid + 1u;
-        } else {
-            hi = mid;
-        }
-    }
-    return base + lo;
-}
-
-fn candidate_range(r: KeyRange, n: u32) -> vec2u {
-    let base = r.shift_id * n;
-    return vec2u(
-        bound(base, n, r.first, false),
-        bound(base, n, r.last, true)
-    );
-}
-```
-
-The returned range is half-open `[begin,end)`. Use the inclusive upper key
-directly: `0xffffffffu + 1u` would overflow. An empty index or empty range works
-without special loads. Require all segment offsets, buffer lengths and sums to
-fit the supported u32 indexing range and WebGPU device limits. An empty or
-clipped-out query should be identified before invoking these functions.
+1. For each shift, encode both corners of the clipped query with
+   [`morton_code_shifted_cell`](../../lib/spatial.md#morton_code_shifted_cell).
+2. Choose the deepest [common level](../../lib/spatial.md#morton_common_level).
+   Break ties by taking the first shift. The smallest cell need not contain
+   the fewest objects, so compare candidate counts on skewed data.
+3. Get the inclusive [cell range](../../lib/spatial.md#morton_cell_range)
+   for that shift. Search its sorted segment for the
+   [lower bound](../../lib/collections.md#sorted_search_lower_step) of the
+   first key and the [upper bound](../../lib/collections.md#sorted_search_upper_step)
+   of the last. This keeps all duplicates and avoids incrementing a maximum
+   `u32` key.
 
 ## 6. Conservative AABB intersection queries
 
@@ -394,20 +257,11 @@ R.min = Q.min - Emax
 R.max = Q.max + Emax
 ```
 
-Clip R to the original centroid domain, quantize its two corners, and run the single-index prefix query on R. Every intersecting object's centroid is contained in R, so no intersecting AABB is lost by the candidate-generation stage under the stated arithmetic contract. Test the original unexpanded query against the original candidate box:
-
-```wgsl
-struct Aabb {
-    min: vec3f,
-    max: vec3f,
-}
-
-fn intersects(a: Aabb, b: Aabb) -> bool {
-    return all(a.min <= b.max) && all(b.min <= a.max);
-}
-```
-
-For 2D use `vec2f` or ignore Z in the predicate. The above uses inclusive boundaries. Compute centroids and half-extents consistently and ensure `Emax` conservatively bounds the actual distance from the indexed centroid to either box face, including rounding. Reject invalid AABBs; handle overflow or nonfinite results before dispatch.
+Clip the expanded envelope to the centroid domain before quantization.
+Check each candidate against the original query with
+[`box_overlaps`](../../lib/geom.md#box_overlaps), including touching faces.
+Account for rounding when bounding the distance from each centroid to
+either face. Reject invalid boxes and handle overflow before dispatch.
 
 For point queries Emax is zero. For a radius query use an axis-aligned envelope of the radius and a squared-distance final test. For AABB collections with widely varying sizes, a global Emax may make the index nonselective. A practical extent-aware extension is to partition objects into disjoint size classes, maintain a conservative Emax per class and build the same shifted index family within each class. Query each class once; no cross-class deduplication is required. Reserve this extension for workloads where the global bound produces excessive candidates. Arbitrarily large boxes do not admit a guaranteed efficient centroid-only query.
 
@@ -499,28 +353,6 @@ time, predicate throughput, output compaction time, peak allocation and
 end-to-end throughput. Record the number of queries per rebuild. Establish
 acceptance thresholds using representative workloads, including nonuniform
 distributions.
-
-Suggested WESL layout:
-
-```text
-spatial/
-    shifted_morton.wesl       # quantize, translate, encode, prefix
-    index_build.wesl          # key generation and sort orchestration
-    index_query.wesl          # range lookup and query descriptors
-    aabb.wesl                # conservative envelopes and exact tests
-collectives/
-    reduce.wesl
-    radix_sort.wesl
-    scan.wesl
-    compact.wesl
-kernels/
-    generate_keys.wesl
-    plan_queries.wesl
-    count_hits.wesl
-    scatter_hits.wesl
-```
-
-**Design conclusion:** use the one-third family in 2D and its five-shift counterpart in 3D, a padded nonperiodic root, integer translations, and a single selected hierarchical prefix interval per query. Combine conservative centroid envelopes with exact predicates and GPU compaction. The technique is a compact, deterministic spatial-index design. The performance recommendation requires benchmarking on the intended GPU and workloads.
 
 ## References
 

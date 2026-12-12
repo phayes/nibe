@@ -101,6 +101,8 @@ function needs and test that parent state survives its callees.
 
 ## Check your change
 
+For documentation-only edits, check the diff and affected links.
+
 Before submitting code changes, run these checks:
 
 ```sh
@@ -110,6 +112,21 @@ cargo test --locked
 cargo run --locked -- check
 niffer check
 niffer test
+```
+
+For device scans, also check the standalone planner and GPU tests.
+The latter pin the same pointer-capable wgpu fork as niffer and run
+complete multi-dispatch scans in both storage layouts. The CLI and
+planner keep their own dependency sets.
+
+```sh
+cargo fmt --manifest-path crates/nibe_plan/Cargo.toml --check
+cargo clippy --manifest-path crates/nibe_plan/Cargo.toml --locked --all-targets -- -D warnings
+cargo test --manifest-path crates/nibe_plan/Cargo.toml --locked
+node crates/nibe_plan/tests/scan.mjs
+cargo fmt --manifest-path crates/scan_gpu/Cargo.toml --check
+cargo clippy --manifest-path crates/scan_gpu/Cargo.toml --locked --all-targets -- -D warnings
+cargo test --manifest-path crates/scan_gpu/Cargo.toml --locked
 ```
 
 `cargo test` and `niffer test` both need a GPU adapter. Rust GPU tests that

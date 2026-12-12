@@ -4,7 +4,7 @@
 
 ## Module `sampling/filter_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl" title="View shaders/sampling/filter_weights.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sampling/filter_weights.wesl.j2" title="View the template src/shaders/sampling/filter_weights.wesl.j2 on GitHub">Source</a></p>
 
 Find the texels and weights for filtering a texture or grid by hand:
 linear, cubic B-spline, Catmull–Rom and other Mitchell–Netravali cubic
@@ -1465,7 +1465,7 @@ public fn mitchell_netravali_weights(fraction: f32, b: f32, c: f32) -> vec4f
 
 ## Module `sampling/normal_map`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/normal_map.wesl" title="View shaders/sampling/normal_map.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sampling/normal_map.wesl.j2" title="View the template src/shaders/sampling/normal_map.wesl.j2 on GitHub">Source</a></p>
 
 Blend two normal maps in the same tangent frame. The x and y axes follow
 the tangent and bitangent. The flat normal points along +z and leaves
@@ -1545,7 +1545,7 @@ public fn blend_normals_whiteout(base: vec3f, detail: vec3f) -> vec3f
 
 ## Module `sampling/texel`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl" title="View shaders/sampling/texel.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sampling/texel.wesl.j2" title="View the template src/shaders/sampling/texel.wesl.j2 on GitHub">Source</a></p>
 
 Convert between texture coordinates and texels, size mip levels, and apply
 a sampler's address modes to texture coordinates yourself.
@@ -2265,7 +2265,7 @@ public fn uv_to_texel_3d(uv: vec3f, dims: vec3u) -> vec3f
 
 ## Module `sampling/triplanar`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl" title="View shaders/sampling/triplanar.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sampling/triplanar.wesl.j2" title="View the template src/shaders/sampling/triplanar.wesl.j2 on GitHub">Source</a></p>
 
 Triplanar mapping textures a surface without mesh UVs by projecting an image
 along the x, y and z axes, then blending the three views.

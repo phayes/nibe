@@ -1,6 +1,8 @@
 # GPU AABB intersection collectives in WESL
 
-Technical design note | 2026-12-03
+Compare ways to batch box intersection tests and collect matching pairs.
+Use [`box_overlaps`](../../lib/geom.md#box_overlaps) for individual tests.
+The examples define a local box type to illustrate the memory layout.
 
 ## 1. Axis-aligned bounding boxes
 
@@ -498,41 +500,7 @@ sorted spatial keys. Le Grand [4] discusses broad-phase GPU collision detection
 and spatial subdivision. The intersection collective is the local
 predicate/compaction building block within these larger algorithms.
 
-## 9. Suggested WESL library layout
-
-```text
-shaders/
-  geometry/
-    aabb.wesl
-  collectives/
-    aabb_reduce.wesl
-    aabb_cartesian.wesl
-    stream_compact.wesl
-  spatial/
-    grid.wesl
-    lbvh.wesl
-    traversal.wesl
-  kernels/
-    intersect_matrix.wesl
-    intersect_tiled.wesl
-    intersect_collect.wesl
-    intersect_any.wesl
-    intersect_count.wesl
-    intersect_all_pairs.wesl
-```
-
-This is a proposed package organization. WESL imports must match the configured
-package root. Keep subgroup-requiring entry points separate from portable
-fallbacks. The emitted WGSL module must contain the relevant `enable subgroups;`
-directive; check how the chosen WESL linker handles directives across imports
-[1].
-
-The geometry layer should stay independent of bindings, workgroup sizes and
-collective strategy. In the collective layer, expose building blocks such as
-broadcast, reduce, ballot, scan and scatter, with output formats chosen by
-callers.
-
-## 10. Validation and benchmark plan
+## 9. Validation and benchmark plan
 
 Use a CPU reference implementation with identical boundary semantics. Compare outputs as sets for unordered append kernels, and as ordered rows for stable CSR kernels.
 
@@ -548,7 +516,7 @@ Correctness cases:
 
 Benchmark identical workloads using the naive matrix, tiled matrix, per-hit atomic append, subgroup append, and (if required) CSR. Vary query count, candidate count, hit density, workgroup size and operand layout. Measure GPU execution time separately from upload, acceleration-structure construction and readback. Use WebGPU timestamp queries when the device supports the optional feature. Report test hardware, backend, driver/browser, WESL linker and compiler versions, and output mode. Do not compare dense output versus compact output without accounting for different output volumes.
 
-## 11. Design recommendation
+## 10. Design recommendation
 
 Start with a pure pairwise AABB predicate and a naive parallel reference kernel. Add subgroup reduction and generic compaction for one-to-many queries and sparse many-to-many queries. Use tiled input reuse or register shuffles when the measured workload benefits from them. Use an acceleration structure when brute-force Cartesian products become too large.
 

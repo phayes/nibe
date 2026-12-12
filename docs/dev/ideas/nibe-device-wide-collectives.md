@@ -1,7 +1,8 @@
 # Device-wide GPU collectives in Nibe
 
-**Technical design note — WESL / WGSL / WebGPU**  
-**Scope:** single-device parallel algorithms, GPU-resident data, portable synchronization, and composition with Nibe's existing workgroup primitives.
+Use the [device scan](../../tutorial/scan.md) as the starting point for
+[device-wide reductions and sorting](../roadmap.md#device-wide-algorithms).
+The kernel sketches below are proposals.
 
 ## 1. Recommended architecture
 
@@ -29,10 +30,6 @@ Design objectives:
 - Reuse Nibe's existing collectives.
 - Support caller-owned input, output and scratch buffers.
 - Provide a portable, deterministic where applicable, reference implementation before introducing specialized single-pass algorithms.
-
-Nibe's README and roadmap currently distinguish workgroup/subgroup functionality
-from planned device-wide algorithms and bring-your-own-buffer support [1, 2].
-The APIs in this note are proposals.
 
 ## 2. Memory hierarchy and execution model
 
@@ -66,7 +63,7 @@ Exceptions must have their own correctness argument: independent atomic updates,
 
 ## 4. Device reduction
 
-A reduction is the simplest device-wide collective and a good first implementation. Given an associative operator and identity, reduce each tile independently, write one partial per workgroup, and repeat until one result remains. Commutativity is required if the implementation freely reorders operands (for example, striped per-lane accumulation); otherwise preserve logical input order. Floating-point addition is not mathematically associative in finite precision, so document the reduction tree and reproducibility expectations.
+Given an associative operator and identity, reduce each tile independently, write one partial per workgroup, and repeat until one result remains. Commutativity is required if the implementation freely reorders operands (for example, striped per-lane accumulation); otherwise preserve logical input order. Floating-point addition is not mathematically associative in finite precision, so document the reduction tree and reproducibility expectations.
 
 ```text
 N input elements
@@ -190,27 +187,11 @@ types; use a hierarchical reduction for floating-point AABB union.
 
 For unordered compaction, each tile computes an exclusive local rank and count, reserves a contiguous global range with one `atomicAdd`, broadcasts the base inside the workgroup, and writes its passing elements at `base + rank`. Across workgroups the output order is unspecified. Bound all stores by output capacity, prevent counter overflow, and expose the attempted count or an overflow flag. The reservation counter is not a same-dispatch completion indicator for payload writes.
 
-## 7. Device scan: local work plus global offsets
+## 7. Stable compaction
 
-Scan must return information to each tile. Use the work-efficient hierarchical baseline:
-
-1. Scan each tile locally, producing local results and tile totals.
-2. Recursively scan tile totals to compute exclusive offsets.
-3. Add each tile's offset to its local outputs (or apply the operator with the offset on the left for a noncommutative ordered scan).
-
-Example, inclusive sum:
-
-```text
-Input          3  1  4  2 |  5  2  1  3 |  2  4  1  5
-Local scan     3  4  8 10 |  5  7  8 11 |  2  6  7 12
-Tile totals          10           11           12
-Tile offsets          0           10           21
-Global scan    3  4  8 10 | 15 17 18 21 | 23 27 28 33
-```
-
-A reduce-then-scan variant first computes tile totals, scans them, then rereads the input and produces globally offset local scans in one final pass. This can avoid writing and rereading provisional local scan outputs. Compare both traffic models and benchmark; the best choice depends on data type and fusion opportunities.
-
-For stable compaction, scan predicate flags globally and scatter successful elements using exclusive ranks. Where practical, fuse predicate evaluation or local rank generation with other stages to avoid materializing an entire flags array. Stable compaction preserves input order; atomic reservation does not.
+Scan predicate flags with an [exclusive scan](../../tutorial/scan.md)
+and scatter each selected element to its rank. Benchmark fusing predicate
+evaluation or local ranking into the scan to avoid storing a flag per item.
 
 ## 8. Device-wide radix sort and other collectives
 
@@ -267,53 +248,12 @@ Treat fallback as a specialized scan protocol. State packing, arithmetic
 overflow, noncommutative operators, floating-point behavior, and multiword
 payloads may restrict which scan types are supported.
 
-## 10. Nibe API and module organization
+## 10. Dispatch plans and contracts
 
-Keep the current workgroup collectives intact. Introduce a device execution layer that composes them into dispatch sequences.
-
-```text
-Existing WESL modules
-    nibe_gpu::collectives::reduce
-    nibe_gpu::collectives::scan
-    nibe_gpu::collectives::histogram
-    nibe_gpu::collectives::sort
-
-Proposed WESL modules / kernel families
-    device::reduce
-    device::scan
-    device::compact
-    device::histogram
-    device::radix_sort
-    device::merge
-    device::dispatch
-
-Proposed host layer
-    plan creation / pipeline specialization
-    scratch layout and binding validation
-    encode into caller-owned command encoder
-```
-
-The shader layer should remain usable without a particular host language. A machine-readable dispatch plan and documented buffer ABI could be shared by Rust and JavaScript helpers. The plan describes required entry points, buffer bindings, dispatch sizes, dependency order and specialization constants. It need not take ownership of the application's device, queue or memory allocator.
-
-Illustrative Rust API (not existing Nibe code):
-
-```rust
-let plan = DeviceReduce::new(
-    &device,
-    ReduceOp::Sum,
-    element_count,
-)?;
-
-let requirements = plan.scratch_requirements();
-// Caller allocates or suballocates compatible scratch memory.
-
-plan.encode(
-    &mut encoder,
-    &input,
-    &output,
-    &scratch,
-)?;
-```
+Follow the [scan planner](../../tutorial/scan.md#what-the-planner-does).
+Specify buffer layouts and dispatch order so applications can implement
+the plan in any host language. Leave bindings, entry points and submission
+to the caller.
 
 ### Contract requirements
 
@@ -322,8 +262,6 @@ plan.encode(
 - **Execution:** workgroup configuration, subgroup feature requirements, dispatch limits, pass ordering and empty-input behavior.
 - **Results:** ordering, determinism, floating-point error/reproducibility, overflow policy, output count and truncation behavior.
 - **Integration:** no implicit submission, CPU wait or readback; reusable pipelines and caller-owned scratch; record into an existing encoder (or compatible pass where the operation permits).
-
-For a portable WebGPU implementation, global arrays can initially be module-level storage bindings, with the host selecting their ranges. More flexible pointer-based APIs can follow the portability and compiler support described in Nibe's roadmap [2].
 
 ## 11. Application: shifted Morton indices and BVHs
 
@@ -351,23 +289,7 @@ may avoid sorting while maintaining correctness, provided every parent
 conservatively encloses its updated children. Measure complete frame cost,
 including build, update, traversal and output generation.
 
-## 12. Implementation roadmap
-
-| Priority | Deliverable | Why |
-|---|---|---|
-| 1 | Hierarchical device reduction | Establish dispatch plans and scratch ABI |
-| 2 | Hierarchical device scan | Foundation for offsets and redistribution |
-| 3 | Stable and unordered compaction | Sparse processing and GPU-generated queues |
-| 4 | Device histogram | Foundation for radix sorting |
-| 5 | Stable device radix sort | Spatial indices, BVHs and general key/value sorting |
-| 6 | Parallel merge | Incremental index maintenance |
-| 7 | Decoupled fallback scan | Optimize bandwidth-intensive pipelines |
-| 8 | GPU-driven dispatch helpers | Compose variable-size pipelines without readbacks |
-
-Indirect dispatch support can be introduced earlier if needed by compaction
-consumers. The roadmap follows dependencies; release order can adapt.
-
-## 13. Correctness and benchmarking
+## 12. Correctness and benchmarking
 
 Use Nibe's existing shader generation, compiler validation, and GPU tests [1, 5]. Maintain a CPU reference for integer reductions, scans, histograms, compaction, stable sorting and spatial joins.
 
@@ -393,18 +315,6 @@ counts compulsory input/output bytes. Compare against a simple GPU copy kernel
 and against the hierarchical baseline. Benchmark small inputs
 (dispatch-dominated) through large inputs (bandwidth-dominated). For spatial
 workloads, also track candidate counts, actual hits and build/update costs.
-
-## 14. Summary
-
-The default Nibe device-wide design should be hierarchical: accumulate in
-registers, cooperate in subgroups and workgroups, communicate via storage
-buffers, and coordinate through ordered dispatches. Use global atomics for
-independent aggregation and allocation. Coordinate dependent phases through
-ordered dispatches. Maintain a clean boundary between reusable shader functions
-and host-side execution plans. Optimize global scans and sorts with specialized
-protocols only after the reference implementations are correct and measured.
-
-The goal is **local cooperation, global coordination, GPU-resident data, and minimal memory traffic**.
 
 ## References
 

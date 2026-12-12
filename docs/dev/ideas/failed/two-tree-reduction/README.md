@@ -1,53 +1,12 @@
-# Fused workgroup reductions
+# Sharing scratch between two reduction trees
 
-Design note and measurements | 2026-12-09
+On the Apple M1 Max, computing `vec3f` minima and maxima in two trees
+with one scratch allocation removed 12–28% of the barriers. Timings ranged
+from 6% faster to 6% slower than separate calls, close to run-to-run noise.
+Combining the operations in a single tree saved up to 38%.
 
-## Recommendation
-
-| Form | Build it? | Gain over separate calls (net time) |
-|---|---|---|
-| `reduce_min_max_f32` (one fused tree, 2 words per lane) | **Yes** | 21–47% faster |
-| `reduce_sum_count_f32` (one fused tree, 2 words per lane) | **Yes** | 20–41% faster |
-| `reduce_min_max_vec3f` as one fused tree (6 words per lane) | **Yes**, documenting that it needs `SCRATCH_SIZE >= 6 * WORKGROUP_SIZE` | 10–38% faster; within noise in one case |
-| `reduce_min_max_vec3f` as two trees in one region | **No** | +6% to −6%, within run-to-run noise in most cases |
-
-The fused one-tree forms run a single tree pass, and that is where
-the time goes: on this machine a reduction's cost follows the number of tree
-passes. Sharing only the acquire and release (two trees
-in one region) removes 12–28% of the barriers but saves too little time to
-measure reliably.
-
-`reduce_min_vec2f(vec2f(v, -v))` already gets most of the `f32` range gain
-with no new code (9–42% faster than two scalar calls), but the fused tree is
-a further 3–13% faster, takes half the scratch (`2 * WORKGROUP_SIZE` words), and
-gives a clearer API. If the slot-list macro
-is built anyway, the `f32` pair costs nothing extra.
-
-For the fused `vec3f` tree, do not raise the default `SCRATCH_SIZE`: the
-control arms below show that a 6-word-per-lane scratch array alone costs
-2–8 µs per dispatch in one-round kernels (15 µs in the noisiest run), which every user of the default would
-pay. Document the requirement instead, as for any caller that needs more
-scratch.
-
-The premise that barriers dominate did not hold, which agrees with the
-[histogram note](../histogram-arena-storage/README.md), where 4 barriers per
-round cost only 10–35 µs per dispatch. Compare without subgroups, 64 lanes, 32
-rounds: two trees remove 5 of 36 Metal barriers (14%) and gain 2–6%; the fused
-tree removes 12 of 36 (33%) and gains 35%. At 256 lanes, two trees have 12%
-fewer barriers and are 1% slower. Acquire and release together cost a few
-percent at most; the tree passes (their scratch traffic, divergent rounds and
-the barriers inside them) cost the rest. A kernel of barriers alone, which
-would separate these, was not run.
-
-**Lanes with no data.** No single value is neutral for both a minimum and a
-maximum, so with one input a lane that has no data must repeat a value some
-other lane contributes, which a partly filled workgroup (a bounding box over
-the last, partial block of points) cannot always do cheaply. Options for the
-real API: take two inputs, `reduce_min_max_T(low, high, ctx)`, letting idle
-lanes pass `(MAX, -MAX)` without changing the tree; or take an `active` flag
-and substitute the identities inside. The vec2 form already handles this by
-passing `vec2f(MAX, MAX)`. The two-input form costs nothing measurable here and
-is the simplest; the sum/count form has no such problem (`0.0`, `0u`).
+The [benchmark](reduce_bench/) from 9 December 2026 includes both versions
+and the controls. It uses the scratch API from that experiment.
 
 ## Options measured
 
@@ -192,7 +151,7 @@ control, Tint rejects the module when one gate is replaced by a per-lane value
 ## Measurements
 
 Apple M1 Max, Metal, Naga's default runtime checks, on AC power (checked with
-`pmset -g batt` before each run). Method as in the histogram note:
+`pmset -g batt` before each run). Method as in the [histogram experiment](../atomic-free-histogram/README.md).
 wall-clock time around each submission, median of 9 interleaved samples, each
 sample repeating the dispatch until it takes at least 40 ms (up to 4096
 dispatches), 2048 workgroups per dispatch, 16 blocks of input reused across
@@ -291,33 +250,3 @@ noisiest case (subgroups, 256 lanes, one round, in run 2).
   counts, and fused forms with more than two slots per component.
 - Whether the Metal compiler merges the adjacent barriers of consecutive
   uniform loads.
-- Fewer uniform loads per vector result (see the refactor idea below), which
-  would narrow the gap between separate and fused vector calls.
-
-## Possible refactor in `collectives::reduce`
-
-Vector reductions finish with one `workgroupUniformLoad` per component, each
-two barriers on Metal: a `vec3f` result costs 6 Metal barriers to read. Lane 0
-always performs the last tree round's write when two or more contributions
-remain, so it could copy the result into the existing `subgroup_vector_result`
-variable and publish it with one uniform load. The single-contribution case
-(`WORKGROUP_SIZE == 1`, or one subgroup, where the subgroup leader may not be
-lane 0) would need care. Not prototyped here, and its value is unmeasured:
-the results above suggest barriers outside the tree passes are cheap, so the
-gain may be small.
-
-## Reproduce
-
-[`reduce_bench`](reduce_bench/) holds the prototypes and the harness. Copy it
-to `examples/reduce_bench/` at the repository root, then run:
-
-```sh
-cargo run --release --example reduce_bench
-```
-
-It links the library with `subgroups` off and on, requests
-`wgpu::Features::SUBGROUP` when the adapter has it (and skips the subgroups
-run, saying so, when it does not), checks every arm against the CPU
-reference, then times all arms. Pass `--verify-only` to skip timing, and
-`--wgsl-out <dir>` to write both linked modules for `tint --format wgsl`.
-Remove the copy afterwards, so it does not join the repository's lint runs.

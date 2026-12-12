@@ -4,7 +4,7 @@
 
 ## Module `spatial/bvh`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl" title="View shaders/spatial/bvh.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/bvh.wesl.j2" title="View the template src/shaders/spatial/bvh.wesl.j2 on GitHub">Source</a></p>
 
 Search a binary bounding volume hierarchy (BVH) of 3D boxes. Each leaf
 has an application-defined `u32` ID. Use that ID to look up a particle,
@@ -880,7 +880,7 @@ public fn bvh_view(offset: u32, count: u32) -> Bvh
 
 ## Module `spatial/bvh_build`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh_build.wesl" title="View shaders/spatial/bvh_build.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/bvh_build.wesl.j2" title="View the template src/shaders/spatial/bvh_build.wesl.j2 on GitHub">Source</a></p>
 
 Build a linear bounding volume hierarchy (LBVH) on the GPU, then
 [query it with `spatial::bvh`](spatial.md#module-spatialbvh).
@@ -1274,7 +1274,7 @@ public fn bvh_subtree(node_index: u32, node: BvhNode) -> BvhItem
 
 ## Module `spatial/grid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/grid.wesl" title="View shaders/spatial/grid.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/grid.wesl.j2" title="View the template src/shaders/spatial/grid.wesl.j2 on GitHub">Source</a></p>
 
 Find which cell of a [uniform grid](https://en.wikipedia.org/wiki/Regular_grid) contains a point, or which cells a box
 touches.
@@ -1591,7 +1591,7 @@ See
 
 ## Module `spatial/hash`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/hash.wesl" title="View shaders/spatial/hash.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/hash.wesl.j2" title="View the template src/shaders/spatial/hash.wesl.j2 on GitHub">Source</a></p>
 
 Hash grid cells, including cells with negative coordinates, for spatial
 hashing.
@@ -1763,7 +1763,7 @@ hash, but distinct cells can still share a hash.
 
 ## Module `spatial/lbvh`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/lbvh.wesl" title="View shaders/spatial/lbvh.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/lbvh.wesl.j2" title="View the template src/shaders/spatial/lbvh.wesl.j2 on GitHub">Source</a></p>
 
 Find the children of each internal node in a linear bounding volume
 hierarchy (LBVH) over sorted [Morton codes](https://en.wikipedia.org/wiki/Z-order_curve).
@@ -2162,7 +2162,7 @@ public fn lbvh_search_step(search: LbvhSearch, prefix: u32) -> LbvhSearch
 
 ## Module `spatial/morton`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/morton.wesl" title="View shaders/spatial/morton.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/morton.wesl.j2" title="View the template src/shaders/spatial/morton.wesl.j2 on GitHub">Source</a></p>
 
 Morton ([Z-order](https://en.wikipedia.org/wiki/Z-order_curve)) codes for points in a bounding box.
 
@@ -3425,7 +3425,7 @@ Pass `offset` as cell counts along each axis, encoded with
 
 ## Module `spatial/neighbourhood`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/neighbourhood.wesl" title="View shaders/spatial/neighbourhood.wesl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/spatial/neighbourhood.wesl.j2" title="View the template src/shaders/spatial/neighbourhood.wesl.j2 on GitHub">Source</a></p>
 
 Visit the cells around a query point, for neighbour searches on a uniform
 grid.
