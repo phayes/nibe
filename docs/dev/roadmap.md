@@ -446,6 +446,7 @@ mesh-specific and stay in MOPMesh.
     arithmetic including `sigmoid` and its derivative, integer arithmetic, division, numeric and wide integer
     helpers including signed 64-, 128- and 192-bit arithmetic, `inverse_lerp`,
     `remap`, fade curves with derivatives, `smootherstep`, bilinear blending,
+    fixed-point bilinear interpolation of bytes in `math::fixed`,
     vector helpers including `project`, `reject`, `perp` and 2D `cross`,
     complex numbers with roots of unity), `bits` (fields, masks,
     alignment, powers of two, interleaving, float classification, ordered
@@ -494,8 +495,9 @@ mesh-specific and stay in MOPMesh.
     stencils: central-difference gradient, Laplacian, divergence and curl),
     `rand` (PCG32 generator,
     uniform, Gaussian and exponential distributions, low-discrepancy sequences including the
-    Fibonacci sphere, triangle, disk and sphere sampling, stratified values, and
-    categorical choice by weight or by conditional probability, and the
+    Fibonacci sphere, triangle, disk and sphere sampling, stratified values,
+    categorical choice by weight or by conditional probability,
+    affine permutations of power-of-two ranges in `rand::permutation`, and the
     Philox4x32 counter-based generator in `rand::philox`), `hash::integer`
     additions (XOR hash combine, a stateless counter stream, rendezvous
     scores and slot choice, weighted rendezvous scores, and JumpBackHash
@@ -648,7 +650,8 @@ mesh-specific and stay in MOPMesh.
     ## Phase 6 — Applied algorithms
 
     Done: `sampling::triplanar` (projection UVs, height-blended and
-    direction-only weights, whiteout normal blending), `sdf::primitives`
+    direction-only weights, whiteout normal blending), `sampling::normal_map`
+    (Whiteout and reoriented normal mapping in tangent space), `sdf::primitives`
     (circle, sphere, box, rounded box, rounded box with four corner radii,
     oriented box, line, plane, capsule, torus, capped torus, box frame,
     ellipsoid bound, gyroid field, and capped, oriented, infinite and rounded

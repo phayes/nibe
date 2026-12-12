@@ -55,19 +55,22 @@ these:
 | `hash.rs:53` `unit_float` (top 24 bits times 2^-24) | `hash::float::hash_to_unit_f32` |
 | `hash.rs:58` `pcg3d_unit` | `hash_to_unit_vec3f(pcg3d(v))` |
 
-These don't match yet:
+For placement, use these exact integer operations from [area 5](#5-sampling-and-placement).
 
-- **`pcg2(a, b) = pcg(a ^ pcg(b))`** (`core/.../hash.rs`, plant
-  `common.wesl:255`). Nibe's `hash_combine` uses addition, so it
-  isn't a replacement.
-- **Counter stream:** `Rng::next_u32` is `pcg3d(counter, seed, 0x5eed).x`
-  (`core/.../rng.rs:20`, clump `hash.wesl:35`). It isn't Nibe's PCG32 stream.
-- **Placement integer operations.** See [area 5](#5-sampling-and-placement).
-  Their rounding, tie and boundary rules are exact.
-- **Terrain noise** (`terrain/crates/procgena_terrain/src/noise.rs`). It uses
-  a 16-direction gradient table, split `i64` cell and `f32` fraction
-  coordinates, a quintic fade and a lacunarity of 2.03. The terrain plan
-  compares GPU and CPU noise within a tolerance.
+- `hash::integer::hash_combine_xor(a, b)` matches `pcg2(a, b)`.
+- `hash::integer::counter_stream(counter, seed, 0x5eedu)` matches
+  `Rng::next_u32` at that counter.
+- `rand::permutation::permute_pow2(clump, 64u, mixer | 1u, mixer >> 8u)`
+  gives plant's shuffled clump index. Only the low six bits of the
+  multiplier and offset affect the result.
+- For `math::fixed::bilinear_byte`, pass weights of `floor(256·frac)` on
+  each axis. Set `round_nearest` to `false` for `MaskLayer::sample` and the
+  GPU placement spike, or `true` for plant's `mask_density`.
+
+Terrain noise (`terrain/crates/procgena_terrain/src/noise.rs`) uses a
+16-direction gradient table, split `i64` cell and `f32` fraction
+coordinates, a quintic fade and a lacunarity of 2.03. The terrain plan
+compares GPU and CPU noise within a tolerance.
 
 Decided: ship general, idiomatic APIs. Add an exact procgena variant only
 when it costs nothing extra, for example a rounding mode parameter on the
@@ -124,7 +127,7 @@ Adds modules to the `geom` domain, plus `spatial::bvh`.
 | Segment–triangle crossing | clump `geometry.wesl:21` `segment_crosses`, `:45` `triangles_cross` | The current versions exclude touching and coplanar cases. Document that as the contract or fix it. |
 | Closest point on triangle (Ericson) | clump `bvh.wesl:679` | Return the barycentric coordinates and the squared distance. |
 | Plane, sphere–frustum and AABB–frustum tests | core `instanced_cull.wesl:90`, `instanced_attach.wesl:107` `in_frustum`; plant `generate.wesl:117,126` | 4 copies. Frustum planes are passed in, with an optional plane mask. |
-| BVH traversal steps | clump `bvh.wesl:568–760` (closest hit, any hit, nearest triangle, overlap) | Value-level stack and decision helpers on top of `spatial::lbvh`. The caller loads the nodes and triangles. |
+| BVH traversal steps | clump `bvh.wesl:568–760` (closest hit, any hit, nearest triangle, overlap) | Choose which children to visit and in what order. The caller manages traversal state and loads nodes and triangles. |
 
 ### 4. Transforms and curves
 
@@ -159,31 +162,27 @@ otherwise document the difference.
 | Uniform triangle sampling | clump `scatter.wesl:177` | Square-root barycentrics. |
 | Jittered stratified angles | plant `common.wesl:340` | |
 | Categorical choice by conditional probabilities | plant `generate.wesl:250` | |
-| Power-of-two affine permutation; toroidal shift of 16-bit points | plant `generate.wesl:257,416`; spike `place.wgsl:60` | |
+| Affine index permutation for power-of-two ranges | plant `generate.wesl:257` | An odd multiplier and an offset map each index to a unique index in the same range. |
 | Rendezvous slot choice | `core/.../slot.rs:25` | Maximizes `pcg(key ^ pcg(slot))` over slots clamped to [1, 256]. Ties go to the lowest slot. |
 | XOR hash combine | `core/.../hash.rs` `pcg2` | `pcg(a ^ pcg(b))`. |
 | Counter stream | `core/.../rng.rs:20` | `pcg3d(counter, seed, salt).x`. |
 | Float bilinear; `smootherstep` | plant `generate.wesl:284,336`; Nibe roadmap phase 1 | Moved to area 1, which owns `math::interpolation` and `math::smoothing`. |
-| Byte bilinear | `core/.../scatter/mask.rs:121`; spike `place.wgsl:92`; plant `generate.wesl:303` | Weights `floor(256·frac)` per axis. Result `floor((top·(256−wz) + bottom·wz) / 65536)` with no intermediate rounding. Plant's variant adds 32768 to round instead. |
-| Normalized byte multiply | `mask.rs:107` | `floor(a·b / 255)`. |
+| Fixed-point bilinear interpolation of bytes | `core/.../scatter/mask.rs:121`; spike `place.wgsl:92`; plant `generate.wesl:303` | Use weights in steps of 1/256. Round only the final result, either down or to nearest with ties up. |
 | Integer disc overlap and coverage | `core/.../scatter/footprint.rs:31,37`; spike `place.wgsl:300` | Strict `<`: tangent discs don't overlap, and a zero radius covers nothing. State the coordinate bounds for 32-bit products. |
 | Rank-ratio comparison | `core/.../scatter/lattice.rs:285`; spike `place.wgsl:170` | `a.rank·b.local` against `b.rank·a.local` with 64-bit products (Nibe's wide multiply), then ties broken by cell. |
-| Lattice jitter and cell ownership | `lattice.rs:176–218` | Floor division for negative coordinates. A cell belongs to whoever owns its corner. |
 
 ### 6. Shading
 
-New modules `sampling::triplanar`, `sampling::normal_map`, `draw::dither` and
-`draw::lod`. procgena carries the most copies of these.
+This area covers `sampling::triplanar`, `sampling::normal_map` and
+`filtering::dither`.
 
 | Function | procgena source | Notes |
 | --- | --- | --- |
 | Triplanar projection UVs | core `triplanar.wesl:23`; stone, mushroom and clump `*_triplanar.wesl:63` | 4 copies. |
 | Triplanar weights with height blending | core `triplanar.wesl:37`; stone, mushroom and clump `:26` | 4 copies. Make the facing factor (3.0) and blend depth (0.2) parameters. |
 | Triplanar whiteout normals; top-projection normal | core `triplanar.wesl:56,66`; inline in stone, mushroom and clump | 4 copies. |
-| Normal-map decode, whiteout and reoriented normal mapping (RNM) blends | `unpack_normal` in 4 files, plus deadwood inline | Decoding is only `rgb·2−1`. Document it; consider not shipping a wrapper. |
+| Whiteout and reoriented normal mapping (RNM) blends | core `triplanar.wesl:54` uses whiteout | Combine base and detail normals in tangent space. |
 | Bayer 4×4 threshold and complementary crossfade | core `dither.wesl:52,63` | A pure coverage predicate. The caller decides whether to discard. |
-| Distance-band LOD: quantized fade, band midpoint switch, dithered stochastic choice | core `dither.wesl:14–47`, `instanced_cull.wesl:137` (3 inline copies); plant `common.wesl:299` | |
-| Distance falloff and density compensation | plant `common.wesl:265–318` | Optional. |
 
 ## Enablers and close relatives
 
@@ -271,8 +270,6 @@ Enablers:
 - Must: a plane type (from a point and normal, or from three points),
   normalization and signed distance; extracting frustum planes from a
   view-projection matrix (Gribb–Hartmann).
-- Must: a fixed-capacity traversal stack in function memory, value-level, in
-  `collections::stack`.
 
 Relatives: ray–plane. Nibe already has the ray–AABB interval
 (`geom::box`), and ray–sphere and sphere–AABB overlap (`geom::circle`).
@@ -339,14 +336,18 @@ matrix and interleaved gradient noise next to Bayer 4×4.
 ### Progress
 
 - **Areas 1, 2 and 4 are complete on master, optional relatives included.** Area 1 is noise; area 2 is planar geometry, including exact `insphere` and `geom::line`; area 4 is transforms and curves, including `transforms::projection`.
-- **Area 5 is mostly done.**
+- **The area 5 sampling and placement rows are complete.**
   - Sampling rows are in `rand::sample` and `rand::sequence`: Fibonacci sphere directions, uniform triangle sampling, jittered stratified values and categorical choice, plus disk and sphere sampling.
   - `hash::integer` has the XOR hash combine, the counter stream, and rendezvous scores and slot choice.
   - `geom::circle` and `geom::sphere` have exact integer circle and sphere overlap and coverage, plus `f32` versions. Rank-ratio ordering is `math::integer::order::cmp_ratio` with ties broken by `cmp_lexicographic` from the same module.
   - `collections::search` is the binary-search enabler.
-  - Still open: the power-of-two affine permutation and toroidal shift, byte bilinear and normalized byte multiply (`math::fixed`, skipped for now), and lattice jitter and cell ownership.
-- **Area 6 has started.** `sampling::triplanar` covers the three triplanar rows, plus direction-only weights. `filtering::dither` covers Bayer ranks and thresholds for any power-of-two size up to 2048, with centred thresholds, and ordered dithering to a number of levels; its coverage pattern (`coverage > threshold`) is the crossfade row. Still open: normal-map decode and blends, and distance-band LOD.
-- **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`; planes and ray–plane are in `geom::plane`; frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Segment–triangle crossing is in `geom::triangle`, as a float test and an exact test on integer grid coordinates. Still open: the traversal stack in `collections::stack`, and BVH traversal steps.
+  - `rand::permutation::permute_pow2` permutes indices over power-of-two ranges.
+  - `math::fixed::bilinear_byte` blends four bytes and rounds once at the end.
+- **The area 6 shading rows are complete.**
+  - `sampling::triplanar` covers the three triplanar rows, plus direction-only weights.
+  - `sampling::normal_map` provides symmetric Whiteout blending with `blend_normals_whiteout` and reoriented detail with `blend_normals_rnm`. Both work in tangent space.
+  - `filtering::dither` covers Bayer ranks and thresholds for any power-of-two size up to 2048, with centred thresholds, and ordered dithering to a number of levels. Its coverage pattern (`coverage > threshold`) is the crossfade row.
+- **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`, planes and ray–plane are in `geom::plane`, and frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Segment–triangle crossing is in `geom::triangle`, as a float test and an exact test on integer grid coordinates. BVH traversal steps remain open.
 - **Later candidates done:** `smoothstep_or_step` in `math::smoothing`, `weighted_rendezvous_score` and `jump_slot` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot` is JumpBackHash, exact for every `u32` slot count.
 - **More later candidates done:** `sdf::gradient` (sphere and circle with gradient, gradient-carrying smooth union, intersection and subtraction, and 2D and 3D rounded boxes with their normals), `diff::stencil` (stone's six-sample gradient, plus Laplacian, divergence and curl), `hemi_octahedral_*` and `spherical_cap_*` in `encoding::octahedral` (impostor layout), `encoding::pack` (plant's `trample_pack` as `pack_magnitude_ordered_vec2f`, and `pack_bend` as `pack_delta_pair_*`), `filtering::binomial` (stone's 7-tap binomial), `colour::adjust` (`retint`, `tint_preserve_luminance`, `band_luminance`, `band_lighting`), and the whole-workgroup sorted search from the area 5 prior-art review as `collectives::search` (a k-ary search that continues a `collections::search` state; not yet benchmarked against one lane's search followed by a broadcast). The `encoding::pack` layouts differ from procgena's, so its CPU twins must change: the direction field sits at bit 0 with the length above it, the 2D direction is one diamond position, and the snorm delta pair stores the value with `quantize_snorm`.
 - **Noise's triplanar blend is unblocked.** Compose it from `sampling::triplanar::triplanar_weights` and `triplanar_uvs`.

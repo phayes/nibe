@@ -1463,6 +1463,86 @@ public fn mitchell_netravali_weights(fraction: f32, b: f32, c: f32) -> vec4f
 
 </div>
 
+## Module `sampling/normal_map`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/normal_map.wesl" title="View shaders/sampling/normal_map.wesl on GitHub">Source</a></p>
+
+Blend two normal maps in the same tangent frame. The x and y axes follow
+the tangent and bitangent. The flat normal points along +z and leaves
+the other normal unchanged up to rounding.
+
+Choose Whiteout for a symmetric blend or RNM to preserve the detail
+map's tilt relative to the base.
+
+Decode a linear RGB sample in [0, 1] with `rgb * 2.0 - 1.0`. Normalize
+after filtering and use the same green-channel convention for both maps.
+
+<div id="sampling-normal_map--fn-blend_normals_rnm"></div>
+
+### blend_normals_rnm
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/normal_map.wesl#L37" title="View the first implementation of blend_normals_rnm on GitHub">Source</a></p>
+
+Returns the unit tangent-space normal from reoriented normal mapping (RNM).
+It applies the shortest rotation from +z to `base` to the `detail` normal,
+preserving the angle of the detail relative to its new surface.
+The rotation preserves length up to rounding and the function does
+not renormalize the result.
+
+Both normals must have unit length. `base` must have nonnegative z,
+which excludes the ambiguous half-turn to −z. `detail` may point in
+either hemisphere. Even with both inputs facing outward, the result
+can have negative z.
+
+<div class="nibe-variants" data-family="blend_normals_rnm" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::normal_map::blend_normals_rnm">
+
+#### `nibe_gpu::sampling::normal_map::blend_normals_rnm`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/normal_map.wesl#L37" title="View blend_normals_rnm on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_normals_rnm(base: vec3f, detail: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="sampling-normal_map--fn-blend_normals_whiteout"></div>
+
+### blend_normals_whiteout
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/normal_map.wesl#L22" title="View the first implementation of blend_normals_whiteout on GitHub">Source</a></p>
+
+Returns the unit tangent-space normal from a Whiteout blend.
+It adds the xy tilts and multiplies the z components before normalizing.
+Swapping the maps gives the same result.
+
+`base` and `detail` must be unit normals with nonnegative z.
+Near cancellation, small input errors can change the direction sharply.
+If the blend has length below $`2^{-51}`$ before normalization, as for opposite
+normals in the tangent plane, the result is the flat normal (+z).
+
+<div class="nibe-variants" data-family="blend_normals_whiteout" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::normal_map::blend_normals_whiteout">
+
+#### `nibe_gpu::sampling::normal_map::blend_normals_whiteout`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/normal_map.wesl#L22" title="View blend_normals_whiteout on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_normals_whiteout(base: vec3f, detail: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
 ## Module `sampling/texel`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl" title="View shaders/sampling/texel.wesl on GitHub">Source</a></p>

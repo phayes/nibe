@@ -1005,6 +1005,46 @@ public const ln_10 = 2.30258509299404568401799145468436421;
 
 ln(10)
 
+## Module `math/fixed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/fixed.wesl" title="View shaders/math/fixed.wesl on GitHub">Source</a></p>
+
+Fixed-point interpolation of unsigned bytes.
+
+<div id="math-fixed--fn-bilinear_byte"></div>
+
+### bilinear_byte
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/fixed.wesl#L14" title="View the first implementation of bilinear_byte on GitHub">Source</a></p>
+
+Returns the bilinear blend of four bytes, rounded once to a byte.
+
+Each corner must be in [0, 255]. As in [`nibe_gpu::math::interpolation::bilinear`](math.md#math-interpolation--fn-family-bilinear),
+`c00`, `c10`, `c01` and `c11` sit at (0, 0), (1, 0), (0, 1) and (1, 1).
+Each component of `weight` must be in [0, 256] and gives the position
+along that axis in steps of 1/256.
+
+The blend is exact without overflow. If `round_nearest` is true, the
+result rounds to the nearest integer with ties upward. Otherwise it
+rounds down.
+
+<div class="nibe-variants" data-family="bilinear_byte" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::fixed::bilinear_byte">
+
+#### `nibe_gpu::math::fixed::bilinear_byte`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/fixed.wesl#L14" title="View bilinear_byte on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilinear_byte(c00: u32, c10: u32, c01: u32, c11: u32, weight: vec2u, round_nearest: bool) -> u32
+```
+
+</div>
+
+</div>
+
 ## Module `math/float/comparison`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/comparison.wesl" title="View shaders/math/float/comparison.wesl on GitHub">Source</a></p>

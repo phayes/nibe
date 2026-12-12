@@ -1061,6 +1061,46 @@ public fn pcg32_next_range(rng: ptr<function, Pcg32>, low: f32, high: f32) -> f3
 
 </div>
 
+## Module `rand/permutation`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/permutation.wesl" title="View shaders/rand/permutation.wesl on GitHub">Source</a></p>
+
+Permute sample indices without storing a shuffle table.
+
+<div id="rand-permutation--fn-permute_pow2"></div>
+
+### permute_pow2
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/permutation.wesl#L14" title="View the first implementation of permute_pow2 on GitHub">Source</a></p>
+
+Returns `(index * multiplier + offset) mod count` in [0, `count`).
+
+`count` must be a power of two from 1 through $`2^{31}`$. `multiplier` must be
+odd, so it is coprime to `count`. For fixed parameters, the first `count`
+indices visit every output exactly once, starting at `offset` modulo `count`.
+The sequence then repeats. A count of 1 always gives 0.
+The stride is constant modulo `count`, so this does not produce a random shuffle.
+
+Multiplication and addition wrap modulo $`2^{32}`$, preserving the exact result
+modulo `count`.
+
+<div class="nibe-variants" data-family="permute_pow2" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::permutation::permute_pow2">
+
+#### `nibe_gpu::rand::permutation::permute_pow2`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/permutation.wesl#L14" title="View permute_pow2 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn permute_pow2(index: u32, count: u32, multiplier: u32, offset: u32) -> u32
+```
+
+</div>
+
+</div>
+
 ## Module `rand/philox`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/philox.wesl" title="View shaders/rand/philox.wesl on GitHub">Source</a></p>
