@@ -510,6 +510,18 @@ Two tests decide placement:
 
 This refines the boundary table in section 11: "generic ODE integration" and "general damped spring mathematics" could move from a general numerics domain to Nibe `physics`, if that domain is created.
 
+#### Under consideration: interoperability as the placement rule
+
+An alternative, narrower rule is being considered; it is not decided. Under it, Nibe `physics` holds only what lets different physics engines interoperate: a shared vocabulary rather than shared algorithms.
+
+- **Data formats:** particle and body state layouts, the contact struct, a constraint description and SDF shape descriptors, so that one engine can read another's output.
+- **Query interfaces:** conventions such as "distance and normal at this point" or "ray against this shape", so that a collider defined for one engine works in another.
+- **Coupling conventions:** units, coordinate frames, time-step handoff, and how forces or impulses are passed between engines.
+
+Under this rule, integrators, rigid-body mathematics, GJK, EPA, SAT, broad phase and impulse helpers from the table above stay in the engines, unless two engines actually end up sharing one. Pure geometry stays in `sdf`, `geom` and `spatial` either way.
+
+One tension to resolve: Nibe favours caller-owned memory and avoids mandatory buffer layouts. Shared state layouts would need to be optional conventions, or expressed as encode and decode functions, rather than required storage formats.
+
 ### A.4 Mesh-to-SDF conversion choices
 
 Gale only needs SDFs for environmental collision. It never needs an editable CSG tree, so research on inferring CSG trees from meshes (CSGNet, InverseCSG and similar) is not relevant.
@@ -597,6 +609,7 @@ When matrix hardware becomes available, it should be a speed-up behind the same 
 ### A.7 Open questions
 
 - Should Nibe gain a `physics` domain, or should these building blocks be spread across `numerics`, `geom`, `sdf` and `transforms`?
+- If it does, should its placement rule be the two tests in A.3 (shared algorithms), or interoperability only (shared formats, query interfaces and coupling conventions)?
 - Which domain owns integrators: `numerics::integration` or `physics`?
 - Is a shared contact struct worth standardising before a second solver exists to test it?
 - What narrow-band width and out-of-band policy should the sampled SDF contract specify?
