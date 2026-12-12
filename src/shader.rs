@@ -18,6 +18,7 @@ use crate::resolver::{SharedPackages, library_resolver};
 /// ```
 pub struct Linker {
     compiler: wesl::Compiler<SharedPackages<Router>>,
+    root: &'static str,
 }
 
 impl Linker {
@@ -30,25 +31,31 @@ impl Linker {
         package: &Path,
         features: &[(&str, bool)],
     ) -> Result<Self> {
-        Self::with_options(library, package, features, false)
+        Self::with_options(library, Some(package), features)
     }
 
     /// Creates a linker for inspecting library APIs, including unused functions.
     /// Both import roots resolve to `library`. Linking keeps all declarations in
     /// the requested module and only used declarations from its imports.
     pub fn for_library(library: &Path, features: &[(&str, bool)]) -> Result<Self> {
-        Self::with_options(library, library, features, true)
+        Self::with_options(library, None, features)
     }
 
     fn with_options(
         library: &Path,
-        package: &Path,
+        consumer: Option<&Path>,
         features: &[(&str, bool)],
-        keep_main: bool,
     ) -> Result<Self> {
+        // A raw module can import a result struct from its wrapper. Start a
+        // library export at the same path as that import so WESL emits one
+        // declaration for the struct, even when the wrapper is the root.
+        let (root, package) = match consumer {
+            Some(path) => ("package", path),
+            None => ("nibe_gpu", library),
+        };
         let resolver = library_resolver(library, package);
         let mut options = wesl::CompileOptions {
-            keep_main,
+            keep_main: consumer.is_none(),
             ..Default::default()
         };
         for &(name, enabled) in features {
@@ -56,6 +63,7 @@ impl Linker {
         }
         Ok(Self {
             compiler: wesl::Compiler::new_with_resolver(options, resolver),
+            root,
         })
     }
 
@@ -66,7 +74,8 @@ impl Linker {
     /// imports does not compile.
     pub fn link(&self, path: &Path) -> Result<String> {
         let module = format!(
-            "package::{}",
+            "{}::{}",
+            self.root,
             path.with_extension("")
                 .to_string_lossy()
                 .replace(['/', '\\'], "::")
@@ -108,4 +117,27 @@ pub fn validate_with(
         .validate(&module)
         .context("Naga validation failed")?;
     Ok((module, info))
+}
+
+#[test]
+fn library_export_shares_result_type_with_raw_import() -> Result<()> {
+    // As in histogram and id_counter, the wrapper owns the result type
+    // and the raw implementation imports it back from the wrapper.
+    let library = tempfile::tempdir()?;
+    std::fs::write(
+        library.path().join("wrapper.wesl"),
+        "import nibe_gpu::raw::make_result;
+         public struct Outcome { value: u32, }
+         public fn wrapped() -> Outcome { return make_result(); }",
+    )?;
+    std::fs::write(
+        library.path().join("raw.wesl"),
+        "import nibe_gpu::wrapper::Outcome;
+         public fn make_result() -> Outcome { return Outcome(42u); }",
+    )?;
+    let linker = Linker::for_library(library.path(), &[])?;
+    let wgsl = linker.link(Path::new("wrapper.wesl"))?;
+    assert_eq!(wgsl.matches("struct ").count(), 1, "{wgsl}");
+    validate(&wgsl)?;
+    Ok(())
 }
