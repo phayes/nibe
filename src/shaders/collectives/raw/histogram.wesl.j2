@@ -65,7 +65,8 @@
 //!
 //! - `WORKGROUP_SIZE`: the number of invocations in the workgroup, any positive
 //!   size supported by the device.
-//! - `ATOMIC_SCRATCH_SIZE`: the number of 4-byte words in the pool, defaulting to 32.
+//! - `ATOMIC_SCRATCH_SIZE`: the number of 4-byte words in the pool, defaulting to
+//!   `max(32u, WORKGROUP_SIZE)`.
 //!   Allow one word per bin for counting, plus another word per bin for claims,
 //!   plus whatever else shares the pool.
 //!
@@ -384,10 +385,9 @@ public fn histogram_add(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_S
 /// which counts as 16 bytes toward the device's workgroup storage limit.
 public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, h: RawWorkgroupHistogram, ctx: WorkgroupContext) {
     require_workgroup_config();
-    // Lane `0`'s subgroup turns counts into running totals, one chunk of bins
-    // per step, each lane handling the bin at its `rank` in the chunk. Each lane
-    // reads and writes only its own bin, so chunks need no barriers. Every
-    // subgroup runs the subgroup operations; only the writer touches bins.
+{% set tile = 8 %}
+    // Only lane 0's subgroup touches the bins. All subgroups execute the
+    // same scan operations, using the writer's active width for loop bounds.
     @if(subgroups) {
         let rank = subgroupExclusiveAdd(1u);
         let lanes = subgroupAdd(1u);
@@ -398,7 +398,33 @@ public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATC
         // Every lane's adds land, and the chunk size is visible, before the totals.
         let chunk = workgroupUniformLoad(&histogram_chunk);
         var carried = 0u;
-        for (var base = 0u; base < h.bins; base += chunk) {
+
+        // Each writer owns consecutive bins. Scan just the lane totals,
+        // then add each lane's starting offset to its local prefixes.
+        var base = 0u;
+        for (; h.bins - base >= chunk * {{ tile }}u; base += chunk * {{ tile }}u) {
+            let at = h.first + base + rank * {{ tile }}u;
+            var sum = 0u;
+{%- for j in range(tile) %}
+            var prefix_{{ j }} = 0u;
+{%- endfor %}
+            if writer {
+{%- for j in range(tile) %}
+                sum += atomicLoad(&(*pool)[at + {{ j }}u]);
+                prefix_{{ j }} = sum;
+{%- endfor %}
+            }
+            let offset = carried + subgroupExclusiveAdd(sum);
+            if writer {
+{%- for j in range(tile) %}
+                atomicStore(&(*pool)[at + {{ j }}u], offset + prefix_{{ j }});
+{%- endfor %}
+            }
+            carried += subgroupAdd(sum);
+        }
+
+        // Finish short histograms and partial tiles one bin per lane.
+        for (; base < h.bins; base += chunk) {
             let b = base + rank;
             let owned = writer && b < h.bins;
             var count = 0u;
@@ -417,7 +443,18 @@ public fn histogram_finish(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATC
         workgroupBarrier();
         if ctx.index == 0u {
             var running = 0u;
-            for (var b = 0u; b < h.bins; b++) {
+            // Load a complete tile before writing any of its prefixes.
+            var b = 0u;
+            for (; h.bins - b >= {{ tile }}u; b += {{ tile }}u) {
+{%- for j in range(tile) %}
+                let count_{{ j }} = atomicLoad(&(*pool)[h.first + b + {{ j }}u]);
+{%- endfor %}
+{%- for j in range(tile) %}
+                running += count_{{ j }};
+                atomicStore(&(*pool)[h.first + b + {{ j }}u], running);
+{%- endfor %}
+            }
+            for (; b < h.bins; b++) {
                 running += atomicLoad(&(*pool)[h.first + b]);
                 atomicStore(&(*pool)[h.first + b], running);
             }

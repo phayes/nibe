@@ -1278,3 +1278,32 @@ fn test_histogram_lanes_two_counts_live_at_once(ctx: WorkgroupContext) -> vec4<b
             b_past.start == 3u * WORKGROUP_SIZE,
         );
 }
+
+// Two full tiles even with 128 active lanes, then seven bins left over.
+// Repeating counts 1, 2, 3 shift the pattern between tiles.
+// Leave a guard on each side of the histogram in the shared pool.
+@expects(true)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 2061u)
+fn test_histogram_chunk_carries(ctx: WorkgroupContext) -> bool {
+    let h = RawWorkgroupHistogram(5u, 2055u);
+    if ctx.index == 0u {
+        atomicStore(&pool[4], 71u);
+        atomicStore(&pool[2060], 97u);
+    }
+    histogram_begin(&pool, h, ctx);
+    for(var b = ctx.index; b < h.bins; b += WORKGROUP_SIZE) {
+        for(var i = 0u; i <= b % 3u; i++) {
+            histogram_add(&pool, h, b);
+        }
+    }
+    histogram_finish(&pool, h, ctx);
+    for(var b = ctx.index; b < h.bins; b += WORKGROUP_SIZE) {
+        let range = histogram_read(&pool, h, b);
+        let r = b % 3u;
+        let before = 6u * (b / 3u) + r * (r + 1u) / 2u;
+        if range.start != before || range.count != r + 1u {
+            return false;
+        }
+    }
+    return atomicLoad(&pool[4]) == 71u && atomicLoad(&pool[2060]) == 97u;
+}

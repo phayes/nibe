@@ -65,7 +65,8 @@
 //!
 //! - `WORKGROUP_SIZE`: the number of invocations in the workgroup, any positive
 //!   size supported by the device.
-//! - `ATOMIC_SCRATCH_SIZE`: the number of 4-byte words in the pool, defaulting to 32.
+//! - `ATOMIC_SCRATCH_SIZE`: the number of 4-byte words in the pool, defaulting to
+//!   `max(32u, WORKGROUP_SIZE)`.
 //!   Allow one word per bin for counting, plus another word per bin for claims,
 //!   plus whatever else shares the pool.
 //!
@@ -398,10 +399,9 @@ public fn histogram_finish(
     ctx: WorkgroupContext,
 ) {
     require_workgroup_config();
-    // Lane `0`'s subgroup turns counts into running totals, one chunk of bins
-    // per step, each lane handling the bin at its `rank` in the chunk. Each lane
-    // reads and writes only its own bin, so chunks need no barriers. Every
-    // subgroup runs the subgroup operations; only the writer touches bins.
+
+    // Only lane 0's subgroup touches the bins. All subgroups execute the
+    // same scan operations, using the writer's active width for loop bounds.
     @if(subgroups) {
         let rank = subgroupExclusiveAdd(1u);
         let lanes = subgroupAdd(1u);
@@ -412,7 +412,55 @@ public fn histogram_finish(
         // Every lane's adds land, and the chunk size is visible, before the totals.
         let chunk = workgroupUniformLoad(&histogram_chunk);
         var carried = 0u;
-        for(var base = 0u; base < h.bins; base += chunk) {
+
+        // Each writer owns consecutive bins. Scan just the lane totals,
+        // then add each lane's starting offset to its local prefixes.
+        var base = 0u;
+        for(; h.bins - base >= chunk * 8u; base += chunk * 8u) {
+            let at = h.first + base + rank * 8u;
+            var sum = 0u;
+            var prefix_0 = 0u;
+            var prefix_1 = 0u;
+            var prefix_2 = 0u;
+            var prefix_3 = 0u;
+            var prefix_4 = 0u;
+            var prefix_5 = 0u;
+            var prefix_6 = 0u;
+            var prefix_7 = 0u;
+            if writer {
+                sum += atomicLoad(&(*pool)[at + 0u]);
+                prefix_0 = sum;
+                sum += atomicLoad(&(*pool)[at + 1u]);
+                prefix_1 = sum;
+                sum += atomicLoad(&(*pool)[at + 2u]);
+                prefix_2 = sum;
+                sum += atomicLoad(&(*pool)[at + 3u]);
+                prefix_3 = sum;
+                sum += atomicLoad(&(*pool)[at + 4u]);
+                prefix_4 = sum;
+                sum += atomicLoad(&(*pool)[at + 5u]);
+                prefix_5 = sum;
+                sum += atomicLoad(&(*pool)[at + 6u]);
+                prefix_6 = sum;
+                sum += atomicLoad(&(*pool)[at + 7u]);
+                prefix_7 = sum;
+            }
+            let offset = carried + subgroupExclusiveAdd(sum);
+            if writer {
+                atomicStore(&(*pool)[at + 0u], offset + prefix_0);
+                atomicStore(&(*pool)[at + 1u], offset + prefix_1);
+                atomicStore(&(*pool)[at + 2u], offset + prefix_2);
+                atomicStore(&(*pool)[at + 3u], offset + prefix_3);
+                atomicStore(&(*pool)[at + 4u], offset + prefix_4);
+                atomicStore(&(*pool)[at + 5u], offset + prefix_5);
+                atomicStore(&(*pool)[at + 6u], offset + prefix_6);
+                atomicStore(&(*pool)[at + 7u], offset + prefix_7);
+            }
+            carried += subgroupAdd(sum);
+        }
+
+        // Finish short histograms and partial tiles one bin per lane.
+        for(; base < h.bins; base += chunk) {
             let b = base + rank;
             let owned = writer && b < h.bins;
             var count = 0u;
@@ -431,7 +479,35 @@ public fn histogram_finish(
         workgroupBarrier();
         if ctx.index == 0u {
             var running = 0u;
-            for(var b = 0u; b < h.bins; b++) {
+            // Load a complete tile before writing any of its prefixes.
+            var b = 0u;
+            for(; h.bins - b >= 8u; b += 8u) {
+                let count_0 = atomicLoad(&(*pool)[h.first + b + 0u]);
+                let count_1 = atomicLoad(&(*pool)[h.first + b + 1u]);
+                let count_2 = atomicLoad(&(*pool)[h.first + b + 2u]);
+                let count_3 = atomicLoad(&(*pool)[h.first + b + 3u]);
+                let count_4 = atomicLoad(&(*pool)[h.first + b + 4u]);
+                let count_5 = atomicLoad(&(*pool)[h.first + b + 5u]);
+                let count_6 = atomicLoad(&(*pool)[h.first + b + 6u]);
+                let count_7 = atomicLoad(&(*pool)[h.first + b + 7u]);
+                running += count_0;
+                atomicStore(&(*pool)[h.first + b + 0u], running);
+                running += count_1;
+                atomicStore(&(*pool)[h.first + b + 1u], running);
+                running += count_2;
+                atomicStore(&(*pool)[h.first + b + 2u], running);
+                running += count_3;
+                atomicStore(&(*pool)[h.first + b + 3u], running);
+                running += count_4;
+                atomicStore(&(*pool)[h.first + b + 4u], running);
+                running += count_5;
+                atomicStore(&(*pool)[h.first + b + 5u], running);
+                running += count_6;
+                atomicStore(&(*pool)[h.first + b + 6u], running);
+                running += count_7;
+                atomicStore(&(*pool)[h.first + b + 7u], running);
+            }
+            for(; b < h.bins; b++) {
                 running += atomicLoad(&(*pool)[h.first + b]);
                 atomicStore(&(*pool)[h.first + b], running);
             }
