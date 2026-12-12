@@ -60,11 +60,7 @@ Use this brief, filling in the assignment:
 > You decide the function names, supported types, and the contract, and for a
 > new module its path. Search the existing library first, so you do not
 > duplicate something that already exists and so your names fit their
-> neighbours. If you decide your functions belong in an existing module that
-> your assignment does not name, ask the coordinator before you change it:
-> another worker may be working there. In an existing module, leave its
-> current public functions and their contracts unchanged unless you ask the
-> coordinator first.
+> neighbours.
 >
 > **Do not look up other implementations.** Write the first version from the
 > contributor guides, the existing library, and your own knowledge. No web
@@ -72,10 +68,12 @@ Use this brief, filling in the assignment:
 > You will be asked to look at prior art later.
 >
 > **Files you may change:** your module's template, its test templates (new
-> or existing), and the generated `shaders/` output for your module. Do not
-> change `src/types.toml`, `src/shaders/testing/`, other shared `.j2` files,
-> other modules, `docs/`, or any Rust. If you need one of those changed, stop, tell
-> the coordinator what you need and why, and wait for instructions.
+> or existing), and the generated `shaders/` output for your module.
+> You may ask the coordinator to expand your assignment, including a move
+> to another module, changes to an existing public API or contract, or edits
+> to shared files, Rust or docs. Describe the change, why it helps, which
+> files it affects and any impact on other workers. Wait for explicit
+> approval before making that change. Continue independent work in scope.
 >
 > **Checks:** run `nibe generate`, then `nibe check`, then `niffer test` with
 > one filter per test file you wrote, for example
@@ -100,17 +98,18 @@ Use this brief, filling in the assignment:
 > commands you ran with their results and the adapter and backend they ran on,
 > anything you could not do, and anything you are unsure of.
 
-## Answering a worker that is waiting
+## Requests to expand an assignment
 
-A blocked worker waits for your message to its session (SendMessage,
-addressed by its session id).
+Relay every request and its rationale to the user. Check for conflicts with
+other assignments and ask a read-only Codex agent for an independent
+decision on the specific proposal.
 
-- If it wants an existing module its assignment does not name, allow it only
-  if no other worker in this run has that module; otherwise ask the user.
-- If it needs a file outside its module changed, and the change is small and
-  no other worker in this run touches or relies on that file, tell it to make
-  the change in its commit, and review it with the rest. Any other such
-  change, including any to Rust or `src/types.toml`, goes to the user.
+If you and Codex both explicitly approve the same scope, tell the user what
+you approved and let the worker proceed without waiting for a reply.
+Otherwise, including when Codex is unavailable, ask the user to decide and
+keep the proposed change on hold. Respect any limits the user has set.
+Send the decision to the worker's session with `SendMessage`, update affected
+assignments before edits begin and review the resulting diff as usual.
 
 ## 3. Review each commit
 
