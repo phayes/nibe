@@ -597,6 +597,16 @@ Trade-offs of the hybrid:
 
 If those problems matter, the more principled alternative is an augmented Lagrangian method: hard constraints carry Lagrange multipliers that are updated, and penalty weights that stiffen, across iterations, so hard constraints are satisfied in the limit while the solve remains an energy minimization. For a visual-effects solver, start with the hybrid and adopt augmented Lagrangian only if projection conflicts are visible in practice.
 
+**Ordering.** End each time step with a hard projection, so that hard constraints and SDF contact hold when velocities are derived. Otherwise the last soft iteration can leave particles slightly inside a collider.
+
+**Degenerate cases.** The hybrid should cost nothing when one side is empty, provided the empty pass is skipped rather than run:
+
+- **Only hard constraints.** $E$ reduces to the inertia term, whose minimum is the predicted position $\tilde{x}$, which the integrator already produces. The soft step has nothing to do. Running it anyway is harmful, not merely wasteful: it pulls particles back towards $\tilde{x}$ and undoes the projections. Skip it. The result is plain PBD with zero compliance.
+- **Only soft constraints.** The projection pass has nothing to project, and the result is a pure energy solver (VBD or a learned stepper). This case is rare in practice, because SDF contact is normally hard.
+- **XPBD as the soft step.** XPBD handles zero and finite compliance in one update, so hard and soft constraints share one loop and there is no separate projection pass. The hybrid adds structure only when the soft step is an energy minimizer that cannot represent zero compliance, such as VBD or a learned stepper.
+
+On GPUs, "zero cost" depends on where the decision is made. A per-particle branch on whether soft constraints are present makes a subgroup pay for both paths whenever its particles differ. Decide per dispatch, so that an empty pass is never launched, or per workgroup-local island, so that the branch is uniform across the workgroup. Grouping islands by constraint mix keeps this true.
+
 #### WGSL and matrix hardware
 
 A network of about 110K parameters can run as ordinary compute shaders today; no tensor or matrix cores are required. WebGPU matrix-unit access is in progress: Dawn has an experimental [subgroup matrix](https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/dawn/features/subgroup_matrix.md) extension (`chromium_experimental_subgroup_matrix`) that maps to Vulkan cooperative matrices and Metal simdgroup matrices, with no Direct3D mapping yet. It is for prototyping and is not standardised.
