@@ -1,0 +1,16 @@
+[package]
+name = "scan_gpu"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+# Keep niffer's pointer-capable Naga outside the CLI and planner dependencies.
+[dev-dependencies]
+nibe_plan = { path = "../nibe_plan" }
+wgpu = { git = "https://github.com/phayes/wgpu", rev = "644baca7df94cbb4f20115c440abb5247a1f211b" }
+wesl = "=0.6.0"
+workgroup = "0.1"
+pollster = "1.0"

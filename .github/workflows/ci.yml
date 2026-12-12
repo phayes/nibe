@@ -11,6 +11,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - run: cargo fmt --manifest-path crates/nibe_plan/Cargo.toml --check
+      - run: cargo clippy --manifest-path crates/nibe_plan/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo test --manifest-path crates/nibe_plan/Cargo.toml --locked
+      - run: node crates/nibe_plan/tests/scan.mjs
+      - run: cargo fmt --manifest-path crates/scan_gpu/Cargo.toml --check
+      - run: cargo clippy --manifest-path crates/scan_gpu/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo test --manifest-path crates/scan_gpu/Cargo.toml --locked --no-run
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       # Only the Rust test targets that need no GPU adapter.

@@ -16,6 +16,11 @@ mod resolver;
 /// Panics if the fixture or the library fails to link.
 pub fn link_fixture(fixture: &str, subgroups: bool) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    link_fixture_at(root, fixture, subgroups)
+}
+
+/// Also used by standalone test crates that pin a different GPU compiler.
+pub fn link_fixture_at(root: &Path, fixture: &str, subgroups: bool) -> String {
     let resolver = resolver::library_resolver(&root.join("shaders"), &root.join("tests/shaders"));
     let mut compiler = wesl::Compiler::new_with_resolver(Default::default(), resolver);
     let flags = &mut compiler.options.features.flags;

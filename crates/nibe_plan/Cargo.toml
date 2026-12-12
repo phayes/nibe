@@ -1,0 +1,9 @@
+[package]
+name = "nibe_plan"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Host-side dispatch planning for Nibe device algorithms"
+publish = false
+
+[workspace]

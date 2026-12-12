@@ -1,0 +1,28 @@
+//! Scan a region of a single storage array in place. Use this layout
+//! when the input and workspace share a binding.
+//!
+//! Follow the [device scan schedule](device.md#module-devicescan).
+//! Add the data base to `first` for the original level and the workspace
+//! base for all other levels. Add the workspace base to every `other`.
+//! Both regions must be disjoint and fit the array and `u32` indices.
+//! Count offsets in elements, including for `vec2u`.
+//!
+//! For example, with 64 lanes, 600 counts starting at 10 and workspace
+//! starting at 700, dispatch 2 groups, then 1, then 2 with these records.
+//!
+//! ```wesl
+//! import nibe_gpu::device::raw::scan::RawScanStep;
+//!
+//! fn steps() -> array<RawScanStep, 3> {
+//!     return array<RawScanStep, 3>(
+//!         RawScanStep(600u, 10u, 701u, 0u),
+//!         RawScanStep(2u, 701u, 700u, 5u),
+//!         RawScanStep(600u, 10u, 701u, 2u),
+//!     );
+//! }
+//! ```
+//!
+//! The final offsets or ends replace elements 10 through 609. The total
+//! is at 700. Elements 701 and 702 can be reused after the last dispatch.
+{% set raw = true %}
+{% include "device/scan.j2" %}

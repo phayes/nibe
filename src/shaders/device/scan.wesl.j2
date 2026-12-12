@@ -1,0 +1,56 @@
+//! Turn counts into offsets across a whole storage array. An exclusive
+//! scan replaces each count with the sum before it. An inclusive scan
+//! includes the count itself. Both put the total in `workspace[0]`.
+//!
+//! For `[3, 0, 2, 4]`, exclusive offsets are `[0, 3, 3, 5]` and inclusive
+//! ends are `[3, 3, 5, 9]`. The total is `9`.
+//!
+//! ### Run a scan
+//!
+//! Bind separate read-write arrays for data and workspace. To put both
+//! regions in one array use `device::raw::scan` instead.
+//!
+//! ```wesl
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
+//! import nibe_gpu::device::scan::{ScanStep, exclusive_scan_sum_u32};
+//!
+//! @group(0) @binding(0) var<uniform> params: ScanStep;
+//! @group(0) @binding(1) var<storage, read_write> counts: array<u32>;
+//! @group(0) @binding(2) var<storage, read_write> workspace: array<u32>;
+//!
+//! @compute @workgroup_size(WORKGROUP_SIZE)
+//! fn scan(ctx: WorkgroupContext, @builtin(workgroup_id) group: vec3u,
+//!         @builtin(num_workgroups) groups: vec3u) {
+//!     exclusive_scan_sum_u32(params, &counts, &workspace, group, groups, ctx);
+//! }
+//! ```
+//!
+//! Each dispatch performs **one step**. Record all steps in order with
+//! distinct uniform records and the same buffers. Use the optional
+//! `nibe_plan` Rust crate or follow the [scan tutorial](../tutorial/scan.md).
+//!
+//! ### Size the workspace and plan the steps
+//!
+//! Use `W = WORKGROUP_SIZE` of at least 1. Count elements throughout.
+//! A `u32` element uses 4 bytes and a `vec2u` uses 8. Reserve element
+//! zero of the workspace for the total. No initialization is needed.
+//!
+//! 1. Start at `first = 0` with `count` input elements. Each lane handles
+//!    up to eight consecutive elements. Use flags `0` for the input and
+//!    `4` for levels in the workspace.
+//! 2. When a level needs more than one group, reserve `ceil(count / (8 * W))`
+//!    consecutive workspace elements at `other`, starting at 1. Record a
+//!    reduction with one group per reserved element. Use the new region
+//!    as the next level's input and repeat.
+//! 3. Scan the last level with one group, `other = 0` and 1 added to its
+//!    flags. Even for empty input run this step to write zero. Bind at
+//!    least one data element.
+//! 4. Revisit the reductions in reverse order with the same regions and
+//!    group counts, adding 2 to their flags for scan with offsets.
+//!
+//! Extra groups in a rectangular grid do nothing. Use the same scan
+//! function for every step. Read the results in a later dispatch.
+//! All element ranges must fit their bindings and `u32` indices.
+{% set raw = false %}
+{% include "device/scan.j2" %}

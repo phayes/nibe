@@ -1,0 +1,152 @@
+{% set tile = 8 %}
+{% set descriptor = "RawScanStep" if raw else "ScanStep" %}
+{% set aux = "arena" if raw else "workspace" %}
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::dispatch::linear_invocation_index;
+{% for t in [named_types.u32, named_types.vec2u] %}
+import nibe_gpu::collectives::reduce::reduce_sum_{{ t.name }};
+import nibe_gpu::collectives::scan::inclusive_scan_sum_{{ t.name }} as local_scan_{{ t.name }};
+{% endfor %}
+
+/// The 16-byte uniform for one dispatch. All offsets count elements.
+public struct {{ descriptor }} {
+    /// Length of this level, including zero for an empty root.
+    count: u32,
+    /// Start of this level's data.
+    first: u32,
+    /// Start of block totals, block offsets or the root's total.
+    other: u32,
+    /// Use 0 for reduction, 1 for the root or 2 for scan with offsets.
+    /// Add 4 on every level above the original data.
+    flags: u32,
+}
+{% for t in [named_types.u32, named_types.vec2u] %}
+
+fn scan_step_{{ t.name }}(
+    params: {{ descriptor }},
+{% if not raw %}
+    data: ptr<storage, array<{{ t.wgsl }}>, read_write>,
+{% endif %}
+    {{ aux }}: ptr<storage, array<{{ t.wgsl }}>, read_write>,
+    group: vec3u, groups: vec3u, ctx: WorkgroupContext, inclusive: bool,
+) {
+    let phase = params.flags & 3u;
+    let upper = (params.flags & 4u) != 0u;
+    let block = linear_invocation_index(group, groups, 0u, 1u);
+    let lane = linear_invocation_index(group, groups, ctx.index, WORKGROUP_SIZE);
+    // A padded grid can put a lane beyond the u32 range after scaling.
+    // Reject wrapped starts before using them to access either array.
+    let start = lane * {{ tile }}u;
+    let active_count = select(0u, min({{ tile }}u, params.count - start),
+        lane <= 0xffffffffu / {{ tile }}u && start < params.count);
+
+    // Form consecutive prefixes in registers. Only one total per lane
+    // needs to participate in the workgroup collective.
+    var sum = {{ t.zero }};
+{% for j in range(tile) %}
+    var prefix_{{ j }} = {{ t.zero }};
+{% endfor %}
+    // Keep eight contiguous loads and stores together in the common
+    // path. Per-element guards are needed only in the partial tile.
+    let origin = params.first + start;
+{% for target in (["arena"] if raw else ["workspace", "data"]) %}
+{% if not raw %}
+{% if loop.first %}
+    if upper {
+{% else %}
+    } else {
+{% endif %}
+{% endif %}
+        if active_count == {{ tile }}u {
+{% for j in range(tile) %}
+            sum += (*{{ target }})[origin + {{ j }}u];
+            prefix_{{ j }} = sum;
+{% endfor %}
+        } else {
+{% for j in range(tile - 1) %}
+            if active_count > {{ j }}u {
+                sum += (*{{ target }})[origin + {{ j }}u];
+                prefix_{{ j }} = sum;
+            }
+{% endfor %}
+        }
+{% endfor %}
+{% if not raw %}    }{% endif %}
+    if phase == 0u {
+        let total = reduce_sum_{{ t.name }}(sum, ctx);
+        if ctx.index == 0u && active_count > 0u {
+            (*{{ aux }})[params.other + block] = total;
+        }
+        return;
+    }
+
+    let through = local_scan_{{ t.name }}(sum, ctx);
+    if phase == 1u && ctx.index == WORKGROUP_SIZE - 1u && block == 0u {
+        (*{{ aux }})[params.other] = through;
+    }
+    var base = through - sum;
+    if phase == 2u && active_count > 0u {
+        base += (*{{ aux }})[params.other + block];
+    }
+    // Higher levels always produce exclusive offsets for the next step.
+    let emit_ends = inclusive && !upper;
+{% for j in range(tile) %}
+    let result_{{ j }} = base + select({% if j == 0 %}{{ t.zero }}{% else %}prefix_{{ j - 1 }}{% endif %}, prefix_{{ j }}, emit_ends);
+{% endfor %}
+{% for target in (["arena"] if raw else ["workspace", "data"]) %}
+{% if not raw %}
+{% if loop.first %}
+    if upper {
+{% else %}
+    } else {
+{% endif %}
+{% endif %}
+        if active_count == {{ tile }}u {
+{% for j in range(tile) %}
+            (*{{ target }})[origin + {{ j }}u] = result_{{ j }};
+{% endfor %}
+        } else {
+{% for j in range(tile - 1) %}
+            if active_count > {{ j }}u {
+                (*{{ target }})[origin + {{ j }}u] = result_{{ j }};
+            }
+{% endfor %}
+        }
+{% endfor %}
+{% if not raw %}    }{% endif %}
+}
+{% for mode in ["exclusive", "inclusive"] %}
+
+/// Runs one step of an {{ mode }} device-wide prefix sum in place.
+/// The final value at each index sums the inputs {{ "before" if mode == "exclusive" else "through" }} that index.
+/// Sums wrap modulo 2^32, independently per component.
+///
+/// Compute only. Follow the module's dispatch schedule with uniform
+/// [`{{ descriptor }}`] parameters. Pass `workgroup_id`, `num_workgroups`
+/// and the entry point's `ctx` unchanged. Every lane must call in
+/// workgroup-uniform control flow, including lanes beyond `count`.
+///
+{% if raw -%}
+/// Keep the input and workspace disjoint in `arena` until completion.
+{% else -%}
+/// Keep `data` and `workspace` in distinct bindings until completion.
+{% endif -%}
+/// Requires {{ "4 × " if t.lanes > 1 else "" }}`WORKGROUP_SIZE` free ordinary scratch words.
+/// With `subgroups`, three shared variables also count toward the
+/// workgroup storage limit (48 bytes total for this specialization).
+/// Exhaustion records a shortfall. Discard the entire scan if any
+/// workgroup reports nonzero `scratch_max_missing(ctx)`. Restore the
+/// original counts before retrying because the scan writes in place.
+{{ variant(mode ~ "_scan_sum", type=t) }}
+public fn {{ mode }}_scan_sum_{{ t.name }}(
+    params: {{ descriptor }},
+{% if not raw %}
+    data: ptr<storage, array<{{ t.wgsl }}>, read_write>,
+{% endif %}
+    {{ aux }}: ptr<storage, array<{{ t.wgsl }}>, read_write>,
+    group: vec3u, groups: vec3u, ctx: WorkgroupContext,
+) {
+    scan_step_{{ t.name }}(params, {% if not raw %}data, {% endif %}{{ aux }}, group, groups, ctx, {{ "true" if mode == "inclusive" else "false" }});
+}
+{% endfor %}
+{% endfor %}
