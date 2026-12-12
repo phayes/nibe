@@ -2,16 +2,31 @@
 //! Search a binary bounding volume hierarchy (BVH) of 3D boxes. Each leaf
 //! has an application-defined `u32` ID. Use that ID to look up a particle,
 //! a mesh, a group of triangles or anything else inside the box.
-//! Build the tree with [`nibe_gpu::spatial::bvh_build::bvh_build_plan`]
-//! and [`nibe_gpu::spatial::bvh_build::bvh_refit`] or upload your own.
-//! See [Building and querying a BVH](../tutorial/bvh.md) for an example.
 //!
-//! Start a query with [`bvh_overlap`], [`bvh_ray`] or [`bvh_nearest`].
-//! Each successful `next` call gives you one candidate in `q.id`. Test
-//! the actual object yourself. Skip unwanted candidates with `continue`,
-//! return early for any hit, or accept improvements to prune the search.
-//! Traversal favours nearby children locally. The first candidate need
-//! not be the closest.
+//! Upload your own tree or build one on the GPU with
+//! [`spatial::bvh_build`](spatial.md#module-spatialbvh_build).
+//!
+//! See [BVH (Bounding Volume Hierarchy)](../tutorial/bvh.md) for a full tutorial.
+//!
+//! ### Choose a query
+//!
+//! | Start with | Search region | Example |
+//! | --- | --- | --- |
+//! | [`bvh_overlap`] | A box, including its boundary | [Find possible collision pairs](../tutorial/bvh.md#overlap-queries) |
+//! | [`bvh_ray`] | A segment of a ray | [Pick a triangle](../tutorial/bvh.md#pick-a-triangle) |
+//! | [`bvh_nearest`] | A sphere around a point | [Snap to a mesh](../tutorial/bvh.md#nearest-queries) or [apply a brush](../tutorial/bvh.md#find-every-triangle-within-the-radius) |
+//!
+//! Each time the matching `next` function returns `true`, use `q.id` to
+//! look up the object and test it against your query.
+//!
+//! - **Skip a candidate** with `continue` if the object fails your test.
+//! - **Find any hit** by returning as soon as an object passes.
+//! - **Find the closest hit** by calling [`bvh_ray_accept`] or
+//!   [`bvh_nearest_accept`] for each hit. A closer hit narrows the search.
+//!   Keep going until `next` returns `false`.
+//!
+//! Ray and nearest queries visit the nearer child first at each branch.
+//! The first hit can still be farther away than a later one.
 //!
 //! ```wesl
 //! import nibe_gpu::spatial::bvh::{BvhNode, bvh_view, bvh_overlap, bvh_overlap_next};
@@ -30,29 +45,58 @@
 //! ```
 //!
 //! Each invocation holds its own query, with constant space at any tree
-//! depth. No barriers or workgroup storage are needed. The `next` calls
-//! need WGSL's `unrestricted_pointer_parameters`. To load nodes yourself,
-//! replace the `next` loop with a step loop. While `!q.cursor.done`, load
-//! the node at `q.cursor.index` and call [`bvh_overlap_step`], [`bvh_ray_step`]
-//! or [`bvh_nearest_step`]. Process `q.id` only when the step returns `true`.
-//! For custom child tests use [`bvh_cursor`] and [`bvh_step`].
+//! depth. No barriers or workgroup storage are needed.
+//!
+//! ### Loading nodes yourself
+//!
+//! Use a step loop if you store nodes in a custom layout or your compiler
+//! lacks [`unrestricted_pointer_parameters`](../workgroup.md#compiler-support),
+//! which the `next` functions require.
+//!
+//! 1. While `!q.cursor.done`, load the node at `q.cursor.index`. This
+//!    index already includes the tree's offset.
+//! 2. Pass the node to [`bvh_overlap_step`], [`bvh_ray_step`] or [`bvh_nearest_step`].
+//! 3. On `true`, process `q.id`. On `false`, check `q.cursor.done` again.
+//!    A single step can visit a node without finding a candidate.
+//!
+//! For custom child tests, use [`bvh_cursor`] and [`bvh_step`].
 //!
 //! ### Storage
 //!
-//! Bind a read-only storage array of [`BvhNode`]. Keep it unchanged during
-//! traversal. The root is at the view's offset. Child and parent indices
-//! are relative to that root. Provide a finite binary tree, with exactly
-//! one parent per non-root node, correct back links and no cycles. Each
-//! child box must be nonempty and contain its entire subtree, including
-//! any margin needed for rounding in your primitive tests.
-//! Validate imported trees before use. Cycles or stale parent links can
-//! prevent termination. For a valid tree a full walk takes at most three
-//! steps per node (one descent or yield per child and one ascent).
+//! Bind a read-only storage array of [`BvhNode`] and keep it unchanged
+//! during traversal. Use [`bvh_node_count`] to size the tree.
 //!
-//! For `n >= 2` objects use `n - 1` nodes, each with two children. For
-//! one object use one node with a left leaf. Set the unused right fields
-//! to zero. An empty view makes no loads. A bound runtime array must still
-//! have room for one element.
+//! | Objects (`n`) | Nodes | Layout |
+//! | --- | --- | --- |
+//! | 0 | 0 | Traversal reads nothing. A bound runtime array still needs room for one element. |
+//! | 1 | 1 | Put the object in the left leaf, set `flags = 1u` and zero the unused right fields. |
+//! | 2 or more | `n - 1` | Each node has two children. |
+//!
+//! ### Node indices
+//!
+//! The view's offset locates the root in the array. Child and parent
+//! node indices count from that root. Leaf IDs are independent of the offset.
+//!
+//! For example, `bvh_view(8u, 3u)` uses two nodes for three objects.
+//!
+//! - The root is at `nodes[8]`. It stores `1u` to refer to its child node.
+//! - The child is at `nodes[9]`. Its `parent` is `0u`, the root's index.
+//!
+//! ### Checking an imported tree
+//!
+//! Validate the tree before use. A cycle or an incorrect parent link
+//! can cause traversal to loop forever.
+//!
+//! - **Structure** — Check that the child links form a finite binary tree
+//!   with no cycles. Every node except the root must have exactly one parent.
+//! - **Parent links** — Check that each child node points back to its
+//!   parent. Set the root's `parent` to `0u`.
+//! - **Bounds** — Each child box must be nonempty and enclose its entire
+//!   subtree. Allow for rounding in your object tests when sizing the box.
+//!
+//! A full walk of a valid tree takes at most three steps per node.
+//! Each child takes one step to descend or yield an ID, and returning
+//! to the parent takes one more.
 
 import nibe_gpu::bits::float::classify::is_finite_bits_f32;
 import nibe_gpu::geom::box::{
@@ -160,8 +204,14 @@ public struct BvhRayQuery {
 }
 
 /// Starts a ray search over the inclusive interval `t_min` to `t_max`.
-/// The direction need not be normalized. A reversed interval gives no
-/// candidates. The box test can include near misses, as described by
+/// For a segment from `a` to `b`, use origin `a`, direction `b - a` and
+/// the interval `[0, 1]`. For a ray with no fixed endpoint, choose a finite
+/// `t_max` that reaches beyond the scene. Only a unit direction makes
+/// `t` a distance.
+///
+/// A zero direction tests which boxes contain the origin. A reversed
+/// interval gives no candidates. The box test can include near misses,
+/// as described by
 /// [`nibe_gpu::geom::box::box_ray_interval_conservative_3d`].
 ///
 /// Known issue: Metal fast math can miss grazing hits. See
@@ -236,8 +286,14 @@ public struct BvhNearestQuery {
 }
 
 /// Starts a search around `point` within `max_distance_squared`.
-/// Pass a nonnegative squared radius. Leave it unchanged to enumerate
-/// candidates in a sphere, or use [`bvh_nearest_accept`] to narrow it.
+/// Pass `radius * radius` for a nonnegative radius. To find the nearest
+/// object anywhere in the scene, use a finite squared radius that covers
+/// the scene from `point`. For example, if every object is within 100
+/// units of `point`, pass `10000.0`.
+///
+/// Leave the limit unchanged to enumerate candidates in a sphere, or
+/// use [`bvh_nearest_accept`] to narrow it.
+///
 /// The test scales the computed squared box distance down by a factor of
 /// `1 - 2^-20` to allow for rounding. Check candidates against your own
 /// radius. This allowance does not cover errors in the supplied boxes

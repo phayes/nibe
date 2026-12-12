@@ -1,56 +1,124 @@
-//! Build and refit a linear bounding volume hierarchy (LBVH) for
-//! `nibe_gpu::spatial::bvh`. Put an object's box and ID in each [`BvhItem`].
-//! Use [`bvh_item`] with the same scene box for all objects, then sort
-//! the records by increasing unsigned `key` on the host or GPU. Equal
-//! keys are fine. For objects already in a useful spatial order you can
-//! also set every key to zero and keep that order.
+//! Build a linear bounding volume hierarchy (LBVH) on the GPU, then
+//! [query it with `spatial::bvh`](spatial.md#module-spatialbvh).
+//!
+//! - **Build** a new tree when you first load the objects or their count
+//!   changes. [`bvh_build_plan`] decides which objects belong together.
+//!   [`bvh_refit`] then computes the boxes that enclose them.
+//! - **Refit** when objects move. Update their boxes in the same item
+//!   order and run just the refit passes. The plan stays valid.
+//! - **Rebuild** if movement has scattered objects that used to be close
+//!   together. Sorting again and making a new plan can reduce the number
+//!   of boxes a query visits.
+//!
+//! See [Build on the GPU](../tutorial/bvh.md#build-on-the-gpu) for a full example.
+//!
+//! ### Prepare the items
+//!
+//! Create one [`BvhItem`] per object. Keep its ID stable so you can look
+//! up the object after sorting. Choose one of two ways to order the items.
+//!
+//! - **Sort by position.** Call [`bvh_item`] with the same scene box for
+//!   every object. Sort the records by increasing unsigned `key` on the
+//!   host or GPU. Equal keys are fine.
+//! - **Keep an existing spatial order.** Use
+//!   `BvhItem(bounds.low, id, bounds.high, 0u)` for every object.
+//!   The tree groups consecutive items without a sort.
 //!
 //! ### Dispatches
 //!
-//! For `count` objects (at most 2^31) let `n` be
-//! [`nibe_gpu::spatial::bvh::bvh_node_count`]. Skip empty trees. Dispatch
-//! one invocation per node, in any workgroup size, for each step below.
-//! Extra invocations with indices at or above `n` do nothing.
+//! For up to 2^31 objects, let `n` be
+//! [`bvh_node_count(count)`](nibe_gpu::spatial::bvh::bvh_node_count).
+//! Skip an empty tree. Otherwise dispatch one invocation per node for
+//! each pass. Any workgroup size works. Extra invocations with node
+//! indices at or above `n` do nothing.
 //!
-//! 1. Call [`bvh_build_plan`] once per node to record the topology.
-//! 2. Call [`bvh_refit`] once per node in each of 64 ordered dispatches,
-//!    with `level` increasing from 0 through 63. Each node writes its
-//!    bounds in just one pass. Children finish before their parents.
-//! 3. Query the nodes in a later dispatch. To move objects, update their
-//!    boxes in place, preserving the order, then repeat step 2. Large
-//!    changes can make the boxes overlap more. Rebuild to improve pruning.
+//! This example places all three arrays at offset zero. Bind the same
+//! plan buffer for writing in `build` and reading in `fit`.
 //!
-//! Each key has 32 bits followed by the 32 bits of its array position.
-//! Each node splits on a different bit from its ancestors. Counting from
-//! the low end lets us process that bit in its own dispatch, without
-//! cross-workgroup barriers. You can omit passes known to have no nodes.
-//! A singleton needs pass 0 only. For two or more items, the keys at
-//! plan creation determine the schedule even when refitting. Distinct
-//! keys need only passes 32 through 63. With all keys equal use just the
-//! low `ceil(log2(count))` passes.
+//! ```wesl
+//! import nibe_gpu::spatial::bvh::{BvhNode, bvh_view};
+//! import nibe_gpu::spatial::bvh_build::{
+//!     BvhBranch, BvhItem, bvh_build_plan, bvh_refit,
+//! };
+//!
+//! @group(0) @binding(0) var<storage, read> params: vec2u;
+//! @group(0) @binding(1) var<storage, read> items: array<BvhItem>;
+//! @group(0) @binding(2) var<storage, read_write> output_plan: array<BvhBranch>;
+//! @group(0) @binding(3) var<storage, read> plan: array<BvhBranch>;
+//! @group(0) @binding(4) var<storage, read_write> nodes: array<BvhNode>;
+//!
+//! @compute @workgroup_size(64)
+//! fn build(@builtin(global_invocation_id) i: vec3u) {
+//!     bvh_build_plan(bvh_view(0u, params.x), i.x, 0u, &items, &output_plan);
+//! }
+//!
+//! @compute @workgroup_size(64)
+//! fn fit(@builtin(global_invocation_id) i: vec3u) {
+//!     bvh_refit(bvh_view(0u, params.x), i.x, params.y, 0u, &items, &plan, &nodes);
+//! }
+//! ```
+//!
+//! Use `ceil(n / 64)` workgroups per dispatch for these entry points.
+//!
+//! 1. Dispatch `build` once with `params.x = count`. Skip this step when
+//!    reusing a plan.
+//! 2. Dispatch `fit` once per level in ascending order. Each parent
+//!    reads boxes written by its children, which may run in other
+//!    workgroups. Separate dispatches let the children finish first.
+//! 3. Query `nodes` in a later dispatch.
+//!
+//! **Give each refit dispatch its own `(count, level)` pair.** For
+//! example, bind a different buffer range for each level. Rewriting
+//! one address before submitting the commands can give every dispatch
+//! the same `params.y`.
+//!
+//! ### Refit levels
+//!
+//! Levels depend on the keys **when you built the plan**. Use the same
+//! levels every time you refit. For two or more objects, running all
+//! 64 levels is always safe. You can skip levels known to be empty.
+//!
+//! | Items at plan creation | Levels to dispatch, in order |
+//! | --- | --- |
+//! | One object | 0 |
+//! | Two or more, any mix of keys | 0 through 63 |
+//! | Two or more, all keys distinct | 32 through 63 |
+//! | Two or more, all keys equal | The first `ceil(log2(count))` levels, starting at 0 |
+//!
+//! Each node writes its child boxes in just one pass. The level is the bit
+//! where its children split, counting from the low end. Bits 0 through
+//! 31 distinguish sorted positions when keys tie. Bits 32 through 63
+//! distinguish the keys themselves.
 //!
 //! ### Memory
 //!
-//! Use non-overlapping storage arrays following the
-//! [WGSL layout rules](https://www.w3.org/TR/WGSL/#memory-layouts).
-//! All offsets are element counts.
+//! Use non-overlapping storage arrays. Offsets count elements in each
+//! array. All indices must fit `u32` and the bound buffers.
 //!
-//! - `items` holds `count` records starting at `first`. Each is 32 bytes,
-//!   aligned to 16. The byte offsets of `low`, `id`, `high` and `key` are
-//!   0, 12, 16 and 28. Keep it read-only during the build or refit.
-//! - `plan` holds `n` [`BvhBranch`] records starting at `tree.offset`,
-//!   16 bytes each, aligned to 4. Bind it read-write for step 1 and
-//!   read-only for step 2. Keep it only if you want to refit.
-//! - `nodes` holds `n` [`nibe_gpu::spatial::bvh::BvhNode`] records at
-//!   `tree.offset`, 64 bytes each, aligned to 16. Bind it read-write for
-//!   step 2 and read-only for queries. No initialization is needed.
+//! | Buffer | Elements | Start | Bytes per element | Alignment in bytes | Access |
+//! | --- | --- | --- | ---: | ---: | --- |
+//! | `items` | `count` [`BvhItem`] | `first` | 32 | 16 | Read during planning and refit |
+//! | `plan` | `n` [`BvhBranch`] | `tree.offset` | 16 | 4 | Read-write during planning, read during refit |
+//! | `nodes` | `n` [`BvhNode`](nibe_gpu::spatial::bvh::BvhNode) | `tree.offset` | 64 | 16 | Read-write during refit, read during queries |
 //!
-//! All indices must fit `u32` and their buffers. No workgroup memory is
-//! needed. Both dispatch functions require `unrestricted_pointer_parameters`.
-//! To use your own loads and stores, find the range with
-//! [`nibe_gpu::spatial::lbvh::lbvh_search_begin`], make a [`bvh_branch`],
-//! and fit each [`bvh_node`] from two items. Use [`bvh_subtree`] for any
-//! child that is itself a node.
+//! Keep `items` and `plan` through the last refit. Queries need only
+//! `nodes` and your object data. The node buffer needs no initialization.
+//! Planning and refitting use no workgroup memory.
+//!
+//! Under the [WGSL layout rules](https://www.w3.org/TR/WGSL/#memory-layouts),
+//! the byte offsets of `low`, `id`, `high` and `key` in a [`BvhItem`] are
+//! 0, 12, 16 and 28.
+//!
+//! ### Custom storage
+//!
+//! Both dispatch functions require [`unrestricted_pointer_parameters`](../workgroup.md#compiler-support).
+//! To handle loads and stores yourself with 32-bit keys, use the
+//! [node search in `spatial::lbvh`](spatial.md#module-spatiallbvh).
+//!
+//! 1. Use the range and common prefix to make a [`bvh_branch`].
+//!    Set the parent index for each non-root branch.
+//! 2. Fit each [`bvh_node`] from two child items. For a leaf, use its
+//!    original item. For an internal child, use [`bvh_subtree`].
 
 import nibe_gpu::geom::box::{Box_3d_f32, box_centre_3d};
 import nibe_gpu::spatial::morton::morton_code_3d;

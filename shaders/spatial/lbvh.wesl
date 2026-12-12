@@ -1,16 +1,24 @@
 // Generated from src/shaders/spatial/lbvh.wesl.j2. Do not edit.
-//! Find the tree structure of a linear [bounding volume hierarchy](https://en.wikipedia.org/wiki/Bounding_volume_hierarchy) (LBVH) over
-//! sorted [Morton codes](https://en.wikipedia.org/wiki/Z-order_curve), one internal node at a time.
+//! Find the children of each internal node in a linear bounding volume
+//! hierarchy (LBVH) over sorted [Morton codes](https://en.wikipedia.org/wiki/Z-order_curve).
 //!
-//! An LBVH over `count` keys sorted by Morton code (see
-//! `nibe_gpu::spatial::morton`) is a [binary tree](https://en.wikipedia.org/wiki/Binary_tree) with `count` leaves, one per
-//! key in sorted order, and `count - 1` internal nodes. Internal node `0` is
-//! the root. Each internal node can find its own key range and children
-//! independently of the others, so one invocation per node can build the
-//! whole tree in a single pass without atomics.
+//! To build a tree for [`spatial::bvh`](spatial.md#module-spatialbvh),
+//! start with [`spatial::bvh_build`](spatial.md#module-spatialbvh_build).
+//! It handles both the tree structure and the bounding boxes for you.
 //!
-//! The codes stay in your buffer. You hold each node's search state in a
-//! local variable and do every load, in a loop:
+//! Use this lower-level search when you want your own node layout, need
+//! to control each buffer load or have 64-bit codes. Run one invocation
+//! per internal node to find all child links in a single pass without
+//! atomics. Compute the bounding boxes separately.
+//!
+//! ### Search one node
+//!
+//! For `count` sorted keys, one leaf represents each key. With two or
+//! more keys, the internal nodes run from `0` (the root) through `count - 2`.
+//! [`lbvh_search_begin`] accepts counts from 2 to 2^31 inclusive.
+//! Skip the search for an empty tree or a single leaf.
+//!
+//! Keep the codes in your buffer and the search state in a local variable.
 //!
 //! 1. Start with
 //!    [`lbvh_search_begin(node, count)`](nibe_gpu::spatial::lbvh::lbvh_search_begin).
@@ -18,24 +26,27 @@
 //!    [`lbvh_search_probe`] and pass its [`lbvh_common_prefix`] with the node's
 //!    own code to [`lbvh_search_step`]. The probe is always a key below `count`
 //!    and never the node's own key, so it is always safe to load.
-//! 3. Read the node's keys and children with [`lbvh_search_result`].
+//! 3. Read the node's range of sorted positions with [`lbvh_search_result`].
 //!
-//! The node covers keys `first` to `last`. Its left child covers `first` to
-//! `split` and its right child `split + 1` to `last`. A child covering one key
-//! is leaf `split` or `split + 1`; otherwise it is internal node `split` or
-//! `split + 1`.
+//! ### Read the split
 //!
-//! Use [`lbvh_search_begin`] with `count` from `2` to 2^31, inclusive.
-//! For a single key, use leaf `0` as the whole tree: there are no internal
-//! nodes, so no search is needed.
+//! `first`, `split` and `last` are indices into the sorted array. Both
+//! ends of each range are inclusive. A child covering one key is a leaf.
+//! A child covering several keys is an internal node.
 //!
-//! For 64-bit codes, such as those from
-//! [`morton_code_3d_64`](nibe_gpu::spatial::morton::morton_code_3d_64), store
-//! each code's `words` as `vec2u(low word, high word)` and sort by the high word
-//! first, then the low word, both unsigned. Use [`lbvh_common_prefix_64`] in the
-//! search loop, wrapping each loaded code as
-//! [`U64(codes[i])`](nibe_gpu::math::integer::wide::U64) from
-//! `math::integer::wide`; the other steps are unchanged.
+//! Suppose the root returns `first = 0`, `split = 2` and `last = 3`.
+//!
+//! | Child | Positions | Child index | In this example |
+//! | --- | --- | --- | --- |
+//! | Left | `first` through `split` | `split` | Internal node 2 covers positions 0, 1 and 2. |
+//! | Right | `split + 1` through `last` | `split + 1` | Leaf 3 holds the key at position 3. |
+//!
+//! ### Store child references
+//!
+//! This example uses the high bit to distinguish leaves from internal
+//! nodes. With at most 2^31 keys, every index fits in the other 31 bits.
+//! The [`BvhNode`](nibe_gpu::spatial::bvh::BvhNode) layout uses separate
+//! flags instead.
 //!
 //! ```wesl
 //! import nibe_gpu::spatial::lbvh::{
@@ -68,8 +79,21 @@
 //! }
 //! ```
 //!
-//! Each search loads at most about `3 * log2(count) + 5` codes. Node bounding
-//! boxes are a separate pass, for example bottom-up with `nibe_gpu::geom::box`.
+//! Each search loads at most about `3 * log2(count) + 5` codes.
+//!
+//! ### 64-bit codes
+//!
+//! For codes from [`morton_code_3d_64`](nibe_gpu::spatial::morton::morton_code_3d_64),
+//! keep the same search loop with these changes.
+//!
+//! - Store each code's `words` as `vec2u(low word, high word)`.
+//! - Sort by the high word first, then the low word, both unsigned.
+//! - Wrap each loaded code as [`U64(codes[i])`](nibe_gpu::math::integer::wide::U64)
+//!   and compare codes with [`lbvh_common_prefix_64`].
+//!
+//! The 32-bit builder's [`bvh_branch`](nibe_gpu::spatial::bvh_build::bvh_branch)
+//! expects a prefix of at most 63 bits. A 64-bit code with its index can
+//! share up to 95 bits, so use your own refit schedule for these trees.
 
 // Provenance: original Nibe code implementing the node search in Figure 4 of
 // Tero Karras, "Maximizing Parallelism in the Construction of BVHs, Octrees,
@@ -125,13 +149,13 @@ public struct LbvhSearch {
 /// `last`, its left child `first` to `split`, and its right child
 /// `split + 1` to `last`.
 public struct LbvhNodeRange {
-    /// The node's lowest key.
+    /// First sorted position covered by the node.
     first: u32,
 
-    /// The node's highest key.
+    /// Last sorted position covered by the node.
     last: u32,
 
-    /// The last key of the left child.
+    /// Last sorted position covered by the left child.
     split: u32,
 }
 

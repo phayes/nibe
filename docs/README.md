@@ -46,6 +46,8 @@ Nibe. Then use the library reference as you build.
 3. **[Library reference](lib/README.md)** is organized by domain. Browse for
    the operations you need, then check each function's supported types and
    contract before calling it.
+4. **[Tutorials](tutorial/index.md)** show how to combine library functions
+   in a shader. Start by [picking a triangle with a BVH](tutorial/bvh.md).
 
 Keep [Known issues](known_issues.md) nearby when checking behavior on your
 target platform. It records compiler and platform defects that can affect

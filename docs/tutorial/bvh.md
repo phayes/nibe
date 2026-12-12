@@ -1,4 +1,4 @@
-# Building and querying a BVH
+# BVH (Bounding Volume Hierarchy)
 
 A bounding volume hierarchy (BVH) groups nearby objects inside boxes. When a
 ray misses a box, you can skip every object in that subtree. Nibe walks the
@@ -151,16 +151,119 @@ For larger trees use a linear index across a multidimensional dispatch.
 The [build reference](../lib/spatial.md#module-spatialbvh_build) describes
 the offsets and the lower-level helpers for custom layouts.
 
-## Other queries
+## Overlap queries
 
-- **Overlap** — start with `bvh_overlap(tree, region)`. Each successful
-  `bvh_overlap_next(&q, &nodes)` gives the ID of a box touching or
-  overlapping the region. For collision pairs, you can skip the object
-  itself and avoid duplicate pairs by keeping only IDs larger than the
-  querying object's unique ID.
-- **Nearest** — start with `bvh_nearest(tree, point, radius * radius)`.
-  After each `bvh_nearest_next(&q, &nodes)`, test the primitive and pass
-  its squared distance to `bvh_nearest_accept(&q, distance_squared)`.
-  Use `q.found`, `q.best_id` and `q.distance_squared` at the end. To
-  enumerate every object in range, check the distances without accepting
-  a winner.
+Which triangles might collide with each other? Start by looking for pairs
+whose boxes overlap. The tree can skip a whole branch when its box misses
+the region you're searching.
+
+Run one query per triangle. Pass its index as `id` and the same box you
+used to build the tree as `region`. Reuse `nodes` and `bvh_view` from
+[Pick a triangle](#pick-a-triangle).
+
+```wesl
+import nibe_gpu::geom::box::Box_3d_f32;
+import nibe_gpu::spatial::bvh::{bvh_overlap, bvh_overlap_next};
+
+fn count_candidate_pairs(count: u32, id: u32, region: Box_3d_f32) -> u32 {
+    var q = bvh_overlap(bvh_view(0u, count), region);
+    var pairs = 0u;
+    while bvh_overlap_next(&q, &nodes) {
+        if q.id <= id {
+            continue;
+        }
+        pairs += 1u;
+    }
+    return pairs;
+}
+```
+
+Each successful call to `bvh_overlap_next` gives you a triangle ID in
+`q.id`. Its box overlaps the region, even if they only touch at a face,
+edge or corner.
+
+Suppose triangles 4 and 9 have overlapping boxes. With unique IDs, the
+single check `q.id <= id` takes care of two cases.
+
+- **Self-pairs.** Triangle 4 finds its own box and skips it.
+- **Duplicate pairs.** Triangle 4 counts triangle 9. When triangle 9
+  finds triangle 4, it skips the pair.
+
+Two triangles can miss each other even when their boxes overlap. To count
+actual collisions, test `triangles[id]` against `triangles[q.id]` before
+incrementing `pairs`.
+
+## Nearest queries
+
+Suppose you want to snap a point to the mesh, but only if the surface is
+within a given radius. The point could sit inside a triangle's bounding
+box and still be too far from the triangle. Measure the distance to the
+triangle itself before moving the point.
+
+Reuse `nodes`, `triangles` and `bvh_view` from
+[Pick a triangle](#pick-a-triangle). Pass a nonnegative `radius` in the
+same units as the triangle coordinates.
+
+```wesl
+import nibe_gpu::geom::triangle::triangle_closest_point_3d;
+import nibe_gpu::spatial::bvh::{
+    bvh_nearest, bvh_nearest_next, bvh_nearest_accept,
+};
+
+struct Snap {
+    found: bool,
+    id: u32,
+    position: vec3f,
+    distance_squared: f32,
+}
+
+fn snap_to_mesh(count: u32, point: vec3f, radius: f32) -> Snap {
+    var q = bvh_nearest(bvh_view(0u, count), point, radius * radius);
+    var position = point;
+    while bvh_nearest_next(&q, &nodes) {
+        let tri = triangles[q.id];
+        let hit = triangle_closest_point_3d(point, tri.a, tri.b, tri.c);
+        if bvh_nearest_accept(&q, hit.distance_squared) {
+            let w = hit.weights;
+            position = w.x * tri.a + w.y * tri.b + w.z * tri.c;
+        }
+    }
+    return Snap(q.found, q.best_id, position, q.distance_squared);
+}
+```
+
+1. **Start with the squared radius.** A radius of 5 gives the query an
+   initial squared distance of 25.
+2. **Measure the distance to the triangle.**
+   [`triangle_closest_point_3d`](../lib/geom.md#geom-triangle--fn-triangle_closest_point_3d)
+   returns the squared distance and the weights of the closest point.
+3. **Keep the best result.** If a triangle is 3 units away, accepting it
+   lowers the limit to 9. The tree can now skip branches farther than
+   3 units away. Equal distances favour the smaller ID.
+
+If `found` is false, `position` stays at the original point. Otherwise,
+`id` identifies the winning triangle and `sqrt(distance_squared)` tells you
+how far the point moved.
+
+### Find every triangle within the radius
+
+For a spherical brush, you want every triangle the brush touches. Keep
+the original radius throughout the search by leaving out
+`bvh_nearest_accept`. Check each triangle against the squared radius
+yourself, including triangles that touch the brush at its boundary.
+
+```wesl
+fn count_brush_hits(count: u32, point: vec3f, radius: f32) -> u32 {
+    let limit = radius * radius;
+    var q = bvh_nearest(bvh_view(0u, count), point, limit);
+    var hits = 0u;
+    while bvh_nearest_next(&q, &nodes) {
+        let tri = triangles[q.id];
+        let hit = triangle_closest_point_3d(point, tri.a, tri.b, tri.c);
+        if hit.distance_squared <= limit {
+            hits += 1u;
+        }
+    }
+    return hits;
+}
+```
