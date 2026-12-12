@@ -3,6 +3,29 @@
 This page lists platform behavior that can make a Nibe function miss its
 documented contract even though the shader source is correct.
 
+## Metal BVH endpoint hits
+
+On an Apple M1 Max with Metal, loops using `bvh_ray_step` and
+`bvh_nearest_step` returned an incorrect object ID when accepting a
+constant equal to the initial upper bound. Both released wgpu 31.0.1
+and the Niffer fork at `644baca` exhibited the problem.
+Two coincident points at (2, 0, 0) had IDs `0xffffffffu` and 3.
+The ray started at (4, 2, 2) with direction (−2, −2, −2) over [0.5, 1].
+The nearest query started at (2, 1, 0) with a squared radius of 1.
+Both hits should be accepted in sequence and ID 3 should win. The shader
+reported a hit with ID 0, which was absent from the tree.
+
+Run both uninstrumented cases from the repository root with
+`niffer --config docs/dev/issues/metal-bvh-endpoint test -v`.
+The ray case also failed when running Naga's Metal output directly with
+fast math enabled and disabled. Disabling inlining of the acceptance
+function in that Metal source gave the expected result. So did keeping
+the visit trace in the regular `test_bvh_negative_diagonal_ray` test.
+In a separate storage-buffer reproducer, computing the hit parameter
+from the loaded point worked. These observations do not establish a
+general workaround. The cause is unresolved. Test endpoint-sensitive
+queries on the target compiler and device.
+
 ## Naga Metal workgroup initialization name collision
 
 **Platforms:** Naga 30.0.2 and Nibe's pinned Naga commit `2227b0f` (MSL backend).
@@ -114,7 +137,7 @@ arithmetic, and those functions pass their tests on that adapter as written.
 | `transform_normal` | `transforms::affine` | For a nearly singular matrix, the determinant's sign can flip, reversing the normal. |
 | `point_in_triangle` | `geom::barycentric` | For points within a few ULP of an edge, the result can change. |
 | `triangle_ray_intersection` | `geom::triangle` | `hit` can change for rays within a few ULP of an edge, and a shared edge can be evaluated differently for the two triangles that share it, so the watertight guarantee is not promised. Its tests pass on an Apple M1 Max. |
-| `box_ray_interval_conservative` | `geom::box` | The widening covers the rounding of the slab arithmetic as written. If the compiler reorders that arithmetic or replaces the division with a reciprocal multiply, the error can exceed the widening, and a ray that touches a box, for example at an edge or corner, can miss it. Its tests pass on an Apple M1 Max. |
+| `box_ray_interval_conservative`, `bvh_ray` | `geom::box`, `spatial::bvh` | The widening covers the rounding of the slab arithmetic as written. If the compiler reorders that arithmetic or replaces the division with a reciprocal multiply, the error can exceed the widening, and a ray that touches a box, for example at an edge or corner, can miss it. A BVH query could then skip the objects inside. The box tests pass on an Apple M1 Max. |
 | `rgb_to_hsl` | `colour::hsl_hsv` | Saturation divides the chroma by `chroma + 2 * min(lo, 1 - hi)`, a sum without cancellation. Regrouped into `2 - hi - lo`, it cancels near white, so for colours whose components are all within a few ULP of `1` the saturation can be far outside the documented bound. An earlier form of the divisor returned `0.75` for an expected value of `1` on an Apple M1 Max; the current form passes its tests there. |
 | `sdf_repeat_polar` | `sdf::operators` | The sector is chosen from `complex_arg`, whose error bound is not guaranteed. A point near a sector boundary can get a different `index`, with `local` in the matching sector. |
 | `cartesian_to_spherical`, `cartesian_to_cylindrical` | `transforms::coordinates` | The angles come from `complex_arg`, whose error bound is not guaranteed. For points within rounding of the seam at an azimuth of π, the azimuth can come out as π or -π. |

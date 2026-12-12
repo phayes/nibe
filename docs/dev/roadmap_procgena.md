@@ -127,7 +127,7 @@ Adds modules to the `geom` domain, plus `spatial::bvh`.
 | Segment–triangle crossing | clump `geometry.wesl:21` `segment_crosses`, `:45` `triangles_cross` | The current versions exclude touching and coplanar cases. Document that as the contract or fix it. |
 | Closest point on triangle (Ericson) | clump `bvh.wesl:679` | Return the barycentric coordinates and the squared distance. |
 | Plane, sphere–frustum and AABB–frustum tests | core `instanced_cull.wesl:90`, `instanced_attach.wesl:107` `in_frustum`; plant `generate.wesl:117,126` | 4 copies. Frustum planes are passed in, with an optional plane mask. |
-| BVH traversal steps | clump `bvh.wesl:568–760` (closest hit, any hit, nearest triangle, overlap) | Choose which children to visit and in what order. The caller manages traversal state and loads nodes and triangles. |
+| BVH traversal steps | clump `bvh.wesl:568–760` (closest hit, any hit, nearest triangle, overlap) | `spatial::bvh` handles traversal. Callers can load their own nodes with the step functions and always test their own primitives. |
 
 ### 4. Transforms and curves
 
@@ -347,7 +347,7 @@ matrix and interleaved gradient noise next to Bayer 4×4.
   - `sampling::triplanar` covers the three triplanar rows, plus direction-only weights.
   - `sampling::normal_map` provides symmetric Whiteout blending with `blend_normals_whiteout` and reoriented detail with `blend_normals_rnm`. Both work in tangent space.
   - `filtering::dither` covers Bayer ranks and thresholds for any power-of-two size up to 2048, with centred thresholds, and ordered dithering to a number of levels. Its coverage pattern (`coverage > threshold`) is the crossfade row.
-- **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`, planes and ray–plane are in `geom::plane`, and frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Segment–triangle crossing is in `geom::triangle`, as a float test and an exact test on integer grid coordinates. BVH traversal steps remain open.
+- **Area 3 has started.** Watertight ray–triangle and closest point on a triangle are in `geom::triangle`, planes and ray–plane are in `geom::plane`, and frustum extraction and sphere and box culling with plane masks are in `geom::frustum`. Segment–triangle crossing is in `geom::triangle`, as a float test and an exact test on integer grid coordinates. `spatial::bvh` covers ray, nearest and overlap queries. `spatial::bvh_build` builds and refits from ordered items. Nibe uses inclusive ray endpoints and breaks equal hits by object ID. For clump parity, reject hits at the original upper endpoint and use sorted positions as IDs.
 - **Later candidates done:** `smoothstep_or_step` in `math::smoothing`, `weighted_rendezvous_score` and `jump_slot` in `hash::integer`, and `rand::philox`. Two differ from procgena: `smoothstep_or_step` steps only when the edges are equal and ramps down for reversed edges, where clump's `smooth_step` steps for any `hi <= lo`; and `jump_slot` is JumpBackHash, exact for every `u32` slot count.
 - **More later candidates done:** `sdf::gradient` (sphere and circle with gradient, gradient-carrying smooth union, intersection and subtraction, and 2D and 3D rounded boxes with their normals), `diff::stencil` (stone's six-sample gradient, plus Laplacian, divergence and curl), `hemi_octahedral_*` and `spherical_cap_*` in `encoding::octahedral` (impostor layout), `encoding::pack` (plant's `trample_pack` as `pack_magnitude_ordered_vec2f`, and `pack_bend` as `pack_delta_pair_*`), `filtering::binomial` (stone's 7-tap binomial), `colour::adjust` (`retint`, `tint_preserve_luminance`, `band_luminance`, `band_lighting`), and the whole-workgroup sorted search from the area 5 prior-art review as `collectives::search` (a k-ary search that continues a `collections::search` state; not yet benchmarked against one lane's search followed by a broadcast). The `encoding::pack` layouts differ from procgena's, so its CPU twins must change: the direction field sits at bit 0 with the length above it, the 2D direction is one diamond position, and the snorm delta pair stores the value with `quantize_snorm`.
 - **Noise's triplanar blend is unblocked.** Compose it from `sampling::triplanar::triplanar_weights` and `triplanar_uvs`.
@@ -438,7 +438,6 @@ These are multi-kernel pipelines. They need adoption D first.
   (clump `simplify.wesl`, `collapse.wesl`).
 - Boundary closing, fan splitting and extrusion (clump `close.wesl`).
 - Area-weighted vertex normals (3 copies).
-- BVH refit (clump `bvh.wesl:434`).
 - Hierarchical scan and radix sort across blocks (clump and stone `scan.wesl`,
   clump `sort.wesl`).
 - Minimum-distance rejection sampling (clump `scatter.wesl:230`) and the

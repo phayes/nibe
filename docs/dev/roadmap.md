@@ -543,7 +543,8 @@ mesh-specific and stay in MOPMesh.
     32-bit 2D and 3D and 64-bit 3D Morton codes with hierarchical cell
     ranges, shifted copies and box queries on codes, cell hashing,
     neighbourhood offsets, value-level LBVH node search over 32- and 64-bit
-    keys), 64-bit bit interleaving in `bits::interleave`, ULP stepping in
+    keys, stackless BVH queries and LBVH construction and refit from
+    ordered items), 64-bit bit interleaving in `bits::interleave`, ULP stepping in
     `bits::float::ulp`, circle tests in `geom::circle` and sphere tests in
     `geom::sphere` (exact on integers), planes and ray–plane intervals in
     `geom::plane` with `plane_transform`, frustum extraction, corners and
@@ -554,9 +555,8 @@ mesh-specific and stay in MOPMesh.
 
     Remaining:
 
-    - geom — The rest of procgena area 3: BVH traversal steps (see the
-      [procgena porting plan](roadmap_procgena.md)). Segment–triangle
-      crossing is done in `geom::triangle`. Its follow-ups: an exact grid
+    - geom — Segment–triangle crossing is done in `geom::triangle`. Its
+      follow-ups include an exact grid
       variant with symbolic perturbation (Simulation of Simplicity,
       Edelsbrunner and Mücke 1990), so a segment through a shared edge
       crosses exactly one triangle of a consistently wound mesh; and a
@@ -592,7 +592,9 @@ mesh-specific and stay in MOPMesh.
       the key range is small. Offer a default layer over `atomic_scratch` and a
       raw layer, as for the other workgroup collections. Possibly double hashing for the device hash map, which the
       workgroup map uses, once host builders and readers can follow it.
-    - spatial — Device-wide BVH build (needs adoption D) and traversal.
+    - spatial — Integrate device-wide key sorting with `spatial::bvh_build`
+      once adoption D settles dispatch conventions. Measure the cost of
+      scanning the plan per split bit and compare a compact refit schedule.
 
     At this stage, Nibe should provide most of the foundational functionality required by MOPMesh.
 

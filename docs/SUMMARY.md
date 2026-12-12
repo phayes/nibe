@@ -7,6 +7,7 @@
   - [Workgroup configuration](tutorial/workgroups.md)
   - [Subgroups](tutorial/subgroups.md)
 - [Workgroup integration](workgroup.md)
+- [Building and querying a BVH](tutorial/bvh.md)
 - [Library reference](lib/README.md)
   - [Animation](lib/animation.md)
   - [Bits](lib/bits.md)

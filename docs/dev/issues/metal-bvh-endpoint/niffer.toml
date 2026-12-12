@@ -1,0 +1,9 @@
+[library]
+name = "endpoint_repro"
+
+[tests]
+dirs = ["."]
+
+[packages]
+nibe_gpu = "../../../../shaders"
+workgroup = { cargo = "workgroup" }
