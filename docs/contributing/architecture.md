@@ -221,10 +221,13 @@ bindings or host GPU API. Invocation-local functions and workgroup collectives
 can be composed within a shader. Device-wide algorithms may also need multiple
 kernels, temporary buffers, and host scheduling.
 
-Keep that orchestration separate from the portable shader modules. A Rust/wgpu
-application and a JavaScript/WebGPU application should be able to coordinate
-the same kernels. The [contract guide](contracts.md) explains how to document
-execution scope, resources, and synchronization across this boundary.
+The [Rust planner](https://github.com/phayes/nibe/blob/master/crates/nibe_gpu/src/plan.rs) and
+[TypeScript planner](https://github.com/phayes/nibe/blob/master/ts/src/scan.ts) calculate the same workspace size,
+workgroup scratch requirement, uniform bytes and ordered dispatches for a
+[device scan](../tutorial/scan.md). Both run without a GPU. The application
+owns the buffers, entry points, bindings and command submission.
+[Shared test cases](https://github.com/phayes/nibe/blob/master/tests/plans/scan.json) specify the expected schedule
+and errors independently of either implementation.
 
 ## Distribution boundary
 
@@ -233,8 +236,8 @@ each package manager. Both commands first run `nibe check`, then package the
 committed `shaders/` tree under `target/nibe-package/`. Neither publishes;
 each ends by printing the exact `cargo publish` or `npm publish` command to
 run next.
-The packages contain only the shaders, so downstream applications need
-neither the CLI nor the template engine. Both take their version from
+Both packages ship the shaders and host planner. Downstream applications
+need neither the CLI nor the template engine. Both take their version from
 `Cargo.toml` and ship `LICENSE-MIT`, `LICENSE-APACHE`, and the README in
 [`src/package/README.md`](../../src/package/README.md). Third-party notices
 stay in the module sources, which both packages ship unchanged. The manifests,
@@ -251,7 +254,8 @@ license, repository, and homepage both manifests share.
   what `wesl`'s package generator emits for dependencies, so another WESL
   crate can depend on Nibe. The crate depends on `wesl` and `workgroup`, lists
   `workgroup::workgroup::PACKAGE` as its package dependency, and has no build
-  script.
+  script. The packager copies `crates/nibe_gpu/src/plan.rs` into the staged
+  crate so both the published and git crates expose `nibe_gpu::plan`.
 - `nibe package npm` stages `target/nibe-package/npm/`, runs
   `wesl-packager --multiBundle` through `npx`, and archives the result with
   `npm pack` into `target/nibe-package/`. Before bundling, it runs
@@ -265,17 +269,25 @@ license, repository, and homepage both manifests share.
   those modules' bundles. wesl-js 0.7.31 cannot parse `public` or `private`
   and treats every declaration as public, so the staged copy drops those
   keywords from declarations and imports. Comment lines are left unchanged.
+  After bundling, the packager runs `npm ci` in the private [TypeScript
+  project](https://github.com/phayes/nibe/blob/master/ts/package.json) and compiles its JavaScript and declarations
+  into `dist/host/`. The package root exports the host API. It requires no
+  WebGPU declarations or additional runtime dependencies.
 
 For path and git dependencies, [`crates/nibe_gpu`](../../crates/nibe_gpu)
 is a crate named `nibe_gpu` whose build script packages the committed
 `shaders/` tree with `wesl`'s `PackageBuilder`, so it always matches the
 checkout and needs no staging. It exposes the same
-`nibe_gpu::nibe_gpu::PACKAGE` path as the published crate. It has an independent
-Cargo workspace and remains unpublished; keep its version in step with the root
-`Cargo.toml`. Its build script
+`nibe_gpu::nibe_gpu::PACKAGE` path as the published crate. Its build script
 registers the `workgroup` package as a dependency. Its tests check that a
-consumer and Nibe share one `workgroup` package when linked: run
-`cargo test --locked` in that directory.
+consumer and Nibe share one `workgroup` package when linked.
+
+The CLI and the path crate share the root Cargo workspace and lockfile.
+From the repository root, run `cargo test --locked -p nibe_gpu` to test
+the library or `cargo doc --open -p nibe_gpu` to browse its Rust API.
+The staged publication crate stays outside the workspace so Cargo verifies
+it independently. Keep the path crate's version in step with the root
+`Cargo.toml`.
 
 Neither package is tested automatically in a clean consumer project. See the
 [roadmap](https://github.com/phayes/nibe/blob/master/docs/dev/roadmap.md) for outstanding distribution work.

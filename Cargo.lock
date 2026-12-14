@@ -911,6 +911,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nibe_gpu"
+version = "0.2.0"
+dependencies = [
+ "naga",
+ "serde",
+ "serde_json",
+ "wesl",
+ "wesl-core",
+ "workgroup",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"

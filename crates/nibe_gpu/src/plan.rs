@@ -7,8 +7,9 @@
 //! workspace element, including for empty inputs.
 //!
 //! ```
-//! use nibe_plan::ScanPlan;
+//! use nibe_gpu::plan::ScanPlan;
 //! let plan = ScanPlan::u32(1_000_000, 256).unwrap();
+//! assert_eq!(plan.scratch_words(), 256);
 //! assert_eq!(plan.workspace_bytes(), 1_960);
 //! assert_eq!(plan.dispatches().len(), 3);
 //! ```
@@ -70,7 +71,7 @@ pub enum PlanError {
 impl fmt::Display for PlanError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::WorkgroupSize => "scan needs at least one lane within the device limit",
+            Self::WorkgroupSize => "invalid scan workgroup size or scratch word count",
             Self::DispatchSize => "scan exceeds the workgroup grid limit",
             Self::StorageSize => "scan exceeds storage binding or u32 indexing limits",
             Self::Overlap => "scan input and workspace overlap",
@@ -89,6 +90,7 @@ pub struct ScanPlan {
     dispatches: Vec<Dispatch>,
     parameters: Vec<u8>,
     workspace_bytes: u64,
+    scratch_words: u32,
 }
 
 impl ScanPlan {
@@ -128,6 +130,11 @@ impl ScanPlan {
         if lanes == 0 || lanes > limits.max_lanes {
             return Err(PlanError::WorkgroupSize);
         }
+        // Vector scans use four scratch words per lane even for two components.
+        let scratch_words = match element {
+            Element::U32 => lanes,
+            Element::Vec2u => lanes.checked_mul(4).ok_or(PlanError::WorkgroupSize)?,
+        };
         let (data, work) = match layout {
             Layout::Separate => (0, 0),
             Layout::Arena { data, workspace } => (data, workspace),
@@ -171,6 +178,7 @@ impl ScanPlan {
             element,
             dispatches: Vec::new(),
             parameters: Vec::new(),
+            scratch_words,
             workspace_bytes: u64::from(next - work) * bytes,
         };
         let (root, lower) = levels.split_last().unwrap();
@@ -218,6 +226,12 @@ impl ScanPlan {
     /// Select the matching shader specialization.
     pub fn element(&self) -> Element {
         self.element
+    }
+
+    /// Free ordinary workgroup scratch words required during the scan.
+    /// Add any other allocations held across the call when sizing scratch.
+    pub fn scratch_words(&self) -> u32 {
+        self.scratch_words
     }
 
     /// Includes the total. Excludes the input, uniforms and workgroup scratch.

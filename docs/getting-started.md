@@ -24,7 +24,11 @@ cargo add nibe_gpu workgroup
 npm install nibe_gpu workgroup
 ```
 
-Then list them as dependencies in your project's `wesl.toml`:
+Both editions of `nibe_gpu` include a [device scan planner](tutorial/scan.md).
+Use `nibe_gpu::plan::ScanPlan` in Rust or `import { ScanPlan } from "nibe_gpu"`
+in TypeScript.
+
+For shader imports, list the packages as dependencies in your project's `wesl.toml`:
 
 ```toml
 edition = "2026_pre"

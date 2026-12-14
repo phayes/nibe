@@ -48,36 +48,6 @@ fn test_device_scan_exhaustion(ctx: WorkgroupContext) -> bool {
     return released && missing == WORKGROUP_SIZE;
 }
 
-// A full block and seven more values. Scan the two block totals together
-// in one lane, then check every prefix against the sum of 1 through i.
-@buffer(values, 8200u, 0xffffffffu)
-@buffer(totals, 3u, 0xffffffffu)
-@expects(true)
-fn test_device_scan_eight_per_lane(ctx: WorkgroupContext) -> bool {
-    let count = 8u * WORKGROUP_SIZE + 7u;
-    let grid = vec3u(2u, 1u, 1u);
-    for (var i = ctx.index; i < count; i += WORKGROUP_SIZE) {
-        values[i] = i + 1u;
-    }
-    storageBarrier();
-    for (var block = 0u; block < 2u; block++) {
-        exclusive_scan_sum_u32(ScanStep(count, 0u, 1u, 0u), &values, &totals, vec3u(block, 0u, 0u), grid, ctx);
-    }
-    storageBarrier();
-    exclusive_scan_sum_u32(ScanStep(2u, 1u, 0u, 5u), &values, &totals, vec3u(), vec3u(1u), ctx);
-    storageBarrier();
-    for (var block = 0u; block < 2u; block++) {
-        exclusive_scan_sum_u32(ScanStep(count, 0u, 1u, 2u), &values, &totals, vec3u(block, 0u, 0u), grid, ctx);
-    }
-    storageBarrier();
-    for (var i = ctx.index; i < count; i += WORKGROUP_SIZE) {
-        if values[i] != i * (i + 1u) / 2u {
-            return false;
-        }
-    }
-    return totals[0] == count * (count + 1u) / 2u && values[count] == 0xffffffffu;
-}
-
 // Simulate a padded group containing global lane 2^29. Multiplying
 // that lane by eight wraps to zero and could overwrite the first tile.
 @buffer(values, 8u, 3u)
@@ -91,4 +61,75 @@ fn test_device_scan_padded_group(ctx: WorkgroupContext) -> bool {
         &values, &totals, group, grid, ctx);
     storageBarrier();
     return values[0] == 3u && totals[0] == 0xffffffffu;
+}
+
+// With one lane, 65 inputs reduce to nine block sums, then two. Even
+// for an inclusive scan, both upper levels must produce exclusive offsets.
+{% for phase, params in [
+    ("reduce_blocks", "65u, 0u, 66u, 0u"),
+    ("reduce_sums", "9u, 66u, 75u, 4u"),
+    ("scan_root", "2u, 75u, 65u, 5u"),
+    ("scan_sums", "9u, 66u, 75u, 6u"),
+    ("scan_blocks", "65u, 0u, 66u, 2u"),
+] %}
+fn {{ phase }}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+              @builtin(num_workgroups) grid: vec3u) {
+    inclusive_scan_sum_u32(RawScanStep({{ params }}), &values, id, grid, ctx);
+}
+{% endfor %}
+
+@buffer(values, 78u, 3u)
+@setup(reduce_blocks, 3, 3, 1)
+@setup(reduce_sums, 2, 1, 1)
+@setup(scan_root)
+@setup(scan_sums, 2, 1, 1)
+@setup(scan_blocks, 3, 3, 1)
+@expects(true)
+fn test_device_scan_three_levels() -> bool {
+    for (var i = 0u; i < 65u; i++) {
+        if values[i] != 3u * (i + 1u) {
+            return false;
+        }
+    }
+    return values[65u] == 195u && values[77u] == 3u;
+}
+
+// Copy four words per vertex. Each cell has four slots in the input.
+// The empty second cell contributes no vertices to the packed output.
+@group(1) @binding(2) var<storage, read> vertices: array<vec4u>;
+@group(1) @binding(3) var<storage, read_write> packed: array<vec4u>;
+@group(1) @binding(4) var<storage, read> expected: array<vec4u>;
+
+fn scan_cells(ctx: WorkgroupContext) {
+    exclusive_scan_sum_u32(ScanStep(4u, 0u, 0u, 1u),
+        &values, &totals, vec3u(), vec3u(1u), ctx);
+}
+
+fn pack_cells(@builtin(global_invocation_id) id: vec3u) {
+    let cell = id.x;
+    let start = values[cell];
+    var end = totals[0];
+    if cell + 1u < arrayLength(&values) {
+        end = values[cell + 1u];
+    }
+    for (var i = start; i < end; i++) {
+        packed[i] = vertices[4u * cell + (i - start)];
+    }
+}
+
+@buffer(values, array(3u, 0u, 2u, 4u))
+@buffer(totals, 1u, 0u)
+@buffer(vertices, fixture(mesh.vertices))
+@buffer(packed, 40u, 0xffffffffu)
+@buffer(expected, fixture(mesh.packed))
+@setup(scan_cells)
+@setup(pack_cells, 4, 1, 1)
+@expects(true)
+fn test_device_scan_pack() -> bool {
+    for (var i = 0u; i < 9u; i++) {
+        if any(packed[i] != expected[i]) {
+            return false;
+        }
+    }
+    return totals[0] == 9u && all(packed[9] == vec4u(0xffffffffu));
 }

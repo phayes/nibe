@@ -13,6 +13,10 @@ name = "nibe_gpu"
 [packages]
 workgroup = { cargo = "workgroup" }
 
+# Vertex data for the scan tutorial's packing test.
+[fixtures]
+mesh = "tests/fixtures/scan_mesh.json"
+
 # Downstream fixtures: shaders with their own entry points that use Nibe the
 # way an application would. They are compiled and validated in every mode, but
 # not run.

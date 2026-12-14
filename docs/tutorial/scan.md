@@ -49,20 +49,44 @@ Use a [compiler with storage pointer support](../workgroup.md#compiler-support).
 
 ## 2. Plan the work
 
-The optional [Rust planner](https://github.com/phayes/nibe/tree/master/crates/nibe_plan)
-has no GPU dependencies. Take `nibe_plan` as a path dependency from this
-checkout. For a million counts and 256 lanes, prepare the plan once.
+The `nibe_gpu` Cargo and npm packages include `ScanPlan`. It calculates
+storage requirements and prepares the dispatches without a GPU. You can
+reuse a plan for either exclusive or inclusive scans of the same shape.
+For a million counts and 256 lanes, prepare the plan once.
+
+In Rust, import the planner from `nibe_gpu::plan`.
 
 ```rust,ignore
-let plan = nibe_plan::ScanPlan::u32(1_000_000, 256)?;
+use nibe_gpu::plan::ScanPlan;
+use workgroup::config::WorkgroupConfig;
+
+let plan = ScanPlan::u32(1_000_000, 256)?;
+let config = WorkgroupConfig::linear(plan.lanes())
+    .with_scratch_words(plan.scratch_words());
 assert_eq!(plan.workspace_bytes(), 1_960);
 ```
 
+In TypeScript, import the planner from the package root. The shader
+bundle is a separate import from `nibe_gpu/device/scan`.
+
+```ts
+import { ScanPlan } from "nibe_gpu";
+import { WorkgroupConfig } from "workgroup";
+
+const plan = ScanPlan.u32(1_000_000, 256);
+const config = WorkgroupConfig.linear(plan.lanes)
+  .withScratchWords(plan.scratchWords);
+```
+
+Use the [workgroup configuration](../workgroup.md) for the pipeline
+constants. This example reserves just the scratch the scan needs.
+Add any words held by the caller across the scan.
+
 | Binding | Prepare on the host |
 | --- | --- |
-| 0 | Upload `plan.parameters()` to a uniform buffer. Bind a 16-byte range at offset 0 with dynamic offsets enabled. |
+| 0 | Upload `plan.parameters()` (TypeScript `plan.parameters`) to a uniform buffer. Bind a 16-byte range at offset 0 with dynamic offsets enabled. |
 | 1 | Bind the counts as read-write storage. Allow 4 bytes per cell. |
-| 2 | Allocate `plan.workspace_bytes()` of read-write storage. No initialization is needed. |
+| 2 | Allocate `plan.workspace_bytes()` (TypeScript `plan.workspaceBytes`) of read-write storage. No initialization is needed. |
 
 Reserve at least one element in each storage binding, even for zero cells.
 The empty scan runs one group and writes a zero total.
@@ -89,14 +113,14 @@ for step in plan.dispatches() {
 }
 ```
 
-The [GPU test](https://github.com/phayes/nibe/blob/master/crates/scan_gpu/tests/scan.rs)
-shows the wgpu setup. For WebGPU in JavaScript, use the
-[scheduling example](https://github.com/phayes/nibe/blob/master/crates/nibe_plan/examples/scan.mjs).
+In WebGPU, use the same binding order and dynamic offsets.
 
-```js
-const plan = planScan({count: 1_000_000, lanes: 256, limits: device.limits});
-// Create the bindings as above using plan.parameters and plan.workspaceBytes.
-recordScan(pass, pipeline, bindings, plan);
+```ts
+pass.setPipeline(pipeline);
+for (const step of plan.dispatches) {
+  pass.setBindGroup(0, bindings, [step.parameterOffset]);
+  pass.dispatchWorkgroups(...step.workgroups);
+}
 ```
 
 ### What the planner does
@@ -181,10 +205,51 @@ the number of cells, you can scan a fixed capacity and zero unused counts.
 
 - Use `inclusive_scan_sum_u32` to get the end of each range instead.
   The dispatch plan stays the same.
-- Use `ScanPlan::vec2u` and `exclusive_scan_sum_vec2u` to assign two
+- Use `ScanPlan::vec2u` (TypeScript `ScanPlan.vec2u`) and `exclusive_scan_sum_vec2u` to assign two
   independent ranges, for example vertices and indices. Both arrays
   now hold `vec2u`. Allow four free scratch words per lane.
 - Use [the raw scan](../lib/device.md#module-devicerawscan) when counts
   and workspace live in one array. Pass `Layout::Arena { data, workspace }`
   to `ScanPlan::new`. Offsets are in elements and the two regions must
   be disjoint. Read the total at the workspace base.
+
+### Arena layout and device limits
+
+For 1,000 pairs in one buffer, place the workspace just after the input.
+Use the limits of the device that will run the scan. Here `device` is
+your application's wgpu or WebGPU device.
+
+```rust,ignore
+use nibe_gpu::plan::{Element, Layout, Limits, ScanPlan};
+
+let limits = device.limits();
+let plan = ScanPlan::new(
+    1_000, 64, Element::Vec2u,
+    Layout::Arena { data: 0, workspace: 1_000 },
+    Limits {
+        max_lanes: limits.max_compute_workgroup_size_x
+            .min(limits.max_compute_invocations_per_workgroup),
+        max_groups_per_dimension: limits.max_compute_workgroups_per_dimension,
+        max_storage_binding_bytes: limits.max_storage_buffer_binding_size,
+    },
+)?;
+```
+
+```ts
+const plan = new ScanPlan(1_000, 64, {
+  element: "vec2u",
+  layout: { data: 0, workspace: 1_000 },
+  limits: device.limits,
+});
+```
+
+This binding needs 8,000 input bytes plus 24 workspace bytes. The scan
+requires 256 free scratch words per workgroup. Check the linked shader's
+total workgroup storage separately, including allocator metadata.
+
+The short constructors use 256 lanes as the maximum, 65,535 workgroups
+per dimension and 128 MiB per storage binding. Rust returns `PlanError`
+for an invalid workgroup size, excessive grid or storage size, or overlapping
+regions. TypeScript throws `PlanError` with kind `"workgroup-size"`,
+`"dispatch-size"`, `"storage-size"` or `"overlap"`. It also rejects invalid
+JavaScript values such as fractional counts with `"invalid-value"`.

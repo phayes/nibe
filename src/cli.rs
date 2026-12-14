@@ -39,9 +39,8 @@ pub enum Command {
         /// overwritten, but other files are left in place.
         dir: PathBuf,
     },
-    /// Check the library, then build the `nibe` WESL package for Cargo or npm
-    /// under target/nibe-package/. Nothing is published; the command prints
-    /// how to publish the result.
+    /// Check the library and package the `nibe_gpu` shaders and host planner
+    /// under target/nibe-package/. Prints how to publish the result.
     Package {
         /// Package manager to build for.
         #[command(subcommand)]
@@ -52,10 +51,9 @@ pub enum Command {
 /// Package managers `nibe package` can build for.
 #[derive(Clone, Copy, Subcommand)]
 pub enum PackageTarget {
-    /// Build a crate that exposes the shaders to the Rust `wesl` crate, and
-    /// archive it with `cargo package`.
+    /// Archive the Rust planner and WESL package with `cargo package`.
     Cargo,
-    /// Bundle the shaders with wesl-packager and archive them with `npm pack`.
-    /// Needs Node.js 20 or later and network access for `npm install` and `npx`.
+    /// Bundle the shaders and compile the TypeScript planner for `npm pack`.
+    /// Needs Node.js 20 or later and network access for npm.
     Npm,
 }

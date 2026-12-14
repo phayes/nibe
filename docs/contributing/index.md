@@ -85,9 +85,8 @@ the boundaries of the documented contract, including integer overflow or
 collective participation where relevant. An unused import is not enough:
 linking can remove unused code before validation. Use consumer fixtures under
 `tests/shaders/` when you need an entry point or a resource binding that the
-shader test format cannot express; it does support storage buffers of `u32`
-words. See [writing tests](testing.md) for the
-supported test forms.
+shader test format cannot express. See [writing tests](testing.md) for
+supported storage types, initializers and dispatch grids.
 
 Regenerate, inspect the WESL diff, and check that the public comments still
 make sense after substitution. Commit the templates, tests, and generated
@@ -106,27 +105,27 @@ For documentation-only edits, check the diff and affected links.
 Before submitting code changes, run these checks:
 
 ```sh
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
+cargo fmt --all --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo test --workspace --locked
 cargo run --locked -- check
 niffer check
 niffer test
 ```
 
-For device scans, also check the standalone planner and GPU tests.
-The latter pin the same pointer-capable wgpu fork as niffer and run
-complete multi-dispatch scans in both storage layouts. The CLI and
-planner keep their own dependency sets.
+For device scans, check both host planners and the GPU tests. Rust and
+TypeScript use the same hand-computed cases in [scan.json](https://github.com/phayes/nibe/blob/master/tests/plans/scan.json).
+Include the expected dispatch grids, uniform words and memory requirements
+when adding a case. The TypeScript build and tests use Node.js 20 or later
+and npm. Run the device tests with niffer to exercise scalar and paired
+scans in both storage layouts. The consumer fixtures also check that
+the entry points with uniform bindings compile.
 
 ```sh
-cargo fmt --manifest-path crates/nibe_plan/Cargo.toml --check
-cargo clippy --manifest-path crates/nibe_plan/Cargo.toml --locked --all-targets -- -D warnings
-cargo test --manifest-path crates/nibe_plan/Cargo.toml --locked
-node crates/nibe_plan/tests/scan.mjs
-cargo fmt --manifest-path crates/scan_gpu/Cargo.toml --check
-cargo clippy --manifest-path crates/scan_gpu/Cargo.toml --locked --all-targets -- -D warnings
-cargo test --manifest-path crates/scan_gpu/Cargo.toml --locked
+cargo test --locked -p nibe_gpu
+npm ci --prefix ts
+npm test --prefix ts
+niffer test device::scan
 ```
 
 `cargo test` and `niffer test` both need a GPU adapter. Rust GPU tests that

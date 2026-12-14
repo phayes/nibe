@@ -192,7 +192,7 @@ fn run_command(command: &mut Command, what: &str) -> Result<()> {
 // ---------------------------------------------------------------------------
 // Cargo
 
-/// Stages the `nibe` crate in `stage` and archives it with `cargo package`.
+/// Stages the `nibe_gpu` crate in `stage` and archives it with `cargo package`.
 fn cargo(root: &Path, metadata: &Metadata, modules: &[PathBuf], stage: &Path) -> Result<()> {
     // Stage the shaders, manifest, and generated library source.
     fresh_dir(stage)?;
@@ -203,6 +203,11 @@ fn cargo(root: &Path, metadata: &Metadata, modules: &[PathBuf], stage: &Path) ->
     )?;
     fs::create_dir_all(stage.join("src"))?;
     fs::write(stage.join("src/lib.rs"), cargo_lib(modules)?)?;
+    fs::copy(
+        root.join("crates/nibe_gpu/src/plan.rs"),
+        stage.join("src/plan.rs"),
+    )
+    .context("cannot stage the Rust planner")?;
 
     // Archive and verify the crate.
     run_command(
@@ -339,6 +344,29 @@ fn npm(root: &Path, metadata: &Metadata, modules: &[PathBuf], out: &Path) -> Res
             .first()
             .map(|p| p.display().to_string())
             .unwrap_or_default()
+    );
+
+    // Compile the host entry point after the shader bundler writes dist/.
+    // Keep the compiler and its lockfile in the development project.
+    let ts = root.join("ts");
+    run_command(
+        Command::new("npm")
+            .args(["ci", "--no-audit", "--no-fund"])
+            .current_dir(&ts),
+        "npm ci (ts)",
+    )?;
+    let host = stage.join("dist/host");
+    run_command(
+        Command::new("npm")
+            .args(["run", "build", "--", "--outDir"])
+            .arg(&host)
+            .current_dir(ts),
+        "TypeScript build",
+    )?;
+    ensure!(
+        host.join("index.js").is_file() && host.join("index.d.ts").is_file(),
+        "missing TypeScript host entry point in {}",
+        host.display()
     );
 
     // Archive the package.

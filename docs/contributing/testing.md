@@ -300,12 +300,18 @@ To test a function that takes a pointer to a storage buffer, declare the buffer
 in `@group(1)` and give the test `@buffer(NAME, words, fill)`. Each run of the
 test gets a new buffer of `words` 32-bit words, every one set to `fill`.
 
+For a short list of values, use `@buffer(counts, array(3u, 0u, 2u, 4u))`.
+To load a named array from JSON, register the file under `[fixtures]` in
+`niffer.toml` and use `@buffer(vertices, fixture(mesh.vertices))`. Both
+forms infer the size from the supplied words. Each JSON field holds a
+nonempty array of unsigned 32-bit integers. The scan packing test uses
+`tests/fixtures/scan_mesh.json` for both input and expected vertices.
+
 To prepare the buffer first, give the test `@setup(FUNCTION)`. The function
 runs as its own dispatch, with the same workgroup size, before the test does;
 the test then sees everything it wrote. Repeat the attribute for several steps,
-which run in the order listed. A setup function takes the same argument as a
-test (none, `lane: u32`, or a builtin struct), returns nothing, and must not
-start with `test_`.
+which run in the order listed. A setup function accepts the same argument
+forms as a test, returns nothing, and must not start with `test_`.
 
 To read the same buffer through a second binding, such as a read-only one,
 declare that binding too and give the test `@buffer_view(VIEW, NAME)`:
@@ -327,7 +333,9 @@ fn test_read_after_fill(lane: u32) -> bool {
 }
 ```
 
-- Buffers hold `array<u32>` or `array<atomic<u32>>`, read-write or read-only.
+- Buffers hold runtime-sized arrays of `u32`, `atomic<u32>`, `vec2u` or
+  `vec4u`. Count 32-bit words even for vectors. A `vec2u` needs two words
+  and a `vec4u` needs four. Each binding and view must contain whole elements.
   Group 0 belongs to the harness's results.
 - Give each variable its own binding number. Two variables at one binding are
   rejected; use `@buffer_view` instead.
@@ -341,8 +349,23 @@ fn test_read_after_fill(lane: u32) -> bool {
   lanes, so size buffers for the largest, or index them with expressions that
   stay in range, such as `lane % 64u`.
 
-Each test still runs as a single workgroup. Its lanes can run concurrently with
-each other, but tests do not cover several workgroups using one buffer at once.
+### Running several workgroups
+
+Use `@setup(function, x, y, z)` to set the workgroup counts for one setup
+step and `@dispatch(x, y, z)` for the test. Each dispatch defaults to
+`(1, 1, 1)` independently. Supply three positive integer literals. All steps
+use the test's workgroup size and share its storage buffers. Workgroups can
+run in any order, so put dependent phases in separate dispatches.
+
+Tests and setup functions can take `vec3u` arguments with
+`@builtin(workgroup_id)`, `@builtin(num_workgroups)`,
+`@builtin(global_invocation_id)` or `@builtin(local_invocation_id)`
+alongside a lane or a context struct. Every lane in every group must pass.
+
+The [device scan tests](https://github.com/phayes/nibe/blob/master/src/shaders/device/scan_dispatch.j2)
+reduce five blocks on a padded `2 × 2 × 2` grid, scan the block sums in one
+workgroup, then propagate offsets on the original grid. A final dispatch
+checks every prefix and the total.
 
 ## Setting pipeline overrides
 

@@ -1,3 +1,8 @@
+[workspace]
+members = ["crates/nibe_gpu"]
+# The packager verifies a standalone copy of the published crate here.
+exclude = ["target/nibe-package/cargo"]
+
 [package]
 name = "nibe-cli"
 version = "0.2.0"

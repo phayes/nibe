@@ -22,4 +22,6 @@
 //! `nibe_gpu` as a normal dependency, because the code `wesl` generates for it
 //! refers to `nibe_gpu::nibe_gpu::PACKAGE`.
 
+pub mod plan;
+
 wesl_core::wesl_pkg!(pub nibe_gpu);

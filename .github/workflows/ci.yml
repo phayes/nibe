@@ -11,15 +11,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - run: cargo fmt --manifest-path crates/nibe_plan/Cargo.toml --check
-      - run: cargo clippy --manifest-path crates/nibe_plan/Cargo.toml --locked --all-targets -- -D warnings
-      - run: cargo test --manifest-path crates/nibe_plan/Cargo.toml --locked
-      - run: node crates/nibe_plan/tests/scan.mjs
-      - run: cargo fmt --manifest-path crates/scan_gpu/Cargo.toml --check
-      - run: cargo clippy --manifest-path crates/scan_gpu/Cargo.toml --locked --all-targets -- -D warnings
-      - run: cargo test --manifest-path crates/scan_gpu/Cargo.toml --locked --no-run
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix ts
+      - run: npm test --prefix ts
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --locked --all-targets -- -D warnings
+      - run: cargo test --locked -p nibe_gpu
       # Only the Rust test targets that need no GPU adapter.
       - run: cargo test --locked --bins --test cli --test doc
       - run: cargo run --locked -- check

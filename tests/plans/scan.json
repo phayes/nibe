@@ -1,0 +1,132 @@
+[
+  {
+    "name": "empty pair scan still writes a total",
+    "count": 0, "lanes": 7, "element": "vec2u",
+    "workspaceBytes": 8, "scratchWords": 28,
+    "steps": [
+      { "grid": [1,1,1], "record": [0,0,0,1] }
+    ]
+  },
+  {
+    "name": "last count in one block",
+    "count": 2048, "lanes": 256,
+    "workspaceBytes": 4, "scratchWords": 256,
+    "steps": [
+      { "grid": [1,1,1], "record": [2048,0,0,1] }
+    ]
+  },
+  {
+    "name": "first count in the second block",
+    "count": 2049, "lanes": 256,
+    "workspaceBytes": 12, "scratchWords": 256,
+    "steps": [
+      { "grid": [2,1,1], "record": [2049,0,1,0] },
+      { "grid": [1,1,1], "record": [2,1,0,5] },
+      { "grid": [2,1,1], "record": [2049,0,1,2] }
+    ]
+  },
+  {
+    "name": "million scalar counts",
+    "count": 1000000, "lanes": 256,
+    "workspaceBytes": 1960, "scratchWords": 256,
+    "steps": [
+      { "grid": [489,1,1], "record": [1000000,0,1,0] },
+      { "grid": [1,1,1], "record": [489,1,0,5] },
+      { "grid": [489,1,1], "record": [1000000,0,1,2] }
+    ]
+  },
+  {
+    "name": "three-level arena scan from the single-lane shader test",
+    "count": 65, "lanes": 1,
+    "layout": { "data": 0, "workspace": 65 },
+    "limits": { "maxComputeWorkgroupsPerDimension": 3 },
+    "workspaceBytes": 48, "scratchWords": 1,
+    "steps": [
+      { "grid": [3,3,1], "record": [65,0,66,0] },
+      { "grid": [2,1,1], "record": [9,66,75,4] },
+      { "grid": [1,1,1], "record": [2,75,65,5] },
+      { "grid": [2,1,1], "record": [9,66,75,6] },
+      { "grid": [3,3,1], "record": [65,0,66,2] }
+    ]
+  },
+  {
+    "name": "three levels with odd lane count",
+    "count": 577, "lanes": 3,
+    "workspaceBytes": 112, "scratchWords": 3,
+    "steps": [
+      { "grid": [25,1,1], "record": [577,0,1,0] },
+      { "grid": [2,1,1], "record": [25,1,26,4] },
+      { "grid": [1,1,1], "record": [2,26,0,5] },
+      { "grid": [2,1,1], "record": [25,1,26,6] },
+      { "grid": [25,1,1], "record": [577,0,1,2] }
+    ]
+  },
+  {
+    "name": "adjacent arena regions with a padded 3D grid",
+    "count": 33, "lanes": 1, "element": "vec2u",
+    "layout": { "data": 9, "workspace": 3 },
+    "limits": { "maxComputeWorkgroupsPerDimension": 2, "maxStorageBufferBindingSize": 336 },
+    "workspaceBytes": 48, "scratchWords": 4,
+    "steps": [
+      { "grid": [2,2,2], "record": [33,9,4,0] },
+      { "grid": [1,1,1], "record": [5,4,3,5] },
+      { "grid": [2,2,2], "record": [33,9,4,2] }
+    ]
+  },
+  {
+    "name": "regions overlap by one element",
+    "count": 33, "lanes": 1, "element": "vec2u",
+    "layout": { "data": 8, "workspace": 3 }, "error": "overlap"
+  },
+  {
+    "name": "arena exceeds binding by one byte",
+    "count": 33, "lanes": 1, "element": "vec2u",
+    "layout": { "data": 9, "workspace": 3 },
+    "limits": { "maxStorageBufferBindingSize": 335 }, "error": "storage-size"
+  },
+  {
+    "name": "grid exceeds z limit", "count": 65, "lanes": 1,
+    "limits": { "maxComputeWorkgroupsPerDimension": 2 }, "error": "dispatch-size"
+  },
+  {
+    "name": "zero lanes", "count": 1, "lanes": 0, "error": "workgroup-size"
+  },
+  {
+    "name": "baseline lane limit", "count": 1, "lanes": 257, "error": "workgroup-size"
+  },
+  {
+    "name": "device x limit", "count": 1, "lanes": 64,
+    "limits": { "maxComputeWorkgroupSizeX": 32 }, "error": "workgroup-size"
+  },
+  {
+    "name": "scratch words overflow u32", "count": 1, "lanes": 1073741824, "element": "vec2u",
+    "limits": { "maxComputeWorkgroupSizeX": 1073741824, "maxComputeInvocationsPerWorkgroup": 1073741824 },
+    "error": "workgroup-size"
+  },
+  {
+    "name": "pair exceeds default storage", "count": 16777217, "lanes": 256,
+    "element": "vec2u", "error": "storage-size"
+  },
+  {
+    "name": "data end overflows u32", "count": 2, "lanes": 1,
+    "layout": { "data": 4294967295, "workspace": 0 },
+    "limits": { "maxStorageBufferBindingSize": 68719476736 }, "error": "storage-size"
+  },
+  {
+    "name": "data index overflow takes precedence over an oversized grid",
+    "count": 9, "lanes": 1,
+    "layout": { "data": 4294967295, "workspace": 0 },
+    "limits": { "maxComputeWorkgroupsPerDimension": 1 }, "error": "storage-size"
+  },
+  {
+    "name": "workspace index overflow takes precedence over an empty grid",
+    "count": 1, "lanes": 1,
+    "layout": { "data": 0, "workspace": 4294967295 },
+    "limits": { "maxComputeWorkgroupsPerDimension": 0 }, "error": "storage-size"
+  },
+  {
+    "name": "block sums overflow u32", "count": 9, "lanes": 1,
+    "layout": { "data": 0, "workspace": 4294967294 },
+    "limits": { "maxStorageBufferBindingSize": 68719476736 }, "error": "storage-size"
+  }
+]

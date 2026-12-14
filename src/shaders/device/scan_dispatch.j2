@@ -1,0 +1,132 @@
+{% set pair = t.name == "vec2u" %}
+{% set width = 2 if pair else 1 %}
+{% set three = "vec2u(3u, 5u)" if pair else "3u" %}
+{% set guard = "vec2u(0xdeadbeefu)" if pair else "0xdeadbeefu" %}
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::device::scan::{ScanStep, exclusive_scan_sum_{{ t.name }}, inclusive_scan_sum_{{ t.name }}};
+import nibe_gpu::device::raw::scan::{
+    RawScanStep,
+    exclusive_scan_sum_{{ t.name }} as raw_exclusive_scan_sum_{{ t.name }},
+    inclusive_scan_sum_{{ t.name }} as raw_inclusive_scan_sum_{{ t.name }},
+};
+
+@group(1) @binding(0) var<storage, read_write> data: array<{{ t.wgsl }}>;
+@group(1) @binding(1) var<storage, read_write> workspace: array<{{ t.wgsl }}>;
+
+// Four full blocks and seven more elements. A 2 × 2 × 2 grid puts the last
+// block on the second Z plane and leaves three groups with no work.
+fn count() -> u32 {
+    return 32u * WORKGROUP_SIZE + 7u;
+}
+
+// Inputs are -1, 0, -3, 0, -5, ... . The first k odd numbers sum to k².
+{% if pair %}
+// The second component sums 1 through length independently.
+{% endif %}
+fn prefix(length: u32) -> {{ t.wgsl }} {
+    let k = (length + 1u) / 2u;
+{% if pair %}
+    return vec2u(0u - k * k, length * (length + 1u) / 2u);
+{% else %}
+    return 0u - k * k;
+{% endif %}
+}
+
+fn same(a: {{ t.wgsl }}, b: {{ t.wgsl }}) -> bool {
+    return {{ "all(a == b)" if pair else "a == b" }};
+}
+{% for raw in [false, true] %}
+{% set layout = "raw_" if raw else "" %}
+{% set step = "RawScanStep" if raw else "ScanStep" %}
+{% set bindings = "&data" if raw else "&data, &workspace" %}
+{% set first = 10 if raw else 0 %}
+{% set total = 3 if raw else 0 %}
+{% set aux = "data" if raw else "workspace" %}
+
+fn {{ layout }}fill(lane: u32) {
+    for (var i = lane; i < count(); i += WORKGROUP_SIZE) {
+        let x = select(0u, 0xffffffffu - i, i % 2u == 0u);
+        data[{{ first }}u + i] = {{ "vec2u(x, i + 1u)" if pair else "x" }};
+    }
+}
+{% for mode in ["exclusive", "inclusive"] %}
+{% set name = layout ~ mode %}
+{% set through = " + 1u" if mode == "inclusive" else "" %}
+
+fn {{ name }}_reduce(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+                    @builtin(num_workgroups) grid: vec3u) {
+    let step = {{ step }}(count(), {{ first }}u, {{ total + 1 }}u, 0u);
+    {{ name }}_scan_sum_{{ t.name }}(step, {{ bindings }}, id, grid, ctx);
+}
+
+fn {{ name }}_root(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+                  @builtin(num_workgroups) grid: vec3u) {
+    let step = {{ step }}(5u, {{ total + 1 }}u, {{ total }}u, 5u);
+    {{ name }}_scan_sum_{{ t.name }}(step, {{ bindings }}, id, grid, ctx);
+}
+
+fn {{ name }}_propagate(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+                       @builtin(num_workgroups) grid: vec3u) {
+    let step = {{ step }}(count(), {{ first }}u, {{ total + 1 }}u, 2u);
+    {{ name }}_scan_sum_{{ t.name }}(step, {{ bindings }}, id, grid, ctx);
+}
+
+// Reserve space for 1024 lanes and a guard after each region.
+@buffer(data, {{ (first + 32776) * width }}u, 0xdeadbeefu)
+{% if not raw %}
+@buffer(workspace, {{ 7 * width }}u, 0xdeadbeefu)
+{% endif %}
+@setup({{ layout }}fill)
+@setup({{ name }}_reduce, 2, 2, 2)
+@setup({{ name }}_root)
+@setup({{ name }}_propagate, 2, 2, 2)
+@dispatch(5, 1, 1)
+@expects(true)
+fn test_{{ name }}_dispatch(@builtin(global_invocation_id) id: vec3u) -> bool {
+    for (var i = id.x; i < count(); i += 5u * WORKGROUP_SIZE) {
+        if !same(data[{{ first }}u + i], prefix(i{{ through }})) {
+            return false;
+        }
+    }
+    return same({{ aux }}[{{ total }}u], prefix(count()))
+        && same(data[{{ first }}u + count()], {{ guard }})
+{% if raw %}
+        && same(data[2u], {{ guard }})
+{% endif %}
+        && same({{ aux }}[{{ total + 6 }}u], {{ guard }});
+}
+
+// Exercise the single-dispatch path up to and including a full block.
+@buffer(data, {{ (first + 8193) * width }}u, 0xdeadbeefu)
+{% if not raw %}
+@buffer(workspace, {{ 2 * width }}u, 0xdeadbeefu)
+{% endif %}
+@expects(true)
+fn test_{{ name }}_boundaries(ctx: WorkgroupContext) -> bool {
+    let w = WORKGROUP_SIZE;
+    let lengths = array(0u, 1u, w - 1u, w, w + 1u, 8u * w - 1u, 8u * w);
+    var ok = true;
+    for (var j = 0u; j < 7u; j++) {
+        let n = lengths[j];
+        for (var i = ctx.index; i < n; i += w) {
+            data[{{ first }}u + i] = {{ three }};
+        }
+        if ctx.index == 0u {
+            data[{{ first }}u + n] = {{ guard }};
+            {{ aux }}[{{ total }}u] = {{ guard }};
+        }
+        storageBarrier();
+        let step = {{ step }}(n, {{ first }}u, {{ total }}u, 1u);
+        {{ name }}_scan_sum_{{ t.name }}(step, {{ bindings }}, vec3u(), vec3u(1u), ctx);
+        storageBarrier();
+        for (var i = ctx.index; i < n; i += w) {
+            ok = ok && same(data[{{ first }}u + i], {{ three }} * (i{{ through }}));
+        }
+        ok = ok && same({{ aux }}[{{ total }}u], {{ three }} * n)
+            && same(data[{{ first }}u + n], {{ guard }}) && same({{ aux }}[{{ total + 1 }}u], {{ guard }});
+        storageBarrier();
+    }
+    return ok;
+}
+{% endfor %}
+{% endfor %}

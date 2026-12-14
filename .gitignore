@@ -3,3 +3,5 @@
 /dist
 .DS_Store
 .claude/worktrees/
+/ts/dist
+/ts/node_modules

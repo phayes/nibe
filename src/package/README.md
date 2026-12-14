@@ -41,6 +41,26 @@ import. Each module is published as its own bundle, `nibe_gpu/<module path>`, su
 as `nibe_gpu/math/smoothing`. npm installs the `workgroup` package that
 Nibe's modules import.
 
+## Plan a device-wide scan
+
+Both packages include a host planner for [prefix sums](https://phayes.github.io/nibe/tutorial/scan.html).
+It computes the workspace size, scratch requirement, uniform data and ordered
+dispatches without a GPU. Your application supplies the buffers and pipeline.
+
+```rust
+use nibe_gpu::plan::ScanPlan;
+
+let plan = ScanPlan::u32(1_000_000, 256).unwrap();
+assert_eq!(plan.workspace_bytes(), 1_960);
+```
+
+```ts
+import { ScanPlan } from "nibe_gpu";
+
+const plan = ScanPlan.u32(1_000_000, 256);
+console.log(plan.workspaceBytes); // 1960
+```
+
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or

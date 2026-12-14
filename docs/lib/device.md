@@ -234,8 +234,8 @@ fn scan(ctx: WorkgroupContext, @builtin(workgroup_id) group: vec3u,
 ```
 
 Each dispatch performs **one step**. Record all steps in order with
-distinct uniform records and the same buffers. Use the optional
-`nibe_plan` Rust crate or follow the [scan tutorial](../tutorial/scan.md).
+distinct uniform records and the same buffers. The [scan tutorial](../tutorial/scan.md)
+shows how to use `ScanPlan` from `nibe_gpu` in Rust and TypeScript.
 
 
 <h3 id="device-scan-size-the-workspace-and-plan-the-steps">Size the workspace and plan the steps</h3>
