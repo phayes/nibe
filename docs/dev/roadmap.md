@@ -10,9 +10,23 @@
 - [ ] Compare a compact BVH refit schedule with scanning the plan per split bit.
 - [ ] Benchmark scan sizes, register use and occupancy across GPUs.
 - [ ] Evaluate indirect dispatch for lengths computed on the GPU.
+- [ ] Implement **select and partition** (stream compaction) by flag and by
+  predicate, with stable output order and a GPU-resident count for
+  indirect dispatch.
+- [ ] Implement **run-length encoding** and a **device-wide histogram** on
+  top of the scan plan, reusing the workgroup histogram.
+- [ ] Implement **segmented reductions, scans and sorts** over offset
+  arrays. Group segments by size so short and long segments each use a
+  suitable algorithm.
+- [ ] Define **tuning policies** for items per lane, workgroup size and
+  algorithm thresholds, with portable defaults that callers can override.
+- [ ] Document which device-wide results are deterministic for floating
+  point and which depend on scheduling.
 
 ## Shared workgroup arenas
 
+- [ ] Add cooperative **load, store and exchange** between the blocked and
+  striped layouts so collectives can process several items per lane.
 - [ ] Benchmark sorting, reductions and `allocate_ranges_ordered` with
   scratch pools at 128 and 256 lanes.
 - [ ] Benchmark [sort variants](ideas/nibe-workgroup-scratch-design.md#sort-memory-variants)
@@ -31,6 +45,9 @@
   and wide keys. Match CPU and GPU probe sequences and report full tables
   to the host.
 - [ ] Add a dedicated workgroup hash set with scratch and raw interfaces.
+- [ ] Add a **sparse brick grid** for 3D fields: a hashed or two-level
+  index of dense bricks, with allocation from point sets, in-place
+  rebuilds, voxel lookup and trilinear sampling across brick borders.
 - [ ] Add queues and sparse arrays.
 - [ ] Test ID counter sets under contention across workgroups.
 - [ ] Benchmark batched bit claims, deferred releases and summary levels
@@ -46,6 +63,12 @@
   error in the hit distance.
 - [ ] Test oriented boxes against frustum corners and add an exact
   separating-axis test.
+- [ ] Fit oriented bounding boxes to point sets, minimizing volume or
+  surface area.
+- [ ] Add generalized winding numbers for inside tests against triangle
+  soups and polylines.
+- [ ] Add marching squares and marching cubes for extracting isosurfaces
+  from sampled fields, with compaction of the output triangles.
 - [ ] Compare frustum corner accuracy from plane intersections and the
   inverse clip matrix at narrow fields of view.
 
@@ -68,6 +91,16 @@
 - [ ] Add Jacobians, higher-order differences and one-sided differences.
 - [ ] Add root finding and numerical integration.
 - [ ] Add Fourier transforms, convolution and correlation.
+- [ ] Add **workgroup tile linear algebra** using shared workgroup arenas:
+  tile loads and stores, matrix multiply, Cholesky and triangular solves.
+  Define tile shapes and scratch requirements in the function contracts.
+- [ ] Add a workgroup tile FFT that shares its scratch layout with the
+  matrix multiply.
+- [ ] Add **sparse matrix–vector products** over CSR and block-CSR, plus
+  conjugate-gradient and Jacobi solvers built from device-wide reductions.
+- [ ] Adopt a **gradient companion** convention (`_grad` functions returning
+  value and derivative) and apply it to SDFs, interpolation, curves and
+  transforms, following the existing noise derivatives.
 - [ ] Benchmark vector gradient noise that shares one lattice traversal
   across components.
 
