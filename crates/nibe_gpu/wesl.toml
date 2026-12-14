@@ -1,0 +1,7 @@
+edition = "2026_pre"
+package-manager = "cargo"
+root = "../../shaders"
+exclude = ["**/*.test.wesl"]
+
+[dependencies]
+workgroup = {}
