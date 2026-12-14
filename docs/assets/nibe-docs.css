@@ -3,6 +3,11 @@
     display: none;
 }
 
+/* Align the sidebar's blue rule with the chapter number. */
+#mdbook-sidebar .on-this-page {
+    margin-left: 0;
+}
+
 /* Sidebar: list each module by its path alone, without the word "Module".
    The link text is shrunk to nothing, and the path's code is sized in rem. */
 #mdbook-sidebar a.header-in-summary[href^="#module-"] {

@@ -1,45 +1,130 @@
-//! Plan GPU prefix sums without a GPU dependency.
+//! Plan a prefix sum across an entire GPU storage array.
 //!
-//! Upload [`ScanPlan::parameters`] once, bind a 16-byte uniform range with
-//! dynamic offsets, then record [`ScanPlan::dispatches`] in order. The same
-//! plan works for inclusive and exclusive sums. Set `WORKGROUP_SIZE` to the
-//! plan's lane count. Each scan overwrites its input. The total is the first
-//! workspace element, including for empty inputs.
+//! A scan gives each input a position in a shared output buffer. Suppose four
+//! cells emit `[3, 0, 2, 4]` vertices. The first cell writes three vertices,
+//! the second writes none, and the third starts at offset 3.
 //!
+//! | Shader operation | Values after the scan | Meaning |
+//! | --- | --- | --- |
+//! | `exclusive_scan_sum_u32` | `[0, 3, 3, 5]` | Start of each cell's range |
+//! | `inclusive_scan_sum_u32` | `[3, 3, 5, 9]` | End of each range, one past the last vertex |
+//!
+//! Both shaders overwrite the counts and write the total, `9`, to the first
+//! workspace element. Sums wrap modulo 2^32. If you use the results as
+//! offsets, make sure the total fits in a `u32`.
+//!
+//! # Choose a plan
+//!
+//! - [`ScanPlan::u32`] scans one count per input, such as a vertex count.
+//! - [`ScanPlan::vec2u`] scans two counts per input independently, such as
+//!   vertex and index counts.
+//! - [`ScanPlan::new`] lets you put both regions in one buffer or supply
+//!   device-specific [`Limits`].
+//!
+//! The plan depends on the array length, element type, storage layout and
+//! workgroup size. The same plan works for either scan operation. See
+//! [`ScanPlan`] for a Rust example that prepares the buffers and dispatches.
+//!
+//! # Match the shader to the plan
+//!
+//! This WESL entry point implements one step of a [`ScanPlan::u32`] scan.
+//! Use it for **every** dispatch in the plan. All lanes must participate,
+//! including those past the end of the input. The scan handles partial blocks.
+//!
+//! ```wesl
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
+//! import nibe_gpu::device::scan::{ScanStep, exclusive_scan_sum_u32};
+//!
+//! @group(0) @binding(0) var<uniform> params: ScanStep;
+//! @group(0) @binding(1) var<storage, read_write> counts: array<u32>;
+//! @group(0) @binding(2) var<storage, read_write> workspace: array<u32>;
+//!
+//! @compute @workgroup_size(WORKGROUP_SIZE)
+//! fn scan(ctx: WorkgroupContext, @builtin(workgroup_id) group: vec3u,
+//!         @builtin(num_workgroups) groups: vec3u) {
+//!     exclusive_scan_sum_u32(params, &counts, &workspace, group, groups, ctx);
+//! }
 //! ```
-//! use nibe_gpu::plan::ScanPlan;
-//! let plan = ScanPlan::u32(1_000_000, 256).unwrap();
-//! assert_eq!(plan.scratch_words(), 256);
-//! assert_eq!(plan.workspace_bytes(), 1_960);
-//! assert_eq!(plan.dispatches().len(), 3);
-//! ```
+//!
+//! For [`Layout::Arena`], use the [single-buffer shader](https://phayes.github.io/nibe/lib/device.html#module-devicerawscan)
+//! and `RawScanStep`. Both layouts require a shader compiler that supports
+//! `unrestricted_pointer_parameters`. The [scan tutorial](https://phayes.github.io/nibe/tutorial/scan.html)
+//! continues through the dispatch that packs the vertices.
 
 use std::fmt;
 
-/// One dispatch and its byte offset into the uniform buffer.
+/// One GPU command in a [`ScanPlan`].
+///
+/// For each step, select the uniform record at [`parameter_offset`](Self::parameter_offset)
+/// and dispatch [`workgroups`](Self::workgroups). Keep the same pipeline and
+/// storage bindings for the whole sequence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dispatch {
+    /// Workgroup counts along X, Y and Z. Pass all three to the dispatch
+    /// command. Large scans can use multiple rows and planes.
     pub workgroups: [u32; 3],
+    /// Byte offset of this step's 16-byte record in [`ScanPlan::parameters`].
+    /// Use this as the dynamic offset of the uniform binding.
     pub parameter_offset: u32,
 }
 
-/// Binding layout. All offsets count elements, including for `vec2u`.
+/// Where the shader reads the input and writes its temporary data and total.
+///
+/// Choose the layout that matches the shader entry point. Both layouts
+/// replace the input with the scanned values.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Layout {
-    /// Two storage bindings starting at element zero.
+    /// Bind two read-write arrays to `nibe_gpu::device::scan`. Both start at
+    /// element zero. Read the total from `workspace[0]` after the last dispatch.
     #[default]
     Separate,
-    /// One binding for `device::raw::scan`. Regions must be disjoint.
-    Arena { data: u32, workspace: u32 },
+    /// Bind one read-write array to `nibe_gpu::device::raw::scan`.
+    ///
+    /// Both offsets count elements from the start of the binding. An offset
+    /// of 1 skips four bytes for [`Element::U32`] or eight for [`Element::Vec2u`].
+    /// Keep the regions disjoint until the last dispatch completes. See
+    /// [`ScanPlan::new`] for an example that sizes the whole binding.
+    Arena {
+        /// Index of the first input element, also the start of the result.
+        data: u32,
+        /// Index of the total, followed by temporary block sums.
+        workspace: u32,
+    },
 }
 
-/// Limits used to validate bindings and shape dispatches. Defaults to
-/// WebGPU baseline limits. Also check available workgroup memory for the
-/// linked entry point, including scratch metadata and other live claims.
+/// Device limits used by [`ScanPlan::new`] to check buffer sizes and shape the grid.
+///
+/// The short constructors use the defaults below. For a specific device, use
+/// the limits enabled on that device. Check the linked shader's workgroup
+/// memory separately, including [scratch storage](ScanPlan::scratch_words),
+/// allocator metadata and any other workgroup variables.
+///
+/// # Example
+///
+/// Limiting each axis to two groups forces five blocks onto a 3D grid.
+/// The shader skips the three unused groups. Nine blocks exceed this limit.
+///
+/// ```
+/// use nibe_gpu::plan::{Element, Layout, Limits, PlanError, ScanPlan};
+///
+/// let limits = Limits { max_groups_per_dimension: 2, ..Limits::default() };
+/// let plan = |count| ScanPlan::new(count, 64, Element::U32, Layout::Separate, limits);
+///
+/// // Each workgroup can scan 64 × 8 = 512 counts.
+/// assert_eq!(plan(2_049)?.dispatches()[0].workgroups, [2, 2, 2]);
+/// assert!(matches!(plan(4_097), Err(PlanError::DispatchSize)));
+/// # Ok::<(), PlanError>(())
+/// ```
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
+    /// Maximum lanes per workgroup. For a one-dimensional workgroup, use the
+    /// smaller of the X size limit and the total invocation limit. Defaults to 256.
     pub max_lanes: u32,
+    /// Maximum workgroups along each axis of one dispatch. Defaults to 65,535.
     pub max_groups_per_dimension: u32,
+    /// Maximum bytes in any one storage binding. Defaults to 128 MiB.
+    /// With [`Layout::Arena`], this must cover both regions and any gaps.
     pub max_storage_binding_bytes: u64,
 }
 
@@ -53,18 +138,33 @@ impl Default for Limits {
     }
 }
 
-/// A scalar count or two independently scanned counts.
+/// The type of each element in both the input and workspace arrays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Element {
+    /// One 32-bit count per element. Use a shader function ending in `_u32`.
     U32,
+    /// Two independent 32-bit counts per element. Use a function ending in
+    /// `_vec2u`. Overflow in one component never carries into the other.
     Vec2u,
 }
 
+/// Why a scan cannot run with the requested layout, workgroup size or limits.
+///
+/// Planning checks sizes and offsets before you allocate buffers. It cannot
+/// check the values in the input or whether their sum fits in a `u32`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlanError {
+    /// The lane count is zero, exceeds [`Limits::max_lanes`], or requires
+    /// more scratch words than a `u32` can represent.
     WorkgroupSize,
+    /// The workgroup grid exceeds [`Limits::max_groups_per_dimension`] even
+    /// across three dimensions, or the limit is zero. Try more lanes per group.
     DispatchSize,
+    /// A binding exceeds [`Limits::max_storage_binding_bytes`] or an end
+    /// offset overflows `u32`. Check the element size and arena offsets.
     StorageSize,
+    /// The input and workspace share elements in [`Layout::Arena`]. Move the
+    /// workspace past the input or use [`Layout::Separate`].
     Overlap,
 }
 
@@ -80,7 +180,75 @@ impl fmt::Display for PlanError {
 }
 impl std::error::Error for PlanError {}
 
-/// Reusable schedule and padded, little-endian `ScanStep` records.
+/// The buffer sizes, uniform data and ordered dispatches for one device-wide scan.
+///
+/// Build a plan on the CPU before allocating GPU resources. Your application
+/// creates the pipeline and buffers, uploads [`parameters()`](Self::parameters)
+/// once and records [`dispatches()`](Self::dispatches) in order. Reuse the
+/// plan when the input values change but the length and configuration stay
+/// the same.
+///
+/// The shader decides whether to write **exclusive** starting offsets or
+/// **inclusive** ends. For counts `[3, 0, 2, 4]` the results are `[0, 3, 3, 5]`
+/// or `[3, 3, 5, 9]` respectively. Either operation replaces the input and
+/// writes `9` to the first workspace element. Each sum wraps at 2^32.
+///
+/// # Plan a million counts
+///
+/// Use [`ScanPlan::u32`](Self::u32) for one count per item. The second
+/// argument is the number of lanes **per workgroup**. Set the shader's
+/// `WORKGROUP_SIZE` to that same value.
+///
+/// ```
+/// use nibe_gpu::plan::ScanPlan;
+/// use workgroup::config::WorkgroupConfig;
+///
+/// let plan = ScanPlan::u32(1_000_000, 256)?;
+/// let config = WorkgroupConfig::linear(plan.lanes())
+///     .with_scratch_words(plan.scratch_words());
+///
+/// // Use the same name mangler that linked the shader.
+/// let constants = config.pipeline_constants(&wesl::mangler::EscapeMangler)?;
+/// assert_eq!(plan.scratch_words(), 256);     // per workgroup
+/// assert_eq!(plan.workspace_bytes(), 1_960); // shared by all workgroups
+/// assert_eq!(plan.parameters().len(), 768);  // three uniform slots
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
+/// Use `constants` when creating the compute pipeline. The
+/// [example entry point](crate::plan#match-the-shader-to-the-plan) uses these
+/// bindings in group 0.
+///
+/// | Binding | Resource | Size for this example |
+/// | --- | --- | --- |
+/// | 0 | Uniform buffer with dynamic offsets | Upload 768 bytes and bind a 16-byte range at offset 0 |
+/// | 1 | Read-write storage for counts, then results | 4,000,000 bytes |
+/// | 2 | Read-write storage for the total and block sums | 1,960 bytes, no initialization needed |
+///
+/// # Record the scan
+///
+/// At 256 lanes, each workgroup handles up to 2,048 counts. The first
+/// dispatch reduces the input to 489 block sums. One group scans those
+/// sums, then 489 groups apply the offsets to the original counts.
+///
+/// Use a shader compiler with `unrestricted_pointer_parameters` support.
+/// With a `wgpu` compute pass, set the pipeline once and change only the
+/// dynamic uniform offset between dispatches. This example assumes
+/// `bindings` contains the three resources above.
+///
+/// ```rust,ignore
+/// pass.set_pipeline(&scan_pipeline);
+/// for step in plan.dispatches() {
+///     pass.set_bind_group(0, &bindings, &[step.parameter_offset]);
+///     let [x, y, z] = step.workgroups;
+///     pass.dispatch_workgroups(x, y, z);
+/// }
+/// ```
+///
+/// Read the scanned values and `workspace[0]` in a later dispatch. If you need
+/// the original counts again, preserve a copy before running the scan.
+/// See the [scan tutorial](https://phayes.github.io/nibe/tutorial/scan.html)
+/// for a complete packing example.
 #[derive(Debug)]
 pub struct ScanPlan {
     lanes: u32,
@@ -94,7 +262,29 @@ pub struct ScanPlan {
 }
 
 impl ScanPlan {
-    /// Plan an in-place scalar scan with separate workspace.
+    /// Plans a scan of `count` scalar `u32` values using two storage bindings.
+    ///
+    /// Use `exclusive_scan_sum_u32` for starting offsets or
+    /// `inclusive_scan_sum_u32` for ends. Each workgroup has `lanes` threads.
+    /// A single dispatch suffices for up to `8 * lanes` values.
+    ///
+    /// Even when `count` is zero, bind at least one element to each array
+    /// and run the dispatch. It writes a zero total without reading the input.
+    ///
+    /// ```
+    /// use nibe_gpu::plan::ScanPlan;
+    ///
+    /// let plan = ScanPlan::u32(0, 64)?;
+    /// assert_eq!(plan.workspace_bytes(), 4);
+    /// assert_eq!(plan.dispatches().len(), 1);
+    /// assert_eq!(plan.dispatches()[0].workgroups, [1, 1, 1]);
+    /// # Ok::<(), nibe_gpu::plan::PlanError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlanError`] if the lane count, grid or binding size
+    /// exceeds the [default limits](Limits), or if `lanes` is zero.
     pub fn u32(count: u32, lanes: u32) -> Result<Self, PlanError> {
         Self::new(
             count,
@@ -105,7 +295,29 @@ impl ScanPlan {
         )
     }
 
-    /// Plan an in-place pair scan with separate workspace.
+    /// Plans two independent sums over `count` pairs using two storage bindings.
+    ///
+    /// Each input and workspace element is one eight-byte `vec2u`. Use
+    /// `exclusive_scan_sum_vec2u` or `inclusive_scan_sum_vec2u` with `lanes`
+    /// threads per workgroup.
+    ///
+    /// For example, store each cell's vertex and index counts together.
+    /// An exclusive scan of `[(3, 3), (4, 6), (0, 0)]` gives starting offsets
+    /// `[(0, 0), (3, 3), (7, 9)]` and a total of `(7, 9)`.
+    ///
+    /// ```
+    /// use nibe_gpu::plan::ScanPlan;
+    ///
+    /// let plan = ScanPlan::vec2u(3, 64)?; // three pairs, six scalar counts
+    /// assert_eq!(plan.workspace_bytes(), 8); // just the total pair
+    /// assert_eq!(plan.scratch_words(), 256); // four words per lane
+    /// # Ok::<(), nibe_gpu::plan::PlanError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlanError`] for zero lanes or when the workgroup,
+    /// grid or either binding exceeds the [default limits](Limits).
     pub fn vec2u(count: u32, lanes: u32) -> Result<Self, PlanError> {
         Self::new(
             count,
@@ -116,10 +328,39 @@ impl ScanPlan {
         )
     }
 
-    /// Plan a scan for the given binding layout and device limits.
-    /// Each workgroup processes up to eight elements per lane.
-    /// Bind at least one element even for an empty runtime-sized array.
-    /// For a GPU-produced length, plan for capacity and zero the unused tail.
+    /// Plans a scan with a custom storage layout or device limits.
+    ///
+    /// Pass the number of elements as `count` and their type as `element`.
+    /// Set `lanes` to the workgroup size of your compute pipeline. Choose [`Layout::Separate`]
+    /// for two bindings or [`Layout::Arena`] for a single array.
+    ///
+    /// # Place the workspace after the input
+    ///
+    /// This example scans 1,000 pairs with `device::raw::scan`. Put the
+    /// workspace at element 1,000, which is byte 8,000. After the last
+    /// dispatch, read the total at `arena[1000]`.
+    ///
+    /// ```
+    /// use nibe_gpu::plan::{Element, Layout, Limits, ScanPlan};
+    ///
+    /// let count = 1_000;
+    /// let layout = Layout::Arena { data: 0, workspace: count };
+    /// let plan = ScanPlan::new(count, 64, Element::Vec2u, layout, Limits::default())?;
+    ///
+    /// let input_bytes = u64::from(count) * 8;
+    /// let binding_bytes = input_bytes + plan.workspace_bytes();
+    /// assert_eq!(binding_bytes, 8_024); // input, total and two block sums
+    /// # Ok::<(), nibe_gpu::plan::PlanError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// - [`PlanError::WorkgroupSize`] if `lanes` is zero, exceeds the device
+    ///   limit or makes the scratch word count overflow.
+    /// - [`PlanError::DispatchSize`] if a dispatch cannot fit the grid limits.
+    /// - [`PlanError::StorageSize`] if a binding is too large or an end
+    ///   offset overflows `u32`.
+    /// - [`PlanError::Overlap`] if the arena regions intersect.
     pub fn new(
         count: u32,
         lanes: u32,
@@ -211,38 +452,84 @@ impl ScanPlan {
         }
     }
 
-    /// Pipeline override for WORKGROUP_SIZE.
+    /// Returns the number of invocations per workgroup.
+    ///
+    /// Use this value for the shader's `WORKGROUP_SIZE` override. The number
+    /// of groups to launch comes from [`Dispatch::workgroups`].
     pub fn lanes(&self) -> u32 {
         self.lanes
     }
-    /// Number of input elements.
+
+    /// Returns the number of input elements, counting a pair as one element.
+    ///
+    /// If the GPU produces the length and the host only knows the capacity,
+    /// plan for that capacity and zero the unused input before each scan.
     pub fn count(&self) -> u32 {
         self.count
     }
-    /// Storage binding layout and offsets.
+
+    /// Returns the binding layout and, for an arena, the two element offsets.
     pub fn layout(&self) -> Layout {
         self.layout
     }
-    /// Select the matching shader specialization.
+
+    /// Returns the element type to use for both storage regions and the scan function.
     pub fn element(&self) -> Element {
         self.element
     }
 
-    /// Free ordinary workgroup scratch words required during the scan.
-    /// Add any other allocations held across the call when sizing scratch.
+    /// Returns the number of free four-byte scratch words required per workgroup.
+    ///
+    /// Allow one word per lane for `u32` or four for `vec2u`. Add any other
+    /// allocations held across the call when setting `SCRATCH_SIZE`.
+    /// If a group reports scratch exhaustion, discard the results and
+    /// restore the input before retrying with more scratch.
     pub fn scratch_words(&self) -> u32 {
         self.scratch_words
     }
 
-    /// Includes the total. Excludes the input, uniforms and workgroup scratch.
+    /// Returns the storage bytes needed for the total and temporary block sums.
+    ///
+    /// Allocate this much for the second binding with [`Layout::Separate`].
+    /// For [`Layout::Arena`], the size starts at the workspace offset. It
+    /// excludes the input, gaps, uniforms and per-workgroup scratch.
+    /// Even an empty scan needs room for one total.
     pub fn workspace_bytes(&self) -> u64 {
         self.workspace_bytes
     }
-    /// One 16-byte record per 256-byte slot, suitable for WebGPU dynamic offsets.
+
+    /// Returns the complete uniform buffer to upload once for this plan.
+    ///
+    /// Each dispatch has a 16-byte `ScanStep` or `RawScanStep` record in a
+    /// zero-padded 256-byte slot. The four little-endian `u32` fields are
+    /// `count`, `first`, `other` and `flags`.
+    ///
+    /// Bind a 16-byte range and select each record with
+    /// [`Dispatch::parameter_offset`]. Writing all records to the same
+    /// address before submission can leave every step reading the last one.
     pub fn parameters(&self) -> &[u8] {
         &self.parameters
     }
-    /// Record these in order with the same pipeline and storage bindings.
+
+    /// Returns the GPU commands in execution order, including the step that
+    /// writes the total for an empty scan.
+    ///
+    /// Each step depends on the preceding dispatch's storage writes.
+    /// Keep the pipeline and storage bindings fixed while advancing the
+    /// uniform offset. For example, one element beyond a full block needs
+    /// a reduction, a scan of two block sums and a final scan of the input.
+    ///
+    /// ```
+    /// use nibe_gpu::plan::{Dispatch, ScanPlan};
+    ///
+    /// let plan = ScanPlan::u32(2_049, 256)?;
+    /// assert_eq!(plan.dispatches(), &[
+    ///     Dispatch { workgroups: [2, 1, 1], parameter_offset: 0 },
+    ///     Dispatch { workgroups: [1, 1, 1], parameter_offset: 256 },
+    ///     Dispatch { workgroups: [2, 1, 1], parameter_offset: 512 },
+    /// ]);
+    /// # Ok::<(), nibe_gpu::plan::PlanError>(())
+    /// ```
     pub fn dispatches(&self) -> &[Dispatch] {
         &self.dispatches
     }

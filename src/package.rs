@@ -203,11 +203,13 @@ fn cargo(root: &Path, metadata: &Metadata, modules: &[PathBuf], stage: &Path) ->
     )?;
     fs::create_dir_all(stage.join("src"))?;
     fs::write(stage.join("src/lib.rs"), cargo_lib(modules)?)?;
-    fs::copy(
-        root.join("crates/nibe_gpu/src/plan.rs"),
-        stage.join("src/plan.rs"),
-    )
-    .context("cannot stage the Rust planner")?;
+    for file in ["overview.md", "plan.rs"] {
+        fs::copy(
+            root.join("crates/nibe_gpu/src").join(file),
+            stage.join("src").join(file),
+        )
+        .with_context(|| format!("cannot stage nibe_gpu/src/{file}"))?;
+    }
 
     // Archive and verify the crate.
     run_command(
