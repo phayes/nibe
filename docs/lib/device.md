@@ -655,6 +655,143 @@ public fn radix_sort_indices(step: RawSortStep, arena: ptr<storage, array<u32>, 
 
 </div>
 
+## Module `device/reduce`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/reduce.wesl" title="View shaders/device/reduce.wesl on GitHub">Source</a></p>
+
+Reduce a whole scalar array to one sum, minimum, maximum, pair of
+bounds or extremum with its original index. For `[7,2,7]`, argmax
+gives value 7 and index 0, while min/max gives 2 and 7.
+
+Use [ReducePlan](../tutorial/reduce.md). Each workgroup reads a
+consecutive block of up to `8 * WORKGROUP_SIZE` items and writes
+two words. Reduce those pairs in fresh regions until one pair
+remains at word zero. Use one group even for an empty input.
+
+Result word 0 holds the scalar bits, or the minimum for bounds.
+Word 1 holds the maximum bits for bounds, the lowest original
+index for argmin and argmax, or zero otherwise. Bitcast scalar
+words back to the input type. No initialization is needed.
+
+<div id="device-reduce--struct-reducestep"></div>
+
+### ReduceStep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/reduce.wesl#L41" title="View the first implementation of ReduceStep on GitHub">Source</a></p>
+
+A 16-byte uniform. Offsets count words in the workspace.
+
+<div class="nibe-variants" data-family="ReduceStep" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::reduce::ReduceStep">
+
+#### `nibe_gpu::device::reduce::ReduceStep`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/reduce.wesl#L41" title="View ReduceStep on GitHub">Source</a></p>
+
+```wgsl
+public struct ReduceStep {
+    count: u32,
+    first: u32,
+    destination: u32,
+    operation: u32,
+}
+```
+
+Fields:
+
+- `count: u32`
+
+  Number of input elements at this level.
+
+- `first: u32`
+
+  Zero for the original input. Otherwise the first intermediate pair.
+
+- `destination: u32`
+
+  First output pair. Zero for the last level.
+
+- `operation: u32`
+
+  Sum (0), min (1), max (2), bounds (3), argmin (4), argmax (5).
+
+</div>
+
+</div>
+
+<div id="device-reduce--fn-family-reduce"></div>
+
+### reduce
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/reduce.wesl#L69" title="View the first implementation of reduce on GitHub">Source</a></p>
+
+Compute only. Call in uniform control flow on every lane with the
+same uniform step and unchanged builtins and context. Follow the
+module schedule and only operation codes 0 through 5. Compile with
+`unrestricted_pointer_parameters`. Keep `values` immutable and separate from the
+plan-sized `data` binding. Bind one dummy input for an empty array.
+Reserve two free ordinary scratch words per lane and 48 extra bytes
+with subgroups. Discard all results on any scratch shortfall.
+
+<div class="nibe-variants" data-family="reduce" data-axes="type">
+
+<div class="nibe-variant" id="device-reduce--fn-reduce_f32" data-type="f32" data-qualified-name="nibe_gpu::device::reduce::reduce_f32">
+
+#### `nibe_gpu::device::reduce::reduce_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/reduce.wesl#L69" title="View reduce_f32 on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_f32(step: ReduceStep, values: ptr<storage, array<f32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Reduces the input in tree order. Empty sums are zero. Empty minimums
+and maximums use the largest and smallest finite values respectively.
+Empty arg results have index `0xffffffffu`. Ties use the lowest index.
+Keep inputs and every intermediate sum finite. Rounding can change
+with the workgroup size, backend and subgroup implementation. Either
+sign of zero may be returned for equal zeros. Subnormals may count
+as zero and change the winning index.
+
+</div>
+
+<div class="nibe-variant" id="device-reduce--fn-reduce_i32" data-type="i32" data-qualified-name="nibe_gpu::device::reduce::reduce_i32">
+
+#### `nibe_gpu::device::reduce::reduce_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/reduce.wesl#L163" title="View reduce_i32 on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_i32(step: ReduceStep, values: ptr<storage, array<i32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Reduces the input in tree order. Empty sums are zero. Empty minimums
+and maximums use the largest and smallest finite values respectively.
+Empty arg results have index `0xffffffffu`. Ties use the lowest index.
+Sums wrap modulo $`2^{32}`$.
+
+</div>
+
+<div class="nibe-variant" id="device-reduce--fn-reduce_u32" data-type="u32" data-qualified-name="nibe_gpu::device::reduce::reduce_u32">
+
+#### `nibe_gpu::device::reduce::reduce_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/reduce.wesl#L257" title="View reduce_u32 on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_u32(step: ReduceStep, values: ptr<storage, array<u32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Reduces the input in tree order. Empty sums are zero. Empty minimums
+and maximums use the largest and smallest finite values respectively.
+Empty arg results have index `0xffffffffu`. Ties use the lowest index.
+Sums wrap modulo $`2^{32}`$.
+
+</div>
+
+</div>
+
 ## Module `device/runs`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/runs.wesl" title="View shaders/device/runs.wesl on GitHub">Source</a></p>

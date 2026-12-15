@@ -49,9 +49,13 @@ export class Schedule {
   private readonly slots: Uint8Array[] = [];
 
   push(workgroups: Grid, fields: number[]) {
+    this.record(workgroups, fields, 16);
+  }
+
+  record(workgroups: Grid, fields: number[], offset = 0) {
     const slot = new Uint8Array(256);
     const view = new DataView(slot.buffer);
-    fields.forEach((value, i) => view.setUint32(16 + 4 * i, value, true));
+    fields.forEach((value, i) => view.setUint32(offset + 4 * i, value, true));
     this.dispatches.push({ workgroups, parameterOffset: this.slots.length * 256 });
     this.slots.push(slot);
   }

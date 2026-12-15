@@ -5,6 +5,9 @@
   overlap and nearest-object queries.
 - [Device-wide prefix sums](scan.md) — Give each input a range of output
   slots and compact variable-length records in their original order.
+- [Device-wide reductions](reduce.md) — Find bounds, a sum or the first extremum.
+- [Run-length encoding and unique](runs.md) — Group equal adjacent keys
+  and recover their original rows.
 - [Stream compaction](compact.md) — Select or partition a stream and
   launch the next pass without reading back the count.
 - [Stable radix sort](sort.md) — Visit records in key order without moving them.

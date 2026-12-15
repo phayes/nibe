@@ -90,6 +90,10 @@ macro_rules! plan_accessors {
 mod runs;
 pub use runs::{RunLengthOptions, RunLengthPlan};
 
+#[path = "reduce.rs"]
+mod reduce;
+pub use reduce::{ReducePlan, Reduction};
+
 #[path = "compact.rs"]
 mod compact;
 pub use compact::{CompactLayout, CompactOptions, CompactPlan};
@@ -606,13 +610,17 @@ struct Schedule {
 
 impl Schedule {
     fn push(&mut self, workgroups: [u32; 3], fields: &[u32]) {
+        self.record(workgroups, fields, 16);
+    }
+
+    fn record(&mut self, workgroups: [u32; 3], fields: &[u32], offset: usize) {
         let start = self.parameters.len();
         self.dispatches.push(Dispatch {
             workgroups,
             parameter_offset: start as u32,
         });
         self.parameters.resize(start + 256, 0);
-        for (dst, value) in self.parameters[start + 16..]
+        for (dst, value) in self.parameters[start + offset..]
             .as_chunks_mut::<4>()
             .0
             .iter_mut()

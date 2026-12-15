@@ -1,0 +1,98 @@
+import workgroup::context::{WORKGROUP_SIZE,WorkgroupContext};
+import nibe_gpu::device::reduce::{ReduceStep,reduce_u32,reduce_f32,reduce_i32};
+
+@group(1) @binding(0) var<storage,read_write> source: array<u32>;
+@group(1) @binding(1) var<storage,read_write> data: array<u32>;
+{% for t in types(lanes=1) %}
+@group(1) @binding({{loop.index+1}}) var<storage,read> input_{{t.name}}: array<{{t.wgsl}}>;
+{% endfor %}
+
+{% for t in types(lanes=1) %}
+{% set s = t.name %}
+{% set low = 1 if s=="u32" else -2 %}
+fn init_{{s}}(lane:u32) {
+    if lane==0u {
+        let end=8u*WORKGROUP_SIZE;
+        source[1]=bitcast<u32>({{literal(t,low)}});
+        source[3]=bitcast<u32>({{literal(t,9)}});
+        source[end]=bitcast<u32>({{literal(t,9)}});
+        source[end+1u]=bitcast<u32>({{literal(t,low)}});
+    }
+}
+{% for op in [0,1,2,3,4,5] %}
+{% for level in [0,1] %}
+fn p{{op}}_{{level}}_{{s}}(ctx:WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u) {
+    let step=ReduceStep({{ "8u*WORKGROUP_SIZE+2u,0u,2u" if level==0 else "2u,2u,0u" }},{{op}}u);
+    reduce_{{s}}(step,&input_{{s}},&data,id,grid,ctx);
+}
+{% endfor %}
+@buffer(source,8194u,{{"0x40000000u" if s=="f32" else "2u"}})
+@buffer_view(input_{{s}},source)
+@buffer(data,8u,99u)
+@setup(init_{{s}})
+@setup(p{{op}}_0_{{s}},2,2,1)
+@setup(p{{op}}_1_{{s}})
+@expects(true)
+fn test_{{s}}_{{op}}(lane:u32)->bool {
+{% if op==0 %}
+    let expected={{t.wgsl}}(16u*WORKGROUP_SIZE+{{14+2*low}}u);
+{% else %}
+    let expected={{literal(t,9 if op in [2,5] else low)}};
+{% endif %}
+    return bitcast<{{t.wgsl}}>(data[0])==expected
+        && data[1]=={{"bitcast<u32>(" ~literal(t,9) ~")" if op==3 else "1u" if op==4 else "3u" if op==5 else "0u"}}
+        && data[6]==99u;
+}
+{% endfor %}
+{% endfor %}
+
+@buffer(input_u32,1u,4u)
+@buffer(data,2u,99u)
+@expects(true)
+fn test_empty(ctx:WorkgroupContext)->bool {
+    reduce_u32(ReduceStep(0u,0u,0u,4u),&input_u32,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return data[0]==0xffffffffu && data[1]==0xffffffffu;
+}
+
+@buffer(input_u32,array(0xffffffffu, 2u))
+@buffer(data,2u,99u)
+@expects(true)
+fn test_wrapping_sum(ctx:WorkgroupContext)->bool {
+    reduce_u32(ReduceStep(2u,0u,0u,0u),&input_u32,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return data[0]==1u && data[1]==0u;
+}
+
+@buffer(input_u32, 5u, 0xffffffffu)
+@buffer(data, 2u, 99u)
+@expects(true)
+fn test_identity_tie(ctx:WorkgroupContext)->bool {
+    reduce_u32(ReduceStep(5u,0u,0u,4u),&input_u32,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return data[0]==0xffffffffu && data[1]==0u;
+}
+
+@buffer(input_f32, 1u, 0u)
+@buffer(data, 2u, 99u)
+@expects(true)
+fn test_empty_float_bounds(ctx:WorkgroupContext)->bool {
+    reduce_f32(ReduceStep(0u,0u,0u,3u),&input_f32,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return data[0]==0x7f7fffffu && data[1]==0xff7fffffu;
+}
+
+fn tie_seed(lane:u32) {
+    if lane==0u { source[1]=1u; source[WORKGROUP_SIZE]=1u; }
+}
+
+@buffer(source, 1025u, 9u)
+@buffer_view(input_u32,source)
+@buffer(data,2u,99u)
+@setup(tie_seed)
+@expects(true)
+fn test_tie_by_index(ctx:WorkgroupContext)->bool {
+    reduce_u32(ReduceStep(WORKGROUP_SIZE+1u,0u,0u,4u),&input_u32,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return data[0]==1u && data[1]==1u;
+}

@@ -2,8 +2,7 @@
 
 ## Device-wide algorithms
 
-- [ ] Implement **reductions** for sum, minimum and maximum using the
-  [scan layout](../tutorial/scan.md). Define overflow and floating-point order.
+- [x] Implement [reductions](../tutorial/reduce.md) with overflow and order contracts.
 - [ ] Compare a compact BVH refit schedule with scanning the plan per split bit.
 - [ ] Benchmark scan sizes, register use and occupancy across GPUs.
 - [ ] Evaluate indirect dispatch for lengths computed on the GPU.
