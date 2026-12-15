@@ -1,0 +1,27 @@
+{% from "identity.j2" import collective_identity %}
+{% macro init(t) %}    var lo = {{collective_identity("min",t)}};
+    var hi = {{collective_identity("max",t)}};
+    var at = 0xffffffffu;
+    var sum = {{t.zero}};
+{% endmacro %}
+{% macro add(t) %}        if op == 0u { sum += a; }
+        if op == 4u && (a < lo || (a == lo && index < at)) { at = index; }
+        if op == 5u && (b > hi || (b == hi && index < at)) { at = index; }
+        lo = min(lo,a);
+        hi = max(hi,b);
+{% endmacro %}
+{% macro finish(t) %}    var pair: vec2u;
+    if op == 0u {
+        pair.x = bitcast<u32>(reduce_sum_{{t.name}}(sum,ctx));
+    } else if op == 4u {
+        let r = reduce_argmin_{{t.name}}(lo,at,ctx);
+        pair = vec2u(bitcast<u32>(r.value),r.index);
+    } else if op == 5u {
+        let r = reduce_argmax_{{t.name}}(hi,at,ctx);
+        pair = vec2u(bitcast<u32>(r.value),r.index);
+    } else {
+        let r = reduce_min_max_{{t.name}}(lo,hi,ctx);
+        pair.x = bitcast<u32>(select(r.min,r.max,op==2u));
+        if op == 3u { pair.y = bitcast<u32>(r.max); }
+    }
+{% endmacro %}

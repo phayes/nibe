@@ -1183,6 +1183,146 @@ original counts before retrying because the scan writes in place.
 
 </div>
 
+## Module `device/segments`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl" title="View shaders/device/segments.wesl on GitHub">Source</a></p>
+
+Operations over half-open ranges in an immutable offset array.
+With offsets `[1,4,4,6]`, the first segment includes indices 1, 2
+and 3, the second is empty and the last contains indices 4 and 5.
+Workgroups own segments in x-fastest order. Padding groups do no work.
+
+Use [SegmentPlan](../tutorial/segments.md) and a 16-byte dynamic uniform.
+Bind the offsets and scalar input read-only. A reduction writes two
+u32 words per segment in the same format as a [device reduction](device.md#module-devicereduce).
+Requires `unrestricted_pointer_parameters`.
+Supply one dummy element for an otherwise empty binding.
+
+<div id="device-segments--struct-segmentstep"></div>
+
+### SegmentStep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L38" title="View the first implementation of SegmentStep on GitHub">Source</a></p>
+
+A contiguous batch of segments for one dispatch.
+
+<div class="nibe-variants" data-family="SegmentStep" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::segments::SegmentStep">
+
+#### `nibe_gpu::device::segments::SegmentStep`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L38" title="View SegmentStep on GitHub">Source</a></p>
+
+```wgsl
+public struct SegmentStep {
+    capacity: u32,
+    segments: u32,
+    first: u32,
+    operation: u32,
+}
+```
+
+Fields:
+
+- `capacity: u32`
+
+  Number of addressable input positions.
+
+- `segments: u32`
+
+  Number of segments. Supply one more offset than this.
+
+- `first: u32`
+
+  First offset word, for example a run table inside another buffer.
+
+- `operation: u32`
+
+  Sum (0), min (1), max (2), bounds (3), argmin (4) or argmax (5).
+
+</div>
+
+</div>
+
+<div id="device-segments--fn-family-segmented_reduce"></div>
+
+### segmented_reduce
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L66" title="View the first implementation of segmented_reduce on GitHub">Source</a></p>
+
+Compute only. Every lane calls uniformly with the same uniform `step`
+and unchanged builtins and context. Dispatch one group per segment.
+Supply nondecreasing offsets bounded by capacity, immutable values
+and a disjoint output of two words per segment. Use operation 0 to 5.
+Reserve two free ordinary scratch words per lane and 48 additional
+workgroup bytes with subgroups. Discard results on scratch exhaustion.
+
+<div class="nibe-variants" data-family="segmented_reduce" data-axes="type">
+
+<div class="nibe-variant" id="device-segments--fn-segmented_reduce_f32" data-type="f32" data-qualified-name="nibe_gpu::device::segments::segmented_reduce_f32">
+
+#### `nibe_gpu::device::segments::segmented_reduce_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L66" title="View segmented_reduce_f32 on GitHub">Source</a></p>
+
+```wgsl
+public fn segmented_reduce_f32(step: SegmentStep, offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<f32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Reduces each segment to a value and a second word. Bounds return
+minimum and maximum. Arg operations return the value and the lowest
+absolute input index among ties. Other operations set word two to zero.
+Bitcast scalar results to the input type. Empty segments use zero for
+sum, the largest finite value for min, the lowest finite value for
+max and `0xffffffffu` for a missing index.
+Inputs and all intermediate sums must be finite. Floating sums depend on workgroup
+size and backend. Subnormals may count as zero and affect tie breaking.
+
+</div>
+
+<div class="nibe-variant" id="device-segments--fn-segmented_reduce_i32" data-type="i32" data-qualified-name="nibe_gpu::device::segments::segmented_reduce_i32">
+
+#### `nibe_gpu::device::segments::segmented_reduce_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L145" title="View segmented_reduce_i32 on GitHub">Source</a></p>
+
+```wgsl
+public fn segmented_reduce_i32(step: SegmentStep, offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<i32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Reduces each segment to a value and a second word. Bounds return
+minimum and maximum. Arg operations return the value and the lowest
+absolute input index among ties. Other operations set word two to zero.
+Bitcast scalar results to the input type. Empty segments use zero for
+sum, the largest finite value for min, the lowest finite value for
+max and `0xffffffffu` for a missing index.
+Sums wrap modulo $`2^{32}`$.
+
+</div>
+
+<div class="nibe-variant" id="device-segments--fn-segmented_reduce_u32" data-type="u32" data-qualified-name="nibe_gpu::device::segments::segmented_reduce_u32">
+
+#### `nibe_gpu::device::segments::segmented_reduce_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L224" title="View segmented_reduce_u32 on GitHub">Source</a></p>
+
+```wgsl
+public fn segmented_reduce_u32(step: SegmentStep, offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<u32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Reduces each segment to a value and a second word. Bounds return
+minimum and maximum. Arg operations return the value and the lowest
+absolute input index among ties. Other operations set word two to zero.
+Bitcast scalar results to the input type. Empty segments use zero for
+sum, the largest finite value for min, the lowest finite value for
+max and `0xffffffffu` for a missing index.
+Sums wrap modulo $`2^{32}`$.
+
+</div>
+
+</div>
+
 ## Module `device/sort`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/sort.wesl" title="View shaders/device/sort.wesl on GitHub">Source</a></p>

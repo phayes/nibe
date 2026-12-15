@@ -94,6 +94,10 @@ pub use runs::{RunLengthOptions, RunLengthPlan};
 mod reduce;
 pub use reduce::{ReducePlan, Reduction};
 
+#[path = "segments.rs"]
+mod segments;
+pub use segments::{SegmentOptions, SegmentPlan};
+
 #[path = "compact.rs"]
 mod compact;
 pub use compact::{CompactLayout, CompactOptions, CompactPlan};

@@ -1,0 +1,75 @@
+//! Operations over half-open ranges in an immutable offset array.
+//! With offsets `[1,4,4,6]`, the first segment includes indices 1, 2
+//! and 3, the second is empty and the last contains indices 4 and 5.
+//! Workgroups own segments in x-fastest order. Padding groups do no work.
+//!
+//! Use [SegmentPlan](../tutorial/segments.md) and a 16-byte dynamic uniform.
+//! Bind the offsets and scalar input read-only. A reduction writes two
+//! u32 words per segment in the same format as a [device reduction](device.md#module-devicereduce).
+//! Requires `unrestricted_pointer_parameters`.
+//! Supply one dummy element for an otherwise empty binding.
+
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::dispatch::linear_invocation_index;
+{% from "device/reduction.j2" import init, add, finish %}
+{% for t in types(lanes=1) %}
+import nibe_gpu::collectives::reduce::{reduce_sum_{{t.name}}, reduce_min_max_{{t.name}},
+    reduce_argmin_{{t.name}}, reduce_argmax_{{t.name}}};
+{% endfor %}
+
+/// A contiguous batch of segments for one dispatch.
+public struct SegmentStep {
+    /// Number of addressable input positions.
+    capacity: u32,
+    /// Number of segments. Supply one more offset than this.
+    segments: u32,
+    /// First offset word, for example a run table inside another buffer.
+    first: u32,
+    /// Sum (0), min (1), max (2), bounds (3), argmin (4) or argmax (5).
+    operation: u32,
+}
+
+{% for t in types(lanes=1) %}
+/// Reduces each segment to a value and a second word. Bounds return
+/// minimum and maximum. Arg operations return the value and the lowest
+/// absolute input index among ties. Other operations set word two to zero.
+/// Bitcast scalar results to the input type. Empty segments use zero for
+/// sum, the largest finite value for min, the lowest finite value for
+/// max and `0xffffffffu` for a missing index.
+{%- if t.kind == "float" %}
+/// Inputs and all intermediate sums must be finite. Floating sums depend on workgroup
+/// size and backend. Subnormals may count as zero and affect tie breaking.
+{%- else %}
+/// Sums wrap modulo 2^32.
+{%- endif %}
+///
+/// Compute only. Every lane calls uniformly with the same uniform `step`
+/// and unchanged builtins and context. Dispatch one group per segment.
+/// Supply nondecreasing offsets bounded by capacity, immutable values
+/// and a disjoint output of two words per segment. Use operation 0 to 5.
+/// Reserve two free ordinary scratch words per lane and 48 additional
+/// workgroup bytes with subgroups. Discard results on scratch exhaustion.
+{{ variant("segmented_reduce", type=t) }}
+public fn segmented_reduce_{{t.name}}(step: SegmentStep,
+    offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<{{t.wgsl}}>, read>,
+    data: ptr<storage, array<u32>, read_write>,
+    group: vec3u, groups: vec3u, ctx: WorkgroupContext) {
+    let segment = linear_invocation_index(group, groups, 0u, 1u);
+    if segment >= step.segments { return; }
+    let first = (*offsets)[step.first + segment];
+    let end = min(step.capacity, (*offsets)[step.first + segment + 1u]);
+    let op = step.operation;
+{{ init(t) }}    let n = end - min(first,end);
+    for (var j = ctx.index; j < n; ) {
+        let index = first + j;
+        let a = (*values)[index];
+        let b = a;
+{{ add(t) }}        if n - j <= WORKGROUP_SIZE { break; }
+        j += WORKGROUP_SIZE;
+    }
+{{ finish(t) }}    if ctx.index == 0u {
+        (*data)[2u*segment] = pair.x;
+        (*data)[2u*segment+1u] = pair.y;
+    }
+}
+{% endfor %}

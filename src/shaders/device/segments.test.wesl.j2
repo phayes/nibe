@@ -1,0 +1,77 @@
+import workgroup::context::WorkgroupContext;
+import nibe_gpu::device::segments::{SegmentStep,segmented_reduce_u32,segmented_reduce_i32,segmented_reduce_f32};
+@group(1) @binding(0) var<storage,read> offsets:array<u32>;
+@group(1) @binding(1) var<storage,read_write> data:array<u32>;
+@group(1) @binding(2) var<storage,read> nums:array<u32>;
+@group(1) @binding(3) var<storage,read> floats:array<f32>;
+@group(1) @binding(4) var<storage,read> signed_values:array<i32>;
+
+{% for op in [0,1,2,3,4,5] %}
+fn row_{{op}}(ctx: WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u) {
+    segmented_reduce_u32(SegmentStep(11u,3u,1u,{{op}}u),&offsets,&nums,&data,id,grid,ctx);
+}
+
+@buffer(offsets,array(99u,1u,4u,4u,10u))
+@buffer(nums,array(90u,7u,2u,7u,9u,5u,1u,3u,1u,8u,55u))
+@buffer(data,7u,77u)
+@setup(row_{{op}},2,2,1)
+@expects(true)
+fn test_rows_{{op}}(lane:u32)->bool {
+    let expected=array({{ ["16u,0u,0u,0u,27u,0u","2u,0u,0xffffffffu,0u,1u,0u","7u,0u,0u,0u,9u,0u","2u,7u,0xffffffffu,0u,1u,9u","2u,2u,0xffffffffu,0xffffffffu,1u,6u","7u,1u,0u,0xffffffffu,9u,4u"][op] }},77u);
+    for (var i=0u;i<7u;i++) { if data[i]!=expected[i] { return false; } }
+    return true;
+}
+{% endfor %}
+
+@buffer(offsets,array(0u,2051u))
+@buffer(floats,2051u,0x3f800000u)
+@buffer(data,2u,77u)
+@expects(true)
+fn test_long_sum(ctx:WorkgroupContext)->bool {
+    segmented_reduce_f32(SegmentStep(2051u,1u,0u,0u),&offsets,&floats,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return bitcast<f32>(data[0])==2051.0;
+}
+
+@buffer(offsets,array(0u,3u))
+@buffer(signed_values,array(2u,0xfffffffbu,7u))
+@buffer(data,2u,77u)
+@expects(true)
+fn test_signed_bounds(ctx:WorkgroupContext)->bool {
+    segmented_reduce_i32(SegmentStep(3u,1u,0u,3u),&offsets,&signed_values,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return bitcast<i32>(data[0])== -5i && data[1]==7u;
+}
+
+@buffer(offsets,array(0u,2u,2u))
+@buffer(nums,array(0xffffffffu,1u))
+@buffer(data,4u,77u)
+@setup(row_wrap,2,1,1)
+@expects(true)
+fn test_wrap(lane:u32)->bool {
+    return data[0]==0u && data[2]==0u;
+}
+
+fn row_wrap(ctx:WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u) {
+    segmented_reduce_u32(SegmentStep(2u,2u,0u,0u),&offsets,&nums,&data,id,grid,ctx);
+}
+
+@buffer(offsets,array(1u,2051u))
+@buffer(floats,2051u,0x3f800000u)
+@buffer(data,2u,77u)
+@expects(true)
+fn test_long_tie(ctx:WorkgroupContext)->bool {
+    segmented_reduce_f32(SegmentStep(2051u,1u,0u,5u),&offsets,&floats,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return bitcast<f32>(data[0])==1.0 && data[1]==1u;
+}
+
+@buffer(offsets,array(1u,4u))
+@buffer(signed_values,array(0xfffffff0u,2u,0xfffffffbu,0xfffffffbu))
+@buffer(data,2u,77u)
+@expects(true)
+fn test_signed_argmin(ctx:WorkgroupContext)->bool {
+    segmented_reduce_i32(SegmentStep(4u,1u,0u,4u),&offsets,&signed_values,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return bitcast<i32>(data[0])== -5i && data[1]==2u;
+}

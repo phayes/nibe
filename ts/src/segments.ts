@@ -1,0 +1,62 @@
+import { PlanError, u32, type Dispatch, type Limits } from "./scan.js";
+import { Schedule, grid, region } from "./schedule.js";
+import { operations, type Reduction } from "./reduce.js";
+
+/** Optional embedded table and device limits. */
+export interface SegmentOptions {
+  /** Word index of the first offset. Defaults to zero. */
+  readonly first?: number;
+  /** Enabled device limits. */
+  readonly limits?: Limits;
+}
+
+/** Process rows described by segments + 1 nondecreasing offsets in [0, capacity].
+ * @example
+ * ```ts
+ * // Offsets [1, 4, 4, 6] describe three rows in six values.
+ * const p = SegmentPlan.reduce(6, 3, 128, "argMax");
+ * console.log(p.workspaceBytes); // 24
+ * ```
+ */
+export class SegmentPlan {
+  /** Bytes for the output including any required dummy word. */
+  readonly workspaceBytes: number;
+  /** Free ordinary scratch words per workgroup. */
+  readonly scratchWords: number;
+  /** Bind the first 16 bytes as SegmentStep. */
+  readonly parameters: ArrayBuffer;
+  /** One dispatch in x-fastest order. */
+  readonly dispatches: readonly Dispatch[];
+
+  /** Reduce each row to two words in ReducePlan format.
+   * @param capacity - Addressable values including unused prefix and tail.
+   * @param segments - Row count including empty rows.
+   * @param lanes - Pipeline workgroup width.
+   * @param operation - Operation applied to every row.
+   * @param options - Table location and device limits.
+   * @throws PlanError for invalid sizes, operations or exceeded limits. */
+  static reduce(capacity: number, segments: number, lanes: number, operation: Reduction,
+                options: SegmentOptions = {}): SegmentPlan {
+    return new SegmentPlan(capacity, segments, lanes, operations.indexOf(operation), options);
+  }
+
+  private constructor(readonly capacity: number, readonly segments: number, readonly lanes: number,
+                      op: number, {first = 0, limits = {}}: SegmentOptions) {
+    if (!u32(capacity) || !u32(segments) || op < 0) {
+      throw new PlanError("invalid-value", "Invalid segment count, capacity or operation");
+    }
+    grid(1, lanes, limits);
+    if (!u32(2 * lanes)) throw new PlanError("workgroup-size", "Scratch size overflow");
+    region(0, Math.max(1, capacity), limits);
+    region(first, segments + 1, limits);
+    const words = Math.max(1, 2 * segments);
+    region(0, words, limits);
+    const groups = grid(Math.max(1, segments), lanes, limits);
+    const schedule = new Schedule();
+    schedule.record(groups, [capacity, segments, first, op]);
+    this.workspaceBytes = 4 * words;
+    this.scratchWords = 2 * lanes;
+    this.parameters = schedule.parameters();
+    this.dispatches = schedule.dispatches;
+  }
+}

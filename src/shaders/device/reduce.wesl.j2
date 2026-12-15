@@ -14,7 +14,7 @@
 
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::dispatch::linear_invocation_index;
-{% from "identity.j2" import collective_identity %}
+{% from "device/reduction.j2" import init, add, finish %}
 {% for t in types(lanes=1) %}
 import nibe_gpu::collectives::reduce::{reduce_sum_{{t.name}}, reduce_min_max_{{t.name}},
     reduce_argmin_{{t.name}}, reduce_argmax_{{t.name}}};
@@ -59,11 +59,7 @@ public fn reduce_{{t.name}}(step: ReduceStep,
     group: vec3u, groups: vec3u, ctx: WorkgroupContext) {
     let block = linear_invocation_index(group, groups, 0u, 1u);
     let op = step.operation;
-    var lo = {{collective_identity("min",t)}};
-    var hi = {{collective_identity("max",t)}};
-    var at = 0xffffffffu;
-    var sum = {{t.zero}};
-    // Striped loads keep adjacent lanes on adjacent inputs.
+{{ init(t) }}    // Striped loads keep adjacent lanes on adjacent inputs.
     for (var j = 0u; j < 8u; j++) {
         if block > (0xffffffffu / 8u) / WORKGROUP_SIZE { break; }
         let start = block * 8u * WORKGROUP_SIZE;
@@ -84,27 +80,8 @@ public fn reduce_{{t.name}}(step: ReduceStep,
             if op == 3u { b = bitcast<{{t.wgsl}}>((*data)[base+1u]); }
             if op >= 4u { index = (*data)[base+1u]; }
         }
-        if op == 0u { sum += a; }
-        if op == 4u && (a < lo || (a == lo && index < at)) { at = index; }
-        if op == 5u && (b > hi || (b == hi && index < at)) { at = index; }
-        lo = min(lo,a);
-        hi = max(hi,b);
-    }
-    var pair: vec2u;
-    if op == 0u {
-        pair.x = bitcast<u32>(reduce_sum_{{t.name}}(sum,ctx));
-    } else if op == 4u {
-        let r = reduce_argmin_{{t.name}}(lo,at,ctx);
-        pair = vec2u(bitcast<u32>(r.value),r.index);
-    } else if op == 5u {
-        let r = reduce_argmax_{{t.name}}(hi,at,ctx);
-        pair = vec2u(bitcast<u32>(r.value),r.index);
-    } else {
-        let r = reduce_min_max_{{t.name}}(lo,hi,ctx);
-        pair.x = bitcast<u32>(select(r.min,r.max,op==2u));
-        if op == 3u { pair.y = bitcast<u32>(r.max); }
-    }
-    let last = (max(1u,step.count)-1u) / 8u / WORKGROUP_SIZE;
+{{ add(t) }}    }
+{{ finish(t) }}    let last = (max(1u,step.count)-1u) / 8u / WORKGROUP_SIZE;
     if ctx.index == 0u && block <= last {
         (*data)[step.destination+2u*block] = pair.x;
         (*data)[step.destination+2u*block+1u] = pair.y;

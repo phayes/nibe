@@ -9,9 +9,9 @@
 - [x] Implement [run-length encoding and unique](../tutorial/runs.md).
 - [ ] Implement a **device-wide histogram** on
   top of the scan plan, reusing the workgroup histogram.
-- [ ] Implement **segmented reductions, scans and sorts** over offset
-  arrays. Group segments by size so short and long segments each use a
-  suitable algorithm.
+- [x] Implement [segmented reductions](../tutorial/segments.md).
+- [ ] Implement segmented scans and sorts over offset arrays.
+- [ ] Group segments by size to tune short and long rows separately.
 - [ ] Define **tuning policies** for items per lane, workgroup size and
   algorithm thresholds, with portable defaults that callers can override.
 - [ ] Document which device-wide results are deterministic for floating

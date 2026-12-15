@@ -39,3 +39,4 @@ export { SortPlan, type SortKey, type SortLayout, type SortOptions } from "./sor
 export { CompactPlan, type CompactLayout, type CompactOptions } from "./compact.js";
 export { RunLengthPlan, type RunLengthOptions } from "./runs.js";
 export { ReducePlan, type Reduction } from "./reduce.js";
+export { SegmentPlan, type SegmentOptions } from "./segments.js";
