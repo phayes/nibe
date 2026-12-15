@@ -1,0 +1,190 @@
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::arena::allocation_ok;
+import workgroup::scratch::{atomic_scratch, atomic_scratch_acquire, atomic_scratch_release,
+    atomic_scratch_max_missing, ATOMIC_SCRATCH_SIZE};
+import nibe_gpu::device::raw::scan::RawScanStep;
+import nibe_gpu::device::sort::{SortStep, radix_sort_indices};
+import nibe_gpu::device::raw::sort::{RawSortStep, radix_sort_indices as raw_sort};
+
+@group(1) @binding(0) var<storage, read_write> input_keys: array<u32>;
+@group(1) @binding(1) var<storage, read> keys: array<u32>;
+@group(1) @binding(2) var<storage, read_write> indices: array<u32>;
+@group(1) @binding(3) var<storage, read_write> workspace: array<u32>;
+@group(1) @binding(4) var<storage, read_write> arena: array<u32>;
+
+fn length() -> u32 { return 2u * WORKGROUP_SIZE + 1u; }
+
+fn fill(lane: u32) {
+    for (var i = lane; i < length(); i += WORKGROUP_SIZE) {
+        // Low five bits repeat 1, 15, 17, 31. Ignore the descending high bits.
+        input_keys[i] = ((4096u - i) << 5u) | ((i & 2u) << 3u) | select(1u, 15u, i % 2u == 1u);
+    }
+}
+
+fn reverse_ids(lane: u32) {
+    if lane == 0u { arena[1] = length(); }
+    for (var i = lane; i < length(); i += WORKGROUP_SIZE) {
+        arena[3u + i] = length() - 1u - i;
+        arena[3100u + i] = (i << 3u) | (i & 1u);
+    }
+}
+
+// Three blocks and five padded groups. Force a reduction level even
+// when the histogram fits a single group. At one lane the root scans six totals.
+{% for raw in [false, true] %}
+{% set prefix = "existing" if raw else "auto" %}
+{% set step = "RawSortStep" if raw else "SortStep" %}
+{% set args = "raw_sort(p, &arena" if raw else "radix_sort_indices(p, &keys, &indices, &workspace" %}
+{% set work = "6200u" if raw else "0u" %}
+{% set cap = "3u * WORKGROUP_SIZE" if raw else "length()" %}
+{% set digits = [0] if raw else [0, 1] %}
+{% for pass in digits %}
+{% set mode = 16 if raw else (8 if pass == 0 else 4) %}
+{% for phase in [1, 2, 3] %}
+{% if raw or phase != 3 %}
+
+fn {{ prefix }}_{{ pass }}_phase_{{ phase }}(ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u, @builtin(num_workgroups) grid: vec3u) {
+    let p = {{ step }}(RawScanStep(), {{ cap }}, {{ 3 if raw else 0 }}u, {{ work }},
+        {{ 3100 if raw else 0 }}u, {{ pass * 4 }}u, {{ 3 if raw else (4 if pass == 0 else 1) }}u,
+        {{ mode + phase }}u, 1u);
+    {{ args }}, id, grid, ctx);
+}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% for name,record in [("reduce","48u, h, h + 49u, 0u"), ("root","n, h + 49u, h + 48u, 5u"), ("add","48u, h, h + 49u, 2u")] %}
+
+fn {{ prefix }}_{{ name }}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u) {
+    let h = {{ work }} + {{ cap }};
+{% if name == "root" %}
+    let n = (6u + WORKGROUP_SIZE - 1u) / WORKGROUP_SIZE;
+{% endif %}
+    let p = {{ step }}(RawScanStep({{ record }}), 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+    {{ args }}, id, grid, ctx);
+}
+{% endfor %}
+
+{% if raw %}
+@buffer(arena, 9400u, 0xdeadbeefu)
+@setup(reverse_ids)
+{% else %}
+@buffer(input_keys, 2050u, 0xffffffffu)
+@buffer_view(keys, input_keys)
+@buffer(indices, 2050u, 0xdeadbeefu)
+@buffer(workspace, 2110u, 0xdeadbeefu)
+@setup(fill)
+{% endif %}
+{% for pass in digits %}
+@setup({{ prefix }}_{{ pass }}_phase_1, 2, 2, 2)
+@setup({{ prefix }}_reduce, 6, 1, 1)
+@setup({{ prefix }}_root)
+@setup({{ prefix }}_add, 6, 1, 1)
+@setup({{ prefix }}_{{ pass }}_phase_2, 2, 2, 2)
+{% endfor %}
+{% if raw %}
+@setup(existing_0_phase_3, 2, 2, 2)
+{% endif %}
+@expects(true)
+fn test_{{ prefix }}_stable(lane: u32) -> bool {
+    let n = length();
+{% if raw %}
+    // Even IDs in decreasing order, then odd IDs in decreasing order.
+    for (var i = lane; i < n; i += WORKGROUP_SIZE) {
+        let expected = select(n - 1u - 2u * i, n - 2u - 2u * (i - WORKGROUP_SIZE - 1u), i > WORKGROUP_SIZE);
+        if arena[3u + i] != expected { return false; }
+    }
+    return arena[1] == n && arena[2] == 0xdeadbeefu && arena[3u + n] == 0xdeadbeefu
+        && arena[6199] == 0xdeadbeefu && arena[6255u + 3u * WORKGROUP_SIZE] == 0xdeadbeefu;
+{% else %}
+    // Every residue class mod four stays in original order.
+    var start = 0u;
+    for (var r = 0u; r < 4u; r++) {
+        let size = (n + 3u - r) / 4u;
+        for (var j = lane; j < size; j += WORKGROUP_SIZE) {
+            if indices[start + j] != 4u * j + r { return false; }
+        }
+        start += size;
+    }
+    return indices[n] == 0xdeadbeefu && workspace[n + 55u] == 0xdeadbeefu;
+{% endif %}
+}
+{% endfor %}
+
+@buffer(arena, 36u, 0xdeadbeefu)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 514u)
+@expects(true)
+fn test_empty_reuse(ctx: WorkgroupContext) -> bool {
+    let parent = atomic_scratch_acquire(2u, ctx);
+    if !allocation_ok(parent) { return false; }
+    if ctx.index == 0u { atomicStore(&atomic_scratch[parent.first], 77u); }
+    let p = RawSortStep(RawScanStep(), 0u, 0u, 1u, 0u, 0u, 4u, 9u, 0u);
+    for (var i = 0u; i < 2u; i++) {
+        raw_sort(p, &arena, vec3u(), vec3u(1u), ctx);
+        storageBarrier();
+    }
+    var ok = arena[0] == 0xdeadbeefu && arena[17] == 0xdeadbeefu;
+    for (var j = 1u; j <= 16u; j++) { ok = ok && arena[j] == 0u; }
+    let preserved = atomicLoad(&atomic_scratch[parent.first]);
+    let released = atomic_scratch_release(parent, ctx);
+    return released && preserved == 77u && ok;
+}
+
+@buffer(arena, 36u, 0xdeadbeefu)
+@pipeline_override(ATOMIC_SCRATCH_SIZE, 15u)
+@expects(true)
+fn test_exhaustion(ctx: WorkgroupContext) -> bool {
+    let p = RawSortStep(RawScanStep(), 1u, 0u, 1u, 0u, 0u, 4u, 9u, 0u);
+    raw_sort(p, &arena, vec3u(), vec3u(1u), ctx);
+    let missing = atomic_scratch_max_missing(ctx);
+    storageBarrier();
+    return arena[2] == 0xdeadbeefu && missing == 16u * ((WORKGROUP_SIZE + 31u) / 32u) - 15u;
+}
+
+// Sort a repeating permutation of all 16 high digits. Lower bits initially
+// order the classes oppositely. The GPU count deliberately exceeds capacity.
+fn fill_wide(lane: u32) {
+    if lane == 0u { indices[2049] = 0xffffffffu; }
+    for (var i = lane; i < length(); i += WORKGROUP_SIZE) {
+        let d = (i & 15u) ^ 9u;
+        input_keys[i] = (d << 28u) | ((15u - d) * 0x1111111u);
+    }
+}
+{% for pass in range(8) %}
+{% for phase in [1, 2] %}
+
+fn wide_{{ pass }}_{{ phase }}(ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u, @builtin(num_workgroups) grid: vec3u) {
+    let p = SortStep(RawScanStep(), length(), 0u, 0u, 0u, {{ 4 * pass }}u, 4u,
+        {{ 16 + phase + (8 if pass == 0 else 4 * (pass % 2)) }}u, 2049u);
+    radix_sort_indices(p, &keys, &indices, &workspace, id, grid, ctx);
+}
+{% endfor %}
+{% endfor %}
+
+@buffer(input_keys, 2050u, 0xffffffffu)
+@buffer_view(keys, input_keys)
+@buffer(indices, 2051u, 0xdeadbeefu)
+@buffer(workspace, 2110u, 0xdeadbeefu)
+@setup(fill_wide)
+{% for pass in range(8) %}
+@setup(wide_{{ pass }}_1, 3, 1, 1)
+@setup(auto_reduce, 6, 1, 1)
+@setup(auto_root)
+@setup(auto_add, 6, 1, 1)
+@setup(wide_{{ pass }}_2, 3, 1, 1)
+{% endfor %}
+@expects(true)
+fn test_all_digits(lane: u32) -> bool {
+    var start = 0u;
+    for (var d = 0u; d < 16u; d++) {
+        let r = d ^ 9u;
+        let size = (length() + 15u - r) / 16u;
+        for (var j = lane; j < size; j += WORKGROUP_SIZE) {
+            if indices[start + j] != 16u * j + r { return false; }
+        }
+        start += size;
+    }
+    return indices[2049] == 0xffffffffu && indices[2050] == 0xdeadbeefu;
+}

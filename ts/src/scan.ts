@@ -67,16 +67,16 @@ export interface ScanOptions {
   readonly limits?: Limits;
 }
 
-/** One step of a {@link ScanPlan}. Select its uniform record before dispatching its grid. */
+/** One step of a device plan. Select its uniform record before dispatching its grid. */
 export interface Dispatch {
   /** Workgroup counts along X, Y and Z. Pass all three to `dispatchWorkgroups`. */
   readonly workgroups: readonly [number, number, number];
-  /** Byte offset of this step's 16-byte record in {@link ScanPlan.parameters}. */
+  /** Byte offset of this step's record in the plan's uniform buffer. */
   readonly parameterOffset: number;
 }
 
 /**
- * Reasons a scan configuration can fail. Inspect {@link PlanError.kind} to handle each case.
+ * Reasons a device plan can fail. Inspect {@link PlanError.kind} to handle each case.
  *
  * - `"invalid-value"` — An element type is unknown or a numeric argument is
  *   fractional, negative or out of range.
@@ -86,7 +86,7 @@ export interface Dispatch {
  *   three dimensions. More lanes per group can reduce the number of groups.
  * - `"storage-size"` — A binding exceeds its byte limit or an end index
  *   overflows `u32`. Check the element size and arena offsets.
- * - `"overlap"` — The input and workspace share elements in the arena.
+ * - `"overlap"` — Two storage regions share elements in a binding.
  */
 export type PlanErrorKind =
   | "invalid-value"
@@ -96,7 +96,7 @@ export type PlanErrorKind =
   | "overlap";
 
 /**
- * Thrown when {@link ScanPlan} cannot schedule the requested scan.
+ * Thrown when the requested device operation cannot be scheduled.
  *
  * Planning checks sizes and offsets before you allocate buffers. It cannot
  * check the input values or whether their sum fits in a `u32`.
@@ -130,7 +130,7 @@ export class PlanError extends RangeError {
   }
 }
 
-function u32(value: number): boolean {
+export function u32(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
 }
 

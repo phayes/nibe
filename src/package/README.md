@@ -41,6 +41,12 @@ import. Each module is published as its own bundle, `nibe_gpu/<module path>`, su
 as `nibe_gpu/math/smoothing`. npm installs the `workgroup` package that
 Nibe's modules import.
 
+## Sort indices by key
+
+Use `SortPlan::u32(count, lanes)` in Rust or `SortPlan.u32(count, lanes)`
+in TypeScript. The [sorting tutorial](https://phayes.github.io/nibe/tutorial/sort.html)
+shows how to preserve the order of ties and sort several columns.
+
 ## Plan a device-wide scan
 
 Both packages include a host planner for [prefix sums](https://phayes.github.io/nibe/tutorial/scan.html).

@@ -85,8 +85,8 @@ and [Metal limitations](../known_issues.md#fast-math-on-metal).
 
 Call `bvh_item(bounds, triangle_index, scene)` from
 `nibe_gpu::spatial::bvh_build` with the same scene box for every item.
-Sort the items by their unsigned Morton key on the CPU or with your own GPU
-sort. Ties are fine. For an easy first build, use
+Use [stable radix sort](sort.md#4-use-the-result) to order the items by
+unsigned Morton key on the GPU. Ties are fine. For an easy first build, use
 `BvhItem(bounds.low, triangle_index, bounds.high, 0u)` for every triangle
 and skip sorting. The resulting tree groups consecutive items. Widely
 scattered neighbours can make searches expensive.

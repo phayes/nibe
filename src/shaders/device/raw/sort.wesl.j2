@@ -1,0 +1,24 @@
+//! Sort indices by unsigned keys in one read-write storage arena.
+//!
+//! Use `SortPlan` with an arena layout. Follow the
+//! [radix schedule](device.md#module-devicesort) with absolute word
+//! offsets in `arena`, including the histogram scan records.
+//! Reserve disjoint key, index, optional count and workspace regions.
+//! Only the index prefix and workspace can change.
+//!
+//! ```wesl
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
+//! import nibe_gpu::device::raw::sort::{RawSortStep, radix_sort_indices};
+//!
+//! @group(0) @binding(0) var<uniform> step: RawSortStep;
+//! @group(0) @binding(1) var<storage, read_write> arena: array<u32>;
+//!
+//! @compute @workgroup_size(WORKGROUP_SIZE)
+//! fn sort_indices(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+//!                 @builtin(num_workgroups) grid: vec3u) {
+//!     radix_sort_indices(step, &arena, id, grid, ctx);
+//! }
+//! ```
+{% set raw = true %}
+{% include "device/sort.j2" %}

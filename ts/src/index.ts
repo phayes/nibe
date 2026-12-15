@@ -1,7 +1,7 @@
 /**
- * Plan GPU prefix sums from JavaScript or TypeScript.
+ * Plan GPU sorting and prefix sums from JavaScript or TypeScript.
  *
- * Import {@link ScanPlan} from `nibe_gpu` to size buffers and schedule dispatches.
+ * Import {@link SortPlan} or {@link ScanPlan} from `nibe_gpu` to size buffers and schedule dispatches.
  * You can prepare a plan without a GPU or WebGPU type definitions.
  * Import WESL shader bundles separately by module path, such as
  * `nibe_gpu/device/scan` or `nibe_gpu/device/raw/scan`. Running the shaders
@@ -35,3 +35,4 @@ export {
   type PlanErrorKind,
   type ScanOptions,
 } from "./scan.js";
+export { SortPlan, type SortKey, type SortLayout, type SortOptions } from "./sort.js";

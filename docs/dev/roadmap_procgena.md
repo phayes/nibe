@@ -1,8 +1,9 @@
 # Procgena porting plan
 
 Nibe covers the six areas in the original survey of Procgena at `ef9ddbd`.
-Procgena still uses its own shaders. The remaining shared opportunity is
-[device-wide sorting](roadmap.md#device-wide-algorithms).
+Procgena still uses its own shaders. Its pinned Naga needs
+[storage pointer support](../workgroup.md#compiler-support) before it can
+use Nibe’s device scans and sort.
 
 ## Device-wide algorithms
 
@@ -13,11 +14,11 @@ Paths are relative to each generator's shader directory.
 | --- | --- |
 | Clump `scan.wesl` | `device::raw::scan` for scalar counts in an arena |
 | Stone `scan.wesl` | `device::scan` for paired counts with separate workspace |
-| Clump `sort.wesl` | Planned stable sorting of indices by key |
+| Clump `sort.wesl` | [`device::raw::sort`](../tutorial/sort.md) with existing indices and a GPU count |
 
 Both scans replace counts with offsets in place. The sort scans a histogram
-of digit counts before scattering indices. The same scan could serve all
-three. Sorting would also let callers prepare Morton-ordered items for
+of digit counts before scattering indices. The same scan serves all three.
+Sorting lets callers prepare Morton-ordered items for
 [building a BVH](../tutorial/bvh.md) entirely on the GPU.
 
 Keep the generators, mesh editing passes, placement rules, buffer layouts
@@ -40,7 +41,7 @@ The BVH query and build modules, `math::fixed`, `rand::permutation` and
 ## Compatibility with Procgena
 
 Check each substitution against Procgena's CPU reference where reproducible
-placement, geometry or appearance matters. The [reference scripts](../../tools/references/README.md)
+placement, geometry or appearance matters. The [reference scripts](../../misc/tools/references/README.md)
 record how Nibe's shader test values were derived.
 
 ### Placement

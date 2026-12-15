@@ -1,4 +1,10 @@
-//! Plan a prefix sum across an entire GPU storage array.
+//! Schedule device-wide GPU algorithms.
+//!
+//! Use [`SortPlan`] for a stable permutation by unsigned keys and [`ScanPlan`]
+//! for prefix sums. Both planners prepare a single uniform upload and a list
+//! of dispatches for one pipeline.
+//!
+//! # Prefix sums
 //!
 //! A scan gives each input a position in a shared output buffer. Suppose four
 //! cells emit `[3, 0, 2, 4]` vertices. The first cell writes three vertices,
@@ -13,7 +19,7 @@
 //! workspace element. Sums wrap modulo 2^32. If you use the results as
 //! offsets, make sure the total fits in a `u32`.
 //!
-//! # Choose a plan
+//! ## Choose a scan plan
 //!
 //! - [`ScanPlan::u32`] scans one count per input, such as a vertex count.
 //! - [`ScanPlan::vec2u`] scans two counts per input independently, such as
@@ -25,7 +31,7 @@
 //! workgroup size. The same plan works for either scan operation. See
 //! [`ScanPlan`] for a Rust example that prepares the buffers and dispatches.
 //!
-//! # Match the shader to the plan
+//! ## Match the shader to the scan plan
 //!
 //! This WESL entry point implements one step of a [`ScanPlan::u32`] scan.
 //! Use it for **every** dispatch in the plan. All lanes must participate,
@@ -54,7 +60,11 @@
 
 use std::fmt;
 
-/// One GPU command in a [`ScanPlan`].
+#[path = "sort.rs"]
+mod sort;
+pub use sort::{SortKey, SortLayout, SortOptions, SortPlan};
+
+/// One GPU command in a device plan.
 ///
 /// For each step, select the uniform record at [`parameter_offset`](Self::parameter_offset)
 /// and dispatch [`workgroups`](Self::workgroups). Keep the same pipeline and
@@ -62,9 +72,9 @@ use std::fmt;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dispatch {
     /// Workgroup counts along X, Y and Z. Pass all three to the dispatch
-    /// command. Large scans can use multiple rows and planes.
+    /// command. Large dispatches can use multiple rows and planes.
     pub workgroups: [u32; 3],
-    /// Byte offset of this step's 16-byte record in [`ScanPlan::parameters`].
+    /// Byte offset of this step's record in the plan's uniform buffer.
     /// Use this as the dynamic offset of the uniform binding.
     pub parameter_offset: u32,
 }
@@ -93,7 +103,7 @@ pub enum Layout {
     },
 }
 
-/// Device limits used by [`ScanPlan::new`] to check buffer sizes and shape the grid.
+/// Device limits used by the planners to check buffer sizes and shape the grid.
 ///
 /// The short constructors use the defaults below. For a specific device, use
 /// the limits enabled on that device. Check the linked shader's workgroup
@@ -116,7 +126,7 @@ pub enum Layout {
 /// assert!(matches!(plan(4_097), Err(PlanError::DispatchSize)));
 /// # Ok::<(), PlanError>(())
 /// ```
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// Maximum lanes per workgroup. For a one-dimensional workgroup, use the
     /// smaller of the X size limit and the total invocation limit. Defaults to 256.
@@ -148,12 +158,14 @@ pub enum Element {
     Vec2u,
 }
 
-/// Why a scan cannot run with the requested layout, workgroup size or limits.
+/// Why a device algorithm cannot run with the requested layout, workgroup size or limits.
 ///
 /// Planning checks sizes and offsets before you allocate buffers. It cannot
-/// check the values in the input or whether their sum fits in a `u32`.
+/// check input values, such as an index or a sum that must fit in `u32`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlanError {
+    /// Supply one to four key columns, each using 1 through 32 low bits.
+    InvalidKeys,
     /// The lane count is zero, exceeds [`Limits::max_lanes`], or requires
     /// more scratch words than a `u32` can represent.
     WorkgroupSize,
@@ -171,10 +183,11 @@ pub enum PlanError {
 impl fmt::Display for PlanError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::WorkgroupSize => "invalid scan workgroup size or scratch word count",
-            Self::DispatchSize => "scan exceeds the workgroup grid limit",
-            Self::StorageSize => "scan exceeds storage binding or u32 indexing limits",
-            Self::Overlap => "scan input and workspace overlap",
+            Self::InvalidKeys => "expected 1 to 4 sort keys of 1 to 32 bits each",
+            Self::WorkgroupSize => "invalid workgroup size or scratch word count",
+            Self::DispatchSize => "plan exceeds the workgroup grid limit",
+            Self::StorageSize => "plan exceeds storage binding or u32 indexing limits",
+            Self::Overlap => "storage regions overlap",
         })
     }
 }
@@ -216,7 +229,7 @@ impl std::error::Error for PlanError {}
 /// ```
 ///
 /// Use `constants` when creating the compute pipeline. The
-/// [example entry point](crate::plan#match-the-shader-to-the-plan) uses these
+/// [example entry point](crate::plan#match-the-shader-to-the-scan-plan) uses these
 /// bindings in group 0.
 ///
 /// | Binding | Resource | Size for this example |
@@ -547,4 +560,56 @@ fn grid(groups: u32, limit: u32) -> Result<[u32; 3], PlanError> {
         return Err(PlanError::DispatchSize);
     }
     Ok([x, y, z])
+}
+
+// Composite algorithms embed the raw scan record at the front of their
+// uniforms. All following fields are zero in a scan dispatch.
+#[derive(Clone, Debug, Default)]
+struct Schedule {
+    parameters: Vec<u8>,
+    dispatches: Vec<Dispatch>,
+}
+
+impl Schedule {
+    fn push(&mut self, workgroups: [u32; 3], fields: &[u32]) {
+        let start = self.parameters.len();
+        self.dispatches.push(Dispatch {
+            workgroups,
+            parameter_offset: start as u32,
+        });
+        self.parameters.resize(start + 256, 0);
+        for (dst, value) in self.parameters[start + 16..]
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(fields)
+        {
+            dst.copy_from_slice(&value.to_le_bytes());
+        }
+    }
+
+    fn scan(&mut self, scan: &ScanPlan) {
+        let base = self.parameters.len() as u32;
+        self.parameters.extend_from_slice(scan.parameters());
+        self.dispatches
+            .extend(scan.dispatches().iter().map(|step| Dispatch {
+                workgroups: step.workgroups,
+                parameter_offset: base + step.parameter_offset,
+            }));
+    }
+}
+
+fn region(first: u32, len: u32, limits: Limits) -> Result<std::ops::Range<u32>, PlanError> {
+    let end = first.checked_add(len).ok_or(PlanError::StorageSize)?;
+    if u64::from(end) * 4 > limits.max_storage_binding_bytes {
+        return Err(PlanError::StorageSize);
+    }
+    Ok(first..end)
+}
+
+fn disjoint(a: &std::ops::Range<u32>, b: &std::ops::Range<u32>) -> Result<(), PlanError> {
+    if a.start.max(b.start) < a.end.min(b.end) {
+        return Err(PlanError::Overlap);
+    }
+    Ok(())
 }

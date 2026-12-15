@@ -4,7 +4,7 @@
 
 ## Module `device/raw/scan`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/device/raw/scan.wesl.j2" title="View the template src/shaders/device/raw/scan.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/scan.wesl" title="View shaders/device/raw/scan.wesl on GitHub">Source</a></p>
 
 Scan a region of a single storage array in place. Use this layout
 when the input and workspace share a binding.
@@ -199,9 +199,150 @@ original counts before retrying because the scan writes in place.
 
 </div>
 
+## Module `device/raw/sort`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/sort.wesl" title="View shaders/device/raw/sort.wesl on GitHub">Source</a></p>
+
+Sort indices by unsigned keys in one read-write storage arena.
+
+Use `SortPlan` with an arena layout. Follow the
+[radix schedule](device.md#module-devicesort) with absolute word
+offsets in `arena`, including the histogram scan records.
+Reserve disjoint key, index, optional count and workspace regions.
+Only the index prefix and workspace can change.
+
+```wesl
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
+import nibe_gpu::device::raw::sort::{RawSortStep, radix_sort_indices};
+
+@group(0) @binding(0) var<uniform> step: RawSortStep;
+@group(0) @binding(1) var<storage, read_write> arena: array<u32>;
+
+@compute @workgroup_size(WORKGROUP_SIZE)
+fn sort_indices(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+                @builtin(num_workgroups) grid: vec3u) {
+    radix_sort_indices(step, &arena, id, grid, ctx);
+}
+```
+
+<div id="device-raw-sort--struct-rawsortstep"></div>
+
+### RawSortStep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/sort.wesl#L33" title="View the first implementation of RawSortStep on GitHub">Source</a></p>
+
+One 48-byte uniform record from `SortPlan`. Offsets count `u32` words
+from the start of the corresponding binding.
+
+<div class="nibe-variants" data-family="RawSortStep" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::raw::sort::RawSortStep">
+
+#### `nibe_gpu::device::raw::sort::RawSortStep`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/sort.wesl#L33" title="View RawSortStep on GitHub">Source</a></p>
+
+```wgsl
+public struct RawSortStep {
+    scan: RawScanStep,
+    capacity: u32,
+    indices: u32,
+    workspace: u32,
+    keys: u32,
+    shift: u32,
+    width: u32,
+    mode: u32,
+    count_at: u32,
+}
+```
+
+Fields:
+
+- `scan: RawScanStep`
+
+  First 16 bytes. Only phase 0 uses this histogram scan record.
+
+- `capacity: u32`
+
+  Maximum number of indices. Determines the grid and histogram stride.
+
+- `indices: u32`
+
+  Start of the input or output index list.
+
+- `workspace: u32`
+
+  Start of the temporary list, followed by the histogram and scan workspace.
+
+- `keys: u32`
+
+  Start of this key column, indexed by element ID.
+
+- `shift: u32`
+
+  First bit of the digit, counting from bit zero.
+
+- `width: u32`
+
+  Number of bits in the digit, 1 through 4 with `shift + width <= 32`.
+
+- `mode: u32`
+
+  Low two bits select scan (0), count (1), scatter (2) or copy (3).
+  Add 4 to read the temporary list and write the index list, 8 to
+  generate input IDs from positions and 16 to read a GPU count.
+
+- `count_at: u32`
+
+  Optional count word in `arena`, clamped to `capacity`.
+
+</div>
+
+</div>
+
+<div id="device-raw-sort--fn-radix_sort_indices"></div>
+
+### radix_sort_indices
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/sort.wesl#L72" title="View the first implementation of radix_sort_indices on GitHub">Source</a></p>
+
+Runs one dispatch of a stable ascending sort. After the last dispatch
+`arena` holds the sorted IDs starting at `step.indices`. A GPU count
+limits the operation to the live prefix. The unused tail is untouched.
+
+Compute only. Every lane calls in uniform control flow with the same
+uniform `step` and the unchanged entry-point builtins and context.
+Follow the module schedule. Each key column and index list must have
+`capacity` words. Supply IDs below `capacity` when sorting an existing
+list. Keep keys and count fixed, all regions disjoint, and exclusive
+ends within their bindings and `u32`. No workspace initialization is needed.
+
+Reserve `WORKGROUP_SIZE` free ordinary and
+`16 × ceil(WORKGROUP_SIZE / 32)` free atomic scratch words. Subgroup
+scans use another 48 bytes of workgroup storage. Exhaustion records
+a shortfall. Discard the sort and restore any input list before retrying
+if either scratch arena reports a failure.
+
+<div class="nibe-variants" data-family="radix_sort_indices" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::raw::sort::radix_sort_indices">
+
+#### `nibe_gpu::device::raw::sort::radix_sort_indices`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/sort.wesl#L72" title="View radix_sort_indices on GitHub">Source</a></p>
+
+```wgsl
+public fn radix_sort_indices(step: RawSortStep, arena: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
 ## Module `device/scan`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/device/scan.wesl.j2" title="View the template src/shaders/device/scan.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/scan.wesl" title="View shaders/device/scan.wesl on GitHub">Source</a></p>
 
 Turn counts into offsets across a whole storage array. An exclusive
 scan replaces each count with the sum before it. An inclusive scan
@@ -423,6 +564,176 @@ workgroup storage limit (48 bytes total for this specialization).
 Exhaustion records a shortfall. Discard the entire scan if any
 workgroup reports nonzero `scratch_max_missing(ctx)`. Restore the
 original counts before retrying because the scan writes in place.
+
+</div>
+
+</div>
+
+## Module `device/sort`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/sort.wesl" title="View shaders/device/sort.wesl on GitHub">Source</a></p>
+
+Sort the indices of unsigned keys while leaving the keys in place.
+For keys `[8, 2, 8, 3]` the result is `[1, 3, 0, 2]`. Equal keys keep
+their input order, even across workgroups.
+
+Use `SortPlan` from Rust or TypeScript. Bind its 48-byte record at
+each dynamic offset and dispatch the same entry point for every step.
+See the [sorting tutorial](../tutorial/sort.md) for buffer sizes,
+multi-word keys and counts produced on the GPU.
+
+```wesl
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
+import nibe_gpu::device::sort::{SortStep, radix_sort_indices};
+
+@group(0) @binding(0) var<uniform> step: SortStep;
+@group(0) @binding(1) var<storage, read> keys: array<u32>;
+@group(0) @binding(2) var<storage, read_write> indices: array<u32>;
+@group(0) @binding(3) var<storage, read_write> workspace: array<u32>;
+
+@compute @workgroup_size(WORKGROUP_SIZE)
+fn sort_indices(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+                @builtin(num_workgroups) grid: vec3u) {
+    radix_sort_indices(step, &keys, &indices, &workspace, id, grid, ctx);
+}
+```
+
+
+<h3 id="device-sort-dispatch-schedule">Dispatch schedule</h3>
+
+
+Let `B = max(1, ceil(capacity / WORKGROUP_SIZE))`. Reserve
+`capacity` workspace words for a second list followed by `16 × B`
+histogram words and a [raw scan](device.md#module-devicerawscan)
+workspace for that histogram. All arrays have four-byte stride.
+
+Process key columns from least to most significant. Within each,
+take up to four bits at a time from low to high. For each digit
+run these dispatches in order, with x varying fastest.
+
+1. Count (phase 1) over `B` groups. Each writes one count per digit
+   at `histogram + digit × B + block`.
+2. Exclusive scan (phase 0) over the histogram, using all dispatches
+   of the scan plan. Set the other fields to zero.
+3. Scatter (phase 2) over `B` groups. Each lane adds its rank among
+   equal digits in its block to the scanned offset.
+
+Alternate the two lists after each scatter. With implicit indices,
+choose the first destination so the last pass writes `indices`.
+With supplied indices, start by reading `indices`. If the result
+ends in workspace, copy it back with phase 3 over `B` groups.
+Extra groups are harmless. Keep the same lane count throughout.
+
+<div id="device-sort--struct-sortstep"></div>
+
+### SortStep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/sort.wesl#L60" title="View the first implementation of SortStep on GitHub">Source</a></p>
+
+One 48-byte uniform record from `SortPlan`. Offsets count `u32` words
+from the start of the corresponding binding.
+
+<div class="nibe-variants" data-family="SortStep" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::sort::SortStep">
+
+#### `nibe_gpu::device::sort::SortStep`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/sort.wesl#L60" title="View SortStep on GitHub">Source</a></p>
+
+```wgsl
+public struct SortStep {
+    scan: RawScanStep,
+    capacity: u32,
+    indices: u32,
+    workspace: u32,
+    keys: u32,
+    shift: u32,
+    width: u32,
+    mode: u32,
+    count_at: u32,
+}
+```
+
+Fields:
+
+- `scan: RawScanStep`
+
+  First 16 bytes. Only phase 0 uses this histogram scan record.
+
+- `capacity: u32`
+
+  Maximum number of indices. Determines the grid and histogram stride.
+
+- `indices: u32`
+
+  Start of the input or output index list.
+
+- `workspace: u32`
+
+  Start of the temporary list, followed by the histogram and scan workspace.
+
+- `keys: u32`
+
+  Start of this key column, indexed by element ID.
+
+- `shift: u32`
+
+  First bit of the digit, counting from bit zero.
+
+- `width: u32`
+
+  Number of bits in the digit, 1 through 4 with `shift + width <= 32`.
+
+- `mode: u32`
+
+  Low two bits select scan (0), count (1), scatter (2) or copy (3).
+  Add 4 to read the temporary list and write the index list, 8 to
+  generate input IDs from positions and 16 to read a GPU count.
+
+- `count_at: u32`
+
+  Optional count word in `indices`, clamped to `capacity`.
+
+</div>
+
+</div>
+
+<div id="device-sort--fn-radix_sort_indices"></div>
+
+### radix_sort_indices
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/sort.wesl#L99" title="View the first implementation of radix_sort_indices on GitHub">Source</a></p>
+
+Runs one dispatch of a stable ascending sort. After the last dispatch
+`indices` holds the sorted IDs starting at `step.indices`. A GPU count
+limits the operation to the live prefix. The unused tail is untouched.
+
+Compute only. Every lane calls in uniform control flow with the same
+uniform `step` and the unchanged entry-point builtins and context.
+Follow the module schedule. Each key column and index list must have
+`capacity` words. Supply IDs below `capacity` when sorting an existing
+list. Keep keys and count fixed, all regions disjoint, and exclusive
+ends within their bindings and `u32`. No workspace initialization is needed.
+
+Reserve `WORKGROUP_SIZE` free ordinary and
+`16 × ceil(WORKGROUP_SIZE / 32)` free atomic scratch words. Subgroup
+scans use another 48 bytes of workgroup storage. Exhaustion records
+a shortfall. Discard the sort and restore any input list before retrying
+if either scratch arena reports a failure.
+
+<div class="nibe-variants" data-family="radix_sort_indices" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::sort::radix_sort_indices">
+
+#### `nibe_gpu::device::sort::radix_sort_indices`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/sort.wesl#L99" title="View radix_sort_indices on GitHub">Source</a></p>
+
+```wgsl
+public fn radix_sort_indices(step: SortStep, keys: ptr<storage, array<u32>, read>, indices: ptr<storage, array<u32>, read_write>, workspace: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
 
 </div>
 

@@ -4,9 +4,6 @@
 
 - [ ] Implement **reductions** for sum, minimum and maximum using the
   [scan layout](../tutorial/scan.md). Define overflow and floating-point order.
-- [ ] Implement **stable radix sort** of keys and original indices.
-  Test stability across block boundaries.
-- [ ] Show how to sort Morton keys for [BVH construction](../tutorial/bvh.md).
 - [ ] Compare a compact BVH refit schedule with scanning the plan per split bit.
 - [ ] Benchmark scan sizes, register use and occupancy across GPUs.
 - [ ] Evaluate indirect dispatch for lengths computed on the GPU.

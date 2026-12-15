@@ -1,0 +1,51 @@
+//! Sort the indices of unsigned keys while leaving the keys in place.
+//! For keys `[8, 2, 8, 3]` the result is `[1, 3, 0, 2]`. Equal keys keep
+//! their input order, even across workgroups.
+//!
+//! Use `SortPlan` from Rust or TypeScript. Bind its 48-byte record at
+//! each dynamic offset and dispatch the same entry point for every step.
+//! See the [sorting tutorial](../tutorial/sort.md) for buffer sizes,
+//! multi-word keys and counts produced on the GPU.
+//!
+//! ```wesl
+//! public import workgroup::context::WORKGROUP_SIZE;
+//! import workgroup::context::WorkgroupContext;
+//! import nibe_gpu::device::sort::{SortStep, radix_sort_indices};
+//!
+//! @group(0) @binding(0) var<uniform> step: SortStep;
+//! @group(0) @binding(1) var<storage, read> keys: array<u32>;
+//! @group(0) @binding(2) var<storage, read_write> indices: array<u32>;
+//! @group(0) @binding(3) var<storage, read_write> workspace: array<u32>;
+//!
+//! @compute @workgroup_size(WORKGROUP_SIZE)
+//! fn sort_indices(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+//!                 @builtin(num_workgroups) grid: vec3u) {
+//!     radix_sort_indices(step, &keys, &indices, &workspace, id, grid, ctx);
+//! }
+//! ```
+//!
+//! ### Dispatch schedule
+//!
+//! Let `B = max(1, ceil(capacity / WORKGROUP_SIZE))`. Reserve
+//! `capacity` workspace words for a second list followed by `16 × B`
+//! histogram words and a [raw scan](device.md#module-devicerawscan)
+//! workspace for that histogram. All arrays have four-byte stride.
+//!
+//! Process key columns from least to most significant. Within each,
+//! take up to four bits at a time from low to high. For each digit
+//! run these dispatches in order, with x varying fastest.
+//!
+//! 1. Count (phase 1) over `B` groups. Each writes one count per digit
+//!    at `histogram + digit × B + block`.
+//! 2. Exclusive scan (phase 0) over the histogram, using all dispatches
+//!    of the scan plan. Set the other fields to zero.
+//! 3. Scatter (phase 2) over `B` groups. Each lane adds its rank among
+//!    equal digits in its block to the scanned offset.
+//!
+//! Alternate the two lists after each scatter. With implicit indices,
+//! choose the first destination so the last pass writes `indices`.
+//! With supplied indices, start by reading `indices`. If the result
+//! ends in workspace, copy it back with phase 3 over `B` groups.
+//! Extra groups are harmless. Keep the same lane count throughout.
+{% set raw = false %}
+{% include "device/sort.j2" %}
