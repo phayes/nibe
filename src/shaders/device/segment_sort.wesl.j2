@@ -3,16 +3,21 @@
 //! is `[1, 2, 0, 4, 3]`. Equal keys retain their order and the empty
 //! middle row needs no special case on the host.
 //!
-//! Use `SegmentSortPlan`. Dispatch one group per row for each column,
-//! processing secondary columns first. Within a column each lane owns a
-//! consecutive slice. For each bit from low to high, scan zero counts
-//! across the slices and scatter IDs into the zero and one ranges in
-//! order. Alternate the two lists and copy back after an odd bit count.
+//! Use `SegmentSortPlan`. Dispatch once per column, secondary columns
+//! first. A full grid uses one group per row. A packed grid uses
+//! `ceil(segments / WORKGROUP_SIZE)` groups for rows shorter than 32
+//! items and `floor(capacity / 32)` groups to locate the remaining rows.
+//! Small rows can rank IDs directly. Radix passes handle larger rows,
+//! processing two or four low bits at a time from least significant up.
 
 import workgroup::context::{WORKGROUP_SIZE,WorkgroupContext};
 import workgroup::scratch::scratch_max_missing;
 import nibe_gpu::dispatch::linear_invocation_index;
 import nibe_gpu::collectives::scan::inclusive_scan_sum_total;
+
+{% set step_type = "SegmentSortStep" %}
+{% set long_row = 32 %}
+{% include "device/segment_dispatch.j2" %}
 
 /// One dynamic uniform per key column. All offsets are in u32 words.
 public struct SegmentSortStep {
@@ -32,11 +37,47 @@ public struct SegmentSortStep {
     reserved:vec2u,
 }
 
-fn source_id(pos:u32,bit:u32,generate:bool,indices:ptr<storage,array<u32>,read_write>,
-             workspace:ptr<storage,array<u32>,read_write>)->u32 {
-    if generate && bit==0u {return pos;}
-    if (bit&1u)==0u {return (*indices)[pos];}
+fn source_id(pos: u32, round_index: u32, generate: bool,
+             indices: ptr<storage, array<u32>, read_write>,
+             workspace: ptr<storage, array<u32>, read_write>) -> u32 {
+    if generate && round_index == 0u { return pos; }
+    if (round_index & 1u) == 0u { return (*indices)[pos]; }
     return (*workspace)[pos];
+}
+
+// Rank by (masked key, original position). The input list stays intact
+// until every reader has finished, including for repeated existing IDs.
+fn rank_slice(step: SegmentSortStep, base: u32, n: u32, begin: u32, size: u32,
+              keys: ptr<storage, array<u32>, read>,
+              indices: ptr<storage, array<u32>, read_write>,
+              workspace: ptr<storage, array<u32>, read_write>) {
+    let mask = 0xffffffffu >> (32u - step.bits);
+    let generate = step.generate != 0u;
+    for (var i = begin; i < begin + size; i++) {
+        let id = source_id(base+i, 0u, generate, indices, workspace);
+        let key = (*keys)[step.keys+id] & mask;
+        var rank = 0u;
+        var j = 0u;
+        while n - j >= 4u {
+            let p = vec4u(j) + vec4u(0u, 1u, 2u, 3u);
+            var ids = vec4u(base) + p;
+            if !generate {
+                ids = vec4u((*indices)[ids.x], (*indices)[ids.y],
+                            (*indices)[ids.z], (*indices)[ids.w]);
+            }
+            let k = vec4u((*keys)[step.keys+ids.x], (*keys)[step.keys+ids.y],
+                          (*keys)[step.keys+ids.z], (*keys)[step.keys+ids.w]) & vec4u(mask);
+            let before = (k < vec4u(key)) | ((k == vec4u(key)) & (p < vec4u(i)));
+            rank += dot(vec4u(before), vec4u(1u));
+            j += 4u;
+        }
+        for (; j < n; j++) {
+            let other = source_id(base+j, 0u, generate, indices, workspace);
+            let k = (*keys)[step.keys+other] & mask;
+            rank += u32(k < key || (k == key && j < i));
+        }
+        (*workspace)[base+rank] = id;
+    }
 }
 
 /// Stably sorts IDs in each half-open row in ascending unsigned key
@@ -46,7 +87,8 @@ fn source_id(pos:u32,bit:u32,generate:bool,indices:ptr<storage,array<u32>,read_w
 ///
 /// Compute only. Every lane calls uniformly with the same 32-byte
 /// uniform `step`, unmodified builtins and context. Use disjoint
-/// bindings with `segments + 1` immutable nondecreasing offsets bounded
+/// bindings. Match `WORKGROUP_SIZE` to the plan's lane count and use the
+/// exact planned grid. Supply `segments + 1` immutable nondecreasing offsets bounded
 /// by capacity starting at `first`, immutable key columns, and two lists
 /// of capacity words each. Supply dummy words for empty bindings.
 /// Use `unrestricted_pointer_parameters`. Reserve `WORKGROUP_SIZE` free
@@ -57,11 +99,28 @@ public fn segmented_radix_sort_indices(step:SegmentSortStep,
     offsets:ptr<storage,array<u32>,read>,keys:ptr<storage,array<u32>,read>,
     indices:ptr<storage,array<u32>,read_write>,workspace:ptr<storage,array<u32>,read_write>,
     group:vec3u,groups:vec3u,ctx:WorkgroupContext){
-    let row=linear_invocation_index(group,groups,0u,1u);
+    let block = linear_invocation_index(group, groups, 0u, 1u);
+    let tiles = packed_groups(step, groups);
+    if block < tiles {
+        let first = block * WORKGROUP_SIZE;
+        if ctx.index < step.segments - first {
+            let r = first + ctx.index;
+            let start = (*offsets)[step.first+r];
+            let length = (*offsets)[step.first+r+1u] - start;
+            if length < LONG_ROW {
+                rank_slice(step, start, length, 0u, length, keys, indices, workspace);
+                for (var j = 0u; j < length; j++) {
+                    (*indices)[start+j] = (*workspace)[start+j];
+                }
+            }
+        }
+        return;
+    }
+    let row = long_row(step, offsets, block, tiles);
     if row>=step.segments {return;}
     let base=(*offsets)[step.first+row];
     let end=(*offsets)[step.first+row+1u];
-    let n=end-base;
+    let n = end - min(base, end);
     let generate=step.generate!=0u;
     if n<2u {
         if n==1u && generate && ctx.index==0u { (*indices)[base]=base; }
@@ -70,35 +129,75 @@ public fn segmented_radix_sort_indices(step:SegmentSortStep,
     let extra=n%WORKGROUP_SIZE;
     let begin=ctx.index*(n/WORKGROUP_SIZE)+min(ctx.index,extra);
     let size=n/WORKGROUP_SIZE+u32(ctx.index<extra);
-    for(var bit=0u;bit<step.bits;bit++){
-        var zeros=0u;
-        for(var j=0u;j<size;j++){
-            let id=source_id(base+begin+j,bit,generate,indices,workspace);
-            zeros+=1u-(((*keys)[step.keys+id]>>bit)&1u);
+    // Bound quadratic ranking by both row length and items per lane.
+    let rank_limit = select(128u, 256u, step.bits >= 16u);
+    if n <= min(rank_limit, 8u * WORKGROUP_SIZE) && step.bits >= 8u {
+        rank_slice(step, base, n, begin, size, keys, indices, workspace);
+        storageBarrier();
+        for (var j = 0u; j < size; j++) {
+            (*indices)[base+begin+j] = (*workspace)[base+begin+j];
         }
-        let scan=inclusive_scan_sum_total(zeros,ctx);
-        // A failed scan cannot provide safe scatter destinations. Each
-        // pass uses the same scratch size with no intervening allocations.
-        if bit==0u {
-            if scratch_max_missing(ctx)!=0u {return;}
+        return;
+    }
+    // Use wider digits only when the reduction in memory traffic pays for
+    // the extra scans. The final digit can be narrower than the others.
+    let items = n / WORKGROUP_SIZE;
+    let width = select(2u, 4u, items >= 8u);
+    var round_index = 0u;
+    for (var bit = 0u; bit < step.bits; bit += width) {
+        let mask = (1u << min(width, step.bits - bit)) - 1u;
+        var counts: array<u32, 16>;
+        for (var j = 0u; j < size; j++) {
+            let id = source_id(base+begin+j, round_index, generate, indices, workspace);
+            let digit = ((*keys)[step.keys+id] >> bit) & mask;
+            counts[digit]++;
         }
-        var low=scan.through-zeros;
-        var high=scan.total+(begin-low);
-        for(var j=0u;j<size;j++){
-            let id=source_id(base+begin+j,bit,generate,indices,workspace);
-            let digit=((*keys)[step.keys+id]>>bit)&1u;
-            let dst=base+select(low,high,digit==1u);
-            low+=1u-digit;
-            high+=digit;
-            if (bit&1u)==0u { (*workspace)[dst]=id; }
-            else { (*indices)[dst]=id; }
+        // Convert counts to scatter cursors. Exactly begin items precede
+        // this slice, so the last bucket needs no scan.
+        var cursor = base;
+        var remaining = begin;
+        if n < 1024u && width == 2u {
+            // At most 1,023 items contribute to any bucket. Three
+            // ten-bit fields can share one scan without a carry.
+            let packed = counts[0] | (counts[1] << 10u) | (counts[2] << 20u);
+            let scan = inclusive_scan_sum_total(packed, ctx);
+            let prefix = scan.through - packed;
+            for (var d = 0u; d < 3u; d++) {
+                let earlier = (prefix >> (10u*d)) & 1023u;
+                counts[d] = cursor + earlier;
+                remaining -= earlier;
+                cursor += (scan.total >> (10u*d)) & 1023u;
+            }
+            counts[3] = cursor + remaining;
+        } else {
+            for (var d = 0u; d < mask; d++) {
+                let scan = inclusive_scan_sum_total(counts[d], ctx);
+                let earlier = scan.through - counts[d];
+                counts[d] = cursor + earlier;
+                remaining -= earlier;
+                cursor += scan.total;
+            }
+            counts[mask] = cursor + remaining;
+        }
+        // Never scatter from a failed scan. Every scan uses the same scratch.
+        if bit == 0u {
+            if scratch_max_missing(ctx) != 0u { return; }
+        }
+        for (var j = 0u; j < size; j++) {
+            let id = source_id(base+begin+j, round_index, generate, indices, workspace);
+            let digit = ((*keys)[step.keys+id] >> bit) & mask;
+            let dst = counts[digit];
+            counts[digit]++;
+            if (round_index & 1u) == 0u { (*workspace)[dst] = id; }
+            else { (*indices)[dst] = id; }
         }
         storageBarrier();
+        round_index++;
     }
-    if (step.bits&1u)!=0u {
-        for(var j=0u;j<size;j++){
-            let pos=base+begin+j;
-            (*indices)[pos]=(*workspace)[pos];
+    if (round_index & 1u) != 0u {
+        for (var j = 0u; j < size; j++) {
+            let pos = base + begin + j;
+            (*indices)[pos] = (*workspace)[pos];
         }
     }
 }

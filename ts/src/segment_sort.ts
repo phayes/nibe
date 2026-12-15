@@ -1,13 +1,18 @@
 import { PlanError, u32, type Dispatch } from "./scan.js";
-import { Schedule, grid, region } from "./schedule.js";
+import { Schedule, grid, region, segmentGroups } from "./schedule.js";
 import type { SortOptions } from "./sort.js";
 import type { SegmentOptions } from "./segments.js";
+
+// Match long_row in device/segment_sort.wesl.j2 and the Rust planner.
+const LONG_ROW = 32;
 
 /** Embedded table, primary-first key columns, optional existing IDs and target limits. */
 export type SegmentSortOptions = SegmentOptions & Pick<SortOptions, "keys" | "existingIndices">;
 
 /** Stable unsigned index sort within rows. Bind segments + 1 nondecreasing
  * offsets bounded by capacity. Only the selected ranges change.
+ * Short rows share groups automatically. Use matching host and shader versions.
+ * Use the exact planned grid and set WORKGROUP_SIZE to lanes. A smaller width can skip rows.
  * @example
  * ```ts
  * import { SegmentSortPlan } from "nibe_gpu";
@@ -15,6 +20,8 @@ export type SegmentSortOptions = SegmentOptions & Pick<SortOptions, "keys" | "ex
  *   keys: [{offset: 0, bits: 2}, {offset: 5, bits: 3}],
  * });
  * console.log(p.indexBindingBytes, p.workspaceBytes); // 20 20
+ * const packed = SegmentSortPlan.u32(262144, 32768, 64);
+ * console.log(packed.dispatches[0].workgroups); // [8704, 1, 1]
  * ```
  */
 export class SegmentSortPlan {
@@ -59,7 +66,7 @@ export class SegmentSortPlan {
     this.indexBindingBytes = region(0, Math.max(1, capacity), limits)[1] * 4;
     this.workspaceBytes = this.indexBindingBytes;
     this.scratchWords = lanes;
-    const groups = grid(Math.max(1, segments), lanes, limits);
+    const groups = grid(segmentGroups(capacity, segments, lanes, LONG_ROW), lanes, limits);
     const schedule = new Schedule();
     for (let i = keys.length - 1; i >= 0; --i) {
       const key = keys[i];

@@ -2,7 +2,9 @@
 #[path = "../../../tests/common/mod.rs"]
 mod common;
 
-use nibe_gpu::plan::{Reduction, SegmentPlan, SegmentScan, SegmentSortPlan};
+use nibe_gpu::plan::{
+    Reduction, SegmentPlan, SegmentScan, SegmentSortOptions, SegmentSortPlan, SortKey,
+};
 use std::{env, path::Path, time::Instant};
 use wesl::Mangler;
 use wgpu::util::DeviceExt;
@@ -11,7 +13,7 @@ use wgpu::util::DeviceExt;
 enum Operation {
     Reduce,
     Scan,
-    Sort,
+    Sort(u32),
 }
 
 fn pipeline(
@@ -24,7 +26,7 @@ fn pipeline(
     let (file, entry) = match op {
         Operation::Reduce => ("device_segments", "rows"),
         Operation::Scan => ("device_segments", "prefixes"),
-        Operation::Sort => ("device_segment_sort", "sort_rows"),
+        Operation::Sort(_) => ("device_segment_sort", "sort_rows"),
     };
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let resolver = common::resolver::library_resolver(library, &root.join("tests/shaders"));
@@ -76,7 +78,7 @@ impl Case {
                 input.push(match op {
                     Operation::Reduce => (value as f32).to_bits(),
                     Operation::Scan => value,
-                    Operation::Sort => ((first + j) % 4093).wrapping_mul(2654435761),
+                    Operation::Sort(_) => ((first + j) % 4093).wrapping_mul(2654435761),
                 });
                 sum += value;
                 if op == Operation::Scan {
@@ -86,9 +88,10 @@ impl Case {
             match op {
                 Operation::Reduce => expected.extend([(sum as f32).to_bits(), 0]),
                 Operation::Scan => (),
-                Operation::Sort => {
+                Operation::Sort(bits) => {
+                    let mask = u32::MAX >> (32 - bits);
                     let mut ids = (first..first + len).collect::<Vec<_>>();
-                    ids.sort_by_key(|&i| input[i as usize]);
+                    ids.sort_by_key(|&i| input[i as usize] & mask);
                     expected.extend(ids);
                 }
             }
@@ -146,8 +149,12 @@ impl Run {
                 .unwrap();
                 record(plan.parameters(), plan.dispatches()[0].workgroups, 16)
             }
-            Operation::Sort => {
-                let plan = SegmentSortPlan::u32(n, groups, lanes).unwrap();
+            Operation::Sort(bits) => {
+                let options = SegmentSortOptions {
+                    keys: &[SortKey { offset: 0, bits }],
+                    ..Default::default()
+                };
+                let plan = SegmentSortPlan::new(n, groups, lanes, options).unwrap();
                 record(plan.parameters(), plan.dispatches()[0].workgroups, 32)
             }
         };
@@ -160,7 +167,7 @@ impl Run {
         let scratch = init(&vec![u32::MAX; case.input.len()], storage);
         let mut buffers = vec![(0, &params), (1, &offsets), (3, &output)];
         buffers.push((if op == Operation::Scan { 4 } else { 2 }, &input));
-        if op == Operation::Sort {
+        if matches!(op, Operation::Sort(_)) {
             buffers.push((4, &scratch));
         }
         let entries = buffers
@@ -253,7 +260,13 @@ fn main() {
         ("medium", vec![32; 8192]),
         ("wide", vec![128; 2048]),
         ("long", vec![4096; 64]),
+        ("rows256", vec![256; 1024]),
+        ("rows512", vec![512; 512]),
+        ("rows1024", vec![1024; 256]),
     ];
+    let bits = env::var("SORT_BITS").map_or(32, |s| s.parse().unwrap());
+    assert!((1..=32).contains(&bits));
+    eprintln!("sort key bits: {bits}");
     let lanes = env::var("LANES").map_or(64, |s| s.parse().unwrap());
     for subgroups in [false, true] {
         if subgroups && features.is_empty() {
@@ -262,7 +275,7 @@ fn main() {
         for (op, name) in [
             (Operation::Reduce, "reduce"),
             (Operation::Scan, "scan"),
-            (Operation::Sort, "sort"),
+            (Operation::Sort(bits), "sort"),
         ] {
             if env::var("OP").is_ok_and(|s| s != name) {
                 continue;
@@ -272,6 +285,9 @@ fn main() {
                 .map(|p| pipeline(&device, Path::new(p), op, lanes, subgroups))
                 .collect::<Vec<_>>();
             for (shape, lengths) in &cases {
+                if env::var("SHAPES").is_ok_and(|s| !s.split(',').any(|item| item == *shape)) {
+                    continue;
+                }
                 let case = Case::new(op, lengths);
                 let runs = pipelines
                     .iter()
@@ -295,7 +311,11 @@ fn main() {
                         timings[j].push(runs[j].time(
                             &device,
                             &queue,
-                            if op == Operation::Sort { 3 } else { 12 },
+                            if matches!(op, Operation::Sort(_)) {
+                                3
+                            } else {
+                                12
+                            },
                         ));
                     }
                 }

@@ -137,10 +137,31 @@ valid key ID, including duplicates.
 
 ## Choosing a sorter
 
-Each workgroup processes one row. Lanes split the row into consecutive
-slices, so rows can be longer than the workgroup. The shader makes one
-stable binary partition per selected bit. Restrict bit widths when the
-domain is known. Very uneven rows can leave groups idle. For one large
+Use the exact grid in the plan. Set `WORKGROUP_SIZE` to the same `lanes`
+you used to build it. A smaller width can skip rows. Keep the shader
+and host library versions in sync.
+
+For at least 256 rows, the plan packs rows if this saves at least half
+the groups before grid padding. It uses the [same offset lookup as
+segmented reductions](segments.md#how-the-plan-handles-uneven-rows),
+with a cutoff of 32 items. The packed grid has
+`ceil(segments / lanes) + floor(capacity / 32)` groups. For example,
+32,768 rows and capacity 262,144 take 8,704 groups at 64 lanes.
+The CPU never needs to inspect the offsets.
+
+- In a packed grid, a lane handles each row shorter than 32 items. It
+  ranks each ID by counting smaller keys and earlier ties.
+- Each other row has a dedicated workgroup. With up to eight items per
+  lane it can rank in parallel. The cap is 128 items for 8–15 significant
+  bits and 256 items for 16–32 bits. These limits bound the quadratic
+  comparison cost.
+- Remaining rows use stable radix passes over consecutive slices.
+  With at least eight items per lane on average, each pass takes four
+  bits. Otherwise it takes two. The final pass uses only the remaining
+  bits. For two-bit passes on fewer than 1,024 items, three bucket
+  counts fit in one scan. Restrict bit widths when the domain is known.
+
+One very long row still runs in a single workgroup. For one large
 array, [SortPlan](sort.md) splits work across groups. For a workgroup
 that only needs to reorder unsigned keys, see
 [sort_segment](../lib/collectives.md#sort_segment).

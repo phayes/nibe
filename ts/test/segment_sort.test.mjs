@@ -28,3 +28,19 @@ test("invalid key widths, lanes, sizes and grids", () => {
   assert.throws(() => new SegmentSortPlan(5, 3, 7, {limits: {maxComputeWorkgroupsPerDimension: 1}}),
     {kind: "dispatch-size"});
 });
+
+test("packed grid boundaries and padding for both columns", () => {
+  for (const [capacity, rows, lanes, groups] of [
+    [0,255,64,255], [0,256,64,4], [3999,256,64,128], [4000,256,64,256],
+    [262144,32768,64,8704],
+  ]) {
+    const p = SegmentSortPlan.u32(capacity, rows, lanes);
+    assert.deepEqual(p.dispatches[0].workgroups, [groups,1,1]);
+  }
+  const p = new SegmentSortPlan(512, 257, 7, {
+    keys: [{offset: 0, bits: 5}, {offset: 512, bits: 32}],
+    limits: {maxComputeWorkgroupsPerDimension: 4},
+  });
+  assert.deepEqual(p.dispatches.map(d => d.workgroups), [[4,4,4], [4,4,4]]);
+  assert.deepEqual([p.scratchWords, p.workspaceBytes], [7,2048]);
+});

@@ -1492,17 +1492,18 @@ With offsets `[0, 3, 3, 5]` and keys `[9, 2, 2, 7, 1]`, the result
 is `[1, 2, 0, 4, 3]`. Equal keys retain their order and the empty
 middle row needs no special case on the host.
 
-Use `SegmentSortPlan`. Dispatch one group per row for each column,
-processing secondary columns first. Within a column each lane owns a
-consecutive slice. For each bit from low to high, scan zero counts
-across the slices and scatter IDs into the zero and one ranges in
-order. Alternate the two lists and copy back after an odd bit count.
+Use `SegmentSortPlan`. Dispatch once per column, secondary columns
+first. A full grid uses one group per row. A packed grid uses
+`ceil(segments / WORKGROUP_SIZE)` groups for rows shorter than 32
+items and `floor(capacity / 32)` groups to locate the remaining rows.
+Small rows can rank IDs directly. Radix passes handle larger rows,
+processing two or four low bits at a time from least significant up.
 
 <div id="device-segment_sort--struct-segmentsortstep"></div>
 
 ### SegmentSortStep
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segment_sort.wesl#L19" title="View the first implementation of SegmentSortStep on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segment_sort.wesl#L74" title="View the first implementation of SegmentSortStep on GitHub">Source</a></p>
 
 One dynamic uniform per key column. All offsets are in u32 words.
 
@@ -1512,7 +1513,7 @@ One dynamic uniform per key column. All offsets are in u32 words.
 
 #### `nibe_gpu::device::segment_sort::SegmentSortStep`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segment_sort.wesl#L19" title="View SegmentSortStep on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segment_sort.wesl#L74" title="View SegmentSortStep on GitHub">Source</a></p>
 
 ```wgsl
 public struct SegmentSortStep {
@@ -1564,7 +1565,7 @@ Fields:
 
 ### segmented_radix_sort_indices
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segment_sort.wesl#L66" title="View the first implementation of segmented_radix_sort_indices on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segment_sort.wesl#L171" title="View the first implementation of segmented_radix_sort_indices on GitHub">Source</a></p>
 
 Stably sorts IDs in each half-open row in ascending unsigned key
 order. Only the selected low bits participate. Positions outside the
@@ -1573,7 +1574,8 @@ Repeated IDs are allowed. Generated IDs are absolute input positions.
 
 Compute only. Every lane calls uniformly with the same 32-byte
 uniform `step`, unmodified builtins and context. Use disjoint
-bindings with `segments + 1` immutable nondecreasing offsets bounded
+bindings. Match `WORKGROUP_SIZE` to the plan's lane count and use the
+exact planned grid. Supply `segments + 1` immutable nondecreasing offsets bounded
 by capacity starting at `first`, immutable key columns, and two lists
 of capacity words each. Supply dummy words for empty bindings.
 Use `unrestricted_pointer_parameters`. Reserve `WORKGROUP_SIZE` free
@@ -1587,7 +1589,7 @@ before retrying. No workspace clearing is required.
 
 #### `nibe_gpu::device::segment_sort::segmented_radix_sort_indices`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segment_sort.wesl#L66" title="View segmented_radix_sort_indices on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segment_sort.wesl#L171" title="View segmented_radix_sort_indices on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_radix_sort_indices(step: SegmentSortStep, offsets: ptr<storage, array<u32>, read>, keys: ptr<storage, array<u32>, read>, indices: ptr<storage, array<u32>, read_write>, workspace: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)

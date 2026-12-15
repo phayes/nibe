@@ -1,4 +1,9 @@
-use super::{Dispatch, Limits, PlanError, Schedule, SortKey, SortOptions, grid, region};
+use super::{
+    Dispatch, Limits, PlanError, Schedule, SortKey, SortOptions, grid, region, segment_groups,
+};
+
+// Match long_row in device/segment_sort.wesl.j2 and ts/src/segment_sort.ts.
+const LONG_ROW: u32 = 32;
 
 /// Options for [`SegmentSortPlan`]. Offsets count unsigned words.
 #[derive(Clone, Copy, Debug)]
@@ -27,6 +32,9 @@ impl Default for SegmentSortOptions<'_> {
 /// Use `device::segment_sort::segmented_radix_sort_indices`. Bind a
 /// 32-byte dynamic uniform, immutable offsets and keys, then writable
 /// index and workspace arrays of [`Self::workspace_bytes`] bytes **each**.
+/// Use the exact dispatch grids and set `WORKGROUP_SIZE` to `lanes`. The
+/// planner packs short rows automatically. A smaller width can skip rows.
+/// Keep shader and host versions in sync.
 /// Only rows between the first and last offsets are written. For full
 /// bindings and the dispatch loop see the [tutorial](https://phayes.github.io/nibe/tutorial/segment_sort.html).
 ///
@@ -39,6 +47,8 @@ impl Default for SegmentSortOptions<'_> {
 /// })?;
 /// assert_eq!(plan.dispatches().len(), 2);
 /// assert_eq!(plan.index_binding_bytes(), 20);
+/// let packed = SegmentSortPlan::u32(262144, 32768, 64)?;
+/// assert_eq!(packed.dispatches()[0].workgroups, [8704, 1, 1]);
 /// # Ok::<(), nibe_gpu::plan::PlanError>(())
 /// ```
 #[derive(Debug, Clone)]
@@ -91,7 +101,10 @@ impl SegmentSortPlan {
         )?;
         let words = capacity.max(1);
         region(0, words, limits)?;
-        let groups = grid(segments.max(1), limits.max_groups_per_dimension)?;
+        let groups = grid(
+            segment_groups(capacity, segments, lanes, LONG_ROW),
+            limits.max_groups_per_dimension,
+        )?;
         let mut schedule = Schedule::default();
         for (i, key) in keys.iter().rev().enumerate() {
             region(key.offset, capacity, limits)?;

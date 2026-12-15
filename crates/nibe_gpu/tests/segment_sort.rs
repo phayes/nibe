@@ -123,3 +123,37 @@ fn invalid_rows() {
         PlanError::DispatchSize
     );
 }
+
+#[test]
+fn packed_rows() {
+    for (capacity, rows, lanes, groups) in [
+        (0, 255, 64, 255),
+        (0, 256, 64, 4),
+        (3999, 256, 64, 128),
+        (4000, 256, 64, 256),
+        (262144, 32768, 64, 8704),
+    ] {
+        let plan = SegmentSortPlan::u32(capacity, rows, lanes).unwrap();
+        assert_eq!(plan.dispatches()[0].workgroups, [groups, 1, 1]);
+    }
+    let options = SegmentSortOptions {
+        keys: &[
+            SortKey { offset: 0, bits: 5 },
+            SortKey {
+                offset: 512,
+                bits: 32,
+            },
+        ],
+        limits: Limits {
+            max_groups_per_dimension: 4,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let plan = SegmentSortPlan::new(512, 257, 7, options).unwrap();
+    assert_eq!(plan.dispatches().len(), 2);
+    for step in plan.dispatches() {
+        assert_eq!(step.workgroups, [4, 4, 4]);
+    }
+    assert_eq!((plan.scratch_words(), plan.workspace_bytes()), (7, 2048));
+}
