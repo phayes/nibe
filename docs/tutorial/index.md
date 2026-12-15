@@ -1,5 +1,36 @@
 # Tutorials
 
+## Choose a GPU plan
+
+Import plans from `nibe_gpu::plan` in Rust or `nibe_gpu` in TypeScript.
+Each plan gives you buffer sizes, uniform bytes and dispatch grids.
+Choose based on your input and the result the next pass needs.
+
+| What you have | What you need | Plan |
+| --- | --- | --- |
+| Counts | Start or end of each range | [`ScanPlan`](scan.md) |
+| Selection flags | A stable list of matching IDs | [`CompactPlan`](compact.md) |
+| Unordered keys | A stable permutation | [`SortPlan`](sort.md) |
+| Scalar values | One sum, bounds or winning item | [`ReducePlan`](reduce.md) |
+| Dense unsigned IDs | Counts and an offset table | [`HistogramPlan`](histogram.md) |
+| Adjacent equal keys | Unique keys, lengths or IDs | [`RunLengthPlan`](runs.md) |
+| Adjacent equal keys and payloads | One aggregate per run | [`ReduceByKeyPlan`](by_key.md) |
+| Rows defined by offsets | One result per row or a prefix per item | [`SegmentPlan`](segments.md) |
+| Rows defined by offsets | A permutation within each row | [`SegmentSortPlan`](segment_sort.md) |
+
+For example, to find the highest sample in each occupied cell, sort
+by cell ID and give the permutation to an indexed `ReduceByKeyPlan`
+with `ArgMax` in Rust or `"argMax"` in TypeScript. Its source indices
+address the original samples.
+For dense IDs where empty cells matter, a histogram includes a count
+for every cell. Group the samples in bin order before applying its
+offsets to a segmented operation.
+
+For a single workgroup, [load, store and exchange](exchange.md) moves
+several items per lane without a host plan.
+
+## Worked examples
+
 - [BVH (Bounding Volume Hierarchy)](bvh.md) — Pick the closest triangle
   under the mouse, then build the tree on the GPU and reuse it for
   overlap and nearest-object queries.

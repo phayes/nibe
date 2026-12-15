@@ -77,6 +77,14 @@ Bind that permutation read-only as `order`. In the entry point use
 Both inputs follow the permutation, so leave the original payloads
 in place. The result keys are `[2, 5]` with sums `[10, 25]`.
 
+For example, with a read-only `order: array<u32>` at binding 4, use
+this call in the indexed entry point.
+
+```wesl
+reduce_by_key_indexed_u32(step, step.runs.capacity, &keys, &order,
+                          &values, &data, id, grid, ctx);
+```
+
 For compound keys use one to four `columns` of unsigned words. Pack each
 column at stride capacity and sort by every equality column. Read output
 column `c` at `plan.unique + c * capacity`. Only each live prefix is defined.
@@ -89,14 +97,6 @@ the unique count, unique keys and aggregates share one binding here.
 To dispatch a later pass over groups without reading the count back,
 launch for capacity and have each independent invocation test its index
 against `data[0]` before loading a pair.
-
-For example, with a read-only `order: array<u32>` at binding 4, use
-this call in the indexed entry point.
-
-```wesl
-reduce_by_key_indexed_u32(step, step.runs.capacity, &keys, &order,
-                          &values, &data, id, grid, ctx);
-```
 
 ## Run sizes
 

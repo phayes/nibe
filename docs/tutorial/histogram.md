@@ -23,10 +23,10 @@ const plan = new HistogramPlan(11, 4, 64);
 
 ## Bind the buffers
 
-Use the [complete entry point](https://github.com/phayes/nibe/blob/master/tests/shaders/device_histogram.wesl)
-with `unrestricted_pointer_parameters` and the [dispatch loop](scan.md).
+Use a compiler with `unrestricted_pointer_parameters`.
 Set `WORKGROUP_SIZE` to 64. Upload the plan parameters once and issue
-every dispatch in order. Keep the storage bindings fixed.
+every dispatch in order. Keep the storage bindings fixed. For Rust,
+use the [same dispatch loop as a scan](scan.md) with the histogram pipeline.
 
 | Binding | Type | Size for the example |
 | --- | --- | --- |

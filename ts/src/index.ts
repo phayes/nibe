@@ -1,7 +1,13 @@
 /**
- * Plan GPU compaction, sorting and prefix sums from JavaScript or TypeScript.
+ * Size buffers and schedule GPU dispatches from JavaScript or TypeScript.
  *
- * Import {@link CompactPlan}, {@link SortPlan} or {@link ScanPlan} from `nibe_gpu` to size buffers and schedule dispatches.
+ * Import plans from `nibe_gpu`.
+ * - {@link ScanPlan} computes prefixes and {@link ReducePlan} combines a stream.
+ * - {@link CompactPlan} filters items and {@link SortPlan} orders IDs.
+ * - {@link HistogramPlan} counts bins and computes ranges.
+ * - {@link RunLengthPlan} finds runs and {@link ReduceByKeyPlan} combines their values.
+ * - {@link SegmentPlan} scans or reduces rows and {@link SegmentSortPlan} sorts within rows.
+ *
  * You can prepare a plan without a GPU or WebGPU type definitions.
  * Import WESL shader bundles separately by module path, such as
  * `nibe_gpu/device/scan` or `nibe_gpu/device/raw/scan`. Running the shaders
@@ -20,6 +26,7 @@
  * console.log(plan.workspaceBytes); // 4 bytes for the total
  * ```
  *
+ * @see [Choosing a plan](https://phayes.github.io/nibe/tutorial/index.html)
  * @see [Device-wide prefix sums](https://phayes.github.io/nibe/tutorial/scan.html)
  * @see [Shader reference](https://phayes.github.io/nibe/lib/)
  * @module

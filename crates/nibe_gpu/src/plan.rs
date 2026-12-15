@@ -4,8 +4,11 @@
 //! permutation by unsigned keys and [`ScanPlan`] for prefix sums. Each planner
 //! prepares one uniform upload and a list of dispatches for one pipeline.
 //!
-//! [`HistogramPlan`] counts bins and builds an offset table for [`SegmentPlan`].
-//! [`RunLengthPlan`] groups consecutive keys. [`ReducePlan`] combines all values.
+//! [`ReducePlan`] combines a whole stream. [`RunLengthPlan`] groups adjacent
+//! keys, and [`ReduceByKeyPlan`] combines the values for each run.
+//! [`HistogramPlan`] counts bins and builds an offset table. Once values
+//! are grouped, [`SegmentPlan`] reduces or scans each range and
+//! [`SegmentSortPlan`] stably orders IDs within each range.
 //!
 //! # Prefix sums
 //!
@@ -74,7 +77,7 @@ macro_rules! plan_accessors {
         pub fn scratch_words(&self) -> u32 {
             self.scratch_words
         }
-        /// Size of the workspace binding in bytes. See the plan for separate bindings.
+        /// Bytes for the workspace binding, including any results stored in it.
         pub fn workspace_bytes(&self) -> u64 {
             self.workspace_bytes
         }

@@ -24,7 +24,8 @@ cargo add nibe_gpu workgroup
 npm install nibe_gpu workgroup
 ```
 
-Both editions of `nibe_gpu` include a [device scan planner](tutorial/scan.md).
+Both editions of `nibe_gpu` include the same [device-wide plans](tutorial/index.md).
+For example, a [prefix sum](tutorial/scan.md) turns counts into offsets.
 Use `nibe_gpu::plan::ScanPlan` in Rust or `import { ScanPlan } from "nibe_gpu"`
 in TypeScript.
 

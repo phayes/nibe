@@ -28,6 +28,10 @@ document requirements in rounded words.
 Small algorithm-local counters, publication slots and persistent flags may stay
 in their owning modules; include them in the resource contract.
 
+[Blocked and striped exchanges](../tutorial/exchange.md) use one ordinary
+word per scalar item, or `K * WORKGROUP_SIZE` free words for `K` items
+per lane. Cooperative loads and stores do not allocate scratch.
+
 Scalar reductions, scans, segmented operations and ranking need
 `WORKGROUP_SIZE` free ordinary words. Vector reductions and scans need
 `4 * WORKGROUP_SIZE`, storing components in four consecutive scalar slots per

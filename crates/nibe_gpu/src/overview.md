@@ -1,6 +1,12 @@
-Nibe provides [WESL](https://wesl-lang.dev/) shader functions and a Rust
-planner for device-wide prefix sums, compaction and sorting.
+Nibe provides [WESL](https://wesl-lang.dev/) shader functions and Rust
+plans for device-wide algorithms. Choose a plan based on the data you have.
 
+- **Combine values.** [`plan::ReducePlan`] finds a total, bounds or an extremum and its first index.
+- **Count bins.** [`plan::HistogramPlan`] returns counts and offsets for dense unsigned IDs.
+- **Group adjacent keys.** [`plan::RunLengthPlan`] identifies runs and unique keys.
+  [`plan::ReduceByKeyPlan`] combines a scalar payload for each run.
+- **Process rows.** [`plan::SegmentPlan`] reduces or scans each row in an offset
+  table. [`plan::SegmentSortPlan`] stably orders IDs within the same rows.
 - **Filter a stream.** [`plan::CompactPlan`] keeps matching IDs in order and sizes an indirect dispatch.
 - **Sort by key.** [`plan::SortPlan`] returns a schedule for [stable radix sort](https://phayes.github.io/nibe/tutorial/sort.html).
 - **Use Nibe in a shader.** Register [`nibe_gpu::nibe_gpu::PACKAGE`](crate::nibe_gpu::PACKAGE)

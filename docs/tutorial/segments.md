@@ -137,7 +137,7 @@ use `scan_with` in Rust or the same options as `reduce` in TypeScript.
 Reserve one ordinary word per lane plus 16 bytes for broadcast and
 16 additional bytes with subgroups. Each group carries its running
 value from one tile to the next. A single very long row can keep one group
-busy after the rest finish. [Tuning for mixed row lengths](../dev/roadmap.md)
+busy after the rest finish. [Tuning for mixed row lengths](https://github.com/phayes/nibe/blob/master/docs/dev/roadmap.md)
 is still planned. Sums follow the same overflow and
 rounding rules as reductions. A floating scan's last prefix may differ
 from the result of a separate reduction.
