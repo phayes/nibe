@@ -9,6 +9,24 @@ pub struct SegmentOptions {
     pub limits: Limits,
 }
 
+/// Prefix operation for [`SegmentPlan::scan`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum SegmentScan {
+    /// Running sum through this value.
+    InclusiveSum = 0,
+    /// Minimum through this value.
+    InclusiveMin = 1,
+    /// Maximum through this value.
+    InclusiveMax = 2,
+    /// Sum before this value, starting at zero.
+    ExclusiveSum = 3,
+    /// Minimum before this value, starting at the upper finite bound.
+    ExclusiveMin = 4,
+    /// Maximum before this value, starting at the lower finite bound.
+    ExclusiveMax = 5,
+}
+
 /// Process rows defined by adjacent offsets. Repeated offsets give empty rows.
 /// Bind `segments + 1` nondecreasing offsets in `0..=capacity`.
 /// Set `lanes` to the pipeline workgroup width. `capacity` counts values and
@@ -58,6 +76,57 @@ impl SegmentPlan {
         op: Reduction,
         options: SegmentOptions,
     ) -> Result<Self, PlanError> {
+        Self::build(capacity, segments, lanes, op as u32, options, false)
+    }
+
+    /// Scan rows with `segmented_scan_*` into a separate array of the input type.
+    /// Use [`Self::workspace_bytes`] for the output binding size.
+    /// Always pair this plan with the scan shader. Operation codes overlap
+    /// those of reductions.
+    ///
+    /// ```
+    /// use nibe_gpu::plan::{SegmentPlan, SegmentScan};
+    /// // Offsets [0, 3, 3, 6] and six values.
+    /// let plan = SegmentPlan::scan(6, 3, 128, SegmentScan::ExclusiveSum)?;
+    /// assert_eq!(plan.workspace_bytes(), 24);
+    /// # Ok::<(), nibe_gpu::plan::PlanError>(())
+    /// ```
+    ///
+    /// Bind `capacity` values and `segments + 1` offsets. Positions outside
+    /// the rows keep their previous values. Use the same `lanes` in the pipeline.
+    ///
+    /// # Errors
+    /// See [Self::reduce_with] for workgroup, storage and dispatch limits.
+    pub fn scan(
+        capacity: u32,
+        segments: u32,
+        lanes: u32,
+        op: SegmentScan,
+    ) -> Result<Self, PlanError> {
+        Self::scan_with(capacity, segments, lanes, op, SegmentOptions::default())
+    }
+    /// Like [Self::scan] with an embedded offset table or custom limits.
+    ///
+    /// # Errors
+    /// See [Self::reduce_with] for workgroup, storage and dispatch limits.
+    pub fn scan_with(
+        capacity: u32,
+        segments: u32,
+        lanes: u32,
+        op: SegmentScan,
+        options: SegmentOptions,
+    ) -> Result<Self, PlanError> {
+        Self::build(capacity, segments, lanes, op as u32, options, true)
+    }
+
+    fn build(
+        capacity: u32,
+        segments: u32,
+        lanes: u32,
+        op: u32,
+        options: SegmentOptions,
+        scan: bool,
+    ) -> Result<Self, PlanError> {
         let SegmentOptions { first, limits } = options;
         if lanes == 0 || lanes > limits.max_lanes || lanes > u32::MAX / 2 {
             return Err(PlanError::WorkgroupSize);
@@ -68,19 +137,23 @@ impl SegmentPlan {
             segments.checked_add(1).ok_or(PlanError::StorageSize)?,
             limits,
         )?;
-        let words = segments
-            .checked_mul(2)
-            .ok_or(PlanError::StorageSize)?
-            .max(1);
+        let words = if scan {
+            capacity.max(1)
+        } else {
+            segments
+                .checked_mul(2)
+                .ok_or(PlanError::StorageSize)?
+                .max(1)
+        };
         region(0, words, limits)?;
         let groups = grid(segments.max(1), limits.max_groups_per_dimension)?;
         let mut schedule = Schedule::default();
-        schedule.record(groups, &[capacity, segments, first, op as u32], 0);
+        schedule.record(groups, &[capacity, segments, first, op], 0);
         Ok(Self {
             capacity,
             segments,
             lanes,
-            scratch_words: 2 * lanes,
+            scratch_words: if scan { lanes } else { 2 * lanes },
             workspace_bytes: 4 * u64::from(words),
             schedule,
         })

@@ -1195,6 +1195,7 @@ Workgroups own segments in x-fastest order. Padding groups do no work.
 Use [SegmentPlan](../tutorial/segments.md) and a 16-byte dynamic uniform.
 Bind the offsets and scalar input read-only. A reduction writes two
 u32 words per segment in the same format as a [device reduction](device.md#module-devicereduce).
+Scans write prefixes to a separate array of the input type.
 Requires `unrestricted_pointer_parameters`.
 Supply one dummy element for an otherwise empty binding.
 
@@ -1202,7 +1203,7 @@ Supply one dummy element for an otherwise empty binding.
 
 ### SegmentStep
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L38" title="View the first implementation of SegmentStep on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L55" title="View the first implementation of SegmentStep on GitHub">Source</a></p>
 
 A contiguous batch of segments for one dispatch.
 
@@ -1212,7 +1213,7 @@ A contiguous batch of segments for one dispatch.
 
 #### `nibe_gpu::device::segments::SegmentStep`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L38" title="View SegmentStep on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L55" title="View SegmentStep on GitHub">Source</a></p>
 
 ```wgsl
 public struct SegmentStep {
@@ -1239,7 +1240,8 @@ Fields:
 
 - `operation: u32`
 
-  Sum (0), min (1), max (2), bounds (3), argmin (4) or argmax (5).
+  Reduction codes are sum (0), min (1), max (2), bounds (3), argmin (4) or argmax (5).
+  For scans, use 0..2 for inclusive sum, min and max or add 3 for exclusive.
 
 </div>
 
@@ -1249,7 +1251,7 @@ Fields:
 
 ### segmented_reduce
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L66" title="View the first implementation of segmented_reduce on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L84" title="View the first implementation of segmented_reduce on GitHub">Source</a></p>
 
 Compute only. Every lane calls uniformly with the same uniform `step`
 and unchanged builtins and context. Dispatch one group per segment.
@@ -1264,7 +1266,7 @@ workgroup bytes with subgroups. Discard results on scratch exhaustion.
 
 #### `nibe_gpu::device::segments::segmented_reduce_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L66" title="View segmented_reduce_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L84" title="View segmented_reduce_f32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_reduce_f32(step: SegmentStep, offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<f32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
@@ -1276,7 +1278,7 @@ absolute input index among ties. Other operations set word two to zero.
 Bitcast scalar results to the input type. Empty segments use zero for
 sum, the largest finite value for min, the lowest finite value for
 max and `0xffffffffu` for a missing index.
-Inputs and all intermediate sums must be finite. Floating sums depend on workgroup
+All intermediate sums must be finite. Floating sums depend on workgroup
 size and backend. Subnormals may count as zero and affect tie breaking.
 
 </div>
@@ -1285,7 +1287,7 @@ size and backend. Subnormals may count as zero and affect tie breaking.
 
 #### `nibe_gpu::device::segments::segmented_reduce_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L145" title="View segmented_reduce_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L163" title="View segmented_reduce_i32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_reduce_i32(step: SegmentStep, offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<i32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
@@ -1305,7 +1307,7 @@ Sums wrap modulo $`2^{32}`$.
 
 #### `nibe_gpu::device::segments::segmented_reduce_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L224" title="View segmented_reduce_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L242" title="View segmented_reduce_u32 on GitHub">Source</a></p>
 
 ```wgsl
 public fn segmented_reduce_u32(step: SegmentStep, offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<u32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
@@ -1317,6 +1319,84 @@ absolute input index among ties. Other operations set word two to zero.
 Bitcast scalar results to the input type. Empty segments use zero for
 sum, the largest finite value for min, the lowest finite value for
 max and `0xffffffffu` for a missing index.
+Sums wrap modulo $`2^{32}`$.
+
+</div>
+
+</div>
+
+<div id="device-segments--fn-family-segmented_scan"></div>
+
+### segmented_scan
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L322" title="View the first implementation of segmented_scan on GitHub">Source</a></p>
+
+Compute only. All lanes pass the same uniform step, unchanged
+builtins and context. Use one workgroup per row, a read-only table
+of `segments + 1` nondecreasing offsets from `step.first` bounded by
+capacity and separate input and output arrays of at least capacity.
+Reserve one ordinary scratch word per lane plus 16 workgroup bytes
+for broadcast and 16 more with subgroups. Discard on scratch exhaustion.
+
+<div class="nibe-variants" data-family="segmented_scan" data-axes="type">
+
+<div class="nibe-variant" id="device-segments--fn-segmented_scan_f32" data-type="f32" data-qualified-name="nibe_gpu::device::segments::segmented_scan_f32">
+
+#### `nibe_gpu::device::segments::segmented_scan_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L322" title="View segmented_scan_f32 on GitHub">Source</a></p>
+
+```wgsl
+public fn segmented_scan_f32(step: SegmentStep, offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<f32>, read>, output: ptr<storage, array<f32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Scans each row independently in increasing index order. Operations
+0, 1 and 2 give inclusive sum, min and max. Add 3 for exclusive
+prefixes starting with zero, the upper finite bound or the lower
+finite bound respectively. Repeated offsets write nothing.
+Long rows process one tile at a time within one group.
+Output indices match the input. No writes occur outside the rows.
+Keep all intermediate sums finite. Results depend on the workgroup
+size, backend and subgroup setting. Subnormals may flush to zero.
+
+</div>
+
+<div class="nibe-variant" id="device-segments--fn-segmented_scan_i32" data-type="i32" data-qualified-name="nibe_gpu::device::segments::segmented_scan_i32">
+
+#### `nibe_gpu::device::segments::segmented_scan_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L396" title="View segmented_scan_i32 on GitHub">Source</a></p>
+
+```wgsl
+public fn segmented_scan_i32(step: SegmentStep, offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<i32>, read>, output: ptr<storage, array<i32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Scans each row independently in increasing index order. Operations
+0, 1 and 2 give inclusive sum, min and max. Add 3 for exclusive
+prefixes starting with zero, the upper finite bound or the lower
+finite bound respectively. Repeated offsets write nothing.
+Long rows process one tile at a time within one group.
+Output indices match the input. No writes occur outside the rows.
+Sums wrap modulo $`2^{32}`$.
+
+</div>
+
+<div class="nibe-variant" id="device-segments--fn-segmented_scan_u32" data-type="u32" data-qualified-name="nibe_gpu::device::segments::segmented_scan_u32">
+
+#### `nibe_gpu::device::segments::segmented_scan_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/segments.wesl#L470" title="View segmented_scan_u32 on GitHub">Source</a></p>
+
+```wgsl
+public fn segmented_scan_u32(step: SegmentStep, offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<u32>, read>, output: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Scans each row independently in increasing index order. Operations
+0, 1 and 2 give inclusive sum, min and max. Add 3 for exclusive
+prefixes starting with zero, the upper finite bound or the lower
+finite bound respectively. Repeated offsets write nothing.
+Long rows process one tile at a time within one group.
+Output indices match the input. No writes occur outside the rows.
 Sums wrap modulo $`2^{32}`$.
 
 </div>

@@ -10,7 +10,8 @@
 - [ ] Implement a **device-wide histogram** on
   top of the scan plan, reusing the workgroup histogram.
 - [x] Implement [segmented reductions](../tutorial/segments.md).
-- [ ] Implement segmented scans and sorts over offset arrays.
+- [x] Implement [segmented scans](../tutorial/segments.md#scan-each-row).
+- [ ] Implement segmented sorts over offset arrays.
 - [ ] Group segments by size to tune short and long rows separately.
 - [ ] Define **tuning policies** for items per lane, workgroup size and
   algorithm thresholds, with portable defaults that callers can override.

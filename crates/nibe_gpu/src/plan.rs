@@ -96,7 +96,7 @@ pub use reduce::{ReducePlan, Reduction};
 
 #[path = "segments.rs"]
 mod segments;
-pub use segments::{SegmentOptions, SegmentPlan};
+pub use segments::{SegmentOptions, SegmentPlan, SegmentScan};
 
 #[path = "compact.rs"]
 mod compact;

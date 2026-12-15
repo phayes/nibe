@@ -1,4 +1,4 @@
-use nibe_gpu::plan::{Limits, PlanError, Reduction, SegmentOptions, SegmentPlan};
+use nibe_gpu::plan::{Limits, PlanError, Reduction, SegmentOptions, SegmentPlan, SegmentScan};
 
 #[test]
 fn embedded_rows() {
@@ -39,5 +39,32 @@ fn embedded_rows() {
         )
         .unwrap_err(),
         PlanError::StorageSize
+    );
+}
+
+#[test]
+fn prefixes() {
+    let p = SegmentPlan::scan(8, 3, 7, SegmentScan::ExclusiveMax).unwrap();
+    assert_eq!(p.dispatches()[0].workgroups, [3, 1, 1]);
+    assert_eq!(
+        &p.parameters()[..16],
+        &[8, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0]
+    );
+    assert_eq!((p.workspace_bytes(), p.scratch_words()), (32, 7));
+    let empty = SegmentPlan::scan_with(
+        0,
+        3,
+        7,
+        SegmentScan::InclusiveMin,
+        SegmentOptions {
+            first: 2,
+            ..SegmentOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(empty.workspace_bytes(), 4);
+    assert_eq!(
+        &empty.parameters()[..16],
+        &[0, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0]
     );
 }

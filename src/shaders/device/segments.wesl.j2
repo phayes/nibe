@@ -6,13 +6,17 @@
 //! Use [SegmentPlan](../tutorial/segments.md) and a 16-byte dynamic uniform.
 //! Bind the offsets and scalar input read-only. A reduction writes two
 //! u32 words per segment in the same format as a [device reduction](device.md#module-devicereduce).
+//! Scans write prefixes to a separate array of the input type.
 //! Requires `unrestricted_pointer_parameters`.
 //! Supply one dummy element for an otherwise empty binding.
 
 import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::dispatch::linear_invocation_index;
+import nibe_gpu::collectives::broadcast::broadcast_u32;
+{% from "identity.j2" import collective_identity %}
 {% from "device/reduction.j2" import init, add, finish %}
 {% for t in types(lanes=1) %}
+import nibe_gpu::collectives::scan::{inclusive_scan_sum_{{t.name}}, inclusive_scan_min_{{t.name}}, inclusive_scan_max_{{t.name}}};
 import nibe_gpu::collectives::reduce::{reduce_sum_{{t.name}}, reduce_min_max_{{t.name}},
     reduce_argmin_{{t.name}}, reduce_argmax_{{t.name}}};
 {% endfor %}
@@ -25,7 +29,8 @@ public struct SegmentStep {
     segments: u32,
     /// First offset word, for example a run table inside another buffer.
     first: u32,
-    /// Sum (0), min (1), max (2), bounds (3), argmin (4) or argmax (5).
+    /// Reduction codes are sum (0), min (1), max (2), bounds (3), argmin (4) or argmax (5).
+    /// For scans, use 0..2 for inclusive sum, min and max or add 3 for exclusive.
     operation: u32,
 }
 
@@ -37,7 +42,7 @@ public struct SegmentStep {
 /// sum, the largest finite value for min, the lowest finite value for
 /// max and `0xffffffffu` for a missing index.
 {%- if t.kind == "float" %}
-/// Inputs and all intermediate sums must be finite. Floating sums depend on workgroup
+/// All intermediate sums must be finite. Floating sums depend on workgroup
 /// size and backend. Subnormals may count as zero and affect tie breaking.
 {%- else %}
 /// Sums wrap modulo 2^32.
@@ -70,6 +75,69 @@ public fn segmented_reduce_{{t.name}}(step: SegmentStep,
 {{ finish(t) }}    if ctx.index == 0u {
         (*data)[2u*segment] = pair.x;
         (*data)[2u*segment+1u] = pair.y;
+    }
+}
+{% endfor %}
+
+{% for t in types(lanes=1) %}
+/// Scans each row independently in increasing index order. Operations
+/// 0, 1 and 2 give inclusive sum, min and max. Add 3 for exclusive
+/// prefixes starting with zero, the upper finite bound or the lower
+/// finite bound respectively. Repeated offsets write nothing.
+/// Long rows process one tile at a time within one group.
+/// Output indices match the input. No writes occur outside the rows.
+{%- if t.kind == "float" %}
+/// Keep all intermediate sums finite. Results depend on the workgroup
+/// size, backend and subgroup setting. Subnormals may flush to zero.
+{%- else %}
+/// Sums wrap modulo 2^32.
+{%- endif %}
+///
+/// Compute only. All lanes pass the same uniform step, unchanged
+/// builtins and context. Use one workgroup per row, a read-only table
+/// of `segments + 1` nondecreasing offsets from `step.first` bounded by
+/// capacity and separate input and output arrays of at least capacity.
+/// Reserve one ordinary scratch word per lane plus 16 workgroup bytes
+/// for broadcast and 16 more with subgroups. Discard on scratch exhaustion.
+{{ variant("segmented_scan", type=t) }}
+public fn segmented_scan_{{t.name}}(step: SegmentStep,
+    offsets: ptr<storage, array<u32>, read>, values: ptr<storage, array<{{t.wgsl}}>, read>,
+    output: ptr<storage, array<{{t.wgsl}}>, read_write>,
+    group: vec3u, groups: vec3u, ctx: WorkgroupContext) {
+    let row = linear_invocation_index(group, groups, 0u, 1u);
+    if row >= step.segments { return; }
+    let start = (*offsets)[step.first + row];
+    let end = (*offsets)[step.first + row + 1u];
+    let op = step.operation % 3u;
+    var identity = {{t.zero}};
+    if op == 1u { identity = {{collective_identity("min",t)}}; }
+    if op == 2u { identity = {{collective_identity("max",t)}}; }
+    var carry = identity;
+    var base = start;
+    while base < end {
+        let width = min(end - base, WORKGROUP_SIZE);
+        var item = identity;
+        if ctx.index < width { item = (*values)[base + ctx.index]; }
+        var prefix: {{t.wgsl}};
+        if op == 0u {
+            prefix = carry + inclusive_scan_sum_{{t.name}}(item,ctx);
+        } else if op == 1u {
+            prefix = min(carry,inclusive_scan_min_{{t.name}}(item,ctx));
+        } else {
+            prefix = max(carry,inclusive_scan_max_{{t.name}}(item,ctx));
+        }
+        // Shift writes within each tile. Its last inclusive prefix seeds
+        // the next tile even when the workgroup has only one lane.
+        if step.operation >= 3u {
+            if ctx.index == 0u { (*output)[base] = carry; }
+            if ctx.index + 1u < width { (*output)[base + ctx.index + 1u] = prefix; }
+        } else if ctx.index < width {
+            (*output)[base + ctx.index] = prefix;
+        }
+        base += width;
+        if base < end {
+            carry = bitcast<{{t.wgsl}}>(broadcast_u32(bitcast<u32>(prefix),WORKGROUP_SIZE-1u,ctx));
+        }
     }
 }
 {% endfor %}

@@ -1,10 +1,13 @@
 // Generated from src/shaders/device/segments.test.wesl.j2. Do not edit.
-import workgroup::context::WorkgroupContext;
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
 import nibe_gpu::device::segments::{
     SegmentStep,
     segmented_reduce_f32,
     segmented_reduce_i32,
-    segmented_reduce_u32
+    segmented_reduce_u32,
+    segmented_scan_f32,
+    segmented_scan_i32,
+    segmented_scan_u32
 };
 @group(1) @binding(0)
 var<storage, read> offsets: array<u32>;
@@ -242,4 +245,277 @@ fn test_signed_argmin(ctx: WorkgroupContext) -> bool {
     );
     storageBarrier();
     return bitcast<i32>(data[0]) == -5i && data[1] == 2u;
+}
+
+@group(1) @binding(5)
+var<storage, read_write> out_f: array<f32>;
+@group(1) @binding(6)
+var<storage, read_write> out_i: array<i32>;
+
+fn scan_rows_0(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    segmented_scan_u32(SegmentStep(8u, 3u, 1u, 0u), &offsets, &nums, &data, id, grid, ctx);
+}
+
+@buffer(offsets, array(888u, 1u, 4u, 4u, 7u))
+@buffer(nums, array(0u, 7u, 2u, 5u, 1u, 8u, 3u, 0u))
+@buffer(data, 8u, 99u)
+@expects(true)
+@setup(scan_rows_0, 2, 2, 1)
+fn test_scan_rows_0(lane: u32) -> bool {
+    let expected = array(99u, 7u, 9u, 14u, 1u, 9u, 12u, 99u);
+    for(var i = 0u; i < 8u; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn scan_rows_1(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    segmented_scan_u32(SegmentStep(8u, 3u, 1u, 1u), &offsets, &nums, &data, id, grid, ctx);
+}
+
+@buffer(offsets, array(888u, 1u, 4u, 4u, 7u))
+@buffer(nums, array(0u, 7u, 2u, 5u, 1u, 8u, 3u, 0u))
+@buffer(data, 8u, 99u)
+@expects(true)
+@setup(scan_rows_1, 2, 2, 1)
+fn test_scan_rows_1(lane: u32) -> bool {
+    let expected = array(99u, 7u, 2u, 2u, 1u, 1u, 1u, 99u);
+    for(var i = 0u; i < 8u; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn scan_rows_2(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    segmented_scan_u32(SegmentStep(8u, 3u, 1u, 2u), &offsets, &nums, &data, id, grid, ctx);
+}
+
+@buffer(offsets, array(888u, 1u, 4u, 4u, 7u))
+@buffer(nums, array(0u, 7u, 2u, 5u, 1u, 8u, 3u, 0u))
+@buffer(data, 8u, 99u)
+@expects(true)
+@setup(scan_rows_2, 2, 2, 1)
+fn test_scan_rows_2(lane: u32) -> bool {
+    let expected = array(99u, 7u, 7u, 7u, 1u, 8u, 8u, 99u);
+    for(var i = 0u; i < 8u; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn scan_rows_3(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    segmented_scan_u32(SegmentStep(8u, 3u, 1u, 3u), &offsets, &nums, &data, id, grid, ctx);
+}
+
+@buffer(offsets, array(888u, 1u, 4u, 4u, 7u))
+@buffer(nums, array(0u, 7u, 2u, 5u, 1u, 8u, 3u, 0u))
+@buffer(data, 8u, 99u)
+@expects(true)
+@setup(scan_rows_3, 2, 2, 1)
+fn test_scan_rows_3(lane: u32) -> bool {
+    let expected = array(99u, 0u, 7u, 9u, 0u, 1u, 9u, 99u);
+    for(var i = 0u; i < 8u; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn scan_rows_4(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    segmented_scan_u32(SegmentStep(8u, 3u, 1u, 4u), &offsets, &nums, &data, id, grid, ctx);
+}
+
+@buffer(offsets, array(888u, 1u, 4u, 4u, 7u))
+@buffer(nums, array(0u, 7u, 2u, 5u, 1u, 8u, 3u, 0u))
+@buffer(data, 8u, 99u)
+@expects(true)
+@setup(scan_rows_4, 2, 2, 1)
+fn test_scan_rows_4(lane: u32) -> bool {
+    let expected = array(99u, 0xffffffffu, 7u, 2u, 0xffffffffu, 1u, 1u, 99u);
+    for(var i = 0u; i < 8u; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn scan_rows_5(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    segmented_scan_u32(SegmentStep(8u, 3u, 1u, 5u), &offsets, &nums, &data, id, grid, ctx);
+}
+
+@buffer(offsets, array(888u, 1u, 4u, 4u, 7u))
+@buffer(nums, array(0u, 7u, 2u, 5u, 1u, 8u, 3u, 0u))
+@buffer(data, 8u, 99u)
+@expects(true)
+@setup(scan_rows_5, 2, 2, 1)
+fn test_scan_rows_5(lane: u32) -> bool {
+    let expected = array(99u, 0u, 7u, 7u, 0u, 1u, 8u, 99u);
+    for(var i = 0u; i < 8u; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    return true;
+}
+
+@buffer(offsets, array(0u, 2051u))
+@buffer(floats, 2051u, 0x3f800000u)
+@buffer(out_f, 2051u, 0u)
+@expects(true)
+fn test_scan_tiles(ctx: WorkgroupContext) -> bool {
+    segmented_scan_f32(
+        SegmentStep(2051u, 1u, 0u, 3u),
+        &offsets,
+        &floats,
+        &out_f,
+        vec3u(),
+        vec3u(1),
+        ctx,
+    );
+    storageBarrier();
+    for(var i = ctx.index; i < 2051u; i += WORKGROUP_SIZE) {
+        if out_f[i] != f32(i) {
+            return false;
+        }
+    }
+    return true;
+}
+
+@buffer(offsets, array(0u, 3u))
+@buffer(signed_values, array(0x7fffffffu, 1u, 0xffffffffu))
+@buffer(out_i, 3u, 0u)
+@expects(true)
+fn test_scan_wrap(ctx: WorkgroupContext) -> bool {
+    segmented_scan_i32(
+        SegmentStep(3u, 1u, 0u, 0u),
+        &offsets,
+        &signed_values,
+        &out_i,
+        vec3u(),
+        vec3u(1),
+        ctx,
+    );
+    storageBarrier();
+    return out_i[0] == 2147483647 && out_i[1] == -2147483648 && out_i[2] == 2147483647;
+}
+
+@group(1) @binding(7)
+var<storage, read_write> seed_i: array<u32>;
+fn seed_extreme(lane: u32) {
+    if lane == 0u {
+        seed_i[0] = 0xfffffffbu;
+        seed_i[1] = 17u;
+    }
+}
+
+@buffer(offsets, array(0u, 2051u))
+@buffer(seed_i, 2051u, 3u)
+@buffer(out_i, 2051u, 0u)
+@buffer_view(signed_values, seed_i)
+@expects(true)
+@setup(seed_extreme)
+fn test_extreme_carry_1(ctx: WorkgroupContext) -> bool {
+    segmented_scan_i32(
+        SegmentStep(2051u, 1u, 0u, 1u),
+        &offsets,
+        &signed_values,
+        &out_i,
+        vec3u(),
+        vec3u(1),
+        ctx,
+    );
+    storageBarrier();
+    return out_i[0] == -5i && out_i[2050] == -5i;
+}
+
+@buffer(offsets, array(0u, 2051u))
+@buffer(seed_i, 2051u, 3u)
+@buffer(out_i, 2051u, 0u)
+@buffer_view(signed_values, seed_i)
+@expects(true)
+@setup(seed_extreme)
+fn test_extreme_carry_2(ctx: WorkgroupContext) -> bool {
+    segmented_scan_i32(
+        SegmentStep(2051u, 1u, 0u, 2u),
+        &offsets,
+        &signed_values,
+        &out_i,
+        vec3u(),
+        vec3u(1),
+        ctx,
+    );
+    storageBarrier();
+    return out_i[0] == -5i && out_i[2050] == 17i;
+}
+
+@buffer(offsets, array(0u, 2051u))
+@buffer(seed_i, 2051u, 3u)
+@buffer(out_i, 2051u, 0u)
+@buffer_view(signed_values, seed_i)
+@expects(true)
+@setup(seed_extreme)
+fn test_extreme_carry_4(ctx: WorkgroupContext) -> bool {
+    segmented_scan_i32(
+        SegmentStep(2051u, 1u, 0u, 4u),
+        &offsets,
+        &signed_values,
+        &out_i,
+        vec3u(),
+        vec3u(1),
+        ctx,
+    );
+    storageBarrier();
+    return out_i[0] == 2147483647 && out_i[2050] == -5i;
+}
+
+@buffer(offsets, array(0u, 2051u))
+@buffer(seed_i, 2051u, 3u)
+@buffer(out_i, 2051u, 0u)
+@buffer_view(signed_values, seed_i)
+@expects(true)
+@setup(seed_extreme)
+fn test_extreme_carry_5(ctx: WorkgroupContext) -> bool {
+    segmented_scan_i32(
+        SegmentStep(2051u, 1u, 0u, 5u),
+        &offsets,
+        &signed_values,
+        &out_i,
+        vec3u(),
+        vec3u(1),
+        ctx,
+    );
+    storageBarrier();
+    return out_i[0] == -2147483648 && out_i[2050] == 17i;
 }

@@ -13,3 +13,14 @@ test("embedded rows", () => {
   assert.throws(() => SegmentPlan.reduce(0, 1, 1, "min", {first: 0xffffffff}), {kind: "storage-size"});
   assert.throws(() => SegmentPlan.reduce(0, 1, 1, "unknown"), {kind: "invalid-value"});
 });
+
+test("row prefixes", () => {
+  const p = SegmentPlan.scan(8, 3, 7, "exclusiveMax");
+  assert.deepEqual(p.dispatches[0].workgroups, [3, 1, 1]);
+  assert.deepEqual([...new Uint32Array(p.parameters, 0, 4)], [8, 3, 0, 5]);
+  assert.deepEqual([p.workspaceBytes, p.scratchWords], [32, 7]);
+  const empty = SegmentPlan.scan(0, 3, 7, "inclusiveMin", { first: 2 });
+  assert.equal(empty.workspaceBytes, 4);
+  assert.deepEqual([...new Uint32Array(empty.parameters, 0, 4)], [0, 3, 2, 1]);
+  assert.throws(() => SegmentPlan.scan(8, 3, 7, "minMax"), {kind: "invalid-value"});
+});

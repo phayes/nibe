@@ -1,4 +1,4 @@
-# Segmented reductions
+# Segmented reductions and scans
 
 Suppose three paths share a flat array of costs. Use an offset for each
 path and one final end offset. Adjacent offsets bound a half-open range.
@@ -97,3 +97,56 @@ the workgroup size and backend, and subnormals may flush to zero.
 When porting [CUB ArgMin](https://github.com/NVIDIA/cccl/blob/main/cub/cub/device/device_segmented_reduce.cuh),
 convert a valid Nibe index to a row-relative index by subtracting
 `offsets[first + r]`. Leave the empty-row sentinel alone.
+
+## Scan each row
+
+A reduction finds the cheapest step on each path. A scan can tell you
+how far along the path each step starts. With offsets `[0, 3, 3, 6]`,
+the third path starts from zero even though the first cost 14.
+
+| Operation | First path | Empty path | Third path |
+| --- | --- | --- | --- |
+| Input | 7, 2, 5 | | 1, 8, 3 |
+| `inclusiveSum` | 7, 9, 14 | | 1, 9, 12 |
+| `exclusiveSum` | 0, 7, 9 | | 0, 1, 9 |
+| `inclusiveMin` | 7, 2, 2 | | 1, 1, 1 |
+| `exclusiveMin` | MAX, 7, 2 | | MAX, 1, 1 |
+| `inclusiveMax` | 7, 7, 7 | | 1, 8, 8 |
+| `exclusiveMax` | 0, 7, 7 | | 0, 1, 8 |
+
+Here MAX is `u32::MAX`. For signed or floating values, exclusive
+min and max start at the type's upper and lower finite bounds.
+
+```rust,ignore
+use nibe_gpu::plan::{SegmentPlan, SegmentScan};
+let plan = SegmentPlan::scan(6, 3, 128, SegmentScan::ExclusiveSum)?;
+```
+
+```ts
+const plan = SegmentPlan.scan(6, 3, 128, "exclusiveSum");
+```
+
+Use the entry point and dispatch loop above with `segmented_scan_u32`
+in the import and call. For signed or floating values substitute `i32`
+or `f32` in the function suffix **and both value bindings**. Keep offsets
+unsigned. Bind a separate output array of `capacity` elements. The shader
+writes at the original indices, leaving any prefix and tail beyond the
+rows untouched. An empty row writes nothing. For an embedded table,
+use `scan_with` in Rust or the same options as `reduce` in TypeScript.
+
+Reserve one ordinary word per lane plus 16 bytes for broadcast and
+16 additional bytes with subgroups. Each group carries its running
+value from one tile to the next. A single very long row can keep one group
+busy after the rest finish. [Tuning for mixed row lengths](../dev/roadmap.md)
+is still planned. Sums follow the same overflow and
+rounding rules as reductions. A floating scan's last prefix may differ
+from the result of a separate reduction.
+
+### Number items within each row
+
+For a [segmented iota](https://www.futhark-lang.org/examples/segiota.html),
+scan a buffer of ones with `exclusiveSum`. For the three paths above
+this yields `[0, 1, 2, 0, 1, 2]`. When only the row lengths are
+available, an [exclusive scan](scan.md) of those lengths gives the starts.
+Append the grand total as the last offset. The repeated start keeps
+the empty row in the table.
