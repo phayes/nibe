@@ -7,7 +7,8 @@
 - [ ] Compare a compact BVH refit schedule with scanning the plan per split bit.
 - [ ] Benchmark scan sizes, register use and occupancy across GPUs.
 - [ ] Evaluate indirect dispatch for lengths computed on the GPU.
-- [ ] Implement **run-length encoding** and a **device-wide histogram** on
+- [x] Implement [run-length encoding and unique](../tutorial/runs.md).
+- [ ] Implement a **device-wide histogram** on
   top of the scan plan, reusing the workgroup histogram.
 - [ ] Implement **segmented reductions, scans and sorts** over offset
   arrays. Group segments by size so short and long segments each use a

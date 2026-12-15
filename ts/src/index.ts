@@ -37,3 +37,4 @@ export {
 } from "./scan.js";
 export { SortPlan, type SortKey, type SortLayout, type SortOptions } from "./sort.js";
 export { CompactPlan, type CompactLayout, type CompactOptions } from "./compact.js";
+export { RunLengthPlan, type RunLengthOptions } from "./runs.js";

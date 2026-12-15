@@ -1,0 +1,97 @@
+import workgroup::context::{WorkgroupContext, WORKGROUP_SIZE};
+import nibe_gpu::device::runs::{RunLengthStep, run_length_encode, run_length_encode_indexed};
+import nibe_gpu::device::raw::scan::RawScanStep;
+
+@group(1) @binding(0) var<storage, read> keys: array<u32>;
+@group(1) @binding(1) var<storage, read> order: array<u32>;
+@group(1) @binding(2) var<storage, read_write> data: array<u32>;
+
+{% for mode in ["indexed", "direct", "empty"] %}
+{% set indexed = mode == "indexed" %}
+{% set n = 0 if mode == "empty" else 8 %}
+{% for phase in [1,0,2,3] %}
+fn {{ mode }}_{{ phase }}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+                @builtin(num_workgroups) grid: vec3u) {
+{% if phase == 0 %}
+    let s = RunLengthStep(RawScanStep({{ n }}u, 1u, {{ n+1 }}u, 1u), 0u,0u,0u,0u,0u,0u,0u,0u);
+{% else %}
+    let s = RunLengthStep(RawScanStep(), {{ n }}u, {{ 2 if indexed else 1 }}u, {{ 1 if indexed else 0 }}u,
+        {{ phase }}u, {{ n+2 }}u, 19u, 35u, 1u);
+{% endif %}
+    run_length_encode_indexed(s, {{ 7 if indexed else 8 }}u, &keys, &order, &data, id, grid, ctx);
+}
+{% endfor %}
+
+@buffer(keys, array(2u,2u,5u,5u,2u,2u,2u,2u, 3u,4u,1u,1u,4u,3u,3u,4u))
+@buffer(order, array(0u,5u,6u,1u,4u,2u,3u,0xffffffffu))
+@buffer(data, 44u, 0xdeadbeefu)
+@setup({{ mode }}_1, 2, 2, 2)
+@setup({{ mode }}_0)
+@setup({{ mode }}_2, 2, 2, 2)
+@setup({{ mode }}_3, 2, 2, 2)
+@expects(true)
+fn test_{{ mode }}_runs(lane: u32) -> bool {
+{% if n == 0 %}
+    return data[0] == 0u && data[2] == 0u && data[3] == 0xdeadbeefu;
+{% else %}
+    if data[0] != 3u || data[14] != 0xdeadbeefu || data[38] != 0xdeadbeefu { return false; }
+{% if indexed %}
+    let ids = array(0u,0u,0u,1u,1u,2u,2u);
+    let offsets = vec4u(0,3,5,7);
+    let lengths = vec3u(3,2,2);
+    let values = vec3u(2,2,5);
+    if any(vec3u(data[27],data[28],data[29]) != vec3u(3,4,1)) { return false; }
+{% else %}
+    let ids = array(0u,0u,1u,1u,2u,2u,2u,2u);
+    let offsets = vec4u(0,2,4,8);
+    let lengths = vec3u(2,2,4);
+    let values = vec3u(2,5,2);
+{% endif %}
+    for (var i = 0u; i < {{ 7 if indexed else 8 }}u; i++) {
+        if data[1u+i] != ids[i] { return false; }
+    }
+    return all(vec4u(data[10],data[11],data[12],data[13]) == offsets)
+        && all(vec3u(data[19],data[20],data[21]) == values)
+        && all(vec3u(data[35],data[36],data[37]) == lengths);
+{% endif %}
+}
+{% endfor %}
+
+// A second run starts in the second raw scan block. Hide the final key.
+@group(1) @binding(3) var<storage,read_write> input_rows: array<u32>;
+fn seed(lane: u32) {
+    if lane == 0u { input_rows[8u * WORKGROUP_SIZE] = 55u; }
+}
+{% for pass in [1, 4, 5, 6, 2] %}
+fn long_{{pass}}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+                 @builtin(num_workgroups) grid: vec3u) {
+    let n = 8u * WORKGROUP_SIZE + 2u;
+{% if pass < 3 %}
+    let s = RunLengthStep(RawScanStep(), n, 1u, 0u, {{pass}}u, n+4u, 2u*n+5u, 0u, 0u);
+{% else %}
+{% if pass == 5 %}
+    let raw = RawScanStep(2u, n+2u, n+1u, 5u);
+{% else %}
+    let raw = RawScanStep(n, 1u, n+2u, {{pass-4}}u);
+{% endif %}
+    let s = RunLengthStep(raw, 0u,0u,0u,0u,0u,0u,0u,0u);
+{% endif %}
+    run_length_encode(s, n-1u, &keys, &data, id, grid, ctx);
+}
+{% endfor %}
+
+@buffer(input_rows, 8194u, 42u)
+@buffer_view(keys, input_rows)
+@setup(seed)
+@buffer(data, 24588u, 99u)
+@setup(long_1, 10, 1, 1)
+@setup(long_4, 2, 1, 1)
+@setup(long_5)
+@setup(long_6, 2, 1, 1)
+@setup(long_2, 10, 1, 1)
+@expects(true)
+fn test_unique_long_run(lane: u32) -> bool {
+    let n = 8u * WORKGROUP_SIZE + 2u;
+    return data[0]==2u && data[n+4u]==0u && data[n+5u]==n-2u && data[n+6u]==n-1u
+        && data[2u*n+5u]==42u && data[2u*n+6u]==55u && data[2u*n+7u]==99u;
+}

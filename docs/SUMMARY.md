@@ -37,6 +37,7 @@
   - [BVH (Bounding Volume Hierarchy)](tutorial/bvh.md)
   - [Device-wide prefix sums](tutorial/scan.md)
   - [Stream compaction](tutorial/compact.md)
+  - [Run-length encoding and unique](tutorial/runs.md)
   - [Stable radix sort](tutorial/sort.md)
 - [Contributing](contributing/index.md)
   - [Writing shaders](contributing/writing_shaders.md)

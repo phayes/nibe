@@ -60,6 +60,36 @@
 
 use std::fmt;
 
+// Shared host interface for one-pipeline schedules with an output workspace.
+macro_rules! plan_accessors {
+    () => {
+        /// Pipeline workgroup width.
+        pub fn lanes(&self) -> u32 {
+            self.lanes
+        }
+        /// Free ordinary workgroup scratch in four-byte words.
+        pub fn scratch_words(&self) -> u32 {
+            self.scratch_words
+        }
+        /// Bytes for the result and temporary storage combined.
+        pub fn workspace_bytes(&self) -> u64 {
+            self.workspace_bytes
+        }
+        /// Upload once. Each dynamic uniform starts on a 256-byte boundary.
+        pub fn parameters(&self) -> &[u8] {
+            &self.schedule.parameters
+        }
+        /// Dispatch in order with the same pipeline and storage bindings.
+        pub fn dispatches(&self) -> &[Dispatch] {
+            &self.schedule.dispatches
+        }
+    };
+}
+
+#[path = "runs.rs"]
+mod runs;
+pub use runs::{RunLengthOptions, RunLengthPlan};
+
 #[path = "compact.rs"]
 mod compact;
 pub use compact::{CompactLayout, CompactOptions, CompactPlan};

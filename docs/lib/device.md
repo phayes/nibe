@@ -655,6 +655,168 @@ public fn radix_sort_indices(step: RawSortStep, arena: ptr<storage, array<u32>, 
 
 </div>
 
+## Module `device/runs`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/runs.wesl" title="View shaders/device/runs.wesl on GitHub">Source</a></p>
+
+Group adjacent equal keys, including runs that cross workgroup boundaries.
+For `[2, 2, 5, 2]` the run keys are `[2, 5, 2]`. Sort first to
+collect every occurrence of a key into one run.
+
+Use [RunLengthPlan](../tutorial/runs.md) in Rust or TypeScript.
+Input columns and optional unique columns have stride `capacity`.
+The output is one word array. Word zero holds the number of runs.
+Read the live offsets including the end sentinel, then the optional
+lengths and keys at the plan's word offsets. With IDs enabled,
+words 1 through the live input length map positions to zero-based runs.
+
+Dispatch in plan order with a 48-byte uniform. Phase 1 marks starts
+at word 1. Phase 0 performs a raw inclusive scan there with temporary
+storage starting at `capacity + 1`. Phase 2 writes offsets and keys.
+Phase 3 converts the scan to IDs and differences offsets into lengths.
+The last phase is optional when neither output is needed.
+
+<div id="device-runs--struct-runlengthstep"></div>
+
+### RunLengthStep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/runs.wesl#L24" title="View the first implementation of RunLengthStep on GitHub">Source</a></p>
+
+One uniform in a `RunLengthPlan`. All positions count u32 words.
+
+<div class="nibe-variants" data-family="RunLengthStep" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::runs::RunLengthStep">
+
+#### `nibe_gpu::device::runs::RunLengthStep`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/runs.wesl#L24" title="View RunLengthStep on GitHub">Source</a></p>
+
+```wgsl
+public struct RunLengthStep {
+    scan: RawScanStep,
+    capacity: u32,
+    columns: u32,
+    indexed: u32,
+    phase: u32,
+    offsets: u32,
+    unique: u32,
+    lengths: u32,
+    ids: u32,
+}
+```
+
+Fields:
+
+- `scan: RawScanStep`
+
+  Embedded raw record, used only in phase zero.
+
+- `capacity: u32`
+
+  Upper bound on input length and stride of each key column.
+
+- `columns: u32`
+
+  Number of full u32 columns, from one to four.
+
+- `indexed: u32`
+
+  One to read keys through the index list, zero for direct input.
+
+- `phase: u32`
+
+  Scan (0), mark (1), scatter (2) or finish (3).
+
+- `offsets: u32`
+
+  First of capacity + 1 run offsets.
+
+- `unique: u32`
+
+  Unique columns start here, or zero to omit them.
+
+- `lengths: u32`
+
+  Lengths start here, or zero to omit them.
+
+- `ids: u32`
+
+  One to return zero-based IDs at word 1.
+
+</div>
+
+</div>
+
+<div id="device-runs--fn-run_length_encode"></div>
+
+### run_length_encode
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/runs.wesl#L142" title="View the first implementation of run_length_encode on GitHub">Source</a></p>
+
+Encodes adjacent equal keys in input order. Use a non-indexed plan.
+For a permutation use [`run_length_encode_indexed`](device.md#device-runs--fn-run_length_encode_indexed) instead.
+
+Compute only. Follow the module schedule and the same storage, scratch
+and uniform participation contract as `run_length_encode_indexed`.
+All lanes call on every step. `count` clamps to capacity. Empty input
+yields zero runs and a zero end offset.
+
+<div class="nibe-variants" data-family="run_length_encode" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::runs::run_length_encode">
+
+#### `nibe_gpu::device::runs::run_length_encode`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/runs.wesl#L142" title="View run_length_encode on GitHub">Source</a></p>
+
+```wgsl
+public fn run_length_encode(step: RunLengthStep, count: u32, keys: ptr<storage, array<u32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+<div id="device-runs--fn-run_length_encode_indexed"></div>
+
+### run_length_encode_indexed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/runs.wesl#L68" title="View the first implementation of run_length_encode_indexed on GitHub">Source</a></p>
+
+Encodes adjacent equal rows of `keys`. Pass the live input `count`
+or the plan capacity. Larger counts clamp to capacity. An empty
+prefix writes zero runs and a single zero offset. Run IDs refer to
+positions in traversal order, including when `order` is a permutation.
+
+Compute only. All lanes call in uniform control flow with the same
+uniform `step`, immutable count and inputs, and unchanged entry-point
+builtins and context. Supply `capacity * columns` key words. When
+indexed, supply one index below capacity per live position. Otherwise
+use [`run_length_encode`](device.md#device-runs--fn-run_length_encode) directly. Bind a disjoint read-write
+`data` array of `RunLengthPlan` workspace size. No clearing is needed.
+Bind at least one key word for empty inputs. Even an empty plan needs
+three data words. Ignore temporary words beyond the live ID prefix.
+Use a compiler with `unrestricted_pointer_parameters`.
+Reserve `WORKGROUP_SIZE` ordinary scratch words and the scan's subgroup
+storage. Discard the result if any group reports scratch exhaustion.
+
+<div class="nibe-variants" data-family="run_length_encode_indexed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::runs::run_length_encode_indexed">
+
+#### `nibe_gpu::device::runs::run_length_encode_indexed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/runs.wesl#L68" title="View run_length_encode_indexed on GitHub">Source</a></p>
+
+```wgsl
+public fn run_length_encode_indexed(step: RunLengthStep, count: u32, keys: ptr<storage, array<u32>, read>, order: ptr<storage, array<u32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
 ## Module `device/scan`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/scan.wesl" title="View shaders/device/scan.wesl on GitHub">Source</a></p>
