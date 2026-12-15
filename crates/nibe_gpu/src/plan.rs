@@ -608,6 +608,18 @@ impl ScanPlan {
     }
 }
 
+// Prefer one group per row for small batches or when packing cannot
+// at least halve the grid. The probe count rounds down because an
+// incomplete final interval cannot contain an entire long row.
+fn segment_groups(capacity: u32, segments: u32, lanes: u32, interval: u32) -> u32 {
+    let packed = segments.div_ceil(lanes).saturating_add(capacity / interval);
+    if segments >= 256 && packed <= segments / 2 {
+        packed
+    } else {
+        segments.max(1)
+    }
+}
+
 fn grid(groups: u32, limit: u32) -> Result<[u32; 3], PlanError> {
     if limit == 0 {
         return Err(PlanError::DispatchSize);

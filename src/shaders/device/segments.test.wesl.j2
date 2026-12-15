@@ -8,19 +8,24 @@ import nibe_gpu::device::segments::{SegmentStep,segmented_scan_u32,segmented_sca
 
 {% for op in [0,1,2,3,4,5] %}
 fn row_{{op}}(ctx: WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u) {
-    segmented_reduce_u32(SegmentStep(11u,3u,1u,{{op}}u),&offsets,&nums,&data,id,grid,ctx);
+    let rows = select(3u, 2u, WORKGROUP_SIZE == 1u && grid.x == 2u && grid.y == 1u);
+    segmented_reduce_u32(SegmentStep(11u,rows,1u,{{op}}u),&offsets,&nums,&data,id,grid,ctx);
 }
 
+{% for packed in [false,true] %}
 @buffer(offsets,array(99u,1u,4u,4u,10u))
 @buffer(nums,array(90u,7u,2u,7u,9u,5u,1u,3u,1u,8u,55u))
 @buffer(data,7u,77u)
-@setup(row_{{op}},2,2,1)
+@setup(row_{{op}},2,{{1 if packed else 2}},1)
 @expects(true)
-fn test_rows_{{op}}(lane:u32)->bool {
+fn test_rows_{% if packed %}packed_{% endif %}{{op}}(lane:u32)->bool {
     let expected=array({{ ["16u,0u,0u,0u,27u,0u","2u,0u,0xffffffffu,0u,1u,0u","7u,0u,0u,0u,9u,0u","2u,7u,0xffffffffu,0u,1u,9u","2u,2u,0xffffffffu,0xffffffffu,1u,6u","7u,1u,0u,0xffffffffu,9u,4u"][op] }},77u);
-    for (var i=0u;i<7u;i++) { if data[i]!=expected[i] { return false; } }
+    let count = {% if packed %}select(6u, 4u, WORKGROUP_SIZE == 1u){% else %}6u{% endif %};
+    for (var i=0u;i<count;i++) { if data[i]!=expected[i] { return false; } }
+    if data[count] != 77u { return false; }
     return true;
 }
+{% endfor %}
 {% endfor %}
 
 @buffer(offsets,array(0u,2051u))
@@ -132,5 +137,96 @@ fn test_extreme_carry_{{op}}(ctx:WorkgroupContext)->bool {
     segmented_scan_i32(SegmentStep(2051u,1u,0u,{{op}}u),&offsets,&signed_values,&out_i,vec3u(),vec3u(1),ctx);
     storageBarrier();
     return out_i[0]== {{["","-5i","-5i","","2147483647","-2147483648"][op]}} && out_i[2050]== {{ "-5i" if op in [1,4] else "17i" }};
+}
+{% endfor %}
+
+// For two lanes, 17 lane groups and 7 probe groups fill the grid.
+// Larger workgroups leave padding groups. With one lane use the full
+// grid on the first 24 rows. The table includes a 63/64 boundary,
+// adjacent long rows, two probes in one row and an unused prefix and tail.
+{% for kind in ["sum","arg","bounds","scan","max","prefix"] %}
+fn seed_{{kind}}(ctx:WorkgroupContext) {
+    for (var j = ctx.index; j < 448u; j += WORKGROUP_SIZE) {
+{% if kind=="arg" %}
+        seed_i[j] = bitcast<u32>(f32(j / 2u));
+{% elif kind=="scan" %}
+        seed_i[j] = bitcast<u32>(f32(j));
+{% elif kind=="bounds" or kind=="max" %}
+        seed_i[j] = j - 200u;
+{% else %}
+        seed_i[j] = j;
+{% endif %}
+    }
+}
+fn uneven_{{kind}}(ctx:WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u) {
+    let rows=select(33u,24u,WORKGROUP_SIZE==1u);
+{% if kind=="sum" %}
+    segmented_reduce_u32(SegmentStep(448u,rows,1u,0u),&offsets,&nums,&data,id,grid,ctx);
+{% elif kind=="arg" %}
+    segmented_reduce_f32(SegmentStep(448u,rows,1u,4u),&offsets,&floats,&data,id,grid,ctx);
+{% elif kind=="bounds" %}
+    segmented_reduce_i32(SegmentStep(448u,rows,1u,3u),&offsets,&signed_values,&data,id,grid,ctx);
+{% elif kind=="scan" %}
+    segmented_scan_f32(SegmentStep(448u,rows,1u,3u),&offsets,&floats,&out_f,id,grid,ctx);
+{% elif kind=="max" %}
+    segmented_scan_i32(SegmentStep(448u,rows,1u,5u),&offsets,&signed_values,&out_i,id,grid,ctx);
+{% else %}
+    segmented_scan_u32(SegmentStep(448u,rows,1u,0u),&offsets,&nums,&data,id,grid,ctx);
+{% endif %}
+}
+
+@buffer(offsets,array(999u,65u,65u,68u,131u,195u,196u,325u,389u,{% for i in range(8,24) %}390u,{% endfor %}{% for i in range(24,33) %}391u,{% endfor %}392u))
+{% if kind=="sum" or kind=="prefix" %}
+@buffer_view(nums,seed_i)
+{% elif kind=="arg" or kind=="scan" %}
+@buffer_view(floats,seed_i)
+{% else %}
+@buffer_view(signed_values,seed_i)
+{% endif %}
+{% if kind=="scan" %}
+@buffer(out_f,448u,0x42000000u)
+{% elif kind=="max" %}
+@buffer(out_i,448u,99u)
+{% else %}
+@buffer(data,448u,99u)
+{% endif %}
+@buffer(seed_i,448u,0u)
+@setup(seed_{{kind}})
+@setup(uneven_{{kind}},4,3,2)
+@expects(true)
+fn test_uneven_{{kind}}(ctx:WorkgroupContext)->bool {
+    let rows=select(33u,24u,WORKGROUP_SIZE==1u);
+    for(var r=ctx.index;r<rows;r+=WORKGROUP_SIZE){
+        let first=offsets[1u+r];
+        let end=offsets[2u+r];
+{% if kind=="sum" %}
+        if data[2u*r]!=(end+first-1u)*(end-first)/2u || data[2u*r+1u]!=0u {return false;}
+{% elif kind=="arg" %}
+        if data[2u*r]!=select(bitcast<u32>(f32(first/2u)),0x7f7fffffu,first==end) ||
+           data[2u*r+1u]!=select(first,0xffffffffu,first==end){return false;}
+{% elif kind=="bounds" %}
+        if data[2u*r]!=select(first-200u,0x7fffffffu,first==end) ||
+           data[2u*r+1u]!=select(end-201u,0x80000000u,first==end){return false;}
+{% else %}
+        for(var j=first;j<end;j++){
+{% if kind=="scan" %}
+            if out_f[j]!=f32((j+first-1u)*(j-first)/2u){return false;}
+{% elif kind=="max" %}
+            if out_i[j]!=select(i32(j)-201,bitcast<i32>(0x80000000u),j==first){return false;}
+{% else %}
+            if data[j]!=(first+j)*(j-first+1u)/2u{return false;}
+{% endif %}
+        }
+{% endif %}
+    }
+{% if kind=="scan" %}
+    return out_f[64]==32.0 && out_f[392]==32.0;
+{% elif kind=="max" %}
+    return out_i[64]==99i && out_i[392]==99i;
+{% elif kind=="prefix" %}
+    return data[64]==99u && data[392]==99u;
+{% else %}
+    return data[2u*rows]==99u;
+{% endif %}
 }
 {% endfor %}

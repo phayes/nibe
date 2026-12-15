@@ -79,10 +79,31 @@ for (const step of plan.dispatches) {
 ```
 
 Use the plan's grid and reserve two ordinary scratch words per lane
-plus 48 workgroup bytes in subgroup mode. Each workgroup processes one
-row, looping over long rows. This works best with many similarly sized
-rows. For a single large row, [ReducePlan](reduce.md) distributes the
-work over more groups.
+plus 48 workgroup bytes in subgroup mode. For one large reduction,
+[ReducePlan](reduce.md) distributes the work over more groups.
+
+## How the plan handles uneven rows
+
+Use the exact grid from the plan and set `WORKGROUP_SIZE` to the `lanes`
+used to build it. A smaller width can leave rows unprocessed.
+No row lengths need to come back to the CPU. Use matching versions of
+the host planner and shaders.
+
+For at least 256 rows, the planner checks whether it can halve the
+number of groups. With `S` rows, `W` lanes and capacity `N`, the packed
+schedule needs `ceil(S / W) + floor(N / 64)` groups before grid padding.
+
+- In the first `ceil(S / W)` groups each lane handles one row shorter
+  than 64 items, including empty rows.
+- The remaining groups look up positions 63, 127, 191 and so on in the
+  offset table. Every row of 64 or more items contains at least one
+  of these positions. Only its first such position claims it. Long rows
+  can run concurrently even if they are next to each other.
+
+For example, 32,768 rows in a capacity of 262,144 items take 4,608 groups
+at 64 lanes. A large unused tail can keep the plan from packing. If the
+savings are too small, or you dispatch a full grid manually, each group
+processes one row. Either schedule uses the same bindings and output layout.
 
 ## Decode a row
 
@@ -134,13 +155,16 @@ writes at the original indices, leaving any prefix and tail beyond the
 rows untouched. An empty row writes nothing. For an embedded table,
 use `scan_with` in Rust or the same options as `reduce` in TypeScript.
 
-Reserve one ordinary word per lane plus 16 bytes for broadcast and
-16 additional bytes with subgroups. Each group carries its running
-value from one tile to the next. A single very long row can keep one group
-busy after the rest finish. [Tuning for mixed row lengths](https://github.com/phayes/nibe/blob/master/docs/dev/roadmap.md)
-is still planned. Sums follow the same overflow and
-rounding rules as reductions. A floating scan's last prefix may differ
-from the result of a separate reduction.
+Reserve one ordinary word per lane plus 16 workgroup bytes with subgroups.
+In a workgroup-owned row, each lane sums or finds the extremum of a
+consecutive slice. A single exclusive scan of those totals tells every
+lane where its slice starts. The lane then rereads its values to write
+the prefixes. One exceptionally long row can still limit throughput.
+
+Sums follow the same overflow rules as reductions. Changing the schedule
+can change floating-point rounding, even at a fixed workgroup width.
+Keep slice totals and every intermediate value finite. A floating scan's
+last prefix may differ from a separate reduction.
 
 ### Number items within each row
 

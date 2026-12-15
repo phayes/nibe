@@ -25,7 +25,8 @@ fn row_0(
     @builtin(workgroup_id) id: vec3u,
     @builtin(num_workgroups) grid: vec3u,
 ) {
-    segmented_reduce_u32(SegmentStep(11u, 3u, 1u, 0u), &offsets, &nums, &data, id, grid, ctx);
+    let rows = select(3u, 2u, WORKGROUP_SIZE == 1u && grid.x == 2u && grid.y == 1u);
+    segmented_reduce_u32(SegmentStep(11u, rows, 1u, 0u), &offsets, &nums, &data, id, grid, ctx);
 }
 
 @buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
@@ -35,10 +36,33 @@ fn row_0(
 @setup(row_0, 2, 2, 1)
 fn test_rows_0(lane: u32) -> bool {
     let expected = array(16u, 0u, 0u, 0u, 27u, 0u, 77u);
-    for(var i = 0u; i < 7u; i++) {
+    let count = 6u;
+    for(var i = 0u; i < count; i++) {
         if data[i] != expected[i] {
             return false;
         }
+    }
+    if data[count] != 77u {
+        return false;
+    }
+    return true;
+}
+
+@buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
+@buffer(nums, array(90u, 7u, 2u, 7u, 9u, 5u, 1u, 3u, 1u, 8u, 55u))
+@buffer(data, 7u, 77u)
+@expects(true)
+@setup(row_0, 2, 1, 1)
+fn test_rows_packed_0(lane: u32) -> bool {
+    let expected = array(16u, 0u, 0u, 0u, 27u, 0u, 77u);
+    let count = select(6u, 4u, WORKGROUP_SIZE == 1u);
+    for(var i = 0u; i < count; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    if data[count] != 77u {
+        return false;
     }
     return true;
 }
@@ -48,7 +72,8 @@ fn row_1(
     @builtin(workgroup_id) id: vec3u,
     @builtin(num_workgroups) grid: vec3u,
 ) {
-    segmented_reduce_u32(SegmentStep(11u, 3u, 1u, 1u), &offsets, &nums, &data, id, grid, ctx);
+    let rows = select(3u, 2u, WORKGROUP_SIZE == 1u && grid.x == 2u && grid.y == 1u);
+    segmented_reduce_u32(SegmentStep(11u, rows, 1u, 1u), &offsets, &nums, &data, id, grid, ctx);
 }
 
 @buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
@@ -58,10 +83,33 @@ fn row_1(
 @setup(row_1, 2, 2, 1)
 fn test_rows_1(lane: u32) -> bool {
     let expected = array(2u, 0u, 0xffffffffu, 0u, 1u, 0u, 77u);
-    for(var i = 0u; i < 7u; i++) {
+    let count = 6u;
+    for(var i = 0u; i < count; i++) {
         if data[i] != expected[i] {
             return false;
         }
+    }
+    if data[count] != 77u {
+        return false;
+    }
+    return true;
+}
+
+@buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
+@buffer(nums, array(90u, 7u, 2u, 7u, 9u, 5u, 1u, 3u, 1u, 8u, 55u))
+@buffer(data, 7u, 77u)
+@expects(true)
+@setup(row_1, 2, 1, 1)
+fn test_rows_packed_1(lane: u32) -> bool {
+    let expected = array(2u, 0u, 0xffffffffu, 0u, 1u, 0u, 77u);
+    let count = select(6u, 4u, WORKGROUP_SIZE == 1u);
+    for(var i = 0u; i < count; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    if data[count] != 77u {
+        return false;
     }
     return true;
 }
@@ -71,7 +119,8 @@ fn row_2(
     @builtin(workgroup_id) id: vec3u,
     @builtin(num_workgroups) grid: vec3u,
 ) {
-    segmented_reduce_u32(SegmentStep(11u, 3u, 1u, 2u), &offsets, &nums, &data, id, grid, ctx);
+    let rows = select(3u, 2u, WORKGROUP_SIZE == 1u && grid.x == 2u && grid.y == 1u);
+    segmented_reduce_u32(SegmentStep(11u, rows, 1u, 2u), &offsets, &nums, &data, id, grid, ctx);
 }
 
 @buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
@@ -81,10 +130,33 @@ fn row_2(
 @setup(row_2, 2, 2, 1)
 fn test_rows_2(lane: u32) -> bool {
     let expected = array(7u, 0u, 0u, 0u, 9u, 0u, 77u);
-    for(var i = 0u; i < 7u; i++) {
+    let count = 6u;
+    for(var i = 0u; i < count; i++) {
         if data[i] != expected[i] {
             return false;
         }
+    }
+    if data[count] != 77u {
+        return false;
+    }
+    return true;
+}
+
+@buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
+@buffer(nums, array(90u, 7u, 2u, 7u, 9u, 5u, 1u, 3u, 1u, 8u, 55u))
+@buffer(data, 7u, 77u)
+@expects(true)
+@setup(row_2, 2, 1, 1)
+fn test_rows_packed_2(lane: u32) -> bool {
+    let expected = array(7u, 0u, 0u, 0u, 9u, 0u, 77u);
+    let count = select(6u, 4u, WORKGROUP_SIZE == 1u);
+    for(var i = 0u; i < count; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    if data[count] != 77u {
+        return false;
     }
     return true;
 }
@@ -94,7 +166,8 @@ fn row_3(
     @builtin(workgroup_id) id: vec3u,
     @builtin(num_workgroups) grid: vec3u,
 ) {
-    segmented_reduce_u32(SegmentStep(11u, 3u, 1u, 3u), &offsets, &nums, &data, id, grid, ctx);
+    let rows = select(3u, 2u, WORKGROUP_SIZE == 1u && grid.x == 2u && grid.y == 1u);
+    segmented_reduce_u32(SegmentStep(11u, rows, 1u, 3u), &offsets, &nums, &data, id, grid, ctx);
 }
 
 @buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
@@ -104,10 +177,33 @@ fn row_3(
 @setup(row_3, 2, 2, 1)
 fn test_rows_3(lane: u32) -> bool {
     let expected = array(2u, 7u, 0xffffffffu, 0u, 1u, 9u, 77u);
-    for(var i = 0u; i < 7u; i++) {
+    let count = 6u;
+    for(var i = 0u; i < count; i++) {
         if data[i] != expected[i] {
             return false;
         }
+    }
+    if data[count] != 77u {
+        return false;
+    }
+    return true;
+}
+
+@buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
+@buffer(nums, array(90u, 7u, 2u, 7u, 9u, 5u, 1u, 3u, 1u, 8u, 55u))
+@buffer(data, 7u, 77u)
+@expects(true)
+@setup(row_3, 2, 1, 1)
+fn test_rows_packed_3(lane: u32) -> bool {
+    let expected = array(2u, 7u, 0xffffffffu, 0u, 1u, 9u, 77u);
+    let count = select(6u, 4u, WORKGROUP_SIZE == 1u);
+    for(var i = 0u; i < count; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    if data[count] != 77u {
+        return false;
     }
     return true;
 }
@@ -117,7 +213,8 @@ fn row_4(
     @builtin(workgroup_id) id: vec3u,
     @builtin(num_workgroups) grid: vec3u,
 ) {
-    segmented_reduce_u32(SegmentStep(11u, 3u, 1u, 4u), &offsets, &nums, &data, id, grid, ctx);
+    let rows = select(3u, 2u, WORKGROUP_SIZE == 1u && grid.x == 2u && grid.y == 1u);
+    segmented_reduce_u32(SegmentStep(11u, rows, 1u, 4u), &offsets, &nums, &data, id, grid, ctx);
 }
 
 @buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
@@ -127,10 +224,33 @@ fn row_4(
 @setup(row_4, 2, 2, 1)
 fn test_rows_4(lane: u32) -> bool {
     let expected = array(2u, 2u, 0xffffffffu, 0xffffffffu, 1u, 6u, 77u);
-    for(var i = 0u; i < 7u; i++) {
+    let count = 6u;
+    for(var i = 0u; i < count; i++) {
         if data[i] != expected[i] {
             return false;
         }
+    }
+    if data[count] != 77u {
+        return false;
+    }
+    return true;
+}
+
+@buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
+@buffer(nums, array(90u, 7u, 2u, 7u, 9u, 5u, 1u, 3u, 1u, 8u, 55u))
+@buffer(data, 7u, 77u)
+@expects(true)
+@setup(row_4, 2, 1, 1)
+fn test_rows_packed_4(lane: u32) -> bool {
+    let expected = array(2u, 2u, 0xffffffffu, 0xffffffffu, 1u, 6u, 77u);
+    let count = select(6u, 4u, WORKGROUP_SIZE == 1u);
+    for(var i = 0u; i < count; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    if data[count] != 77u {
+        return false;
     }
     return true;
 }
@@ -140,7 +260,8 @@ fn row_5(
     @builtin(workgroup_id) id: vec3u,
     @builtin(num_workgroups) grid: vec3u,
 ) {
-    segmented_reduce_u32(SegmentStep(11u, 3u, 1u, 5u), &offsets, &nums, &data, id, grid, ctx);
+    let rows = select(3u, 2u, WORKGROUP_SIZE == 1u && grid.x == 2u && grid.y == 1u);
+    segmented_reduce_u32(SegmentStep(11u, rows, 1u, 5u), &offsets, &nums, &data, id, grid, ctx);
 }
 
 @buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
@@ -150,10 +271,33 @@ fn row_5(
 @setup(row_5, 2, 2, 1)
 fn test_rows_5(lane: u32) -> bool {
     let expected = array(7u, 1u, 0u, 0xffffffffu, 9u, 4u, 77u);
-    for(var i = 0u; i < 7u; i++) {
+    let count = 6u;
+    for(var i = 0u; i < count; i++) {
         if data[i] != expected[i] {
             return false;
         }
+    }
+    if data[count] != 77u {
+        return false;
+    }
+    return true;
+}
+
+@buffer(offsets, array(99u, 1u, 4u, 4u, 10u))
+@buffer(nums, array(90u, 7u, 2u, 7u, 9u, 5u, 1u, 3u, 1u, 8u, 55u))
+@buffer(data, 7u, 77u)
+@expects(true)
+@setup(row_5, 2, 1, 1)
+fn test_rows_packed_5(lane: u32) -> bool {
+    let expected = array(7u, 1u, 0u, 0xffffffffu, 9u, 4u, 77u);
+    let count = select(6u, 4u, WORKGROUP_SIZE == 1u);
+    for(var i = 0u; i < count; i++) {
+        if data[i] != expected[i] {
+            return false;
+        }
+    }
+    if data[count] != 77u {
+        return false;
     }
     return true;
 }
@@ -518,4 +662,483 @@ fn test_extreme_carry_5(ctx: WorkgroupContext) -> bool {
     );
     storageBarrier();
     return out_i[0] == -2147483648 && out_i[2050] == 17i;
+}
+
+// For two lanes, 17 lane groups and 7 probe groups fill the grid.
+// Larger workgroups leave padding groups. With one lane use the full
+// grid on the first 24 rows. The table includes a 63/64 boundary,
+// adjacent long rows, two probes in one row and an unused prefix and tail.
+
+fn seed_sum(ctx: WorkgroupContext) {
+    for(var j = ctx.index; j < 448u; j += WORKGROUP_SIZE) {
+        seed_i[j] = j;
+    }
+}
+fn uneven_sum(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+
+    segmented_reduce_u32(SegmentStep(448u, rows, 1u, 0u), &offsets, &nums, &data, id, grid, ctx);
+}
+
+@buffer(
+    offsets,
+    array(
+        999u,
+        65u,
+        65u,
+        68u,
+        131u,
+        195u,
+        196u,
+        325u,
+        389u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        392u,
+    ),
+)
+@buffer(data, 448u, 99u)
+@buffer(seed_i, 448u, 0u)
+@buffer_view(nums, seed_i)
+@expects(true)
+@setup(seed_sum)
+@setup(uneven_sum, 4, 3, 2)
+fn test_uneven_sum(ctx: WorkgroupContext) -> bool {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+    for(var r = ctx.index; r < rows; r += WORKGROUP_SIZE) {
+        let first = offsets[1u + r];
+        let end = offsets[2u + r];
+
+        if data[2u * r] != (end + first - 1u) * (end - first) / 2u || data[2u * r + 1u] != 0u {
+            return false;
+        }
+    }
+
+    return data[2u * rows] == 99u;
+}
+
+fn seed_arg(ctx: WorkgroupContext) {
+    for(var j = ctx.index; j < 448u; j += WORKGROUP_SIZE) {
+        seed_i[j] = bitcast<u32>(f32(j / 2u));
+    }
+}
+fn uneven_arg(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+
+    segmented_reduce_f32(SegmentStep(448u, rows, 1u, 4u), &offsets, &floats, &data, id, grid, ctx);
+}
+
+@buffer(
+    offsets,
+    array(
+        999u,
+        65u,
+        65u,
+        68u,
+        131u,
+        195u,
+        196u,
+        325u,
+        389u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        392u,
+    ),
+)
+@buffer(data, 448u, 99u)
+@buffer(seed_i, 448u, 0u)
+@buffer_view(floats, seed_i)
+@expects(true)
+@setup(seed_arg)
+@setup(uneven_arg, 4, 3, 2)
+fn test_uneven_arg(ctx: WorkgroupContext) -> bool {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+    for(var r = ctx.index; r < rows; r += WORKGROUP_SIZE) {
+        let first = offsets[1u + r];
+        let end = offsets[2u + r];
+
+        if data[2u * r] != select(bitcast<u32>(f32(first / 2u)), 0x7f7fffffu, first == end)
+            || data[2u * r + 1u] != select(first, 0xffffffffu, first == end) {
+            return false;
+        }
+    }
+
+    return data[2u * rows] == 99u;
+}
+
+fn seed_bounds(ctx: WorkgroupContext) {
+    for(var j = ctx.index; j < 448u; j += WORKGROUP_SIZE) {
+        seed_i[j] = j - 200u;
+    }
+}
+fn uneven_bounds(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+
+    segmented_reduce_i32(
+        SegmentStep(448u, rows, 1u, 3u),
+        &offsets,
+        &signed_values,
+        &data,
+        id,
+        grid,
+        ctx,
+    );
+}
+
+@buffer(
+    offsets,
+    array(
+        999u,
+        65u,
+        65u,
+        68u,
+        131u,
+        195u,
+        196u,
+        325u,
+        389u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        392u,
+    ),
+)
+@buffer(data, 448u, 99u)
+@buffer(seed_i, 448u, 0u)
+@buffer_view(signed_values, seed_i)
+@expects(true)
+@setup(seed_bounds)
+@setup(uneven_bounds, 4, 3, 2)
+fn test_uneven_bounds(ctx: WorkgroupContext) -> bool {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+    for(var r = ctx.index; r < rows; r += WORKGROUP_SIZE) {
+        let first = offsets[1u + r];
+        let end = offsets[2u + r];
+
+        if data[2u * r] != select(first - 200u, 0x7fffffffu, first == end)
+            || data[2u * r + 1u] != select(end - 201u, 0x80000000u, first == end) {
+            return false;
+        }
+    }
+
+    return data[2u * rows] == 99u;
+}
+
+fn seed_scan(ctx: WorkgroupContext) {
+    for(var j = ctx.index; j < 448u; j += WORKGROUP_SIZE) {
+        seed_i[j] = bitcast<u32>(f32(j));
+    }
+}
+fn uneven_scan(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+
+    segmented_scan_f32(SegmentStep(448u, rows, 1u, 3u), &offsets, &floats, &out_f, id, grid, ctx);
+}
+
+@buffer(
+    offsets,
+    array(
+        999u,
+        65u,
+        65u,
+        68u,
+        131u,
+        195u,
+        196u,
+        325u,
+        389u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        392u,
+    ),
+)
+@buffer(out_f, 448u, 0x42000000u)
+@buffer(seed_i, 448u, 0u)
+@buffer_view(floats, seed_i)
+@expects(true)
+@setup(seed_scan)
+@setup(uneven_scan, 4, 3, 2)
+fn test_uneven_scan(ctx: WorkgroupContext) -> bool {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+    for(var r = ctx.index; r < rows; r += WORKGROUP_SIZE) {
+        let first = offsets[1u + r];
+        let end = offsets[2u + r];
+
+        for(var j = first; j < end; j++) {
+            if out_f[j] != f32((j + first - 1u) * (j - first) / 2u) {
+                return false;
+            }
+        }
+    }
+
+    return out_f[64] == 32.0 && out_f[392] == 32.0;
+}
+
+fn seed_max(ctx: WorkgroupContext) {
+    for(var j = ctx.index; j < 448u; j += WORKGROUP_SIZE) {
+        seed_i[j] = j - 200u;
+    }
+}
+fn uneven_max(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+
+    segmented_scan_i32(
+        SegmentStep(448u, rows, 1u, 5u),
+        &offsets,
+        &signed_values,
+        &out_i,
+        id,
+        grid,
+        ctx,
+    );
+}
+
+@buffer(
+    offsets,
+    array(
+        999u,
+        65u,
+        65u,
+        68u,
+        131u,
+        195u,
+        196u,
+        325u,
+        389u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        392u,
+    ),
+)
+@buffer(out_i, 448u, 99u)
+@buffer(seed_i, 448u, 0u)
+@buffer_view(signed_values, seed_i)
+@expects(true)
+@setup(seed_max)
+@setup(uneven_max, 4, 3, 2)
+fn test_uneven_max(ctx: WorkgroupContext) -> bool {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+    for(var r = ctx.index; r < rows; r += WORKGROUP_SIZE) {
+        let first = offsets[1u + r];
+        let end = offsets[2u + r];
+
+        for(var j = first; j < end; j++) {
+            if out_i[j] != select(i32(j) - 201, bitcast<i32>(0x80000000u), j == first) {
+                return false;
+            }
+        }
+    }
+
+    return out_i[64] == 99i && out_i[392] == 99i;
+}
+
+fn seed_prefix(ctx: WorkgroupContext) {
+    for(var j = ctx.index; j < 448u; j += WORKGROUP_SIZE) {
+        seed_i[j] = j;
+    }
+}
+fn uneven_prefix(
+    ctx: WorkgroupContext,
+    @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u,
+) {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+
+    segmented_scan_u32(SegmentStep(448u, rows, 1u, 0u), &offsets, &nums, &data, id, grid, ctx);
+}
+
+@buffer(
+    offsets,
+    array(
+        999u,
+        65u,
+        65u,
+        68u,
+        131u,
+        195u,
+        196u,
+        325u,
+        389u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        390u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        391u,
+        392u,
+    ),
+)
+@buffer(data, 448u, 99u)
+@buffer(seed_i, 448u, 0u)
+@buffer_view(nums, seed_i)
+@expects(true)
+@setup(seed_prefix)
+@setup(uneven_prefix, 4, 3, 2)
+fn test_uneven_prefix(ctx: WorkgroupContext) -> bool {
+    let rows = select(33u, 24u, WORKGROUP_SIZE == 1u);
+    for(var r = ctx.index; r < rows; r += WORKGROUP_SIZE) {
+        let first = offsets[1u + r];
+        let end = offsets[2u + r];
+
+        for(var j = first; j < end; j++) {
+            if data[j] != (first + j) * (j - first + 1u) / 2u {
+                return false;
+            }
+        }
+    }
+
+    return data[64] == 99u && data[392] == 99u;
 }

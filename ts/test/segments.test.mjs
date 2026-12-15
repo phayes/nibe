@@ -24,3 +24,21 @@ test("row prefixes", () => {
   assert.deepEqual([...new Uint32Array(empty.parameters, 0, 4)], [0, 3, 2, 1]);
   assert.throws(() => SegmentPlan.scan(8, 3, 7, "minMax"), {kind: "invalid-value"});
 });
+
+test("packed grid thresholds, padding and unchanged bindings", () => {
+  for (const [capacity, rows, lanes, groups] of [
+    [0,255,64,255], [0,256,64,4], [8191,256,64,256],
+    [7936,256,64,128], [7999,256,64,128], [8000,256,64,256],
+    [1025,257,7,53], [1,256,1,256], [262144,32768,64,4608],
+  ]) {
+    const reduce = SegmentPlan.reduce(capacity, rows, lanes, "argMax");
+    const scan = SegmentPlan.scan(capacity, rows, lanes, "exclusiveSum");
+    for (const p of [reduce, scan]) assert.deepEqual(p.dispatches[0].workgroups, [groups,1,1]);
+  }
+  const p = SegmentPlan.scan(1025, 257, 7, "inclusiveSum", {
+    first: 3, limits: {maxComputeWorkgroupsPerDimension: 4},
+  });
+  assert.deepEqual(p.dispatches[0].workgroups, [4,4,4]);
+  assert.deepEqual([p.workspaceBytes, p.scratchWords], [4100,7]);
+  assert.deepEqual([...new Uint32Array(p.parameters,0,4)], [1025,257,3,0]);
+});

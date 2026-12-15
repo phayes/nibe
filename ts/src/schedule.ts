@@ -3,6 +3,12 @@ import { PlanError, u32, type Dispatch, type Limits, type ScanPlan } from "./sca
 export type Grid = Dispatch["workgroups"];
 export type Region = readonly [number, number];
 
+// Match segment_groups in the Rust planner. Call after validating lanes.
+export function segmentGroups(capacity: number, segments: number, lanes: number, interval: number) {
+  const packed = Math.ceil(segments / lanes) + Math.floor(capacity / interval);
+  return segments >= 256 && packed <= segments / 2 ? packed : Math.max(1, segments);
+}
+
 export function grid(groups: number, lanes: number, limits: Limits): Grid {
   const max = limits.maxComputeWorkgroupsPerDimension ?? 65535;
   const xLimit = limits.maxComputeWorkgroupSizeX ?? 256;

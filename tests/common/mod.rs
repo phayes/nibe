@@ -7,7 +7,7 @@
 use std::{path::Path, sync::mpsc};
 
 #[path = "../../src/resolver.rs"]
-mod resolver;
+pub(crate) mod resolver;
 
 /// Links the fixture `tests/shaders/<fixture>.wesl` against the generated
 /// library and the `workgroup` package, and returns its WGSL. `subgroups` sets

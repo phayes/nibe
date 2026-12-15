@@ -1,6 +1,9 @@
 import { PlanError, u32, type Dispatch, type Limits } from "./scan.js";
-import { Schedule, grid, region } from "./schedule.js";
+import { Schedule, grid, region, segmentGroups } from "./schedule.js";
 import { operations, type Reduction } from "./reduce.js";
+
+// Match long_row in device/segments.wesl.j2 and the Rust planner.
+const LONG_ROW = 64;
 
 const scans = ["inclusiveSum", "inclusiveMin", "inclusiveMax",
                "exclusiveSum", "exclusiveMin", "exclusiveMax"] as const;
@@ -17,11 +20,15 @@ export interface SegmentOptions {
 }
 
 /** Process rows described by segments + 1 nondecreasing offsets in [0, capacity].
+ * Short rows share groups automatically for large batches. Match host and shader versions.
+ * Use the exact grid and set WORKGROUP_SIZE to lanes. A smaller width can skip rows.
  * @example
  * ```ts
  * // Offsets [1, 4, 4, 6] describe three rows in six values.
  * const p = SegmentPlan.reduce(6, 3, 128, "argMax");
  * console.log(p.workspaceBytes); // 24
+ * const packed = SegmentPlan.reduce(262144, 32768, 64, "sum");
+ * console.log(packed.dispatches[0].workgroups); // [4608, 1, 1]
  * ```
  */
 export class SegmentPlan {
@@ -31,7 +38,7 @@ export class SegmentPlan {
   readonly scratchWords: number;
   /** Bind the first 16 bytes as SegmentStep. */
   readonly parameters: ArrayBuffer;
-  /** One dispatch in x-fastest order. */
+  /** One packed or full dispatch in x-fastest order. */
   readonly dispatches: readonly Dispatch[];
 
   /** Reduce each row to two words in ReducePlan format.
@@ -71,7 +78,7 @@ export class SegmentPlan {
     region(first, segments + 1, limits);
     const words = Math.max(1, scan ? capacity : 2 * segments);
     region(0, words, limits);
-    const groups = grid(Math.max(1, segments), lanes, limits);
+    const groups = grid(segmentGroups(capacity, segments, lanes, LONG_ROW), lanes, limits);
     const schedule = new Schedule();
     schedule.record(groups, [capacity, segments, first, op]);
     this.workspaceBytes = 4 * words;

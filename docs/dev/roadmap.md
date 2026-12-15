@@ -12,7 +12,8 @@
 - [x] Implement [segmented reductions](../tutorial/segments.md).
 - [x] Implement [segmented scans](../tutorial/segments.md#scan-each-row).
 - [x] Implement [segmented radix sort](../tutorial/segment_sort.md) over offset arrays.
-- [ ] Group segments by size to tune short and long rows separately.
+- [x] Group [reductions and scans](../tutorial/segments.md#how-the-plan-handles-uneven-rows) by row size on the GPU.
+- [ ] Tune segmented radix sort for uneven rows.
 - [ ] Define **tuning policies** for items per lane, workgroup size and
   algorithm thresholds, with portable defaults that callers can override.
 - [ ] Document which device-wide results are deterministic for floating
