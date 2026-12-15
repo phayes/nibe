@@ -41,3 +41,4 @@ export { RunLengthPlan, type RunLengthOptions } from "./runs.js";
 export { ReducePlan, type Reduction } from "./reduce.js";
 export { SegmentPlan, type SegmentOptions, type SegmentScan } from "./segments.js";
 export { HistogramPlan } from "./histogram.js";
+export { ReduceByKeyPlan, type ReduceByKeyOptions } from "./by_key.js";

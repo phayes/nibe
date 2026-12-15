@@ -58,7 +58,7 @@ pub struct RunLengthPlan {
     lanes: u32,
     scratch_words: u32,
     workspace_bytes: u64,
-    schedule: Schedule,
+    pub(super) schedule: Schedule,
 }
 impl RunLengthPlan {
     /// Encode all outputs for one u32 column.

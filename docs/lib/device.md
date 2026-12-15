@@ -2,6 +2,203 @@
 
 # device
 
+## Module `device/by_key`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl" title="View shaders/device/by_key.wesl on GitHub">Source</a></p>
+
+Combine scalar values for adjacent equal keys. For `[2, 2, 5, 2]`,
+the output keys are `[2, 5, 2]`. Sort first for one result per distinct key.
+See [ReduceByKeyPlan](../tutorial/by_key.md) for bindings and examples.
+
+Use a 64-byte uniform for all steps. The first steps build a run
+table using [run-length encoding](device.md#module-deviceruns).
+The last step reduces the runs without a CPU readback. In the result
+array, word 0 holds the run count. Use the plan's word offsets for the
+table of starts with an end sentinel, unique columns and result pairs.
+Only the live prefix of each column is defined.
+
+<div id="device-by_key--struct-reducebykeystep"></div>
+
+### ReduceByKeyStep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L40" title="View the first implementation of ReduceByKeyStep on GitHub">Source</a></p>
+
+Parameters for one step of `ReduceByKeyPlan`.
+
+<div class="nibe-variants" data-family="ReduceByKeyStep" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::by_key::ReduceByKeyStep">
+
+#### `nibe_gpu::device::by_key::ReduceByKeyStep`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L40" title="View ReduceByKeyStep on GitHub">Source</a></p>
+
+```wgsl
+public struct ReduceByKeyStep {
+    runs: RunLengthStep,
+    results: u32,
+    operation: u32,
+    stride: u32,
+    aggregate: u32,
+}
+```
+
+Fields:
+
+- `runs: RunLengthStep`
+
+  Embedded run encoder and layout.
+
+- `results: u32`
+
+  First result pair in words.
+
+- `operation: u32`
+
+  Sum (0), min (1), max (2), bounds (3), argmin (4) or argmax (5).
+
+- `stride: u32`
+
+  Distance in runs between iterations of the same workgroup.
+
+- `aggregate: u32`
+
+  Zero to encode runs, one for the final reduction.
+
+</div>
+
+</div>
+
+<div id="device-by_key--fn-family-reduce_by_key"></div>
+
+### reduce_by_key
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L149" title="View the first implementation of reduce_by_key on GitHub">Source</a></p>
+
+<div class="nibe-variants" data-family="reduce_by_key" data-axes="type">
+
+<div class="nibe-variant" id="device-by_key--fn-reduce_by_key_f32" data-type="f32" data-qualified-name="nibe_gpu::device::by_key::reduce_by_key_f32">
+
+#### `nibe_gpu::device::by_key::reduce_by_key_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L149" title="View reduce_by_key_f32 on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_by_key_f32(step: ReduceByKeyStep, count: u32, keys: ptr<storage, array<u32>, read>, values: ptr<storage, array<f32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Reduces adjacent equal keys in input order with a direct plan.
+The same compute, uniform participation, storage, arithmetic and
+scratch requirements as `reduce_by_key_indexed_f32` apply,
+with no order list. Arg operations return the first source index on ties.
+
+</div>
+
+<div class="nibe-variant" id="device-by_key--fn-reduce_by_key_i32" data-type="i32" data-qualified-name="nibe_gpu::device::by_key::reduce_by_key_i32">
+
+#### `nibe_gpu::device::by_key::reduce_by_key_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L257" title="View reduce_by_key_i32 on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_by_key_i32(step: ReduceByKeyStep, count: u32, keys: ptr<storage, array<u32>, read>, values: ptr<storage, array<i32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Reduces adjacent equal keys in input order with a direct plan.
+The same compute, uniform participation, storage, arithmetic and
+scratch requirements as `reduce_by_key_indexed_i32` apply,
+with no order list. Arg operations return the first source index on ties.
+
+</div>
+
+<div class="nibe-variant" id="device-by_key--fn-reduce_by_key_u32" data-type="u32" data-qualified-name="nibe_gpu::device::by_key::reduce_by_key_u32">
+
+#### `nibe_gpu::device::by_key::reduce_by_key_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L365" title="View reduce_by_key_u32 on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_by_key_u32(step: ReduceByKeyStep, count: u32, keys: ptr<storage, array<u32>, read>, values: ptr<storage, array<u32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Reduces adjacent equal keys in input order with a direct plan.
+The same compute, uniform participation, storage, arithmetic and
+scratch requirements as `reduce_by_key_indexed_u32` apply,
+with no order list. Arg operations return the first source index on ties.
+
+</div>
+
+</div>
+
+<div id="device-by_key--fn-family-reduce_by_key_indexed"></div>
+
+### reduce_by_key_indexed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L73" title="View the first implementation of reduce_by_key_indexed on GitHub">Source</a></p>
+
+Reduces values in `order`, grouping adjacent equal key rows. Supply
+one index below capacity per live item. Both keys and values follow
+that index. Arg operations break ties by the **lowest source index**,
+independent of the order list. Each result is two u32 words, the
+value bits then the maximum bits for bounds, the source index for
+arg operations or zero. Empty input produces zero runs.
+
+Compute only. All lanes call uniformly with the same uniform step,
+original builtins and context. Bind one to four read-only key columns
+at stride capacity, capacity scalar values and the immutable order list.
+Pass the same live `count` at every step. It clamps to capacity.
+Use dummy words for empty arrays, a separate `data` buffer sized by
+the plan and `unrestricted_pointer_parameters`. Reserve two ordinary
+scratch words per lane, 16 bytes for broadcast and 64 additional bytes of subgroup
+storage. Discard results on scratch exhaustion.
+
+<div class="nibe-variants" data-family="reduce_by_key_indexed" data-axes="type">
+
+<div class="nibe-variant" id="device-by_key--fn-reduce_by_key_indexed_f32" data-type="f32" data-qualified-name="nibe_gpu::device::by_key::reduce_by_key_indexed_f32">
+
+#### `nibe_gpu::device::by_key::reduce_by_key_indexed_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L73" title="View reduce_by_key_indexed_f32 on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_by_key_indexed_f32(step: ReduceByKeyStep, count: u32, keys: ptr<storage, array<u32>, read>, order: ptr<storage, array<u32>, read>, values: ptr<storage, array<f32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Intermediate sums must stay finite. Rounding depends on workgroup
+size, backend and subgroup settings.
+
+</div>
+
+<div class="nibe-variant" id="device-by_key--fn-reduce_by_key_indexed_i32" data-type="i32" data-qualified-name="nibe_gpu::device::by_key::reduce_by_key_indexed_i32">
+
+#### `nibe_gpu::device::by_key::reduce_by_key_indexed_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L181" title="View reduce_by_key_indexed_i32 on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_by_key_indexed_i32(step: ReduceByKeyStep, count: u32, keys: ptr<storage, array<u32>, read>, order: ptr<storage, array<u32>, read>, values: ptr<storage, array<i32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Sums wrap modulo $`2^{32}`$.
+
+</div>
+
+<div class="nibe-variant" id="device-by_key--fn-reduce_by_key_indexed_u32" data-type="u32" data-qualified-name="nibe_gpu::device::by_key::reduce_by_key_indexed_u32">
+
+#### `nibe_gpu::device::by_key::reduce_by_key_indexed_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/by_key.wesl#L289" title="View reduce_by_key_indexed_u32 on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_by_key_indexed_u32(step: ReduceByKeyStep, count: u32, keys: ptr<storage, array<u32>, read>, order: ptr<storage, array<u32>, read>, values: ptr<storage, array<u32>, read>, data: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+Sums wrap modulo $`2^{32}`$.
+
+</div>
+
+</div>
+
 ## Module `device/compact`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl" title="View shaders/device/compact.wesl on GitHub">Source</a></p>

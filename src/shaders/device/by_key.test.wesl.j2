@@ -1,0 +1,108 @@
+import workgroup::context::{WORKGROUP_SIZE,WorkgroupContext};
+import nibe_gpu::device::raw::scan::RawScanStep;
+import nibe_gpu::device::runs::RunLengthStep;
+{% for t in types(lanes=1) %}
+import nibe_gpu::device::by_key::{reduce_by_key_{{t.name}},reduce_by_key_indexed_{{t.name}}};
+{% endfor %}
+import nibe_gpu::device::by_key::ReduceByKeyStep;
+
+@group(1) @binding(0) var<storage,read> keys:array<u32>;
+@group(1) @binding(1) var<storage,read> order:array<u32>;
+@group(1) @binding(2) var<storage,read_write> data:array<u32>;
+@group(1) @binding(3) var<storage,read> values_u32:array<u32>;
+@group(1) @binding(4) var<storage,read> values_i32:array<i32>;
+@group(1) @binding(5) var<storage,read> values_f32:array<f32>;
+
+{% for t in types(lanes=1) %}
+{% for mode in ["direct","indexed","empty"] %}
+{% set indexed = mode=="indexed" %}
+{% for phase in [1,0,2,4] %}
+fn {{mode}}_{{t.name}}_{{phase}}(ctx:WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u){
+    let runs=RunLengthStep(RawScanStep(6u,1u,7u,1u),6u,1u,{{1 if indexed else 0}}u,{{phase}}u,8u,15u,0u,0u);
+    let s=ReduceByKeyStep(runs,21u,{{5 if indexed else 0}}u,2u,{{1 if phase==4 else 0}}u);
+    reduce_by_key_{% if indexed %}indexed_{% endif %}{{t.name}}(s,{{0 if mode=="empty" else 6}}u,
+        &keys,{% if indexed %}&order,{% endif %}&values_{{t.name}},&data,id,grid,ctx);
+}
+{% endfor %}
+
+@buffer(keys,array(2u,2u,5u,2u,5u,5u))
+@buffer(order,array(3u,1u,0u,5u,4u,2u))
+{% if t.kind=="float" %}
+@buffer(values_f32,array(0x40400000u,0x40400000u,0x41100000u,0x40800000u,0x40e00000u,0x41100000u))
+{% else %}
+@buffer(values_{{t.name}},array(3u,3u,9u,4u,7u,9u))
+{% endif %}
+@buffer(data,33u,99u)
+@setup({{mode}}_{{t.name}}_1,3,2,1)
+@setup({{mode}}_{{t.name}}_0)
+@setup({{mode}}_{{t.name}}_2,3,2,1)
+@setup({{mode}}_{{t.name}}_4,3,1,1)
+@expects(true)
+fn test_{{mode}}_{{t.name}}(lane:u32)->bool {
+{% if mode=="empty" %}
+    return data[0]==0u && data[8]==0u && data[21]==99u;
+{% elif indexed %}
+    return data[0]==2u && data[8]==0u && data[9]==3u && data[10]==6u &&
+        data[15]==2u && data[16]==5u && bitcast<{{t.wgsl}}>(data[21])==4 && data[22]==3u &&
+        bitcast<{{t.wgsl}}>(data[23])==9 && data[24]==2u && data[25]==99u;
+{% else %}
+    return data[0]==4u && data[12]==6u && data[15]==2u && data[16]==5u && data[17]==2u && data[18]==5u &&
+        bitcast<{{t.wgsl}}>(data[21])==6 && bitcast<{{t.wgsl}}>(data[23])==9 &&
+        bitcast<{{t.wgsl}}>(data[25])==4 && bitcast<{{t.wgsl}}>(data[27])==16 && data[28]==0u && data[29]==99u;
+{% endif %}
+}
+{% endfor %}
+{% endfor %}
+
+// Only the second column changes. The sixth row is outside the live prefix.
+{% for phase in [1,0,2,3,4,5,6] %}
+fn composite_{{phase}}(ctx:WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u){
+    let runs=RunLengthStep(RawScanStep(6u,1u,7u,1u),6u,2u,0u,0u,8u,15u,0u,0u);
+{% if phase < 3 %}
+    var setup_runs=runs;
+    setup_runs.phase={{phase}}u;
+    let s=ReduceByKeyStep(setup_runs,0u,0u,0u,0u);
+{% else %}
+    let s=ReduceByKeyStep(runs,27u,{{phase-2}}u,1u,1u);
+{% endif %}
+    reduce_by_key_i32(s,5u,&keys,&values_i32,&data,id,grid,ctx);
+}
+{% endfor %}
+
+{% for op in [1,2,3,4] %}
+@buffer(keys,array(1u,1u,1u,1u,1u,1u,2u,2u,2u,3u,3u,4u))
+@buffer(values_i32,array(5u,0xfffffffdu,4u,7u,6u,88u))
+@buffer(data,39u,99u)
+@setup(composite_1,3,2,1)
+@setup(composite_0)
+@setup(composite_2,3,2,1)
+@setup(composite_{{op+2}})
+@expects(true)
+fn test_composite_{{op}}(lane:u32)->bool {
+    return data[0]==2u && data[10]==5u && data[15]==1u && data[16]==1u && data[21]==2u && data[22]==3u &&
+        bitcast<i32>(data[27])== {{ "5i" if op==2 else "-3i" }} && data[28]=={{[0,0,0,5,1][op]}}u &&
+        data[29]=={{7 if op==2 else 6}}u && data[30]=={{[0,0,0,7,4][op]}}u && data[31]==99u;
+}
+{% endfor %}
+
+@group(1) @binding(6) var<storage,read_write> indices:array<u32>;
+
+fn reverse_order(ctx:WorkgroupContext) {
+    for(var i=ctx.index;i<2051u;i+=WORKGROUP_SIZE){ indices[i]=2050u-i; }
+    if ctx.index==0u {data[0]=1u;data[2053]=0u;data[2054]=2051u;}
+}
+
+@buffer(keys,2051u,1u)
+@buffer(values_u32,2051u,7u)
+@buffer(indices,2051u,0u)
+@buffer_view(order,indices)
+@buffer(data,10258u,99u)
+@setup(reverse_order)
+@expects(true)
+fn test_long_indexed_tie(ctx:WorkgroupContext)->bool {
+    let runs=RunLengthStep(RawScanStep(),2051u,1u,1u,0u,2053u,4105u,0u,0u);
+    let s=ReduceByKeyStep(runs,6156u,4u,1u,1u);
+    reduce_by_key_indexed_u32(s,2051u,&keys,&order,&values_u32,&data,vec3u(),vec3u(1),ctx);
+    storageBarrier();
+    return data[6156]==7u && data[6157]==0u;
+}

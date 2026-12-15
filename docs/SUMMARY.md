@@ -39,6 +39,7 @@
   - [Device-wide reductions](tutorial/reduce.md)
   - [Segmented reductions and scans](tutorial/segments.md)
   - [Device-wide histogram](tutorial/histogram.md)
+  - [Reduce by key](tutorial/by_key.md)
   - [Stream compaction](tutorial/compact.md)
   - [Run-length encoding and unique](tutorial/runs.md)
   - [Stable radix sort](tutorial/sort.md)

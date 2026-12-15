@@ -7,6 +7,7 @@
 - [ ] Benchmark scan sizes, register use and occupancy across GPUs.
 - [ ] Evaluate indirect dispatch for lengths computed on the GPU.
 - [x] Implement [run-length encoding and unique](../tutorial/runs.md).
+- [x] Implement [reduce by key](../tutorial/by_key.md).
 - [x] Implement a [device-wide histogram](../tutorial/histogram.md) with bin ranges.
 - [x] Implement [segmented reductions](../tutorial/segments.md).
 - [x] Implement [segmented scans](../tutorial/segments.md#scan-each-row).

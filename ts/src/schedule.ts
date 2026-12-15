@@ -60,7 +60,9 @@ export class Schedule {
     this.slots.push(slot);
   }
 
-  scan(plan: ScanPlan) {
+  scan(plan: ScanPlan) { this.append(plan); }
+
+  append(plan: Pick<ScanPlan, "parameters" | "dispatches">) {
     for (const { workgroups, parameterOffset } of plan.dispatches) {
       this.dispatches.push({ workgroups, parameterOffset: this.slots.length * 256 });
       this.slots.push(new Uint8Array(plan.parameters, parameterOffset, 256));

@@ -105,6 +105,10 @@ pub use segments::{SegmentOptions, SegmentPlan, SegmentScan};
 mod histogram;
 pub use histogram::HistogramPlan;
 
+#[path = "by_key.rs"]
+mod by_key;
+pub use by_key::{ReduceByKeyOptions, ReduceByKeyPlan};
+
 #[path = "compact.rs"]
 mod compact;
 pub use compact::{CompactLayout, CompactOptions, CompactPlan};
