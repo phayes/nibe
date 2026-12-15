@@ -1,0 +1,103 @@
+import workgroup::context::{WorkgroupContext,WORKGROUP_SIZE};
+import workgroup::scratch::{ATOMIC_SCRATCH_SIZE,atomic_scratch,atomic_scratch_acquire,atomic_scratch_release};
+import nibe_gpu::device::histogram::{HistogramStep,histogram_u32};
+import nibe_gpu::device::raw::scan::RawScanStep;
+@group(1) @binding(0) var<storage,read> ids:array<u32>;
+@group(1) @binding(1) var<storage,read_write> counts:array<atomic<u32>>;
+@group(1) @binding(3) var<storage,read> result:array<u32>;
+@group(1) @binding(2) var<storage,read_write> offsets:array<u32>;
+
+{% for mode in ["shared","direct","empty","zero"] %}
+{% set bins = 0 if mode=="zero" else 4 %}
+{% for phase in [1,2,3,0] %}
+fn {{mode}}_{{phase}}(ctx:WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u) {
+    let s=HistogramStep(RawScanStep({{bins}}u,0u,{{bins}}u,1u),12u,{{bins}}u,{{phase}}u,{{1 if mode=="shared" else 0}}u);
+    histogram_u32(s,{{0 if mode=="empty" else 11}}u,&ids,&counts,&offsets,id,grid,ctx);
+}
+{% endfor %}
+
+@buffer(ids,array(0u,2u,2u,2u,4u,0xffffffffu,3u,0u,0u,2u,3u,0u))
+@buffer(counts,5u,88u)
+@buffer_view(result,counts)
+@buffer(offsets,6u,99u)
+@setup({{mode}}_1,2,2,1)
+@setup({{mode}}_2,2,1,1)
+@setup({{mode}}_3,2,2,1)
+@setup({{mode}}_0)
+@expects(true)
+fn test_{{mode}}_bins(lane:u32)->bool {
+{% if bins==0 %}
+    return offsets[0]==0u && offsets[1]==99u && result[0]==88u;
+{% else %}
+    {% if mode=="empty" %}
+    return offsets[0]==0u && offsets[1]==0u && offsets[2]==0u && offsets[3]==0u && offsets[4]==0u &&
+        result[0]==0u && result[1]==0u && result[2]==0u && result[3]==0u && offsets[5]==99u && result[4]==88u;
+    {% else %}
+    return offsets[0]==0u && offsets[1]==3u && offsets[2]==3u && offsets[3]==7u && offsets[4]==9u &&
+        result[0]==3u && result[1]==0u && result[2]==4u && result[3]==2u && offsets[5]==99u && result[4]==88u;
+    {% endif %}
+{% endif %}
+}
+{% endfor %}
+
+{% for held in [0,1] %}
+fn hot_{{held}}(ctx:WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u) {
+{% if held %}
+    let parent=atomic_scratch_acquire(ATOMIC_SCRATCH_SIZE,ctx);
+    if ctx.index==0u {atomicStore(&atomic_scratch[parent.first],77u);}
+    workgroupBarrier();
+{% endif %}
+    let step=HistogramStep(RawScanStep(),16u*WORKGROUP_SIZE+1u,3u,2u,1u);
+    histogram_u32(step,0xffffffffu,&ids,&counts,&offsets,id,grid,ctx);
+{% if held %}
+    workgroupBarrier();
+    if ctx.index==0u && id.x==0u {offsets[0]=atomicLoad(&atomic_scratch[parent.first]);}
+    _ = atomic_scratch_release(parent,ctx);
+{% endif %}
+}
+
+@buffer(ids,16385u,1u)
+@buffer(counts,3u,0u)
+@buffer_view(result,counts)
+@buffer(offsets,4u,88u)
+@setup(hot_{{held}},4,1,1)
+@expects(true)
+fn test_hot_{{held}}(lane:u32)->bool {
+    return result[0]==0u && result[1]==16u*WORKGROUP_SIZE+1u && result[2]==0u &&
+        offsets[0]=={{77 if held else 88}}u;
+}
+{% endfor %}
+
+// One bin more than a raw scan block. The last bin gets its prefix
+// from the previous block even at the largest tested workgroup size.
+{% for phase in [1,2,3,4,5,6] %}
+fn multilevel_{{phase}}(ctx:WorkgroupContext,@builtin(workgroup_id) id:vec3u,@builtin(num_workgroups) grid:vec3u) {
+    let n=8u*WORKGROUP_SIZE+1u;
+{% if phase<4 %}
+    let s=HistogramStep(RawScanStep(),4u,n,{{phase}}u,0u);
+{% else %}
+{% if phase==5 %}
+    let raw=RawScanStep(2u,n+1u,n,5u);
+{% else %}
+    let raw=RawScanStep(n,0u,n+1u,{{phase-4}}u);
+{% endif %}
+    let s=HistogramStep(raw,0u,0u,0u,0u);
+{% endif %}
+    histogram_u32(s,4u,&ids,&counts,&offsets,id,grid,ctx);
+}
+{% endfor %}
+
+@buffer(ids,array(0u,2u,7u,7u))
+@buffer(counts,8193u,88u)
+@buffer(offsets,8196u,99u)
+@setup(multilevel_1,9,1,1)
+@setup(multilevel_2)
+@setup(multilevel_3,9,1,1)
+@setup(multilevel_4,2,1,1)
+@setup(multilevel_5)
+@setup(multilevel_6,2,1,1)
+@expects(true)
+fn test_multilevel(lane:u32)->bool {
+    return offsets[0]==0u && offsets[2]==1u && offsets[7]==2u &&
+        offsets[8u*WORKGROUP_SIZE]==4u && offsets[8u*WORKGROUP_SIZE+1u]==4u;
+}

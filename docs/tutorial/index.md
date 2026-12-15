@@ -9,6 +9,7 @@
 - [Run-length encoding and unique](runs.md) — Group equal adjacent keys
   and recover their original rows.
 - [Segmented reductions and scans](segments.md) — Reduce or scan individual rows of a flat array.
+- [Device-wide histogram](histogram.md) — Count bin IDs and find their ranges.
 - [Stream compaction](compact.md) — Select or partition a stream and
   launch the next pass without reading back the count.
 - [Stable radix sort](sort.md) — Visit records in key order without moving them.

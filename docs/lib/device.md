@@ -255,6 +255,109 @@ public fn compact_position(step: CompactStep, keep: bool, workspace: ptr<storage
 
 </div>
 
+## Module `device/histogram`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/histogram.wesl" title="View shaders/device/histogram.wesl on GitHub">Source</a></p>
+
+Count unsigned bin IDs and compute one contiguous range per bin.
+Use [HistogramPlan](../tutorial/histogram.md) and bind 32 uniform bytes.
+The plan clears counters, counts IDs, copies counts to an independent
+arena, then scans them in place. Counts remain available after the scan.
+Bin `b` owns `offsets[b]..offsets[b+1]` in bin order. The last offset is
+the number of accepted items. The input itself stays in its original order.
+
+<div id="device-histogram--struct-histogramstep"></div>
+
+### HistogramStep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/histogram.wesl#L21" title="View the first implementation of HistogramStep on GitHub">Source</a></p>
+
+One dynamic uniform in a histogram plan.
+
+<div class="nibe-variants" data-family="HistogramStep" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::histogram::HistogramStep">
+
+#### `nibe_gpu::device::histogram::HistogramStep`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/histogram.wesl#L21" title="View HistogramStep on GitHub">Source</a></p>
+
+```wgsl
+public struct HistogramStep {
+    scan: RawScanStep,
+    capacity: u32,
+    bins: u32,
+    phase: u32,
+    local_counts: u32,
+}
+```
+
+Fields:
+
+- `scan: RawScanStep`
+
+  Raw exclusive scan record in phase zero.
+
+- `capacity: u32`
+
+  Number of input positions.
+
+- `bins: u32`
+
+  Valid IDs are smaller than this.
+
+- `phase: u32`
+
+  Scan (0), clear (1), count (2) or copy (3).
+
+- `local_counts: u32`
+
+  Use workgroup counters for small tables when nonzero and available.
+
+</div>
+
+</div>
+
+<div id="device-histogram--fn-histogram_u32"></div>
+
+### histogram_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/histogram.wesl#L51" title="View the first implementation of histogram_u32 on GitHub">Source</a></p>
+
+Counts IDs in the first `min(count, capacity)` elements. IDs outside
+`0..bins` contribute nothing. Empty input clears the result. Zero bins
+leaves the dummy counter untouched and produces a single zero offset.
+Each group counts up to eight IDs per lane. With space for `bins` free
+atomic scratch words it can merge local counts into storage. Otherwise
+it increments storage counters directly.
+
+Compute only. All lanes call every step in order with uniform `step`,
+unchanged context and builtins, and the same immutable count and IDs.
+Use `unrestricted_pointer_parameters`. Bind disjoint arrays for capacity
+IDs, `bins` atomic counters and `HistogramPlan` workspace bytes of u32
+offsets and temporaries. Bind a dummy word for each empty array.
+Pass the live length as `count` and the original workgroup ID and
+number of workgroups as `group` and `groups`. Both scratch arenas
+are linked even when no atomic words are free.
+Reserve one ordinary scratch word per lane plus 48 workgroup bytes
+with subgroups. Discard results on ordinary scratch exhaustion.
+
+<div class="nibe-variants" data-family="histogram_u32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::histogram::histogram_u32">
+
+#### `nibe_gpu::device::histogram::histogram_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/histogram.wesl#L51" title="View histogram_u32 on GitHub">Source</a></p>
+
+```wgsl
+public fn histogram_u32(step: HistogramStep, count: u32, ids: ptr<storage, array<u32>, read>, counts: ptr<storage, array<atomic<u32>>, read_write>, offsets: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
 ## Module `device/raw/compact`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/compact.wesl" title="View shaders/device/raw/compact.wesl on GitHub">Source</a></p>

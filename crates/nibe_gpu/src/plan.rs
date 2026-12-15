@@ -4,6 +4,9 @@
 //! permutation by unsigned keys and [`ScanPlan`] for prefix sums. Each planner
 //! prepares one uniform upload and a list of dispatches for one pipeline.
 //!
+//! [`HistogramPlan`] counts bins and builds an offset table for [`SegmentPlan`].
+//! [`RunLengthPlan`] groups consecutive keys. [`ReducePlan`] combines all values.
+//!
 //! # Prefix sums
 //!
 //! A scan gives each input a position in a shared output buffer. Suppose four
@@ -97,6 +100,10 @@ pub use reduce::{ReducePlan, Reduction};
 #[path = "segments.rs"]
 mod segments;
 pub use segments::{SegmentOptions, SegmentPlan, SegmentScan};
+
+#[path = "histogram.rs"]
+mod histogram;
+pub use histogram::HistogramPlan;
 
 #[path = "compact.rs"]
 mod compact;
