@@ -5,8 +5,8 @@
 //! lattice point gets a pseudo-random direction from `seed`, the noise is zero
 //! at lattice points, and it rises or falls between them along those
 //! directions. Features are about one cell across, so scale the position to
-//! choose their size. Values stay below about `0.71` in magnitude in 2D, and
-//! `0.87` in 3D.
+//! choose their size. With unit gradients, values stay below about `0.71` in
+//! magnitude in 2D, and `0.87` in 3D.
 //!
 //! - [`gradient_noise`] takes an `f32` position. It's convenient near the
 //!   origin, but loses detail as the position grows.
@@ -39,6 +39,26 @@
 //!
 //! The same position and seed give the same result on every device, up to
 //! `f32` rounding. Different seeds give unrelated noise.
+//!
+//! ### Choosing the corner gradients
+//!
+//! Use [`gradient_noise_cell`] with your own lattice hash or stored gradients.
+//! Give a shared lattice point the same gradient in every cell that touches it
+//! so the value and its first and second derivatives join smoothly.
+//!
+//! ```wesl
+//! import nibe_gpu::noise::gradient::{gradient_direction, gradient_noise_cell_grad};
+//!
+//! // One hash per corner, in order (0, 0), (1, 0), (0, 1), (1, 1).
+//! fn sample_cell(fraction: vec2f, hashes: vec4u) -> vec3f {
+//!     let indices = hashes >> vec4u(28u);
+//!     let gradients = mat4x2f(
+//!         gradient_direction(indices.x), gradient_direction(indices.y),
+//!         gradient_direction(indices.z), gradient_direction(indices.w),
+//!     );
+//!     return gradient_noise_cell_grad(fraction, gradients);
+//! }
+//! ```
 
 // Provenance: original Nibe code. The 2D blend and its derivatives follow
 // Inigo Quilez's analytic-derivative formulation of gradient noise, as in
@@ -92,11 +112,15 @@ fn cos_sixteenth(k: u32) -> f32 {
     return select(magnitude, -magnitude, half_turn > 4u);
 }
 
-// The unit gradient at 2D lattice point `cell`.
-fn lattice_gradient_vec2f(cell: vec2i, seed: u32) -> vec2f {
-    let k = hash_cell_2d(cell, seed).x >> 28u;
+// Direction number `k` in the 2D table, for `k` from 0 to 15.
+fn direction_vec2f(k: u32) -> vec2f {
     // `sin(a) = cos(a - 90 degrees)`, four sixteenths of a turn back.
     return vec2f(cos_sixteenth(k), cos_sixteenth((k + 12u) & 15u));
+}
+
+// The unit gradient at 2D lattice point `cell`.
+fn lattice_gradient_vec2f(cell: vec2i, seed: u32) -> vec2f {
+    return direction_vec2f(hash_cell_2d(cell, seed).x >> 28u);
 }
 
 // The unit gradient at 3D lattice point `cell`.
@@ -112,6 +136,15 @@ fn lattice_gradient_vec3f(cell: vec3i, seed: u32) -> vec3f {
             vec3f(first, second, 0.0),
             zero_axis == 0u,
         );
+}
+
+/// Returns one of 16 unit vectors in the plane, up to `f32` rounding.
+///
+/// The low four bits of `index` count anticlockwise from +x in steps of
+/// 22.5 degrees. To use the same directions as [`gradient_noise_2d`], pass
+/// `hash_cell_2d(cell, seed).x >> 28u` for each lattice point.
+@must_use public fn gradient_direction(index: u32) -> vec2f {
+    return direction_vec2f(index & 15u);
 }
 
 // The gradients at the corners of 2D cell `cell`, as columns: (0, 0), (1, 0),
@@ -175,6 +208,92 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
     return vec3f(value, blended + weights);
 }
 
+// Differentiate the gradient in `blend_grad_vec2f` once more.
+fn blend_hessian_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
+    let r = corner_ramps_vec2f(g, f);
+    let u = fade_quintic_vec2f(f);
+    let du = fade_quintic_derivative_vec2f(f);
+    let ddu = fade_quintic_second_derivative_vec2f(f);
+    let k = r.x - r.y - r.z + r.w;
+    let gk = g[0] - g[1] - g[2] + g[3];
+
+    let xx = 2.0 * du.x * (g[1].x - g[0].x + u.y * gk.x) + ddu.x * (r.y - r.x + u.y * k);
+    let yy = 2.0 * du.y * (g[2].y - g[0].y + u.x * gk.y) + ddu.y * (r.z - r.x + u.x * k);
+    let xy = du.y * (g[2].x - g[0].x + u.x * gk.x)
+        + du.x * (g[1].y - g[0].y + u.y * gk.y + du.y * k);
+    return vec3f(xx, xy, yy);
+}
+
+struct Cell2 {
+    f: vec2f,
+    g: mat4x2f,
+}
+
+// Evaluate an exact far edge as the near edge of the next cell. The fade's
+// first two derivatives vanish there, so only the shared corners matter.
+// This avoids subtracting out potentially much larger off-edge gradients.
+fn cell2(f: vec2f, g: mat4x2f) -> Cell2 {
+    var cell = Cell2(f, g);
+    if f.x == 1.0 {
+        cell.f.x = 0.0;
+        cell.g[0] = g[1];
+        cell.g[2] = g[3];
+    }
+    if f.y == 1.0 {
+        cell.f.y = 0.0;
+        cell.g[0] = cell.g[2];
+        cell.g[1] = g[3];
+    }
+    return cell;
+}
+
+/// Returns 2D gradient noise at `fraction` inside one cell, using a quintic
+/// fade to blend the four corner ramps.
+///
+/// Each component of `fraction` must be in `[0, 1]`. The columns of
+/// `gradients` are the vectors at `(0, 0)`, `(1, 0)`, `(0, 1)` and `(1, 1)`,
+/// in that order. The vectors keep their lengths. Inside the cell, rounding
+/// error scales with the longest gradient, so use comparable lengths when
+/// small contributions matter.
+///
+/// The value is zero at each corner. Its magnitude is at most `sqrt(2) / 2`
+/// times the longest gradient, up to rounding. Use [`gradient_direction`]
+/// to choose unit gradients by index.
+@must_use public fn gradient_noise_cell(fraction: vec2f, gradients: mat4x2f) -> f32 {
+    let cell = cell2(fraction, gradients);
+    return blend_vec2f(cell.g, cell.f);
+}
+
+/// Returns [`gradient_noise_cell`] and its gradient as `(value, d/dx, d/dy)`.
+///
+/// Each component of `fraction` must be in `[0, 1]`. The columns of
+/// `gradients` are the vectors at `(0, 0)`, `(1, 0)`, `(0, 1)` and `(1, 1)`,
+/// in that order. The vectors keep their lengths. Inside the cell, rounding
+/// error scales with the longest gradient, so use comparable lengths when
+/// small contributions matter.
+///
+/// Derivatives are per cell. At a corner the gradient equals that corner's
+/// vector, up to rounding.
+@must_use public fn gradient_noise_cell_grad(fraction: vec2f, gradients: mat4x2f) -> vec3f {
+    let cell = cell2(fraction, gradients);
+    return blend_grad_vec2f(cell.g, cell.f);
+}
+
+/// Returns the second derivatives of [`gradient_noise_cell`] as
+/// `(d2/dx2, d2/dxdy, d2/dy2)`, per cell squared.
+///
+/// Each component of `fraction` must be in `[0, 1]`. The columns of
+/// `gradients` are the vectors at `(0, 0)`, `(1, 0)`, `(0, 1)` and `(1, 1)`,
+/// in that order. The vectors keep their lengths. Inside the cell, rounding
+/// error scales with the longest gradient, so use comparable lengths when
+/// small contributions matter.
+///
+/// All three derivatives vanish at the corners.
+@must_use public fn gradient_noise_cell_hessian(fraction: vec2f, gradients: mat4x2f) -> vec3f {
+    let cell = cell2(fraction, gradients);
+    return blend_hessian_vec2f(cell.g, cell.f);
+}
+
 /// Returns 2D gradient noise at split coordinate `p` for `seed`.
 ///
 /// The result is `0` at every lattice point and at most `sqrt(2) / 2`, about
@@ -213,20 +332,7 @@ fn blend_grad_vec2f(g: mat4x2f, f: vec2f) -> vec3f {
 /// Requires every `p.cell` component below the `i32` maximum, so the cell's
 /// far corner can be addressed.
 @must_use public fn gradient_noise_split_hessian(p: Split_2d, seed: u32) -> vec3f {
-    let g = corner_gradients_vec2f(p.cell, seed);
-    let r = corner_ramps_vec2f(g, p.fraction);
-    let u = fade_quintic_vec2f(p.fraction);
-    let du = fade_quintic_derivative_vec2f(p.fraction);
-    let ddu = fade_quintic_second_derivative_vec2f(p.fraction);
-    let k = r.x - r.y - r.z + r.w;
-    let gk = g[0] - g[1] - g[2] + g[3];
-
-    // Differentiate the gradient of `gradient_noise_split_grad` once more.
-    let xx = 2.0 * du.x * (g[1].x - g[0].x + u.y * gk.x) + ddu.x * (r.y - r.x + u.y * k);
-    let yy = 2.0 * du.y * (g[2].y - g[0].y + u.x * gk.y) + ddu.y * (r.z - r.x + u.x * k);
-    let xy = du.y * (g[2].x - g[0].x + u.x * gk.x)
-        + du.x * (g[1].y - g[0].y + u.y * gk.y + du.y * k);
-    return vec3f(xx, xy, yy);
+    return blend_hessian_vec2f(corner_gradients_vec2f(p.cell, seed), p.fraction);
 }
 
 /// Returns 2D gradient noise at `position` for `seed`.

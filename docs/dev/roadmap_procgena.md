@@ -90,10 +90,17 @@ for a known limitation.
 
 ### Terrain and noise
 
-- Procgena's terrain noise uses split `i64` cells and `f32` fractions.
-  Its `hash2` folds each coordinate into 32 bits before calling `pcg3d`.
-  Nibe's split cells are `i32`. Check negative coordinates in particular,
-  where the hashes differ.
+- To reproduce Procgena's terrain seeds, keep its `hash2` coordinate fold
+  in the terrain shader. For a coordinate that fits in `i32`, the high
+  word of the original `i64` contributes `0x61c88647u` for negative
+  coordinates and zero otherwise. XOR this into the low word of each
+  coordinate **at each corner** before calling `pcg3d`. A cell spanning
+  −1 to 0 needs both cases. Check that the far corner fits too.
+- Pass the high four bits of each hash's first word to
+  [`gradient_direction`](../lib/noise.md#noise-gradient--fn-gradient_direction).
+  The resulting four columns feed
+  [`gradient_noise_cell`](../lib/noise.md#noise-gradient--fn-gradient_noise_cell),
+  `gradient_noise_cell_grad` and `gradient_noise_cell_hessian`.
 - Procgena uses a lacunarity of 2.03. Nibe's split-coordinate sums double
   the frequency each octave and normalize by total amplitude. Nibe has
   2D and 3D fBm, ridged noise and turbulence. Derivative-damped fBm
