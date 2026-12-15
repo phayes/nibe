@@ -41,6 +41,12 @@ import. Each module is published as its own bundle, `nibe_gpu/<module path>`, su
 as `nibe_gpu/math/smoothing`. npm installs the `workgroup` package that
 Nibe's modules import.
 
+## Filter a stream
+
+Use `CompactPlan::select(count, lanes)` in Rust or `CompactPlan.select(count, lanes)`
+in TypeScript. [Stream compaction](https://phayes.github.io/nibe/tutorial/compact.html)
+also covers stable partition and indirect dispatch.
+
 ## Sort indices by key
 
 Use `SortPlan::u32(count, lanes)` in Rust or `SortPlan.u32(count, lanes)`

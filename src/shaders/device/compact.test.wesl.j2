@@ -1,0 +1,183 @@
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::arena::allocation_ok;
+import workgroup::scratch::{SCRATCH_SIZE, scratch, scratch_acquire, scratch_release, scratch_max_missing};
+import nibe_gpu::device::raw::scan::RawScanStep;
+import nibe_gpu::device::compact::{CompactStep, compact_indices, compact_position};
+import nibe_gpu::device::raw::compact::compact_indices as raw_compact;
+import nibe_gpu::dispatch::linear_invocation_index;
+
+@group(1) @binding(0) var<storage, read_write> source: array<u32>;
+@group(1) @binding(1) var<storage, read> flags: array<u32>;
+@group(1) @binding(2) var<storage, read_write> ids: array<u32>;
+@group(1) @binding(3) var<storage, read_write> work: array<u32>;
+
+fn size() -> u32 { return 4u * WORKGROUP_SIZE + 1u; }
+
+fn fill(lane: u32) {
+    for (var i = lane; i < size(); i += WORKGROUP_SIZE) {
+        source[2u + i] = select(0u, 7u, (i & 1u) == 0u);
+    }
+}
+
+// Five blocks, three extra groups, one lane active in the last live block.
+// Selection from separate bindings and partition in a shared arena.
+{% for raw in [false, true] %}
+{% set prefix = "partition" if raw else "select" %}
+{% set base = 8210 if raw else 0 %}
+{% set out = 4105 if raw else 0 %}
+{% set header = "source" if raw else "work" %}
+{% set output = "source" if raw else "ids" %}
+{% for phase in [1, 0, 3 if raw else 2] %}
+
+fn {{ prefix }}_{{ phase }}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+                        @builtin(num_workgroups) grid: vec3u) {
+{% if phase == 0 %}
+    let p = CompactStep(RawScanStep(5u, {{ base+4 }}u, {{ base+9 }}u, 1u),
+        0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+{% else %}
+    let p = CompactStep(RawScanStep(), size(), 2u, {{ out }}u, {{ base }}u, 5u, {{ phase }}u, 2u, WORKGROUP_SIZE);
+{% endif %}
+{% if raw %}
+    raw_compact(p, &source, id, grid, ctx);
+{% else %}
+    compact_indices(p, &flags, &ids, &work, id, grid, ctx);
+{% endif %}
+}
+{% endfor %}
+
+@buffer(source, 8221u, 0xdeadbeefu)
+{% if not raw %}
+@buffer_view(flags, source)
+@buffer(ids, 4098u, 0xdeadbeefu)
+@buffer(work, 11u, 0xdeadbeefu)
+{% endif %}
+@setup(fill)
+@setup({{ prefix }}_1, 2, 2, 2)
+@setup({{ prefix }}_0)
+@setup({{ prefix }}_{{ 3 if raw else 2 }}, 2, 2, 2)
+@expects(true)
+fn test_{{ prefix }}_flags(lane: u32) -> bool {
+    let n = 2u * WORKGROUP_SIZE + 1u;
+    for (var i = lane; i < n; i += WORKGROUP_SIZE) {
+        if {{ output }}[{{ out }}u + i] != 2u * i { return false; }
+    }
+    for (var i = lane; i < n - 1u; i += WORKGROUP_SIZE) {
+        if {{ output }}[{{ out }}u + n + i] != {{ "2u * i + 1u" if raw else "0xdeadbeefu" }} { return false; }
+    }
+    let header = vec4u({{ header }}[{{ base }}], {{ header }}[{{ base+1 }}],
+        {{ header }}[{{ base+2 }}], {{ header }}[{{ base+3 }}]);
+    return all(header == vec4u(n, 2u, 2u, 1u))
+        && {{ output }}[{{ out }}u + size()] == 0xdeadbeefu
+        && {{ header }}[{{ base+10 }}] == 0xdeadbeefu
+        && source[2] == 7u && source[3] == 0u;
+}
+{% endfor %}
+
+// Partition a record stream by a predicate. Write a transformed payload
+// directly. Effective length 2W + 1, with W selected odd indices.
+{% for phase in [1, 0, 3] %}
+
+fn payload_{{ phase }}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u) {
+{% if phase == 0 %}
+    let p = CompactStep(RawScanStep(3u, 4u, 7u, 1u), 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+{% else %}
+    let p = CompactStep(RawScanStep(), 2u * WORKGROUP_SIZE + 1u, 0u, 0u, 0u, 3u, {{ phase }}u, 65535u, 1u);
+{% endif %}
+    let i = linear_invocation_index(id, grid, ctx.index, WORKGROUP_SIZE);
+    let pos = compact_position(p, (i & 1u) == 1u, &work, id, grid, ctx);
+    if pos.write_item { ids[pos.destination] = 100u + pos.index; }
+}
+{% endfor %}
+
+@buffer(ids, 2050u, 0xffffffffu)
+@buffer(work, 8u, 0xffffffffu)
+@setup(payload_1, 3, 1, 1)
+@setup(payload_0)
+@setup(payload_3, 3, 1, 1)
+@expects(true)
+fn test_payload(lane: u32) -> bool {
+    return ids[lane] == 101u + 2u * lane && ids[WORKGROUP_SIZE + lane] == 100u + 2u * lane
+        && ids[2u * WORKGROUP_SIZE] == 100u + 2u * WORKGROUP_SIZE
+        && work[0] == WORKGROUP_SIZE && work[1] == WORKGROUP_SIZE && work[2] == 1u && work[3] == 1u;
+}
+
+@buffer(work, 4u, 0xffffffffu)
+@pipeline_override(SCRATCH_SIZE, 1025u)
+@expects(true)
+fn test_empty_none_all_and_reuse(ctx: WorkgroupContext) -> bool {
+    let outer = scratch_acquire(1u, ctx);
+    if !allocation_ok(outer) { return false; }
+    if ctx.index == 0u { scratch[outer.first] = 73u; }
+    workgroupBarrier();
+    var ok = true;
+    for (var k = 0u; k < 3u; k++) {
+        let n = select(WORKGROUP_SIZE, 0u, k == 0u);
+        let p = CompactStep(RawScanStep(), n, 0u, 0u, 0u, 1u, 2u, 65535u, WORKGROUP_SIZE);
+        let pos = compact_position(p, k == 2u, &work, vec3u(), vec3u(1u), ctx);
+        storageBarrier();
+        let header = vec4u(work[0], work[1], work[2], work[3]);
+        if k == 2u {
+            ok = ok && pos.write_item && pos.destination == ctx.index && all(header == vec4u(WORKGROUP_SIZE, 1u, 1u, 1u));
+        } else {
+            ok = ok && !pos.write_item && all(header == vec4u());
+        }
+        storageBarrier();
+    }
+    let saved = scratch[outer.first];
+    let released = scratch_release(outer, ctx);
+    return ok && saved == 73u && released;
+}
+
+@buffer(work, 4u, 0xffffffffu)
+@pipeline_override(SCRATCH_SIZE, 1u)
+@expects(true)
+fn test_compact_exhausted(ctx: WorkgroupContext) -> bool {
+    let parent = scratch_acquire(1u, ctx);
+    let p = CompactStep(RawScanStep(), 1u, 0u, 0u, 0u, 1u, 2u, 65535u, WORKGROUP_SIZE);
+    _ = compact_position(p, ctx.index == 0u, &work, vec3u(), vec3u(1u), ctx);
+    let missing = scratch_max_missing(ctx);
+    let released = scratch_release(parent, ctx);
+    storageBarrier();
+    return released && missing == WORKGROUP_SIZE && all(vec4u(work[0], work[1], work[2], work[3]) == vec4u());
+}
+
+// The middle block is entirely rejected. Even the one-lane case has
+// a selected item on either side of that gap.
+{% for phase in [1,0,2] %}
+
+fn gap_{{ phase }}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+                  @builtin(num_workgroups) grid: vec3u) {
+{% if phase == 0 %}
+    let p = CompactStep(RawScanStep(3u, 4u, 7u, 1u), 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+{% else %}
+    let p = CompactStep(RawScanStep(), 2u * WORKGROUP_SIZE + 1u, 0u, 0u, 0u, 3u, {{ phase }}u, 65535u, 1u);
+{% endif %}
+    let i = linear_invocation_index(id, grid, ctx.index, WORKGROUP_SIZE);
+    let pos = compact_position(p, i < WORKGROUP_SIZE || i == 2u * WORKGROUP_SIZE, &work, id, grid, ctx);
+    if pos.write_item { ids[pos.destination] = pos.index; }
+}
+{% endfor %}
+
+@buffer(ids, 2050u, 0xffffffffu)
+@buffer(work, 8u, 0xffffffffu)
+@setup(gap_1, 3, 1, 1)
+@setup(gap_0)
+@setup(gap_2, 3, 1, 1)
+@expects(true)
+fn test_empty_middle(lane: u32) -> bool {
+    return work[0] == WORKGROUP_SIZE + 1u && ids[lane] == lane
+        && ids[WORKGROUP_SIZE] == 2u * WORKGROUP_SIZE && ids[WORKGROUP_SIZE + 1u] == 0xffffffffu;
+}
+
+@buffer(source, 1024u, 0u)
+@buffer_view(flags, source)
+@buffer(ids, 1024u, 0xffffffffu)
+@buffer(work, 4u, 0xffffffffu)
+@expects(true)
+fn test_all_rejected_partition(ctx: WorkgroupContext) -> bool {
+    let p = CompactStep(RawScanStep(), WORKGROUP_SIZE, 0u, 0u, 0u, 1u, 3u, 65535u, 1u);
+    compact_indices(p, &flags, &ids, &work, vec3u(), vec3u(1u), ctx);
+    storageBarrier();
+    return ids[ctx.index] == ctx.index && all(vec4u(work[0], work[1], work[2], work[3]) == vec4u());
+}

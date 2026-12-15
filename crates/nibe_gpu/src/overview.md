@@ -1,6 +1,7 @@
 Nibe provides [WESL](https://wesl-lang.dev/) shader functions and a Rust
-planner for device-wide prefix sums and sorting.
+planner for device-wide prefix sums, compaction and sorting.
 
+- **Filter a stream.** [`plan::CompactPlan`] keeps matching IDs in order and sizes an indirect dispatch.
 - **Sort by key.** [`plan::SortPlan`] returns a schedule for [stable radix sort](https://phayes.github.io/nibe/tutorial/sort.html).
 - **Use Nibe in a shader.** Register [`nibe_gpu::nibe_gpu::PACKAGE`](crate::nibe_gpu::PACKAGE)
   with your WESL compiler. The [shader reference](https://phayes.github.io/nibe/lib/)

@@ -1,8 +1,8 @@
 //! Schedule device-wide GPU algorithms.
 //!
-//! Use [`SortPlan`] for a stable permutation by unsigned keys and [`ScanPlan`]
-//! for prefix sums. Both planners prepare a single uniform upload and a list
-//! of dispatches for one pipeline.
+//! Use [`CompactPlan`] to select or partition items, [`SortPlan`] for a stable
+//! permutation by unsigned keys and [`ScanPlan`] for prefix sums. Each planner
+//! prepares one uniform upload and a list of dispatches for one pipeline.
 //!
 //! # Prefix sums
 //!
@@ -59,6 +59,10 @@
 //! continues through the dispatch that packs the vertices.
 
 use std::fmt;
+
+#[path = "compact.rs"]
+mod compact;
+pub use compact::{CompactLayout, CompactOptions, CompactPlan};
 
 #[path = "sort.rs"]
 mod sort;
@@ -175,8 +179,8 @@ pub enum PlanError {
     /// A binding exceeds [`Limits::max_storage_binding_bytes`] or an end
     /// offset overflows `u32`. Check the element size and arena offsets.
     StorageSize,
-    /// The input and workspace share elements in [`Layout::Arena`]. Move the
-    /// workspace past the input or use [`Layout::Separate`].
+    /// Two regions share words in a binding. Check the input, output,
+    /// workspace and any count word when planning a scan, sort or compaction.
     Overlap,
 }
 

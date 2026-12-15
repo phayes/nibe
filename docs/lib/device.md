@@ -2,6 +2,321 @@
 
 # device
 
+## Module `device/compact`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl" title="View shaders/device/compact.wesl on GitHub">Source</a></p>
+
+Keep matching items in input order. For flags `[0, 7, 0, 1, 1]`
+selection writes indices `[1, 3, 4]`. Partition also appends the
+rejected indices `[0, 2]`. Both report three matches.
+
+Use `CompactPlan` in Rust or TypeScript. Bind the 48-byte uniform
+at each step's dynamic offset and run this same entry point.
+See the [compaction tutorial](../tutorial/compact.md) for indirect
+dispatch, custom predicates and writing records directly.
+
+```wesl
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
+import nibe_gpu::device::compact::{CompactStep, compact_indices};
+
+@group(0) @binding(0) var<uniform> step: CompactStep;
+@group(0) @binding(1) var<storage, read> flags: array<u32>;
+@group(0) @binding(2) var<storage, read_write> indices: array<u32>;
+@group(0) @binding(3) var<storage, read_write> workspace: array<u32>;
+
+@compute @workgroup_size(WORKGROUP_SIZE)
+fn compact(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+           @builtin(num_workgroups) grid: vec3u) {
+    compact_indices(step, &flags, &indices, &workspace, id, grid, ctx);
+}
+```
+
+
+<h3 id="device-compact-schedule-and-storage">Schedule and storage</h3>
+
+
+Use `B = max(1, ceil(count / WORKGROUP_SIZE))` blocks. Each handles
+consecutive inputs in local index order. Launch blocks in a grid
+with x varying fastest. Use the same lane count throughout.
+
+1. When `B > 1`, count matches (phase 1) in `B` groups. Store the
+   block counts starting four words into the workspace.
+2. With `B > 1`, run a [raw exclusive scan](device.md#module-devicerawscan)
+   of those `B` counts with scan workspace immediately following.
+   Use one phase 0 record per scan dispatch. Set all fields after
+   `scan` to zero. The scan writes the total after the block offsets.
+3. Select (phase 2) or partition (phase 3) over `B` groups. A single
+   block computes its total locally, including for zero inputs.
+
+Reserve four words for the result header, plus the block counts and
+scan workspace for multiple blocks. After the final dispatch, word 0
+holds the selected count. Words 1 through 3 hold x, y and z workgroup
+counts for processing that prefix, all zero for no matches. No
+initialization is required. Offsets count four-byte words.
+
+For a computed predicate, call [`compact_position`](device.md#device-compact--fn-compact_position) and write the
+payload of your choice. For a single array see
+[arena compaction](device.md#module-devicerawcompact).
+
+<div id="device-compact--struct-compactposition"></div>
+
+### CompactPosition
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl#L84" title="View the first implementation of CompactPosition on GitHub">Source</a></p>
+
+One lane's output decision. Only use the indices when `write_item` is true.
+
+<div class="nibe-variants" data-family="CompactPosition" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::compact::CompactPosition">
+
+#### `nibe_gpu::device::compact::CompactPosition`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl#L84" title="View CompactPosition on GitHub">Source</a></p>
+
+```wgsl
+public struct CompactPosition {
+    index: u32,
+    destination: u32,
+    write_item: bool,
+}
+```
+
+Fields:
+
+- `index: u32`
+
+  Input index relative to the first item.
+
+- `destination: u32`
+
+  Output index relative to the first slot.
+
+- `write_item: bool`
+
+  True for this lane's unique output slot in the final dispatch.
+
+</div>
+
+</div>
+
+<div id="device-compact--struct-compactstep"></div>
+
+### CompactStep
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl#L62" title="View the first implementation of CompactStep on GitHub">Source</a></p>
+
+A 48-byte `CompactPlan` uniform. Offsets are absolute word indices
+in their respective bindings.
+
+<div class="nibe-variants" data-family="CompactStep" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::compact::CompactStep">
+
+#### `nibe_gpu::device::compact::CompactStep`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl#L62" title="View CompactStep on GitHub">Source</a></p>
+
+```wgsl
+public struct CompactStep {
+    scan: RawScanStep,
+    count: u32,
+    flags: u32,
+    indices: u32,
+    workspace: u32,
+    blocks: u32,
+    phase: u32,
+    max_groups: u32,
+    consumer_lanes: u32,
+}
+```
+
+Fields:
+
+- `scan: RawScanStep`
+
+  First 16 bytes. Only phase 0 reads this record.
+
+- `count: u32`
+
+  Input length. Zero during scan steps.
+
+- `flags: u32`
+
+  First input flag.
+
+- `indices: u32`
+
+  First output index.
+
+- `workspace: u32`
+
+  Start of the result header.
+
+- `blocks: u32`
+
+  Number of blocks covering the input, at least one outside phase 0.
+
+- `phase: u32`
+
+  Scan (0), count (1), select (2) or partition (3).
+
+- `max_groups: u32`
+
+  Positive device limit on workgroups along each axis.
+
+- `consumer_lanes: u32`
+
+  Positive workgroup size for the indirect consumer of the selected prefix.
+
+</div>
+
+</div>
+
+<div id="device-compact--fn-compact_indices"></div>
+
+### compact_indices
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl#L181" title="View the first implementation of compact_indices on GitHub">Source</a></p>
+
+Writes the input indices with nonzero flags, in order. In selection
+mode the unused output tail stays untouched. In partition mode all
+remaining indices follow, in order. The workspace header reports the
+selected count and indirect grid even for an empty input.
+
+Compute only. Follow the module schedule. All lanes call in uniform
+control flow with the same uniform `step` and unchanged entry-point
+builtins and context. Reserve `count` words each for immutable flags
+and output indices and the `CompactPlan` workspace. Keep the regions
+disjoint and their exclusive ends within the bindings and `u32`.
+Requires `WORKGROUP_SIZE` free ordinary scratch words and 48 additional
+workgroup bytes with subgroups. Exhaustion records the shortfall.
+Discard the result if any group reports nonzero `scratch_max_missing(ctx)`.
+
+<div class="nibe-variants" data-family="compact_indices" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::compact::compact_indices">
+
+#### `nibe_gpu::device::compact::compact_indices`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl#L181" title="View compact_indices on GitHub">Source</a></p>
+
+```wgsl
+public fn compact_indices(step: CompactStep, flags: ptr<storage, array<u32>, read>, indices: ptr<storage, array<u32>, read_write>, workspace: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+<div id="device-compact--fn-compact_position"></div>
+
+### compact_position
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl#L114" title="View the first implementation of compact_position on GitHub">Source</a></p>
+
+Returns where to write this lane's input and updates the workspace.
+Selected items keep their input order. Partition also puts rejected
+items in input order after them. Only the final dispatch emits items.
+
+Compute only. Every lane calls in uniform control flow for every step
+with the same uniform `step` and the entry point's unchanged builtins
+and context. Use the module schedule and a disjoint read-write `u32`
+workspace sized by `CompactPlan`. All exclusive ends must fit `u32`.
+Choose consumer lanes and a grid limit that can cover `count` items.
+
+For [`linear_invocation_index`](dispatch.md#dispatch--fn-linear_invocation_index)
+below `step.count`, pass the same `keep` decision for the same input
+in both count and scatter. Other lanes pass false. Keep inputs immutable
+and write into a disjoint output with room for `count` elements.
+
+Requires `WORKGROUP_SIZE` free ordinary scratch words. Subgroup scans
+and reductions also use 48 bytes of workgroup storage. On exhaustion
+the arena records the shortfall. Discard all results if any workgroup
+reports nonzero `scratch_max_missing(ctx)`. A shortfall in the first
+group of the final dispatch clears the header. This is a local check
+and cannot detect a failure in another group or a previous dispatch.
+
+<div class="nibe-variants" data-family="compact_position" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::compact::compact_position">
+
+#### `nibe_gpu::device::compact::compact_position`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/compact.wesl#L114" title="View compact_position on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn compact_position(step: CompactStep, keep: bool, workspace: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext) -> CompactPosition
+```
+
+</div>
+
+</div>
+
+## Module `device/raw/compact`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/compact.wesl" title="View shaders/device/raw/compact.wesl on GitHub">Source</a></p>
+
+Select or partition indices in a single read-write word array.
+Use `CompactPlan` with an arena layout and the
+[same schedule](device.md#module-devicecompact) as for separate buffers.
+Give the flags, output and workspace disjoint regions. All offsets
+count words from the start of `arena`. IDs are relative to the flags.
+
+```wesl
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::WorkgroupContext;
+import nibe_gpu::device::compact::CompactStep;
+import nibe_gpu::device::raw::compact::compact_indices;
+
+@group(0) @binding(0) var<uniform> step: CompactStep;
+@group(0) @binding(1) var<storage, read_write> arena: array<u32>;
+
+@compute @workgroup_size(WORKGROUP_SIZE)
+fn compact(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+           @builtin(num_workgroups) grid: vec3u) {
+    compact_indices(step, &arena, id, grid, ctx);
+}
+```
+
+<div id="device-raw-compact--fn-compact_indices"></div>
+
+### compact_indices
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/compact.wesl#L40" title="View the first implementation of compact_indices on GitHub">Source</a></p>
+
+Writes the input indices with nonzero flags, in order. In selection
+mode the unused output tail stays untouched. In partition mode all
+remaining indices follow, in order. The workspace header reports the
+selected count and indirect grid even for an empty input.
+
+Compute only. Follow the module schedule. All lanes call in uniform
+control flow with the same uniform `step` and unchanged entry-point
+builtins and context. Reserve `count` words each for immutable flags
+and output indices and the `CompactPlan` workspace. Keep the regions
+disjoint and their exclusive ends within the bindings and `u32`.
+Requires `WORKGROUP_SIZE` free ordinary scratch words and 48 additional
+workgroup bytes with subgroups. Exhaustion records the shortfall.
+Discard the result if any group reports nonzero `scratch_max_missing(ctx)`.
+
+<div class="nibe-variants" data-family="compact_indices" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::raw::compact::compact_indices">
+
+#### `nibe_gpu::device::raw::compact::compact_indices`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/compact.wesl#L40" title="View compact_indices on GitHub">Source</a></p>
+
+```wgsl
+public fn compact_indices(step: CompactStep, arena: ptr<storage, array<u32>, read_write>, group: vec3u, groups: vec3u, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
 ## Module `device/raw/scan`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/raw/scan.wesl" title="View shaders/device/raw/scan.wesl on GitHub">Source</a></p>

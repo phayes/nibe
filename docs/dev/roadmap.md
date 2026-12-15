@@ -7,9 +7,6 @@
 - [ ] Compare a compact BVH refit schedule with scanning the plan per split bit.
 - [ ] Benchmark scan sizes, register use and occupancy across GPUs.
 - [ ] Evaluate indirect dispatch for lengths computed on the GPU.
-- [ ] Implement **select and partition** (stream compaction) by flag and by
-  predicate, with stable output order and a GPU-resident count for
-  indirect dispatch.
 - [ ] Implement **run-length encoding** and a **device-wide histogram** on
   top of the scan plan, reusing the workgroup histogram.
 - [ ] Implement **segmented reductions, scans and sorts** over offset

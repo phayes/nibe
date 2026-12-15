@@ -5,3 +5,6 @@
   overlap and nearest-object queries.
 - [Device-wide prefix sums](scan.md) — Give each input a range of output
   slots and compact variable-length records in their original order.
+- [Stream compaction](compact.md) — Select or partition a stream and
+  launch the next pass without reading back the count.
+- [Stable radix sort](sort.md) — Visit records in key order without moving them.
