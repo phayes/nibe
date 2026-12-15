@@ -4,7 +4,7 @@
 
 ## Module `collectives/allocate`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/allocate.wesl.j2" title="View the template src/shaders/collectives/allocate.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/allocate.wesl" title="View shaders/collectives/allocate.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that give each lane its own range of output slots.
 
@@ -228,7 +228,7 @@ public fn allocate_ranges_ordered(count: u32, ctx: WorkgroupContext) -> RangeAll
 
 ## Module `collectives/broadcast`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/broadcast.wesl.j2" title="View the template src/shaders/collectives/broadcast.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/broadcast.wesl" title="View shaders/collectives/broadcast.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that share one lane's value with every lane.
 
@@ -455,9 +455,899 @@ Every bit of `value` arrives unchanged.
 
 </div>
 
+## Module `collectives/exchange`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl" title="View shaders/collectives/exchange.wesl on GitHub">Source</a></p>
+
+[Move a tile of scalars](../tutorial/exchange.md) between storage,
+blocked lane vectors and striped lane vectors. A vector has one
+component per item. For three lanes with two items each, blocked
+order gives `(0,1), (2,3), (4,5)` and striped order gives
+`(0,3), (1,4), (2,5)`. The storage array always contains scalars.
+
+Use `unrestricted_pointer_parameters`. For a partial tile give every
+lane the same start and live count. Exchange the padding along with
+the items. Store with the original count in the new layout.
+The loads and stores contain no barriers. The exchanges are
+workgroup collectives and synchronize only workgroup memory.
+
+<div id="collectives-exchange--fn-family-blocked_to_striped"></div>
+
+### blocked_to_striped
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L131" title="View the first implementation of blocked_to_striped on GitHub">Source</a></p>
+
+Changes blocked lane vectors to striped order. Preserves the logical
+sequence, including any padding. See the module example for both layouts.
+
+<div class="nibe-variants" data-family="blocked_to_striped" data-axes="type">
+
+<div class="nibe-variant" id="collectives-exchange--fn-blocked_to_striped_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::exchange::blocked_to_striped_vec2f">
+
+#### `nibe_gpu::collectives::exchange::blocked_to_striped_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L131" title="View blocked_to_striped_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec2f(items: vec2f, ctx: WorkgroupContext) -> vec2f
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `2 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-blocked_to_striped_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::exchange::blocked_to_striped_vec2i">
+
+#### `nibe_gpu::collectives::exchange::blocked_to_striped_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L209" title="View blocked_to_striped_vec2i on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec2i(items: vec2i, ctx: WorkgroupContext) -> vec2i
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `2 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-blocked_to_striped_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::exchange::blocked_to_striped_vec2u">
+
+#### `nibe_gpu::collectives::exchange::blocked_to_striped_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L287" title="View blocked_to_striped_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec2u(items: vec2u, ctx: WorkgroupContext) -> vec2u
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `2 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-blocked_to_striped_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::exchange::blocked_to_striped_vec3f">
+
+#### `nibe_gpu::collectives::exchange::blocked_to_striped_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L365" title="View blocked_to_striped_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec3f(items: vec3f, ctx: WorkgroupContext) -> vec3f
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `3 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-blocked_to_striped_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::exchange::blocked_to_striped_vec3i">
+
+#### `nibe_gpu::collectives::exchange::blocked_to_striped_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L443" title="View blocked_to_striped_vec3i on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec3i(items: vec3i, ctx: WorkgroupContext) -> vec3i
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `3 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-blocked_to_striped_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::exchange::blocked_to_striped_vec3u">
+
+#### `nibe_gpu::collectives::exchange::blocked_to_striped_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L521" title="View blocked_to_striped_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec3u(items: vec3u, ctx: WorkgroupContext) -> vec3u
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `3 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-blocked_to_striped_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::exchange::blocked_to_striped_vec4f">
+
+#### `nibe_gpu::collectives::exchange::blocked_to_striped_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L599" title="View blocked_to_striped_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec4f(items: vec4f, ctx: WorkgroupContext) -> vec4f
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `4 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-blocked_to_striped_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::exchange::blocked_to_striped_vec4i">
+
+#### `nibe_gpu::collectives::exchange::blocked_to_striped_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L677" title="View blocked_to_striped_vec4i on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec4i(items: vec4i, ctx: WorkgroupContext) -> vec4i
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `4 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-blocked_to_striped_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::exchange::blocked_to_striped_vec4u">
+
+#### `nibe_gpu::collectives::exchange::blocked_to_striped_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L755" title="View blocked_to_striped_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec4u(items: vec4u, ctx: WorkgroupContext) -> vec4u
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `4 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+</div>
+
+<div id="collectives-exchange--fn-family-load_blocked"></div>
+
+### load_blocked
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L73" title="View the first implementation of load_blocked on GitHub">Source</a></p>
+
+Loads this lane's blocked items from scalar storage.
+Missing items receive `padding`. The load clamps `count` to the
+available elements starting at `first` and the tile width.
+
+Compute only. Invocation-local with unchanged context. Keep the input
+immutable through the load. No scratch or synchronization is needed.
+
+<div class="nibe-variants" data-family="load_blocked" data-axes="type">
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_blocked_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::exchange::load_blocked_vec2f">
+
+#### `nibe_gpu::collectives::exchange::load_blocked_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L73" title="View load_blocked_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public fn load_blocked_vec2f(input: ptr<storage, array<f32>, read>, first: u32, count: u32, padding: f32, ctx: WorkgroupContext) -> vec2f
+```
+
+Component `k` reads `first + ctx.index * 2u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_blocked_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::exchange::load_blocked_vec2i">
+
+#### `nibe_gpu::collectives::exchange::load_blocked_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L151" title="View load_blocked_vec2i on GitHub">Source</a></p>
+
+```wgsl
+public fn load_blocked_vec2i(input: ptr<storage, array<i32>, read>, first: u32, count: u32, padding: i32, ctx: WorkgroupContext) -> vec2i
+```
+
+Component `k` reads `first + ctx.index * 2u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_blocked_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::exchange::load_blocked_vec2u">
+
+#### `nibe_gpu::collectives::exchange::load_blocked_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L229" title="View load_blocked_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public fn load_blocked_vec2u(input: ptr<storage, array<u32>, read>, first: u32, count: u32, padding: u32, ctx: WorkgroupContext) -> vec2u
+```
+
+Component `k` reads `first + ctx.index * 2u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_blocked_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::exchange::load_blocked_vec3f">
+
+#### `nibe_gpu::collectives::exchange::load_blocked_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L307" title="View load_blocked_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public fn load_blocked_vec3f(input: ptr<storage, array<f32>, read>, first: u32, count: u32, padding: f32, ctx: WorkgroupContext) -> vec3f
+```
+
+Component `k` reads `first + ctx.index * 3u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_blocked_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::exchange::load_blocked_vec3i">
+
+#### `nibe_gpu::collectives::exchange::load_blocked_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L385" title="View load_blocked_vec3i on GitHub">Source</a></p>
+
+```wgsl
+public fn load_blocked_vec3i(input: ptr<storage, array<i32>, read>, first: u32, count: u32, padding: i32, ctx: WorkgroupContext) -> vec3i
+```
+
+Component `k` reads `first + ctx.index * 3u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_blocked_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::exchange::load_blocked_vec3u">
+
+#### `nibe_gpu::collectives::exchange::load_blocked_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L463" title="View load_blocked_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public fn load_blocked_vec3u(input: ptr<storage, array<u32>, read>, first: u32, count: u32, padding: u32, ctx: WorkgroupContext) -> vec3u
+```
+
+Component `k` reads `first + ctx.index * 3u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_blocked_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::exchange::load_blocked_vec4f">
+
+#### `nibe_gpu::collectives::exchange::load_blocked_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L541" title="View load_blocked_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public fn load_blocked_vec4f(input: ptr<storage, array<f32>, read>, first: u32, count: u32, padding: f32, ctx: WorkgroupContext) -> vec4f
+```
+
+Component `k` reads `first + ctx.index * 4u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_blocked_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::exchange::load_blocked_vec4i">
+
+#### `nibe_gpu::collectives::exchange::load_blocked_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L619" title="View load_blocked_vec4i on GitHub">Source</a></p>
+
+```wgsl
+public fn load_blocked_vec4i(input: ptr<storage, array<i32>, read>, first: u32, count: u32, padding: i32, ctx: WorkgroupContext) -> vec4i
+```
+
+Component `k` reads `first + ctx.index * 4u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_blocked_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::exchange::load_blocked_vec4u">
+
+#### `nibe_gpu::collectives::exchange::load_blocked_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L697" title="View load_blocked_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public fn load_blocked_vec4u(input: ptr<storage, array<u32>, read>, first: u32, count: u32, padding: u32, ctx: WorkgroupContext) -> vec4u
+```
+
+Component `k` reads `first + ctx.index * 4u + k`.
+
+</div>
+
+</div>
+
+<div id="collectives-exchange--fn-family-load_striped"></div>
+
+### load_striped
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L775" title="View the first implementation of load_striped on GitHub">Source</a></p>
+
+Loads this lane's striped items from scalar storage.
+Missing items receive `padding`. The load clamps `count` to the
+available elements starting at `first` and the tile width.
+
+Component `k` reads `first + ctx.index + k * WORKGROUP_SIZE`.
+
+Compute only. Invocation-local with unchanged context. Keep the input
+immutable through the load. No scratch or synchronization is needed.
+
+<div class="nibe-variants" data-family="load_striped" data-axes="type">
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_striped_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::exchange::load_striped_vec2f">
+
+#### `nibe_gpu::collectives::exchange::load_striped_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L775" title="View load_striped_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public fn load_striped_vec2f(input: ptr<storage, array<f32>, read>, first: u32, count: u32, padding: f32, ctx: WorkgroupContext) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_striped_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::exchange::load_striped_vec2i">
+
+#### `nibe_gpu::collectives::exchange::load_striped_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L853" title="View load_striped_vec2i on GitHub">Source</a></p>
+
+```wgsl
+public fn load_striped_vec2i(input: ptr<storage, array<i32>, read>, first: u32, count: u32, padding: i32, ctx: WorkgroupContext) -> vec2i
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_striped_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::exchange::load_striped_vec2u">
+
+#### `nibe_gpu::collectives::exchange::load_striped_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L931" title="View load_striped_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public fn load_striped_vec2u(input: ptr<storage, array<u32>, read>, first: u32, count: u32, padding: u32, ctx: WorkgroupContext) -> vec2u
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_striped_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::exchange::load_striped_vec3f">
+
+#### `nibe_gpu::collectives::exchange::load_striped_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1009" title="View load_striped_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public fn load_striped_vec3f(input: ptr<storage, array<f32>, read>, first: u32, count: u32, padding: f32, ctx: WorkgroupContext) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_striped_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::exchange::load_striped_vec3i">
+
+#### `nibe_gpu::collectives::exchange::load_striped_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1087" title="View load_striped_vec3i on GitHub">Source</a></p>
+
+```wgsl
+public fn load_striped_vec3i(input: ptr<storage, array<i32>, read>, first: u32, count: u32, padding: i32, ctx: WorkgroupContext) -> vec3i
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_striped_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::exchange::load_striped_vec3u">
+
+#### `nibe_gpu::collectives::exchange::load_striped_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1165" title="View load_striped_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public fn load_striped_vec3u(input: ptr<storage, array<u32>, read>, first: u32, count: u32, padding: u32, ctx: WorkgroupContext) -> vec3u
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_striped_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::exchange::load_striped_vec4f">
+
+#### `nibe_gpu::collectives::exchange::load_striped_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1243" title="View load_striped_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public fn load_striped_vec4f(input: ptr<storage, array<f32>, read>, first: u32, count: u32, padding: f32, ctx: WorkgroupContext) -> vec4f
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_striped_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::exchange::load_striped_vec4i">
+
+#### `nibe_gpu::collectives::exchange::load_striped_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1321" title="View load_striped_vec4i on GitHub">Source</a></p>
+
+```wgsl
+public fn load_striped_vec4i(input: ptr<storage, array<i32>, read>, first: u32, count: u32, padding: i32, ctx: WorkgroupContext) -> vec4i
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-load_striped_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::exchange::load_striped_vec4u">
+
+#### `nibe_gpu::collectives::exchange::load_striped_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1399" title="View load_striped_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public fn load_striped_vec4u(input: ptr<storage, array<u32>, read>, first: u32, count: u32, padding: u32, ctx: WorkgroupContext) -> vec4u
+```
+
+</div>
+
+</div>
+
+<div id="collectives-exchange--fn-family-store_blocked"></div>
+
+### store_blocked
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L104" title="View the first implementation of store_blocked on GitHub">Source</a></p>
+
+Stores this lane's blocked items in scalar storage. The store
+skips positions outside `count` or past the binding, including when
+`first` exceeds the array length.
+
+Compute only. Invocation-local with unchanged context. Give all lanes
+the same tile bounds and keep concurrent tiles disjoint. Uses no
+scratch or barriers. Synchronize before reading the new values.
+
+<div class="nibe-variants" data-family="store_blocked" data-axes="type">
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_blocked_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::exchange::store_blocked_vec2f">
+
+#### `nibe_gpu::collectives::exchange::store_blocked_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L104" title="View store_blocked_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public fn store_blocked_vec2f(output: ptr<storage, array<f32>, read_write>, first: u32, count: u32, items: vec2f, ctx: WorkgroupContext)
+```
+
+Component `k` writes `first + ctx.index * 2u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_blocked_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::exchange::store_blocked_vec2i">
+
+#### `nibe_gpu::collectives::exchange::store_blocked_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L182" title="View store_blocked_vec2i on GitHub">Source</a></p>
+
+```wgsl
+public fn store_blocked_vec2i(output: ptr<storage, array<i32>, read_write>, first: u32, count: u32, items: vec2i, ctx: WorkgroupContext)
+```
+
+Component `k` writes `first + ctx.index * 2u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_blocked_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::exchange::store_blocked_vec2u">
+
+#### `nibe_gpu::collectives::exchange::store_blocked_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L260" title="View store_blocked_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public fn store_blocked_vec2u(output: ptr<storage, array<u32>, read_write>, first: u32, count: u32, items: vec2u, ctx: WorkgroupContext)
+```
+
+Component `k` writes `first + ctx.index * 2u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_blocked_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::exchange::store_blocked_vec3f">
+
+#### `nibe_gpu::collectives::exchange::store_blocked_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L338" title="View store_blocked_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public fn store_blocked_vec3f(output: ptr<storage, array<f32>, read_write>, first: u32, count: u32, items: vec3f, ctx: WorkgroupContext)
+```
+
+Component `k` writes `first + ctx.index * 3u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_blocked_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::exchange::store_blocked_vec3i">
+
+#### `nibe_gpu::collectives::exchange::store_blocked_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L416" title="View store_blocked_vec3i on GitHub">Source</a></p>
+
+```wgsl
+public fn store_blocked_vec3i(output: ptr<storage, array<i32>, read_write>, first: u32, count: u32, items: vec3i, ctx: WorkgroupContext)
+```
+
+Component `k` writes `first + ctx.index * 3u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_blocked_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::exchange::store_blocked_vec3u">
+
+#### `nibe_gpu::collectives::exchange::store_blocked_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L494" title="View store_blocked_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public fn store_blocked_vec3u(output: ptr<storage, array<u32>, read_write>, first: u32, count: u32, items: vec3u, ctx: WorkgroupContext)
+```
+
+Component `k` writes `first + ctx.index * 3u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_blocked_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::exchange::store_blocked_vec4f">
+
+#### `nibe_gpu::collectives::exchange::store_blocked_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L572" title="View store_blocked_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public fn store_blocked_vec4f(output: ptr<storage, array<f32>, read_write>, first: u32, count: u32, items: vec4f, ctx: WorkgroupContext)
+```
+
+Component `k` writes `first + ctx.index * 4u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_blocked_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::exchange::store_blocked_vec4i">
+
+#### `nibe_gpu::collectives::exchange::store_blocked_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L650" title="View store_blocked_vec4i on GitHub">Source</a></p>
+
+```wgsl
+public fn store_blocked_vec4i(output: ptr<storage, array<i32>, read_write>, first: u32, count: u32, items: vec4i, ctx: WorkgroupContext)
+```
+
+Component `k` writes `first + ctx.index * 4u + k`.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_blocked_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::exchange::store_blocked_vec4u">
+
+#### `nibe_gpu::collectives::exchange::store_blocked_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L728" title="View store_blocked_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public fn store_blocked_vec4u(output: ptr<storage, array<u32>, read_write>, first: u32, count: u32, items: vec4u, ctx: WorkgroupContext)
+```
+
+Component `k` writes `first + ctx.index * 4u + k`.
+
+</div>
+
+</div>
+
+<div id="collectives-exchange--fn-family-store_striped"></div>
+
+### store_striped
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L806" title="View the first implementation of store_striped on GitHub">Source</a></p>
+
+Stores this lane's striped items in scalar storage. The store
+skips positions outside `count` or past the binding, including when
+`first` exceeds the array length.
+
+Component `k` writes `first + ctx.index + k * WORKGROUP_SIZE`.
+
+Compute only. Invocation-local with unchanged context. Give all lanes
+the same tile bounds and keep concurrent tiles disjoint. Uses no
+scratch or barriers. Synchronize before reading the new values.
+
+<div class="nibe-variants" data-family="store_striped" data-axes="type">
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_striped_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::exchange::store_striped_vec2f">
+
+#### `nibe_gpu::collectives::exchange::store_striped_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L806" title="View store_striped_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public fn store_striped_vec2f(output: ptr<storage, array<f32>, read_write>, first: u32, count: u32, items: vec2f, ctx: WorkgroupContext)
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_striped_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::exchange::store_striped_vec2i">
+
+#### `nibe_gpu::collectives::exchange::store_striped_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L884" title="View store_striped_vec2i on GitHub">Source</a></p>
+
+```wgsl
+public fn store_striped_vec2i(output: ptr<storage, array<i32>, read_write>, first: u32, count: u32, items: vec2i, ctx: WorkgroupContext)
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_striped_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::exchange::store_striped_vec2u">
+
+#### `nibe_gpu::collectives::exchange::store_striped_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L962" title="View store_striped_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public fn store_striped_vec2u(output: ptr<storage, array<u32>, read_write>, first: u32, count: u32, items: vec2u, ctx: WorkgroupContext)
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_striped_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::exchange::store_striped_vec3f">
+
+#### `nibe_gpu::collectives::exchange::store_striped_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1040" title="View store_striped_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public fn store_striped_vec3f(output: ptr<storage, array<f32>, read_write>, first: u32, count: u32, items: vec3f, ctx: WorkgroupContext)
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_striped_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::exchange::store_striped_vec3i">
+
+#### `nibe_gpu::collectives::exchange::store_striped_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1118" title="View store_striped_vec3i on GitHub">Source</a></p>
+
+```wgsl
+public fn store_striped_vec3i(output: ptr<storage, array<i32>, read_write>, first: u32, count: u32, items: vec3i, ctx: WorkgroupContext)
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_striped_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::exchange::store_striped_vec3u">
+
+#### `nibe_gpu::collectives::exchange::store_striped_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1196" title="View store_striped_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public fn store_striped_vec3u(output: ptr<storage, array<u32>, read_write>, first: u32, count: u32, items: vec3u, ctx: WorkgroupContext)
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_striped_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::exchange::store_striped_vec4f">
+
+#### `nibe_gpu::collectives::exchange::store_striped_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1274" title="View store_striped_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public fn store_striped_vec4f(output: ptr<storage, array<f32>, read_write>, first: u32, count: u32, items: vec4f, ctx: WorkgroupContext)
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_striped_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::exchange::store_striped_vec4i">
+
+#### `nibe_gpu::collectives::exchange::store_striped_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1352" title="View store_striped_vec4i on GitHub">Source</a></p>
+
+```wgsl
+public fn store_striped_vec4i(output: ptr<storage, array<i32>, read_write>, first: u32, count: u32, items: vec4i, ctx: WorkgroupContext)
+```
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-store_striped_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::exchange::store_striped_vec4u">
+
+#### `nibe_gpu::collectives::exchange::store_striped_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1430" title="View store_striped_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public fn store_striped_vec4u(output: ptr<storage, array<u32>, read_write>, first: u32, count: u32, items: vec4u, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+<div id="collectives-exchange--fn-family-striped_to_blocked"></div>
+
+### striped_to_blocked
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L833" title="View the first implementation of striped_to_blocked on GitHub">Source</a></p>
+
+Changes striped lane vectors to blocked order. Preserves the logical
+sequence, including any padding. See the module example for both layouts.
+
+<div class="nibe-variants" data-family="striped_to_blocked" data-axes="type">
+
+<div class="nibe-variant" id="collectives-exchange--fn-striped_to_blocked_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::exchange::striped_to_blocked_vec2f">
+
+#### `nibe_gpu::collectives::exchange::striped_to_blocked_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L833" title="View striped_to_blocked_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec2f(items: vec2f, ctx: WorkgroupContext) -> vec2f
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `2 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-striped_to_blocked_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::exchange::striped_to_blocked_vec2i">
+
+#### `nibe_gpu::collectives::exchange::striped_to_blocked_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L911" title="View striped_to_blocked_vec2i on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec2i(items: vec2i, ctx: WorkgroupContext) -> vec2i
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `2 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-striped_to_blocked_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::exchange::striped_to_blocked_vec2u">
+
+#### `nibe_gpu::collectives::exchange::striped_to_blocked_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L989" title="View striped_to_blocked_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec2u(items: vec2u, ctx: WorkgroupContext) -> vec2u
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `2 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-striped_to_blocked_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::exchange::striped_to_blocked_vec3f">
+
+#### `nibe_gpu::collectives::exchange::striped_to_blocked_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1067" title="View striped_to_blocked_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec3f(items: vec3f, ctx: WorkgroupContext) -> vec3f
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `3 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-striped_to_blocked_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::exchange::striped_to_blocked_vec3i">
+
+#### `nibe_gpu::collectives::exchange::striped_to_blocked_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1145" title="View striped_to_blocked_vec3i on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec3i(items: vec3i, ctx: WorkgroupContext) -> vec3i
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `3 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-striped_to_blocked_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::exchange::striped_to_blocked_vec3u">
+
+#### `nibe_gpu::collectives::exchange::striped_to_blocked_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1223" title="View striped_to_blocked_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec3u(items: vec3u, ctx: WorkgroupContext) -> vec3u
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `3 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-striped_to_blocked_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::exchange::striped_to_blocked_vec4f">
+
+#### `nibe_gpu::collectives::exchange::striped_to_blocked_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1301" title="View striped_to_blocked_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec4f(items: vec4f, ctx: WorkgroupContext) -> vec4f
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `4 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-striped_to_blocked_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::exchange::striped_to_blocked_vec4i">
+
+#### `nibe_gpu::collectives::exchange::striped_to_blocked_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1379" title="View striped_to_blocked_vec4i on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec4i(items: vec4i, ctx: WorkgroupContext) -> vec4i
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `4 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+<div class="nibe-variant" id="collectives-exchange--fn-striped_to_blocked_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::exchange::striped_to_blocked_vec4u">
+
+#### `nibe_gpu::collectives::exchange::striped_to_blocked_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/exchange.wesl#L1457" title="View striped_to_blocked_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec4u(items: vec4u, ctx: WorkgroupContext) -> vec4u
+```
+
+Compute only. Every lane calls uniformly with unchanged context.
+Requires `4 * WORKGROUP_SIZE` free ordinary scratch words.
+Releases the temporary region before returning. On failure records
+the shortfall and returns zero. Discard results on exhaustion.
+
+</div>
+
+</div>
+
 ## Module `collectives/histogram` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/histogram.wesl.j2" title="View the template src/shaders/collectives/histogram.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl" title="View shaders/collectives/histogram.wesl on GitHub">Source</a></p>
 
 Count items by bin within a compute workgroup, then use the counts to
 reserve a contiguous output range for each bin, with the histogram kept in
@@ -850,9 +1740,366 @@ public fn histogram_release(h: WorkgroupHistogram, ctx: WorkgroupContext) -> boo
 
 </div>
 
+## Module `collectives/raw/exchange`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl" title="View shaders/collectives/raw/exchange.wesl on GitHub">Source</a></p>
+
+Exchange lane vectors in a caller-owned array of ordinary words.
+Use [the default functions](collectives.md#module-collectivesexchange)
+to allocate and release scratch automatically. See the
+[layout diagram](../tutorial/exchange.md) for item order.
+
+<div id="collectives-raw-exchange--fn-family-blocked_to_striped"></div>
+
+### blocked_to_striped
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L20" title="View the first implementation of blocked_to_striped on GitHub">Source</a></p>
+
+Converts blocked items to striped order, keeping the flattened sequence.
+
+<div class="nibe-variants" data-family="blocked_to_striped" data-axes="type">
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-blocked_to_striped_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec2f">
+
+#### `nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L20" title="View blocked_to_striped_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec2f(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec2f, ctx: WorkgroupContext) -> vec2f
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`2 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-blocked_to_striped_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec2i">
+
+#### `nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L49" title="View blocked_to_striped_vec2i on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec2i(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec2i, ctx: WorkgroupContext) -> vec2i
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`2 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-blocked_to_striped_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec2u">
+
+#### `nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L78" title="View blocked_to_striped_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec2u(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec2u, ctx: WorkgroupContext) -> vec2u
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`2 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-blocked_to_striped_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec3f">
+
+#### `nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L107" title="View blocked_to_striped_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec3f(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec3f, ctx: WorkgroupContext) -> vec3f
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`3 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-blocked_to_striped_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec3i">
+
+#### `nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L136" title="View blocked_to_striped_vec3i on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec3i(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec3i, ctx: WorkgroupContext) -> vec3i
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`3 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-blocked_to_striped_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec3u">
+
+#### `nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L165" title="View blocked_to_striped_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec3u(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec3u, ctx: WorkgroupContext) -> vec3u
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`3 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-blocked_to_striped_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec4f">
+
+#### `nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L194" title="View blocked_to_striped_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec4f(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec4f, ctx: WorkgroupContext) -> vec4f
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`4 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-blocked_to_striped_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec4i">
+
+#### `nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L223" title="View blocked_to_striped_vec4i on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec4i(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec4i, ctx: WorkgroupContext) -> vec4i
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`4 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-blocked_to_striped_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec4u">
+
+#### `nibe_gpu::collectives::raw::exchange::blocked_to_striped_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L252" title="View blocked_to_striped_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public fn blocked_to_striped_vec4u(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec4u, ctx: WorkgroupContext) -> vec4u
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`4 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+</div>
+
+<div id="collectives-raw-exchange--fn-family-striped_to_blocked"></div>
+
+### striped_to_blocked
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L281" title="View the first implementation of striped_to_blocked on GitHub">Source</a></p>
+
+Converts striped items to blocked order, keeping the flattened sequence.
+
+<div class="nibe-variants" data-family="striped_to_blocked" data-axes="type">
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-striped_to_blocked_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec2f">
+
+#### `nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L281" title="View striped_to_blocked_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec2f(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec2f, ctx: WorkgroupContext) -> vec2f
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`2 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-striped_to_blocked_vec2i" data-type="vec2i" data-qualified-name="nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec2i">
+
+#### `nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec2i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L310" title="View striped_to_blocked_vec2i on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec2i(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec2i, ctx: WorkgroupContext) -> vec2i
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`2 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-striped_to_blocked_vec2u" data-type="vec2u" data-qualified-name="nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec2u">
+
+#### `nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec2u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L339" title="View striped_to_blocked_vec2u on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec2u(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec2u, ctx: WorkgroupContext) -> vec2u
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`2 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-striped_to_blocked_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec3f">
+
+#### `nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L368" title="View striped_to_blocked_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec3f(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec3f, ctx: WorkgroupContext) -> vec3f
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`3 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-striped_to_blocked_vec3i" data-type="vec3i" data-qualified-name="nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec3i">
+
+#### `nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec3i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L397" title="View striped_to_blocked_vec3i on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec3i(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec3i, ctx: WorkgroupContext) -> vec3i
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`3 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-striped_to_blocked_vec3u" data-type="vec3u" data-qualified-name="nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec3u">
+
+#### `nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec3u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L426" title="View striped_to_blocked_vec3u on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec3u(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec3u, ctx: WorkgroupContext) -> vec3u
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`3 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-striped_to_blocked_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec4f">
+
+#### `nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L455" title="View striped_to_blocked_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec4f(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec4f, ctx: WorkgroupContext) -> vec4f
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`4 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-striped_to_blocked_vec4i" data-type="vec4i" data-qualified-name="nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec4i">
+
+#### `nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec4i`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L484" title="View striped_to_blocked_vec4i on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec4i(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec4i, ctx: WorkgroupContext) -> vec4i
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`4 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+<div class="nibe-variant" id="collectives-raw-exchange--fn-striped_to_blocked_vec4u" data-type="vec4u" data-qualified-name="nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec4u">
+
+#### `nibe_gpu::collectives::raw::exchange::striped_to_blocked_vec4u`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/exchange.wesl#L513" title="View striped_to_blocked_vec4u on GitHub">Source</a></p>
+
+```wgsl
+public fn striped_to_blocked_vec4u(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, items: vec4u, ctx: WorkgroupContext) -> vec4u
+```
+
+Compute only. All lanes call uniformly with the original context and
+the same exclusive region of `pool` containing at least
+`4 * WORKGROUP_SIZE` words. Only those words are overwritten.
+The caller owns the region before and after this call. The last
+workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+</div>
+
 ## Module `collectives/raw/histogram` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/raw/histogram.wesl.j2" title="View the template src/shaders/collectives/raw/histogram.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/histogram.wesl" title="View shaders/collectives/raw/histogram.wesl on GitHub">Source</a></p>
 
 Count items by bin within a compute workgroup, then use the counts to
 reserve a contiguous output range for each bin. Typical uses include counting
@@ -1490,7 +2737,7 @@ public fn histogram_read(pool: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_
 
 ## Module `collectives/reduce`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/reduce.wesl.j2" title="View the template src/shaders/collectives/reduce.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/reduce.wesl" title="View shaders/collectives/reduce.wesl on GitHub">Source</a></p>
 
 Combine one number from each invocation (lane) in a workgroup into one result.
 
@@ -4255,7 +5502,7 @@ public fn reduce_xor_u32(value: u32, ctx: WorkgroupContext) -> u32
 
 ## Module `collectives/scan`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/scan.wesl.j2" title="View the template src/shaders/collectives/scan.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/scan.wesl" title="View shaders/collectives/scan.wesl on GitHub">Source</a></p>
 
 [Running sums](https://en.wikipedia.org/wiki/Prefix_sum), minimums and maximums across a workgroup, in `ctx.index` order.
 Each invocation (lane) receives the running value at its own position.
@@ -6534,7 +7781,7 @@ public fn inclusive_scan_sum_total(value: u32, ctx: WorkgroupContext) -> ScanTot
 
 ## Module `collectives/search`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/search.wesl.j2" title="View the template src/shaders/collectives/search.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/search.wesl" title="View shaders/collectives/search.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that search sorted data together for one shared
 value: every invocation (lane) of a workgroup loads a different key in each
@@ -6918,7 +8165,7 @@ public fn workgroup_search_upper_step_u32(search: SortedSearch, key: u32, value:
 
 ## Module `collectives/segmented`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/segmented.wesl.j2" title="View the template src/shaders/collectives/segmented.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/segmented.wesl" title="View shaders/collectives/segmented.wesl on GitHub">Source</a></p>
 
 Running sums, minimums and maximums that restart at each segment of a
 workgroup, and each segment's total.
@@ -7923,7 +9170,7 @@ Integer sums wrap modulo $`2^{32}`$.
 
 ## Module `collectives/sort`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/sort.wesl.j2" title="View the template src/shaders/collectives/sort.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/sort.wesl" title="View shaders/collectives/sort.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that place each lane's key in [stable](https://en.wikipedia.org/wiki/Sorting_algorithm#Stability) sorted order.
 
@@ -8395,7 +9642,7 @@ public fn sort_segment(src: ptr<storage, array<u32>, read_write>, src_first: u32
 
 ## Module `collectives/vote`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collectives/vote.wesl.j2" title="View the template src/shaders/collectives/vote.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/vote.wesl" title="View shaders/collectives/vote.wesl on GitHub">Source</a></p>
 
 Workgroup collectives that combine a `bool` from every lane.
 

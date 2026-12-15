@@ -1,0 +1,84 @@
+//! [Move a tile of scalars](../tutorial/exchange.md) between storage,
+//! blocked lane vectors and striped lane vectors. A vector has one
+//! component per item. For three lanes with two items each, blocked
+//! order gives `(0,1), (2,3), (4,5)` and striped order gives
+//! `(0,3), (1,4), (2,5)`. The storage array always contains scalars.
+//!
+//! Use `unrestricted_pointer_parameters`. For a partial tile give every
+//! lane the same start and live count. Exchange the padding along with
+//! the items. Store with the original count in the new layout.
+//! The loads and stores contain no barriers. The exchanges are
+//! workgroup collectives and synchronize only workgroup memory.
+
+import workgroup::context::{WORKGROUP_SIZE,WorkgroupContext,require_workgroup_config};
+import workgroup::arena::allocation_ok;
+import workgroup::scratch::{scratch,scratch_acquire,scratch_release};
+{% from "collectives/exchange.j2" import position %}
+{% for t in types() if t.lanes>1 %}
+import nibe_gpu::collectives::raw::exchange::{
+    blocked_to_striped_{{t.name}} as raw_bs_{{t.name}},
+    striped_to_blocked_{{t.name}} as raw_sb_{{t.name}}};
+{% endfor %}
+
+{% for src,dst in [("blocked","striped"),("striped","blocked")] %}
+{% for t in types() if t.lanes>1 %}
+/// Loads this lane's {{src}} items from scalar storage.
+/// Missing items receive `padding`. The load clamps `count` to the
+/// available elements starting at `first` and the tile width.
+///
+/// Component `k` reads `first + {{position(src,t)}}`.
+///
+/// Compute only. Invocation-local with unchanged context. Keep the input
+/// immutable through the load. No scratch or synchronization is needed.
+{{ variant("load_" ~ src,type=t) }}
+public fn load_{{src}}_{{t.name}}(input:ptr<storage,array<{{t.scalar}}>,read>,
+    first:u32,count:u32,padding:{{t.scalar}},ctx:WorkgroupContext)->{{t.wgsl}}{
+    require_workgroup_config();
+    let size=arrayLength(input);
+    let n=min(count,size-min(first,size));
+    var result={{t.wgsl}}(padding);
+    for(var k=0u;k<{{t.lanes}}u;k++){
+        let j={{position(src,t)}};
+        if j<n { result[k]=(*input)[first+j]; }
+    }
+    return result;
+}
+
+/// Stores this lane's {{src}} items in scalar storage. The store
+/// skips positions outside `count` or past the binding, including when
+/// `first` exceeds the array length.
+///
+/// Component `k` writes `first + {{position(src,t)}}`.
+///
+/// Compute only. Invocation-local with unchanged context. Give all lanes
+/// the same tile bounds and keep concurrent tiles disjoint. Uses no
+/// scratch or barriers. Synchronize before reading the new values.
+{{ variant("store_" ~ src,type=t) }}
+public fn store_{{src}}_{{t.name}}(output:ptr<storage,array<{{t.scalar}}>,read_write>,
+    first:u32,count:u32,items:{{t.wgsl}},ctx:WorkgroupContext){
+    require_workgroup_config();
+    let size=arrayLength(output);
+    let n=min(count,size-min(first,size));
+    for(var k=0u;k<{{t.lanes}}u;k++){
+        let j={{position(src,t)}};
+        if j<n { (*output)[first+j]=items[k]; }
+    }
+}
+
+/// Changes {{src}} lane vectors to {{dst}} order. Preserves the logical
+/// sequence, including any padding. See the module example for both layouts.
+///
+/// Compute only. Every lane calls uniformly with unchanged context.
+/// Requires `{{t.lanes}} * WORKGROUP_SIZE` free ordinary scratch words.
+/// Releases the temporary region before returning. On failure records
+/// the shortfall and returns zero. Discard results on exhaustion.
+{{ variant(src ~ "_to_" ~ dst,type=t) }}
+public fn {{src}}_to_{{dst}}_{{t.name}}(items:{{t.wgsl}},ctx:WorkgroupContext)->{{t.wgsl}}{
+    let region=scratch_acquire({{t.lanes}}u*WORKGROUP_SIZE,ctx);
+    if !allocation_ok(region) {return {{t.wgsl}}();}
+    let result=raw_{{"bs" if src=="blocked" else "sb"}}_{{t.name}}(&scratch,region,items,ctx);
+    _ = scratch_release(region,ctx);
+    return result;
+}
+{% endfor %}
+{% endfor %}

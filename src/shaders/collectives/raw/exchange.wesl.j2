@@ -1,0 +1,36 @@
+//! Exchange lane vectors in a caller-owned array of ordinary words.
+//! Use [the default functions](collectives.md#module-collectivesexchange)
+//! to allocate and release scratch automatically. See the
+//! [layout diagram](../tutorial/exchange.md) for item order.
+
+import workgroup::context::{WORKGROUP_SIZE,WorkgroupContext,require_workgroup_config};
+import workgroup::scratch::SCRATCH_SIZE;
+import workgroup::arena::Allocation;
+{% from "collectives/exchange.j2" import position %}
+{% for src,dst in [("blocked","striped"),("striped","blocked")] %}
+{% for t in types() if t.lanes>1 %}
+/// Converts {{src}} items to {{dst}} order, keeping the flattened sequence.
+///
+/// Compute only. All lanes call uniformly with the original context and
+/// the same exclusive region of `pool` containing at least
+/// `{{t.lanes}} * WORKGROUP_SIZE` words. Only those words are overwritten.
+/// The caller owns the region before and after this call. The last
+/// workgroup barrier protects reuse. No allocation or release is performed.
+{{ variant(src ~ "_to_" ~ dst,type=t) }}
+public fn {{src}}_to_{{dst}}_{{t.name}}(pool:ptr<workgroup,array<u32,SCRATCH_SIZE>>,
+    region:Allocation,items:{{t.wgsl}},ctx:WorkgroupContext)->{{t.wgsl}}{
+    require_workgroup_config();
+    workgroupBarrier();
+    for(var k=0u;k<{{t.lanes}}u;k++){
+        (*pool)[region.first+{{position(src,t)}}]=bitcast<u32>(items[k]);
+    }
+    workgroupBarrier();
+    var result:{{t.wgsl}};
+    for(var k=0u;k<{{t.lanes}}u;k++){
+        result[k]=bitcast<{{t.scalar}}>((*pool)[region.first+{{position(dst,t)}}]);
+    }
+    workgroupBarrier();
+    return result;
+}
+{% endfor %}
+{% endfor %}

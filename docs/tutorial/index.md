@@ -11,6 +11,7 @@
 - [Segmented reductions and scans](segments.md) — Reduce or scan individual rows of a flat array.
 - [Device-wide histogram](histogram.md) — Count bin IDs and find their ranges.
 - [Reduce by key](by_key.md) — Combine values for adjacent equal keys.
+- [Cooperative load, store and exchange](exchange.md) — Move several items per lane.
 - [Stream compaction](compact.md) — Select or partition a stream and
   launch the next pass without reading back the count.
 - [Stable radix sort](sort.md) — Visit records in key order without moving them.

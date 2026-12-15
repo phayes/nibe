@@ -20,8 +20,7 @@
 
 ## Shared workgroup arenas
 
-- [ ] Add cooperative **load, store and exchange** between the blocked and
-  striped layouts so collectives can process several items per lane.
+- [x] Add cooperative [load, store and exchange](../tutorial/exchange.md) between blocked and striped layouts.
 - [ ] Benchmark sorting, reductions and `allocate_ranges_ordered` with
   scratch pools at 128 and 256 lanes.
 - [ ] Benchmark [sort variants](ideas/nibe-workgroup-scratch-design.md#sort-memory-variants)

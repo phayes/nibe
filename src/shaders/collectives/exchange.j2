@@ -1,0 +1,3 @@
+{% macro position(layout,t) -%}
+{% if layout=="blocked" %}ctx.index * {{t.lanes}}u + k{% else %}ctx.index + k * WORKGROUP_SIZE{% endif %}
+{%- endmacro %}
