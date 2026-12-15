@@ -41,6 +41,7 @@
   - [Device-wide histogram](tutorial/histogram.md)
   - [Reduce by key](tutorial/by_key.md)
   - [Cooperative load, store and exchange](tutorial/exchange.md)
+  - [Segmented radix sort](tutorial/segment_sort.md)
   - [Stream compaction](tutorial/compact.md)
   - [Run-length encoding and unique](tutorial/runs.md)
   - [Stable radix sort](tutorial/sort.md)

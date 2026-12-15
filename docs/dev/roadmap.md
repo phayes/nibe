@@ -11,7 +11,7 @@
 - [x] Implement a [device-wide histogram](../tutorial/histogram.md) with bin ranges.
 - [x] Implement [segmented reductions](../tutorial/segments.md).
 - [x] Implement [segmented scans](../tutorial/segments.md#scan-each-row).
-- [ ] Implement segmented sorts over offset arrays.
+- [x] Implement [segmented radix sort](../tutorial/segment_sort.md) over offset arrays.
 - [ ] Group segments by size to tune short and long rows separately.
 - [ ] Define **tuning policies** for items per lane, workgroup size and
   algorithm thresholds, with portable defaults that callers can override.

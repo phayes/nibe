@@ -74,7 +74,7 @@ macro_rules! plan_accessors {
         pub fn scratch_words(&self) -> u32 {
             self.scratch_words
         }
-        /// Bytes for the result and temporary storage combined.
+        /// Size of the workspace binding in bytes. See the plan for separate bindings.
         pub fn workspace_bytes(&self) -> u64 {
             self.workspace_bytes
         }
@@ -108,6 +108,10 @@ pub use histogram::HistogramPlan;
 #[path = "by_key.rs"]
 mod by_key;
 pub use by_key::{ReduceByKeyOptions, ReduceByKeyPlan};
+
+#[path = "segment_sort.rs"]
+mod segment_sort;
+pub use segment_sort::{SegmentSortOptions, SegmentSortPlan};
 
 #[path = "compact.rs"]
 mod compact;

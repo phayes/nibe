@@ -42,3 +42,4 @@ export { ReducePlan, type Reduction } from "./reduce.js";
 export { SegmentPlan, type SegmentOptions, type SegmentScan } from "./segments.js";
 export { HistogramPlan } from "./histogram.js";
 export { ReduceByKeyPlan, type ReduceByKeyOptions } from "./by_key.js";
+export { SegmentSortPlan, type SegmentSortOptions } from "./segment_sort.js";
