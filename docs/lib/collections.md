@@ -3971,6 +3971,305 @@ public fn reduce_offset_block(source: ptr<storage, array<u32>, read>, start: u32
 
 </div>
 
+## Module `collections/device/queue`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl" title="View shaders/collections/device/queue.wesl on GitHub">Source</a></p>
+
+Pass `u32` values between compute dispatches through a bounded FIFO ring.
+Any number of workgroups may push together or pop together. Successful
+atomic reservations determine FIFO order. Invocation indices and the order
+in which calls finish have no bearing on it.
+
+
+<h3 id="collections-device-queue-storage">Storage</h3>
+
+
+Bind a read-write storage array of `atomic<u32>` with 4-byte alignment
+and stride. Reserve five header words followed by `capacity` payload
+words at `queue.first`. Zero the header before first use. Payload words
+need no initialization. Relative to `first`, the header holds
+
+- 0 — the physical slot of logical position zero, initially zero.
+- 1 — the next push position, at most `capacity`.
+- 2 — the next pop position, at most the next push position.
+- 3 — pushes refused because the queue was full.
+- 4 — pops refused because the queue was empty.
+
+Words 1 and 3 form the push counter. Words 2 and 4 form the pop counter.
+Both refusal counts saturate independently at $`2^{32} - 1`$. Read words 3 and 4
+with `atomicLoad` after all consumers finish and before reclaim clears them.
+All positions expire at reclaim and may be issued again.
+
+Keep the descriptor fixed and the region exclusive to this queue until
+all dispatches using it finish. Separate queues may occupy disjoint regions.
+Zero capacity is both empty and full.
+
+
+<h3 id="collections-device-queue-dispatch-order">Dispatch order</h3>
+
+
+1. Push in one or more dispatches. Each success advances word 1 by one
+   and writes its value. All `u32` payloads are valid.
+2. Order the consumer dispatches after all producer writes are visible.
+   Each successful pop advances word 2 by one and reads its value.
+3. After all consumer reads finish, dispatch one invocation per queue to
+   reclaim the consumed prefix. Make its writes visible before pushing
+   again. Unread values stay ahead of new values.
+
+Use device-wide storage dependencies between steps. Relaxed reservations
+do not publish payloads or release slots. A workgroup barrier cannot
+synchronize different workgroups. The counter retries weak exchanges on
+contention or spurious failure and assumes eventual success for an
+uncontended exchange. No call waits for another workgroup to run.
+
+The storage functions require the compute stage and WGSL's
+`unrestricted_pointer_parameters` language feature.
+With 69 queue words and a separate output buffer, dispatch each entry
+point once with one workgroup, in the order shown.
+
+```wesl
+import nibe_gpu::collections::device::queue::{
+    RawDeviceQueue, queue_push, queue_pop, queue_reclaim, queue_none,
+};
+@group(0) @binding(0) var<storage, read_write> words: array<atomic<u32>>;
+@group(0) @binding(1) var<storage, read_write> output: array<u32, 64>;
+const q = RawDeviceQueue(0u, 64u);
+
+@compute @workgroup_size(64)
+fn produce(@builtin(local_invocation_index) i: u32) {
+    _ = queue_push(&words, q, i);
+}
+
+@compute @workgroup_size(64)
+fn consume() {
+    let item = queue_pop(&words, q);
+    if item.position != queue_none {
+        output[item.position] = item.value;
+    }
+}
+
+@compute @workgroup_size(1)
+fn recycle() {
+    queue_reclaim(&words, q);
+}
+```
+
+Without storage pointer support, use [`queue_slot`](collections.md#collections-device-queue--fn-queue_slot) with your own
+atomics. For example, this producer uses the same binding and descriptor
+and imports `queue_slot`. It omits failure accounting for a private queue.
+
+```wesl
+fn try_push(value: u32) -> bool {
+    var pos = atomicLoad(&words[1]);
+    while pos < q.capacity {
+        let claim = atomicCompareExchangeWeak(&words[1], pos, pos + 1u);
+        if claim.exchanged {
+            let slot = queue_slot(atomicLoad(&words[0]), pos, q.capacity);
+            atomicStore(&words[5u + slot], value);
+            return true;
+        }
+        pos = claim.old_value;
+    }
+    return false;
+}
+```
+
+### Constants
+
+Module: `nibe_gpu::collections::device::queue`
+
+<div id="collections-device-queue--const-queue_none"></div>
+
+#### `queue_none`
+
+```wgsl
+public const queue_none: u32 = id_counter_none;
+```
+
+Push position on full or pop position on empty.
+
+<div id="collections-device-queue--struct-queuepop"></div>
+
+### QueuePop
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L116" title="View the first implementation of QueuePop on GitHub">Source</a></p>
+
+Result of one [`queue_pop`](collections.md#collections-device-queue--fn-queue_pop).
+
+<div class="nibe-variants" data-family="QueuePop" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::queue::QueuePop">
+
+#### `nibe_gpu::collections::device::queue::QueuePop`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L116" title="View QueuePop on GitHub">Source</a></p>
+
+```wgsl
+public struct QueuePop {
+    position: u32,
+    value: u32,
+}
+```
+
+Fields:
+
+- `position: u32`
+
+  Logical position since the last reclaim, or [`queue_none`](collections.md#collections-device-queue--const-queue_none) on empty.
+
+- `value: u32`
+
+  Removed value, or zero on empty.
+
+</div>
+
+</div>
+
+<div id="collections-device-queue--struct-rawdevicequeue"></div>
+
+### RawDeviceQueue
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L105" title="View the first implementation of RawDeviceQueue on GitHub">Source</a></p>
+
+Describes a ring in caller-owned storage. The mathematical sum
+`first + 5 + capacity` must fit in `u32` and be at most the array length.
+
+<div class="nibe-variants" data-family="RawDeviceQueue" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::queue::RawDeviceQueue">
+
+#### `nibe_gpu::collections::device::queue::RawDeviceQueue`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L105" title="View RawDeviceQueue on GitHub">Source</a></p>
+
+```wgsl
+public struct RawDeviceQueue {
+    first: u32,
+    capacity: u32,
+}
+```
+
+Fields:
+
+- `first: u32`
+
+  Index of the first header word in the bound array.
+
+- `capacity: u32`
+
+  Number of values the ring can hold.
+
+</div>
+
+</div>
+
+<div id="collections-device-queue--fn-queue_pop"></div>
+
+### queue_pop
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L156" title="View the first implementation of queue_pop on GitHub">Source</a></p>
+
+Removes the oldest remaining value. Returns position [`queue_none`](collections.md#collections-device-queue--const-queue_none) and
+value zero on empty. Use only in the consumer step with `words` laid out
+for [`RawDeviceQueue`](collections.md#collections-device-queue--struct-rawdevicequeue). Slots remain reserved until [`queue_reclaim`](collections.md#collections-device-queue--fn-queue_reclaim).
+
+<div class="nibe-variants" data-family="queue_pop" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::queue::queue_pop">
+
+#### `nibe_gpu::collections::device::queue::queue_pop`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L156" title="View queue_pop on GitHub">Source</a></p>
+
+```wgsl
+public fn queue_pop(words: ptr<storage, array<atomic<u32>>, read_write>, queue: RawDeviceQueue) -> QueuePop
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-queue--fn-queue_push"></div>
+
+### queue_push
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L138" title="View the first implementation of queue_push on GitHub">Source</a></p>
+
+Appends `value` and returns its logical position, or [`queue_none`](collections.md#collections-device-queue--const-queue_none) on full.
+Positions start at the unread count after reclaim. Use only in the
+producer step with `words` laid out for [`RawDeviceQueue`](collections.md#collections-device-queue--struct-rawdevicequeue).
+
+<div class="nibe-variants" data-family="queue_push" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::queue::queue_push">
+
+#### `nibe_gpu::collections::device::queue::queue_push`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L138" title="View queue_push on GitHub">Source</a></p>
+
+```wgsl
+public fn queue_push(words: ptr<storage, array<atomic<u32>>, read_write>, queue: RawDeviceQueue, value: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-queue--fn-queue_reclaim"></div>
+
+### queue_reclaim
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L175" title="View the first implementation of queue_reclaim on GitHub">Source</a></p>
+
+Frees consumed slots and renumbers unread values from zero without moving
+them. Clears both refusal counts. One compute invocation must have
+exclusive access to the [`RawDeviceQueue`](collections.md#collections-device-queue--struct-rawdevicequeue) region of `words` in a separate
+dispatch after popping and before pushing again.
+
+<div class="nibe-variants" data-family="queue_reclaim" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::queue::queue_reclaim">
+
+#### `nibe_gpu::collections::device::queue::queue_reclaim`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L175" title="View queue_reclaim on GitHub">Source</a></p>
+
+```wgsl
+public fn queue_reclaim(words: ptr<storage, array<atomic<u32>>, read_write>, queue: RawDeviceQueue)
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-queue--fn-queue_slot"></div>
+
+### queue_slot
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L127" title="View the first implementation of queue_slot on GitHub">Source</a></p>
+
+Returns the zero-based physical slot at `distance` from `head` in a
+ring of `capacity` slots, wrapping once without overflowing. Requires
+`head < capacity` and `distance <= capacity`. For zero capacity both
+arguments must be zero and the result is zero.
+
+<div class="nibe-variants" data-family="queue_slot" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::queue::queue_slot">
+
+#### `nibe_gpu::collections::device::queue::queue_slot`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/queue.wesl#L127" title="View queue_slot on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn queue_slot(head: u32, distance: u32, capacity: u32) -> u32
+```
+
+</div>
+
+</div>
+
 ## Module `collections/hash_probe`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/hash_probe.wesl" title="View shaders/collections/hash_probe.wesl on GitHub">Source</a></p>
