@@ -21,9 +21,35 @@
 //!   end, as if the block repeated. Use it before a Fourier transform and to
 //!   overlap blocks.
 //!
-//! In 2D or 3D, multiply the windows of each axis, such as
-//! [`hann_window_vec2f(uv)`](nibe_gpu::signal::window::hann_window_vec2f)
-//! with its two components multiplied together.
+//! ### Images, volumes and kernels
+//!
+//! [`hann_separable`] multiplies the per-axis weights. Use global indices
+//! to taper a whole image. Use indices within a block to taper each block.
+//! For a circular or spherical footprint use [`hann_radial`] with the
+//! displacement from the centre expressed in radii.
+//! A window scales each texel independently. To mix neighbouring texels,
+//! see [Blur an image or volume](../tutorial/texture_filtering.md).
+//!
+//! The [`symmetric_window_position`] and [`periodic_window_position`]
+//! helpers put a singleton axis at the peak. With two samples, a
+//! symmetric Hann puts both at zero. To preserve that axis, set its
+//! position to `0.5`.
+//!
+//! ```wesl
+//! import nibe_gpu::signal::window::{symmetric_window_position_2d, hann_separable_2d};
+//!
+//! fn taper(image: texture_2d<f32>, p: vec2u) -> vec4f {
+//!     let pos = symmetric_window_position_2d(p, textureDimensions(image));
+//!     return textureLoad(image, p, 0u) * hann_separable_2d(pos);
+//! }
+//! ```
+//!
+//! When tapering a filter, use the tap position within the kernel. For
+//! example, a nine-tap low-pass kernel with cutoff 0.25 cycles per sample
+//! has coefficients `0.5 * sinc(0.5 * (i - 4)) * hann_window_f32(i / 8)`
+//! for floating-point indices from zero to eight. Here `sinc(x)` means
+//! `sin(πx) / (πx)` with value one at zero. Divide each coefficient by
+//! their sum to preserve a constant signal.
 //!
 //! ### Choosing a window
 //!
@@ -1659,4 +1685,114 @@ const lanczos_b7 = lanczos_b6
     p = lanczos_b1 + x2 * p;
     p = lanczos_b0 + x2 * p;
     return 4.0 * q * (1.0 - q) * p;
+}
+
+/// Returns the symmetric window position of sample `i` on a grid of size
+/// `dims`. Requires positive extents and `i < dims` on every axis.
+///
+/// On an axis of length `n` greater than one, use `i / (n - 1)` in
+/// floating point. A singleton axis gives `0.5` so it samples the peak.
+/// Large indices can round to the same position above 2^24.
+/// Both samples of a length-two axis land at the ends, where Hann is zero.
+///
+/// @family symmetric_window_position
+/// @variant dim=2d
+@must_use public fn symmetric_window_position_2d(i: vec2u, dims: vec2u) -> vec2f {
+    let denominator = max(dims - vec2u(1u), vec2u(1u));
+    return select(vec2f(i) / vec2f(denominator), vec2f(0.5), dims == vec2u(1u));
+}
+
+/// Returns the periodic window position of sample `i` on a grid of size
+/// `dims`. Requires positive extents and `i < dims` on every axis.
+///
+/// On an axis of length `n` greater than one, use `i / n` in
+/// floating point. A singleton axis gives `0.5` so it samples the peak.
+/// Large indices can round to the same position above 2^24.
+///
+/// @family periodic_window_position
+/// @variant dim=2d
+@must_use public fn periodic_window_position_2d(i: vec2u, dims: vec2u) -> vec2f {
+    let denominator = dims;
+    return select(vec2f(i) / vec2f(denominator), vec2f(0.5), dims == vec2u(1u));
+}
+
+/// Returns the product of the Hann weights on all axes at `position`.
+/// Each position must be between zero and one. The absolute error is
+/// about 2^-10 per axis or less, plus rounding.
+/// @family hann_separable
+/// @variant dim=2d
+@must_use public fn hann_separable_2d(position: vec2f) -> f32 {
+    let w = hann_window_vec2f(position);
+    return w.x * w.y;
+}
+
+/// Returns a Hann weight at `displacement` from the centre in units
+/// of the radius. The weight falls from one at the centre to zero at
+/// radius one and remains zero beyond it. Scale each axis by its sample
+/// spacing before dividing by the radius for a grid with unequal spacing.
+///
+/// The absolute error is about 2^-10 or less, plus rounding in the distance.
+/// @family hann_radial
+/// @variant dim=2d
+@must_use public fn hann_radial_2d(displacement: vec2f) -> f32 {
+    let r = length(displacement);
+    if r >= 1.0 {
+        return 0.0;
+    }
+    return hann_window_f32(0.5 * (1.0 - r));
+}
+
+/// Returns the symmetric window position of sample `i` on a grid of size
+/// `dims`. Requires positive extents and `i < dims` on every axis.
+///
+/// On an axis of length `n` greater than one, use `i / (n - 1)` in
+/// floating point. A singleton axis gives `0.5` so it samples the peak.
+/// Large indices can round to the same position above 2^24.
+/// Both samples of a length-two axis land at the ends, where Hann is zero.
+///
+/// @family symmetric_window_position
+/// @variant dim=3d
+@must_use public fn symmetric_window_position_3d(i: vec3u, dims: vec3u) -> vec3f {
+    let denominator = max(dims - vec3u(1u), vec3u(1u));
+    return select(vec3f(i) / vec3f(denominator), vec3f(0.5), dims == vec3u(1u));
+}
+
+/// Returns the periodic window position of sample `i` on a grid of size
+/// `dims`. Requires positive extents and `i < dims` on every axis.
+///
+/// On an axis of length `n` greater than one, use `i / n` in
+/// floating point. A singleton axis gives `0.5` so it samples the peak.
+/// Large indices can round to the same position above 2^24.
+///
+/// @family periodic_window_position
+/// @variant dim=3d
+@must_use public fn periodic_window_position_3d(i: vec3u, dims: vec3u) -> vec3f {
+    let denominator = dims;
+    return select(vec3f(i) / vec3f(denominator), vec3f(0.5), dims == vec3u(1u));
+}
+
+/// Returns the product of the Hann weights on all axes at `position`.
+/// Each position must be between zero and one. The absolute error is
+/// about 2^-10 per axis or less, plus rounding.
+/// @family hann_separable
+/// @variant dim=3d
+@must_use public fn hann_separable_3d(position: vec3f) -> f32 {
+    let w = hann_window_vec3f(position);
+    return w.x * w.y * w.z;
+}
+
+/// Returns a Hann weight at `displacement` from the centre in units
+/// of the radius. The weight falls from one at the centre to zero at
+/// radius one and remains zero beyond it. Scale each axis by its sample
+/// spacing before dividing by the radius for a grid with unequal spacing.
+///
+/// The absolute error is about 2^-10 or less, plus rounding in the distance.
+/// @family hann_radial
+/// @variant dim=3d
+@must_use public fn hann_radial_3d(displacement: vec3f) -> f32 {
+    let r = length(displacement);
+    if r >= 1.0 {
+        return 0.0;
+    }
+    return hann_window_f32(0.5 * (1.0 - r));
 }

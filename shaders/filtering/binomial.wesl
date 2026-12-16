@@ -1,5 +1,8 @@
 // Generated from src/shaders/filtering/binomial.wesl.j2. Do not edit.
 //! Binomial smoothing filters over samples the caller has already loaded.
+//! For sampled images and volumes with clamped edges, the
+//! [texture passes](nibe_gpu::filtering::texture::binomial7_x) load the taps
+//! for you. See [Blur an image or volume](../tutorial/texture_filtering.md).
 //!
 //! The 7-tap binomial filter weights seven neighbouring samples by
 //! 1, 6, 15, 20, 15, 6 and 1, out of 64. It is a close, cheap approximation of
@@ -49,9 +52,10 @@
 //!
 //! Near an edge, the kept weights are lopsided, so the result leans towards
 //! the inside of the row. For example, a straight-line ramp is not preserved
-//! within three samples of an edge. For other boundary rules, such as
-//! reflecting at the edges, remap the tap coordinates with
-//! `nibe_gpu::memory::stride` and pass a full mask, `0x7fu`.
+//! within three samples of an edge. For other boundary rules, remap the
+//! coordinates with `nibe_gpu::memory::stride` or use a texture load such as
+//! [`load_reflected`](nibe_gpu::sampling::load::load_reflected).
+//! Pass a full mask, `0x7fu`, when all seven taps have values.
 
 /// Returns the mask of the taps of a 7-tap filter centred on `centre` that
 /// fall inside a row of `count` elements.
@@ -136,6 +140,10 @@
 /// bits 0 to 6 must be set. Use [`binomial7_range_mask`] to drop the taps past
 /// the ends of a row.
 ///
+/// The weighted sum must stay finite before division. With all taps selected,
+/// the weights sum to 64, so equal samples produce 64 times their value
+/// before normalization.
+///
 /// The rounding error is at most a few ULP of the largest selected sample
 /// magnitude, so it can be large relative to a result near zero.
 ///
@@ -168,6 +176,10 @@
 /// the ends of a row.
 ///
 /// Filters each component independently.
+///
+/// The weighted sum must stay finite before division. With all taps selected,
+/// the weights sum to 64, so equal samples produce 64 times their value
+/// before normalization.
 ///
 /// The rounding error is at most a few ULP of the largest selected sample
 /// magnitude, so it can be large relative to a result near zero.
@@ -202,6 +214,10 @@
 ///
 /// Filters each component independently.
 ///
+/// The weighted sum must stay finite before division. With all taps selected,
+/// the weights sum to 64, so equal samples produce 64 times their value
+/// before normalization.
+///
 /// The rounding error is at most a few ULP of the largest selected sample
 /// magnitude, so it can be large relative to a result near zero.
 ///
@@ -234,6 +250,10 @@
 /// the ends of a row.
 ///
 /// Filters each component independently.
+///
+/// The weighted sum must stay finite before division. With all taps selected,
+/// the weights sum to 64, so equal samples produce 64 times their value
+/// before normalization.
 ///
 /// The rounding error is at most a few ULP of the largest selected sample
 /// magnitude, so it can be large relative to a result near zero.

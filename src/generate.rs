@@ -124,6 +124,7 @@ pub fn render(root: &Path, templates: Templates) -> Result<TempDir> {
     let context = context! {
         named_types => registry.by_name(),
         matrices => registry.matrices(),
+        sampled_textures => registry.sampled_textures(),
     };
     for (output, template) in outputs {
         // Each module may reuse family names other modules use.

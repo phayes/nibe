@@ -20,9 +20,35 @@
 //!   end, as if the block repeated. Use it before a Fourier transform and to
 //!   overlap blocks.
 //!
-//! In 2D or 3D, multiply the windows of each axis, such as
-//! [`hann_window_vec2f(uv)`](nibe_gpu::signal::window::hann_window_vec2f)
-//! with its two components multiplied together.
+//! ### Images, volumes and kernels
+//!
+//! [`hann_separable`] multiplies the per-axis weights. Use global indices
+//! to taper a whole image. Use indices within a block to taper each block.
+//! For a circular or spherical footprint use [`hann_radial`] with the
+//! displacement from the centre expressed in radii.
+//! A window scales each texel independently. To mix neighbouring texels,
+//! see [Blur an image or volume](../tutorial/texture_filtering.md).
+//!
+//! The [`symmetric_window_position`] and [`periodic_window_position`]
+//! helpers put a singleton axis at the peak. With two samples, a
+//! symmetric Hann puts both at zero. To preserve that axis, set its
+//! position to `0.5`.
+//!
+//! ```wesl
+//! import nibe_gpu::signal::window::{symmetric_window_position_2d, hann_separable_2d};
+//!
+//! fn taper(image: texture_2d<f32>, p: vec2u) -> vec4f {
+//!     let pos = symmetric_window_position_2d(p, textureDimensions(image));
+//!     return textureLoad(image, p, 0u) * hann_separable_2d(pos);
+//! }
+//! ```
+//!
+//! When tapering a filter, use the tap position within the kernel. For
+//! example, a nine-tap low-pass kernel with cutoff 0.25 cycles per sample
+//! has coefficients `0.5 * sinc(0.5 * (i - 4)) * hann_window_f32(i / 8)`
+//! for floating-point indices from zero to eight. Here `sinc(x)` means
+//! `sin(πx) / (πx)` with value one at zero. Divide each coefficient by
+//! their sum to preserve a constant signal.
 //!
 //! ### Choosing a window
 //!
@@ -481,5 +507,52 @@ public fn lanczos_window_{{ t.name }}(position: {{ t.wgsl }}) -> {{ t.wgsl }} {
     p = lanczos_b{{ n }} + x2 * p;
     {%- endfor %}
     return 4.0 * q * (1.0 - q) * p;
+}
+{% endfor %}
+{% for n in [2, 3] %}
+{% set f = named_types["vec" ~ n ~ "f"] %}
+{% set u = named_types["vec" ~ n ~ "u"] %}
+{% for mode in ["symmetric", "periodic"] %}
+
+/// Returns the {{ mode }} window position of sample `i` on a grid of size
+/// `dims`. Requires positive extents and `i < dims` on every axis.
+///
+/// On an axis of length `n` greater than one, use `i / {{ "(n - 1)" if mode == "symmetric" else "n" }}` in
+/// floating point. A singleton axis gives `0.5` so it samples the peak.
+/// Large indices can round to the same position above 2^24.
+{% if mode == "symmetric" -%}
+/// Both samples of a length-two axis land at the ends, where Hann is zero.
+{% endif -%}
+///
+{{ variant(mode ~ "_window_position", dim=f.dim) }}
+@must_use
+public fn {{ mode }}_window_position_{{ f.dim }}(i: {{ u.wgsl }}, dims: {{ u.wgsl }}) -> {{ f.wgsl }} {
+    let denominator = {{ "max(dims - " ~ u.one ~ ", " ~ u.one ~ ")" if mode == "symmetric" else "dims" }};
+    return select({{ f.wgsl }}(i) / {{ f.wgsl }}(denominator), {{ f.wgsl }}(0.5), dims == {{ u.one }});
+}
+{% endfor %}
+
+/// Returns the product of the Hann weights on all axes at `position`.
+/// Each position must be between zero and one. The absolute error is
+/// about 2^-10 per axis or less, plus rounding.
+{{ variant("hann_separable", dim=f.dim) }}
+@must_use
+public fn hann_separable_{{ f.dim }}(position: {{ f.wgsl }}) -> f32 {
+    let w = hann_window_{{ f.name }}(position);
+    return w.x * w.y{{ " * w.z" if n == 3 }};
+}
+
+/// Returns a Hann weight at `displacement` from the centre in units
+/// of the radius. The weight falls from one at the centre to zero at
+/// radius one and remains zero beyond it. Scale each axis by its sample
+/// spacing before dividing by the radius for a grid with unequal spacing.
+///
+/// The absolute error is about 2^-10 or less, plus rounding in the distance.
+{{ variant("hann_radial", dim=f.dim) }}
+@must_use
+public fn hann_radial_{{ f.dim }}(displacement: {{ f.wgsl }}) -> f32 {
+    let r = length(displacement);
+    if r >= 1.0 { return 0.0; }
+    return hann_window_f32(0.5 * (1.0 - r));
 }
 {% endfor %}

@@ -4,7 +4,7 @@ use crate::types::{Kind, Registry};
 
 /// Registers the `types(...)` template function.
 ///
-/// `types()` returns every registered type in name order. Keyword arguments
+/// `types()` returns registered scalars and vectors in name order. Keyword arguments
 /// narrow the result to types whose property equals the given value:
 ///
 /// - `kind`: `"float"` or `"integer"`

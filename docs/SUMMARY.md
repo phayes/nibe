@@ -34,6 +34,7 @@
   - [Stats](lib/stats.md)
   - [Transforms](lib/transforms.md)
 - [Tutorials](tutorial/index.md)
+  - [Blur an image or volume](tutorial/texture_filtering.md)
   - [BVH (Bounding Volume Hierarchy)](tutorial/bvh.md)
   - [Device-wide prefix sums](tutorial/scan.md)
   - [Device-wide reductions](tutorial/reduce.md)

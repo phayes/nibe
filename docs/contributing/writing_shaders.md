@@ -150,9 +150,25 @@ matches fail rendering. Use `named_types.vec3u` to select a single record.
 - `min` and `max`: integer component bounds, also shared by vectors of that
   integer type. Accessing these on a float record fails rendering.
 
-`matrices` contains the nine `f32` shapes, ordered by columns then rows, from
-2×2 through 4×4. Each record has `name`, `wgsl`, `columns`, `rows`, and
-`column`; `column` is the full vector type record.
+`matrices` pairs the column counts and vector types in `[matrices]` to give
+the nine `f32` shapes, ordered by columns then rows, from 2×2 through 4×4.
+Each record has `name`, `wgsl`, `columns`, `rows` and `column`. The last is
+the full vector record, so `m.column.zero` gives a zero column.
+
+`sampled_textures` pairs the dimensions and sample types in `[textures]`,
+ordered by dimension then scalar name. For `texture_2d<f32>` the record has
+`wgsl` equal to `"texture_2d<f32>"`, `dim` equal to `"2d"` and four numeric
+records:
+
+- `coord` is the signed coordinate type (`vec2i`).
+- `size` is the result of `textureDimensions` (`vec2u`).
+- `scalar` is the sampled component type (`f32`).
+- `texel` is the result of `textureLoad` (`vec4f`), even for a single-channel
+  view. Use `t.texel.zero` for a zero border value.
+
+For functions varying by both dimension and sample type, use
+`{{ variant("load_clamped", dim=t.dim, type=t.scalar) }}`. Texture handles
+have no literals. Keep bindings and the choice of view format with the caller.
 
 ### Write literals
 

@@ -12,7 +12,7 @@ GPU test runner.
 The four main paths are:
 
 - `src/shaders/`: library templates, shader test templates, and shared includes.
-- `src/types.toml`: the scalar and vector type registry.
+- `src/types.toml`: the scalar, vector, matrix and sampled texture registry.
 - `shaders/`: generated, committed library modules, with the shader tests
   rendered beside them as `*.test.wesl`.
 - `src/`: the Rust CLI and supporting tooling.

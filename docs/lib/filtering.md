@@ -4,9 +4,12 @@
 
 ## Module `filtering/binomial`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/filtering/binomial.wesl.j2" title="View the template src/shaders/filtering/binomial.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl" title="View shaders/filtering/binomial.wesl on GitHub">Source</a></p>
 
 Binomial smoothing filters over samples the caller has already loaded.
+For sampled images and volumes with clamped edges, the
+[texture passes](filtering.md#filtering-texture--fn-family-binomial7_x) load the taps
+for you. See [Blur an image or volume](../tutorial/texture_filtering.md).
 
 The 7-tap binomial filter weights seven neighbouring samples by
 1, 6, 15, 20, 15, 6 and 1, out of 64. It is a close, cheap approximation of
@@ -60,15 +63,16 @@ taps as much weight as a complete row, so the result differs.
 
 Near an edge, the kept weights are lopsided, so the result leans towards
 the inside of the row. For example, a straight-line ramp is not preserved
-within three samples of an edge. For other boundary rules, such as
-reflecting at the edges, remap the tap coordinates with
-`nibe_gpu::memory::stride` and pass a full mask, `0x7fu`.
+within three samples of an edge. For other boundary rules, remap the
+coordinates with `nibe_gpu::memory::stride` or use a texture load such as
+[`load_reflected`](sampling.md#sampling-load--fn-family-load_reflected).
+Pass a full mask, `0x7fu`, when all seven taps have values.
 
 <div id="filtering-binomial--fn-family-binomial7"></div>
 
 ### binomial7
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L144" title="View the first implementation of binomial7 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L152" title="View the first implementation of binomial7 on GitHub">Source</a></p>
 
 Returns the 7-tap binomial filter of `samples`, using only the taps
 selected by `valid` and renormalizing their weights to sum to one.
@@ -82,6 +86,10 @@ unselected samples have no effect, whatever they hold. At least one of
 bits 0 to 6 must be set. Use [`binomial7_range_mask`](filtering.md#filtering-binomial--fn-binomial7_range_mask) to drop the taps past
 the ends of a row.
 
+The weighted sum must stay finite before division. With all taps selected,
+the weights sum to 64, so equal samples produce 64 times their value
+before normalization.
+
 The rounding error is at most a few ULP of the largest selected sample
 magnitude, so it can be large relative to a result near zero.
 
@@ -91,7 +99,7 @@ magnitude, so it can be large relative to a result near zero.
 
 #### `nibe_gpu::filtering::binomial::binomial7_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L144" title="View binomial7_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L152" title="View binomial7_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -104,7 +112,7 @@ public fn binomial7_f32(samples: array<f32, 7>, valid: u32) -> f32
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L177" title="View binomial7_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L189" title="View binomial7_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -119,7 +127,7 @@ Filters each component independently.
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L210" title="View binomial7_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L226" title="View binomial7_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -134,7 +142,7 @@ Filters each component independently.
 
 #### `nibe_gpu::filtering::binomial::binomial7_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L243" title="View binomial7_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L263" title="View binomial7_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -151,7 +159,7 @@ Filters each component independently.
 
 ### binomial7_range_mask
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L67" title="View the first implementation of binomial7_range_mask on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L71" title="View the first implementation of binomial7_range_mask on GitHub">Source</a></p>
 
 Returns the mask of the taps of a 7-tap filter centred on `centre` that
 fall inside a row of `count` elements.
@@ -170,7 +178,7 @@ A zero mask is not a valid input to the filter functions.
 
 #### `nibe_gpu::filtering::binomial::binomial7_range_mask`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L67" title="View binomial7_range_mask on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L71" title="View binomial7_range_mask on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -185,7 +193,7 @@ public fn binomial7_range_mask(centre: u32, count: u32) -> u32
 
 ### binomial7_sum
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L115" title="View the first implementation of binomial7_sum on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L119" title="View the first implementation of binomial7_sum on GitHub">Source</a></p>
 
 Returns the binomial-weighted sum of the samples selected by `valid`,
 without dividing by the weights.
@@ -215,7 +223,7 @@ to keep the scale of a full filter.
 
 #### `nibe_gpu::filtering::binomial::binomial7_sum`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L115" title="View binomial7_sum on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L119" title="View binomial7_sum on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -230,7 +238,7 @@ public fn binomial7_sum(samples: array<u32, 7>, valid: u32) -> u32
 
 ### binomial7_weight_total
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L88" title="View the first implementation of binomial7_weight_total on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L92" title="View the first implementation of binomial7_weight_total on GitHub">Source</a></p>
 
 Returns the sum of the integer binomial weights, 1, 6, 15, 20, 15, 6 and 1,
 of the taps selected by `valid`.
@@ -245,7 +253,7 @@ the exact numerator and denominator of the renormalized filter.
 
 #### `nibe_gpu::filtering::binomial::binomial7_weight_total`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L88" title="View binomial7_weight_total on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl#L92" title="View binomial7_weight_total on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -256,9 +264,158 @@ public fn binomial7_weight_total(valid: u32) -> u32
 
 </div>
 
+## Module `filtering/convolution`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl" title="View shaders/filtering/convolution.wesl on GitHub">Source</a></p>
+
+Apply a dense, centred kernel to a sampled image or volume.
+Use [`convolve`](filtering.md#filtering-convolution--fn-family-convolve) to reverse the displacement of every tap and
+[`correlate`](filtering.md#filtering-convolution--fn-family-correlate) to preserve it. They agree for symmetric kernels.
+For a seven-tap binomial blur, use the
+[separate axis passes](../tutorial/texture_filtering.md) to reduce
+the number of texture reads.
+
+The caller supplies coefficients in x-fastest order. For example,
+`vec2u(3, 1)` with weights `[-0.5, 0, 0.5]` gives the centred X
+difference under correlation and its negative under convolution.
+The storage pointer requires
+[`unrestricted_pointer_parameters`](../workgroup.md#compiler-support).
+
+```wesl
+import nibe_gpu::filtering::convolution::correlate_2d;
+
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read> weights: array<f32>;
+
+fn difference_x(p: vec2i) -> vec4f {
+    return correlate_2d(src, p, 0u, &weights, vec2u(3, 1));
+}
+```
+
+To taper the coefficients of a smoothing kernel, multiply each by a
+[window weight](signal.md#signal-window--fn-family-hann_separable) at its tap
+position. Divide by the new sum if it is nonzero and the filter should
+preserve constants.
+
+<div id="filtering-convolution--fn-family-convolve"></div>
+
+### convolve
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L50" title="View the first implementation of convolve on GitHub">Source</a></p>
+
+Returns the sum of the texels at `coord - offset` times the
+corresponding weights, independently per channel. Clamp each read
+to the mip edges. No normalization is applied.
+
+Supply at least `product(size)` read-only storage weights in x-fastest
+order, starting at element zero with 4-byte stride. This count must fit
+in `u32`. Keep both inputs immutable. Products and partial sums must stay
+finite. Rounding grows with tap count and the sum of absolute products.
+Cancellation can leave a large relative error.
+
+<div class="nibe-variants" data-family="convolve" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-convolution--fn-convolve_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::convolution::convolve_2d">
+
+#### `nibe_gpu::filtering::convolution::convolve_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L50" title="View convolve_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn convolve_2d(src: texture_2d<f32>, coord: vec2i, level: u32, weights: ptr<storage, array<f32>, read>, size: vec2u) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>`, a valid mip `level` and an in-bounds
+`coord`. Uses `textureLoad` without a sampler, after format conversion.
+Each kernel dimension in `size` must be positive and odd. The tap
+offset is its index on each axis minus half that axis length rounded
+down. All sizes and displaced coordinates must fit in `i32`.
+
+</div>
+
+<div class="nibe-variant" id="filtering-convolution--fn-convolve_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::convolution::convolve_3d">
+
+#### `nibe_gpu::filtering::convolution::convolve_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L130" title="View convolve_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn convolve_3d(src: texture_3d<f32>, coord: vec3i, level: u32, weights: ptr<storage, array<f32>, read>, size: vec3u) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>`, a valid mip `level` and an in-bounds
+`coord`. Uses `textureLoad` without a sampler, after format conversion.
+Each kernel dimension in `size` must be positive and odd. The tap
+offset is its index on each axis minus half that axis length rounded
+down. All sizes and displaced coordinates must fit in `i32`.
+
+</div>
+
+</div>
+
+<div id="filtering-convolution--fn-family-correlate"></div>
+
+### correlate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L90" title="View the first implementation of correlate on GitHub">Source</a></p>
+
+Returns the sum of the texels at `coord + offset` times the
+corresponding weights, independently per channel. Clamp each read
+to the mip edges. No normalization is applied.
+
+Supply at least `product(size)` read-only storage weights in x-fastest
+order, starting at element zero with 4-byte stride. This count must fit
+in `u32`. Keep both inputs immutable. Products and partial sums must stay
+finite. Rounding grows with tap count and the sum of absolute products.
+Cancellation can leave a large relative error.
+
+<div class="nibe-variants" data-family="correlate" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-convolution--fn-correlate_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::convolution::correlate_2d">
+
+#### `nibe_gpu::filtering::convolution::correlate_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L90" title="View correlate_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn correlate_2d(src: texture_2d<f32>, coord: vec2i, level: u32, weights: ptr<storage, array<f32>, read>, size: vec2u) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>`, a valid mip `level` and an in-bounds
+`coord`. Uses `textureLoad` without a sampler, after format conversion.
+Each kernel dimension in `size` must be positive and odd. The tap
+offset is its index on each axis minus half that axis length rounded
+down. All sizes and displaced coordinates must fit in `i32`.
+
+</div>
+
+<div class="nibe-variant" id="filtering-convolution--fn-correlate_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::convolution::correlate_3d">
+
+#### `nibe_gpu::filtering::convolution::correlate_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L172" title="View correlate_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn correlate_3d(src: texture_3d<f32>, coord: vec3i, level: u32, weights: ptr<storage, array<f32>, read>, size: vec3u) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>`, a valid mip `level` and an in-bounds
+`coord`. Uses `textureLoad` without a sampler, after format conversion.
+Each kernel dimension in `size` must be positive and odd. The tap
+offset is its index on each axis minus half that axis length rounded
+down. All sizes and displaced coordinates must fit in `i32`.
+
+</div>
+
+</div>
+
 ## Module `filtering/dither`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/filtering/dither.wesl.j2" title="View the template src/shaders/filtering/dither.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/dither.wesl" title="View shaders/filtering/dither.wesl on GitHub">Source</a></p>
 
 Ordered dithering with Bayer matrices: per-pixel thresholds that trade
 visible banding or hard cut-offs for a fine, regular pattern.
@@ -510,7 +667,7 @@ threshold into a vector.
 
 ## Module `filtering/edge`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/filtering/edge.wesl.j2" title="View the template src/shaders/filtering/edge.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl" title="View shaders/filtering/edge.wesl on GitHub">Source</a></p>
 
 Edge-detection kernels: gradient estimates of a 2D or 3D scalar field, such
 as an image's brightness or a volume's density, from the 3×3 or 3×3×3
@@ -825,6 +982,175 @@ one-dimensional filters: it weights each 3×3 face of differences 1 at the
 corners, 3 at the edges and 6 at the centre, where this one uses 1, 2 and
 4. ITK uses it up to version 5.4, and later with its legacy coefficients.
 Thresholds carried over from those libraries won't match this result.
+
+</div>
+
+</div>
+
+## Module `filtering/texture`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/texture.wesl" title="View shaders/filtering/texture.wesl on GitHub">Source</a></p>
+
+Blur one texel along an axis of an image or volume. Each pass uses
+the [seven-tap binomial filter](filtering.md#filtering-binomial--fn-family-binomial7)
+and extends the edge texels. See [Blur an image or volume](../tutorial/texture_filtering.md)
+for both passes, texture bindings and dispatch sizes.
+
+For another edge rule, gather the samples with
+[boundary-aware loads](../tutorial/texture_filtering.md#choose-an-edge-rule)
+and pass them to [`binomial7_vec4f`](filtering.md#filtering-binomial--fn-binomial7_vec4f).
+For a custom kernel, use [convolution](filtering.md#filtering-convolution--fn-family-convolve).
+
+Dispatch one pass per axis. Bind the previous pass's output as the next
+input and write to a separate destination to avoid races between neighbours.
+For colour images use linear values and premultiply by alpha before blurring.
+
+This horizontal pass writes a temporary image the same size as `src`.
+For the vertical pass bind the temporary image as `src` and use
+[`binomial7_y_2d_f32`](filtering.md#filtering-texture--fn-binomial7_y_2d_f32). For volumes add a third pass along Z.
+
+```wesl
+import nibe_gpu::filtering::texture::binomial7_x_2d_f32;
+
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var dst: texture_storage_2d<rgba16float, write>;
+
+@compute @workgroup_size(8, 8)
+fn horizontal(@builtin(global_invocation_id) id: vec3u) {
+    if any(id.xy >= textureDimensions(src)) { return; }
+    textureStore(dst, id.xy, binomial7_x_2d_f32(src, vec2i(id.xy), 0u));
+}
+```
+
+<div id="filtering-texture--fn-family-binomial7_x"></div>
+
+### binomial7_x
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/texture.wesl#L49" title="View the first implementation of binomial7_x on GitHub">Source</a></p>
+
+Returns the seven-tap binomial blur along the x axis at texel
+`coord`. Each channel is filtered independently. Taps beyond either
+edge repeat the nearest edge texel, even on an axis shorter than seven.
+
+The weighted sum in each channel must stay finite before division by 64.
+Rounding error is a few ULP of the largest loaded magnitude in each
+channel after format conversion.
+
+<div class="nibe-variants" data-family="binomial7_x" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-texture--fn-binomial7_x_2d_f32" data-dim="2d" data-qualified-name="nibe_gpu::filtering::texture::binomial7_x_2d_f32">
+
+#### `nibe_gpu::filtering::texture::binomial7_x_2d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/texture.wesl#L49" title="View binomial7_x_2d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn binomial7_x_2d_f32(tex: texture_2d<f32>, coord: vec2i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+</div>
+
+<div class="nibe-variant" id="filtering-texture--fn-binomial7_x_3d_f32" data-dim="3d" data-qualified-name="nibe_gpu::filtering::texture::binomial7_x_3d_f32">
+
+#### `nibe_gpu::filtering::texture::binomial7_x_3d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/texture.wesl#L95" title="View binomial7_x_3d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn binomial7_x_3d_f32(tex: texture_3d<f32>, coord: vec3i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+</div>
+
+</div>
+
+<div id="filtering-texture--fn-family-binomial7_y"></div>
+
+### binomial7_y
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/texture.wesl#L72" title="View the first implementation of binomial7_y on GitHub">Source</a></p>
+
+Returns the seven-tap binomial blur along the y axis at texel
+`coord`. Each channel is filtered independently. Taps beyond either
+edge repeat the nearest edge texel, even on an axis shorter than seven.
+
+The weighted sum in each channel must stay finite before division by 64.
+Rounding error is a few ULP of the largest loaded magnitude in each
+channel after format conversion.
+
+<div class="nibe-variants" data-family="binomial7_y" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-texture--fn-binomial7_y_2d_f32" data-dim="2d" data-qualified-name="nibe_gpu::filtering::texture::binomial7_y_2d_f32">
+
+#### `nibe_gpu::filtering::texture::binomial7_y_2d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/texture.wesl#L72" title="View binomial7_y_2d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn binomial7_y_2d_f32(tex: texture_2d<f32>, coord: vec2i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+</div>
+
+<div class="nibe-variant" id="filtering-texture--fn-binomial7_y_3d_f32" data-dim="3d" data-qualified-name="nibe_gpu::filtering::texture::binomial7_y_3d_f32">
+
+#### `nibe_gpu::filtering::texture::binomial7_y_3d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/texture.wesl#L118" title="View binomial7_y_3d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn binomial7_y_3d_f32(tex: texture_3d<f32>, coord: vec3i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+</div>
+
+</div>
+
+<div id="filtering-texture--fn-binomial7_z_3d_f32"></div>
+
+### binomial7_z_3d_f32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/texture.wesl#L138" title="View the first implementation of binomial7_z_3d_f32 on GitHub">Source</a></p>
+
+Returns the seven-tap binomial blur along the z axis at texel
+`coord`. Each channel is filtered independently. Taps beyond either
+edge repeat the nearest edge texel, even on an axis shorter than seven.
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+The weighted sum in each channel must stay finite before division by 64.
+Rounding error is a few ULP of the largest loaded magnitude in each
+channel after format conversion.
+
+<div class="nibe-variants" data-family="binomial7_z_3d_f32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::texture::binomial7_z_3d_f32">
+
+#### `nibe_gpu::filtering::texture::binomial7_z_3d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/texture.wesl#L138" title="View binomial7_z_3d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn binomial7_z_3d_f32(tex: texture_3d<f32>, coord: vec3i, level: u32) -> vec4f
+```
 
 </div>
 

@@ -1,5 +1,13 @@
 # Scalar element widths. Use WGSL layout rules for vector memory layout.
 
+[matrices]
+columns = [2, 3, 4]
+column_types = ["vec2f", "vec3f", "vec4f"]
+
+[textures]
+dimensions = [2, 3]
+sample_types = ["f32", "i32", "u32"]
+
 [types.f32]
 wgsl = "f32"
 kind = "float"

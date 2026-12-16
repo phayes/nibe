@@ -367,6 +367,18 @@ reduce five blocks on a padded `2 × 2 × 2` grid, scan the block sums in one
 workgroup, then propagate offsets on the original grid. A final dispatch
 checks every prefix and the total.
 
+## Testing textures
+
+niffer compiles texture bindings in consumer fixtures. To run the fixtures
+on the GPU, use the [Rust texture tests](https://github.com/phayes/nibe/blob/master/tests/texture.rs).
+These run with `cargo test --locked --test texture`. For dense convolution and
+correlation, use the standalone verifier with the same wgpu fork as niffer.
+It supports storage pointers through `unrestricted_pointer_parameters`.
+
+```sh
+cargo test --locked --manifest-path misc/verification/textures/Cargo.toml
+```
+
 ## Setting pipeline overrides
 
 Some library code depends on a pipeline override, a constant the host sets

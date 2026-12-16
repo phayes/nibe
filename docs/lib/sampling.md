@@ -4,7 +4,7 @@
 
 ## Module `sampling/filter_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sampling/filter_weights.wesl.j2" title="View the template src/shaders/sampling/filter_weights.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl" title="View shaders/sampling/filter_weights.wesl on GitHub">Source</a></p>
 
 Find the texels and weights for filtering a texture or grid by hand:
 linear, cubic B-spline, Catmull–Rom and other Mitchell–Netravali cubic
@@ -1463,9 +1463,608 @@ public fn mitchell_netravali_weights(fraction: f32, b: f32, c: f32) -> vec4f
 
 </div>
 
+## Module `sampling/load`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl" title="View shaders/sampling/load.wesl on GitHub">Source</a></p>
+
+Read a texel at a signed coordinate with an explicit boundary rule.
+For a coordinate already inside the mip level, use `textureLoad` directly.
+
+- [`load_clamped`](sampling.md#sampling-load--fn-family-load_clamped) extends the nearest edge.
+- [`load_wrapped`](sampling.md#sampling-load--fn-family-load_wrapped) repeats the image or volume.
+- [`load_mirrored`](sampling.md#sampling-load--fn-family-load_mirrored) reflects with repeated edge texels.
+- [`load_reflected`](sampling.md#sampling-load--fn-family-load_reflected) reflects without repeating the edges.
+- [`load_border`](sampling.md#sampling-load--fn-family-load_border) substitutes a constant outside the grid.
+
+The suffix gives the texture dimension and sampled component type.
+For example, [`load_clamped_2d_f32`](sampling.md#sampling-load--fn-load_clamped_2d_f32) takes a `texture_2d<f32>` and
+returns a `vec4f` for `r32float`, `rg32float` and `rgba8unorm` views.
+Use `.r` for a scalar or `.rg` for a velocity field, as in
+`load_clamped_2d_f32(velocity, p, 0u).rg`. Level zero selects the
+first mip in the bound view.
+
+See [how the edge rules differ](../tutorial/texture_filtering.md#choose-an-edge-rule)
+or use a [direct blur pass](filtering.md#filtering-texture--fn-family-binomial7_x)
+for clamped edges.
+
+<div id="sampling-load--fn-family-load_border"></div>
+
+### load_border
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L405" title="View the first implementation of load_border on GitHub">Source</a></p>
+
+Returns the texel at `coord` from mip level `level` of `tex`.
+Return `border` unchanged if any axis lies outside the grid.
+
+<div class="nibe-variants" data-family="load_border" data-axes="dim type">
+
+<div class="nibe-variant" id="sampling-load--fn-load_border_2d_f32" data-dim="2d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_border_2d_f32">
+
+#### `nibe_gpu::sampling::load::load_border_2d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L405" title="View load_border_2d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_border_2d_f32(tex: texture_2d<f32>, coord: vec2i, level: u32, border: vec4f) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_border_2d_i32" data-dim="2d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_border_2d_i32">
+
+#### `nibe_gpu::sampling::load::load_border_2d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L430" title="View load_border_2d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_border_2d_i32(tex: texture_2d<i32>, coord: vec2i, level: u32, border: vec4i) -> vec4i
+```
+
+Supply a sampled `texture_2d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_border_2d_u32" data-dim="2d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_border_2d_u32">
+
+#### `nibe_gpu::sampling::load::load_border_2d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L455" title="View load_border_2d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_border_2d_u32(tex: texture_2d<u32>, coord: vec2i, level: u32, border: vec4u) -> vec4u
+```
+
+Supply a sampled `texture_2d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_border_3d_f32" data-dim="3d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_border_3d_f32">
+
+#### `nibe_gpu::sampling::load::load_border_3d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L480" title="View load_border_3d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_border_3d_f32(tex: texture_3d<f32>, coord: vec3i, level: u32, border: vec4f) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_border_3d_i32" data-dim="3d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_border_3d_i32">
+
+#### `nibe_gpu::sampling::load::load_border_3d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L505" title="View load_border_3d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_border_3d_i32(tex: texture_3d<i32>, coord: vec3i, level: u32, border: vec4i) -> vec4i
+```
+
+Supply a sampled `texture_3d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_border_3d_u32" data-dim="3d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_border_3d_u32">
+
+#### `nibe_gpu::sampling::load::load_border_3d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L530" title="View load_border_3d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_border_3d_u32(tex: texture_3d<u32>, coord: vec3i, level: u32, border: vec4u) -> vec4u
+```
+
+Supply a sampled `texture_3d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+</div>
+
+<div id="sampling-load--fn-family-load_clamped"></div>
+
+### load_clamped
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L45" title="View the first implementation of load_clamped on GitHub">Source</a></p>
+
+Returns the texel at `coord` from mip level `level` of `tex`.
+Clamp each axis to the nearest texel.
+
+<div class="nibe-variants" data-family="load_clamped" data-axes="dim type">
+
+<div class="nibe-variant" id="sampling-load--fn-load_clamped_2d_f32" data-dim="2d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_clamped_2d_f32">
+
+#### `nibe_gpu::sampling::load::load_clamped_2d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L45" title="View load_clamped_2d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_clamped_2d_f32(tex: texture_2d<f32>, coord: vec2i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_clamped_2d_i32" data-dim="2d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_clamped_2d_i32">
+
+#### `nibe_gpu::sampling::load::load_clamped_2d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L60" title="View load_clamped_2d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_clamped_2d_i32(tex: texture_2d<i32>, coord: vec2i, level: u32) -> vec4i
+```
+
+Supply a sampled `texture_2d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_clamped_2d_u32" data-dim="2d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_clamped_2d_u32">
+
+#### `nibe_gpu::sampling::load::load_clamped_2d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L75" title="View load_clamped_2d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_clamped_2d_u32(tex: texture_2d<u32>, coord: vec2i, level: u32) -> vec4u
+```
+
+Supply a sampled `texture_2d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_clamped_3d_f32" data-dim="3d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_clamped_3d_f32">
+
+#### `nibe_gpu::sampling::load::load_clamped_3d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L90" title="View load_clamped_3d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_clamped_3d_f32(tex: texture_3d<f32>, coord: vec3i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_clamped_3d_i32" data-dim="3d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_clamped_3d_i32">
+
+#### `nibe_gpu::sampling::load::load_clamped_3d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L105" title="View load_clamped_3d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_clamped_3d_i32(tex: texture_3d<i32>, coord: vec3i, level: u32) -> vec4i
+```
+
+Supply a sampled `texture_3d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_clamped_3d_u32" data-dim="3d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_clamped_3d_u32">
+
+#### `nibe_gpu::sampling::load::load_clamped_3d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L120" title="View load_clamped_3d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_clamped_3d_u32(tex: texture_3d<u32>, coord: vec3i, level: u32) -> vec4u
+```
+
+Supply a sampled `texture_3d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+</div>
+
+<div id="sampling-load--fn-family-load_mirrored"></div>
+
+### load_mirrored
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L225" title="View the first implementation of load_mirrored on GitHub">Source</a></p>
+
+Returns the texel at `coord` from mip level `level` of `tex`.
+Mirror each axis, repeating each edge texel.
+
+<div class="nibe-variants" data-family="load_mirrored" data-axes="dim type">
+
+<div class="nibe-variant" id="sampling-load--fn-load_mirrored_2d_f32" data-dim="2d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_mirrored_2d_f32">
+
+#### `nibe_gpu::sampling::load::load_mirrored_2d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L225" title="View load_mirrored_2d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_mirrored_2d_f32(tex: texture_2d<f32>, coord: vec2i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_mirrored_2d_i32" data-dim="2d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_mirrored_2d_i32">
+
+#### `nibe_gpu::sampling::load::load_mirrored_2d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L240" title="View load_mirrored_2d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_mirrored_2d_i32(tex: texture_2d<i32>, coord: vec2i, level: u32) -> vec4i
+```
+
+Supply a sampled `texture_2d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_mirrored_2d_u32" data-dim="2d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_mirrored_2d_u32">
+
+#### `nibe_gpu::sampling::load::load_mirrored_2d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L255" title="View load_mirrored_2d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_mirrored_2d_u32(tex: texture_2d<u32>, coord: vec2i, level: u32) -> vec4u
+```
+
+Supply a sampled `texture_2d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_mirrored_3d_f32" data-dim="3d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_mirrored_3d_f32">
+
+#### `nibe_gpu::sampling::load::load_mirrored_3d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L270" title="View load_mirrored_3d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_mirrored_3d_f32(tex: texture_3d<f32>, coord: vec3i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_mirrored_3d_i32" data-dim="3d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_mirrored_3d_i32">
+
+#### `nibe_gpu::sampling::load::load_mirrored_3d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L285" title="View load_mirrored_3d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_mirrored_3d_i32(tex: texture_3d<i32>, coord: vec3i, level: u32) -> vec4i
+```
+
+Supply a sampled `texture_3d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_mirrored_3d_u32" data-dim="3d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_mirrored_3d_u32">
+
+#### `nibe_gpu::sampling::load::load_mirrored_3d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L300" title="View load_mirrored_3d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_mirrored_3d_u32(tex: texture_3d<u32>, coord: vec3i, level: u32) -> vec4u
+```
+
+Supply a sampled `texture_3d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+</div>
+
+<div id="sampling-load--fn-family-load_reflected"></div>
+
+### load_reflected
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L315" title="View the first implementation of load_reflected on GitHub">Source</a></p>
+
+Returns the texel at `coord` from mip level `level` of `tex`.
+Reflect each axis without repeating the edge texel. A singleton axis always reads index zero.
+
+<div class="nibe-variants" data-family="load_reflected" data-axes="dim type">
+
+<div class="nibe-variant" id="sampling-load--fn-load_reflected_2d_f32" data-dim="2d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_reflected_2d_f32">
+
+#### `nibe_gpu::sampling::load::load_reflected_2d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L315" title="View load_reflected_2d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_reflected_2d_f32(tex: texture_2d<f32>, coord: vec2i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_reflected_2d_i32" data-dim="2d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_reflected_2d_i32">
+
+#### `nibe_gpu::sampling::load::load_reflected_2d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L330" title="View load_reflected_2d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_reflected_2d_i32(tex: texture_2d<i32>, coord: vec2i, level: u32) -> vec4i
+```
+
+Supply a sampled `texture_2d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_reflected_2d_u32" data-dim="2d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_reflected_2d_u32">
+
+#### `nibe_gpu::sampling::load::load_reflected_2d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L345" title="View load_reflected_2d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_reflected_2d_u32(tex: texture_2d<u32>, coord: vec2i, level: u32) -> vec4u
+```
+
+Supply a sampled `texture_2d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_reflected_3d_f32" data-dim="3d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_reflected_3d_f32">
+
+#### `nibe_gpu::sampling::load::load_reflected_3d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L360" title="View load_reflected_3d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_reflected_3d_f32(tex: texture_3d<f32>, coord: vec3i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_reflected_3d_i32" data-dim="3d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_reflected_3d_i32">
+
+#### `nibe_gpu::sampling::load::load_reflected_3d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L375" title="View load_reflected_3d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_reflected_3d_i32(tex: texture_3d<i32>, coord: vec3i, level: u32) -> vec4i
+```
+
+Supply a sampled `texture_3d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_reflected_3d_u32" data-dim="3d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_reflected_3d_u32">
+
+#### `nibe_gpu::sampling::load::load_reflected_3d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L390" title="View load_reflected_3d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_reflected_3d_u32(tex: texture_3d<u32>, coord: vec3i, level: u32) -> vec4u
+```
+
+Supply a sampled `texture_3d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+</div>
+
+<div id="sampling-load--fn-family-load_wrapped"></div>
+
+### load_wrapped
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L135" title="View the first implementation of load_wrapped on GitHub">Source</a></p>
+
+Returns the texel at `coord` from mip level `level` of `tex`.
+Wrap each axis modulo its length.
+
+<div class="nibe-variants" data-family="load_wrapped" data-axes="dim type">
+
+<div class="nibe-variant" id="sampling-load--fn-load_wrapped_2d_f32" data-dim="2d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_wrapped_2d_f32">
+
+#### `nibe_gpu::sampling::load::load_wrapped_2d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L135" title="View load_wrapped_2d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_wrapped_2d_f32(tex: texture_2d<f32>, coord: vec2i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_wrapped_2d_i32" data-dim="2d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_wrapped_2d_i32">
+
+#### `nibe_gpu::sampling::load::load_wrapped_2d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L150" title="View load_wrapped_2d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_wrapped_2d_i32(tex: texture_2d<i32>, coord: vec2i, level: u32) -> vec4i
+```
+
+Supply a sampled `texture_2d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_wrapped_2d_u32" data-dim="2d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_wrapped_2d_u32">
+
+#### `nibe_gpu::sampling::load::load_wrapped_2d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L165" title="View load_wrapped_2d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_wrapped_2d_u32(tex: texture_2d<u32>, coord: vec2i, level: u32) -> vec4u
+```
+
+Supply a sampled `texture_2d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_wrapped_3d_f32" data-dim="3d" data-type="f32" data-qualified-name="nibe_gpu::sampling::load::load_wrapped_3d_f32">
+
+#### `nibe_gpu::sampling::load::load_wrapped_3d_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L180" title="View load_wrapped_3d_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_wrapped_3d_f32(tex: texture_3d<f32>, coord: vec3i, level: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_wrapped_3d_i32" data-dim="3d" data-type="i32" data-qualified-name="nibe_gpu::sampling::load::load_wrapped_3d_i32">
+
+#### `nibe_gpu::sampling::load::load_wrapped_3d_i32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L195" title="View load_wrapped_3d_i32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_wrapped_3d_i32(tex: texture_3d<i32>, coord: vec3i, level: u32) -> vec4i
+```
+
+Supply a sampled `texture_3d<i32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_wrapped_3d_u32" data-dim="3d" data-type="u32" data-qualified-name="nibe_gpu::sampling::load::load_wrapped_3d_u32">
+
+#### `nibe_gpu::sampling::load::load_wrapped_3d_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L210" title="View load_wrapped_3d_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_wrapped_3d_u32(tex: texture_3d<u32>, coord: vec3i, level: u32) -> vec4u
+```
+
+Supply a sampled `texture_3d<u32>` and a level below `textureNumLevels(tex)`.
+Uses the view's format conversion and channel mapping, as in `textureLoad`.
+No sampler or filtering is involved.
+
+</div>
+
+</div>
+
 ## Module `sampling/normal_map`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sampling/normal_map.wesl.j2" title="View the template src/shaders/sampling/normal_map.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/normal_map.wesl" title="View shaders/sampling/normal_map.wesl on GitHub">Source</a></p>
 
 Blend two normal maps in the same tangent frame. The x and y axes follow
 the tangent and bitangent. The flat normal points along +z and leaves
@@ -1545,7 +2144,7 @@ public fn blend_normals_whiteout(base: vec3f, detail: vec3f) -> vec3f
 
 ## Module `sampling/texel`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sampling/texel.wesl.j2" title="View the template src/shaders/sampling/texel.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/texel.wesl" title="View shaders/sampling/texel.wesl on GitHub">Source</a></p>
 
 Convert between texture coordinates and texels, size mip levels, and apply
 a sampler's address modes to texture coordinates yourself.
@@ -2265,7 +2864,7 @@ public fn uv_to_texel_3d(uv: vec3f, dims: vec3u) -> vec3f
 
 ## Module `sampling/triplanar`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sampling/triplanar.wesl.j2" title="View the template src/shaders/sampling/triplanar.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/triplanar.wesl" title="View shaders/sampling/triplanar.wesl on GitHub">Source</a></p>
 
 Triplanar mapping textures a surface without mesh UVs by projecting an image
 along the x, y and z axes, then blending the three views.

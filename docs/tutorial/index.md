@@ -31,6 +31,8 @@ several items per lane without a host plan.
 
 ## Worked examples
 
+- [Blur an image or volume](texture_filtering.md) — Bind your own textures,
+  run one pass per axis and choose how to handle the edges.
 - [BVH (Bounding Volume Hierarchy)](bvh.md) — Pick the closest triangle
   under the mouse, then build the tree on the GPU and reuse it for
   overlap and nearest-object queries.

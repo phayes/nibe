@@ -15,7 +15,11 @@ pub(crate) mod resolver;
 ///
 /// Panics if the fixture or the library fails to link.
 pub fn link_fixture(fixture: &str, subgroups: bool) -> String {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    link_fixture_at(Path::new(env!("CARGO_MANIFEST_DIR")), fixture, subgroups)
+}
+
+/// Also used by standalone verification crates with a separate manifest.
+pub fn link_fixture_at(root: &Path, fixture: &str, subgroups: bool) -> String {
     let resolver = resolver::library_resolver(&root.join("shaders"), &root.join("tests/shaders"));
     let mut compiler = wesl::Compiler::new_with_resolver(Default::default(), resolver);
     let flags = &mut compiler.options.features.flags;

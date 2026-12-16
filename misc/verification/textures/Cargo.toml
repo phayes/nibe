@@ -1,0 +1,19 @@
+[workspace]
+
+[package]
+name = "texture-verification"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[[test]]
+name = "textures"
+path = "textures.rs"
+
+[dependencies]
+pollster = "1"
+wesl = "=0.6.0"
+workgroup = "0.1"
+# Same unrestricted pointer support as niffer.
+wgpu = { git = "https://github.com/phayes/wgpu", rev = "ba116ff27b49ae2f2a50069fc5096b26d9cca651" }

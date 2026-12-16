@@ -116,15 +116,26 @@ can later move to a package of their own.
 
 ## Textures and grids
 
-- [ ] Define [texture types and formats](../contributing/contracts.md#describe-every-resource-the-caller-must-provide)
-  and their template names.
+See the [implementation plan for grid windows and convolution](ideas/grid-windows-and-convolution.md).
+
+- [x] Register matrix shapes and sampled 2D and 3D textures together in `src/types.toml`.
+  Preserve the nine existing matrix variants and expose
+  [texture properties](../contributing/contracts.md#describe-every-resource-the-caller-must-provide)
+  to templates.
+- [x] Add discrete window positions and separable and radial weights for images
+  and volumes.
+- [x] Add [clamped texture loads](../lib/sampling.md#module-samplingload)
+  and [direct binomial blur passes](../lib/filtering.md#module-filteringtexture)
+  for images and volumes and test them on the GPU.
+- [x] Add wrap, mirror, reflect and constant-border loads.
 - [ ] Add bilinear and trilinear texture loads with boundary modes and
   bicubic filtering with a sampler.
 - [ ] Document B-spline prefiltering and evaluate Csébfalvi’s Catmull–Rom
   filter for checkerboard-modulated textures.
 - [ ] Add Farid–Simoncelli filters, optimized 3D Scharr kernels and
   per-channel gradients.
-- [ ] Add a workgroup loader for 2D convolution tiles with halos.
+- [x] [Compare direct and tiled blur passes](ideas/grid-windows-and-convolution.md#measurements)
+  on images and volumes. Use direct texture loads for the seven-tap filter.
 - [ ] Add Gaussian and bilateral filters and morphological operations.
 
 ## Mathematics and signal processing
@@ -132,7 +143,8 @@ can later move to a package of their own.
 - [ ] Add matrix decompositions, linear solvers and eigenvalue routines.
 - [ ] Add Jacobians, higher-order differences and one-sided differences.
 - [ ] Add root finding and numerical integration.
-- [ ] Add Fourier transforms, convolution and correlation.
+- [x] Add [dense convolution and correlation](../lib/filtering.md#module-filteringconvolution) on sampled images and volumes.
+- [ ] Add Fourier transforms and one-dimensional convolution and correlation.
 - [ ] Add **workgroup tile linear algebra** using shared workgroup arenas:
   tile loads and stores, matrix multiply, Cholesky and triangular solves.
   Define tile shapes and scratch requirements in the function contracts.

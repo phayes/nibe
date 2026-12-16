@@ -1,0 +1,55 @@
+//! Read a texel at a signed coordinate with an explicit boundary rule.
+//! For a coordinate already inside the mip level, use `textureLoad` directly.
+//!
+//! - [`load_clamped`] extends the nearest edge.
+//! - [`load_wrapped`] repeats the image or volume.
+//! - [`load_mirrored`] reflects with repeated edge texels.
+//! - [`load_reflected`] reflects without repeating the edges.
+//! - [`load_border`] substitutes a constant outside the grid.
+//!
+//! The suffix gives the texture dimension and sampled component type.
+//! For example, [`load_clamped_2d_f32`] takes a `texture_2d<f32>` and
+//! returns a `vec4f` for `r32float`, `rg32float` and `rgba8unorm` views.
+//! Use `.r` for a scalar or `.rg` for a velocity field, as in
+//! `load_clamped_2d_f32(velocity, p, 0u).rg`. Level zero selects the
+//! first mip in the bound view.
+//!
+//! See [how the edge rules differ](../tutorial/texture_filtering.md#choose-an-edge-rule)
+//! or use a [direct blur pass](nibe_gpu::filtering::texture::binomial7_x)
+//! for clamped edges.
+
+import nibe_gpu::memory::stride::{
+    clamp_index_2d, clamp_index_3d, wrap_index_2d, wrap_index_3d,
+    mirror_index_2d, mirror_index_3d, reflect_index_2d, reflect_index_3d,
+    border_index_2d, border_index_3d, border_index_outside,
+};
+{% for mode, index, rule in [
+    ("clamped", "clamp", "Clamp each axis to the nearest texel."),
+    ("wrapped", "wrap", "Wrap each axis modulo its length."),
+    ("mirrored", "mirror", "Mirror each axis, repeating each edge texel."),
+    ("reflected", "reflect", "Reflect each axis without repeating the edge texel. A singleton axis always reads index zero."),
+    ("border", "border", "Return `border` unchanged if any axis lies outside the grid."),
+] %}
+{% for t in sampled_textures %}
+
+/// Returns the texel at `coord` from mip level `level` of `tex`.
+/// {{ rule }}
+///
+/// Supply a sampled `{{ t.wgsl }}` and a level below `textureNumLevels(tex)`.
+/// Uses the view's format conversion and channel mapping, as in `textureLoad`.
+/// No sampler or filtering is involved.
+///
+{{ variant("load_" ~ mode, dim=t.dim, type=t.scalar) }}
+@must_use
+public fn load_{{ mode }}_{{ t.dim }}_{{ t.scalar.name }}(
+    tex: {{ t.wgsl }}, coord: {{ t.coord.wgsl }}, level: u32,
+    {% if mode == "border" %}border: {{ t.texel.wgsl }},{% endif %}
+) -> {{ t.texel.wgsl }} {
+    let p = {{ index }}_index_{{ t.dim }}(coord, textureDimensions(tex, level));
+    {% if mode == "border" %}
+    if p.x == border_index_outside { return border; }
+    {% endif %}
+    return textureLoad(tex, p, level);
+}
+{% endfor %}
+{% endfor %}
