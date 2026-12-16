@@ -81,11 +81,11 @@ can later move to a package of their own.
   from a list of node pairs. Sort the pairs, sum the weights of repeated
   pairs [by key](../tutorial/by_key.md) and write the row offsets.
   Sparse matrices need the same step.
-- [ ] Label **connected components** with the smallest node index in
+- [x] Label [connected components](../lib/graphs.md#module-graphscomponents) with the smallest node index in
   each. Hook each node to its smallest neighbouring label, then shorten
   the chains of labels by pointer jumping.
-- [ ] Compare a fixed number of rounds with a counter read between
-  batches of rounds for detecting that labelling has finished.
+- [x] Compare fixed rounds with [reading a change flag between batches](../lib/graphs.md#module-graphscomponents)
+  by counting rounds and readbacks on stars and paths.
 - [ ] Add one synchronous round of **label propagation under a weight
   cap**. Each node proposes its best neighbouring part. Sort the
   proposals for each part by gain and then node index, and admit the
@@ -105,8 +105,8 @@ can later move to a package of their own.
   once for repeated box tests. Preserve the conservative ray interval.
 - [ ] Handle ray–triangle edge values that round to zero and bound the
   error in the hit distance.
-- [ ] Test oriented boxes against frustum corners and add an exact
-  separating-axis test.
+- [x] Test oriented boxes against [frustum corners](../lib/geom.md#geom-frustum--fn-frustum_corners_overlap_oriented_box)
+  and add the full [separating-axis test](../lib/geom.md#geom-frustum--fn-frustum_overlaps_oriented_box_sat).
 - [ ] Fit oriented bounding boxes to point sets, minimizing volume or
   surface area.
 - [x] Find the [smallest sphere enclosing two spheres](../lib/geom.md#geom-sphere--fn-sphere_merge)

@@ -2742,7 +2742,7 @@ fn visible(clip_from_world: mat4x4f, centre: vec3f, radius: f32) -> bool {
 }
 ```
 
-The tests are conservative: they reject an object only when it lies wholly
+The plane tests reject an object only when it lies wholly
 on the negative side of a selected boundary plane. Objects near edges or
 corners can pass even when they share no point with the frustum.
 
@@ -2752,6 +2752,10 @@ require the box to overlap those bounds. For a rotated or otherwise
 transformed box, [`frustum_overlaps_oriented_box`](geom.md#geom-frustum--fn-frustum_overlaps_oriented_box) tests the box in
 its own orientation, which rejects more than testing its axis-aligned
 bounds.
+For a finite frustum, follow that test with
+[`frustum_corners_overlap_oriented_box`](geom.md#geom-frustum--fn-frustum_corners_overlap_oriented_box) to check the box faces too.
+Use [`frustum_overlaps_oriented_box_sat`](geom.md#geom-frustum--fn-frustum_overlaps_oriented_box_sat) on its own when you also
+need to reject boxes that miss the frustum along an edge.
 
 The bounds test can only reject boxes that cross a frustum plane, so run
 it only when [`frustum_classify_box`](geom.md#geom-frustum--fn-frustum_classify_box) returns a nonzero mask. It pays
@@ -2828,7 +2832,7 @@ mask of crossed planes; check for it before reusing a result as a mask.
 
 ### Frustum
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L103" title="View the first implementation of Frustum on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L107" title="View the first implementation of Frustum on GitHub">Source</a></p>
 
 A camera's visible region, bounded by six planes whose normals point
 into the region. A point is inside the frustum when all six signed
@@ -2853,7 +2857,7 @@ In a buffer, this struct occupies 96 bytes, with 16 bytes per plane.
 
 #### `nibe_gpu::geom::frustum::Frustum`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L103" title="View Frustum on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L107" title="View Frustum on GitHub">Source</a></p>
 
 ```wgsl
 public struct Frustum {
@@ -2875,7 +2879,7 @@ Fields:
 
 ### frustum_bounds
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L388" title="View the first implementation of frustum_bounds on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L392" title="View the first implementation of frustum_bounds on GitHub">Source</a></p>
 
 Returns the smallest axis-aligned box containing the corners of
 `frustum`, which therefore contains the whole frustum, up to rounding.
@@ -2905,7 +2909,7 @@ such boxes, widen the result with
 
 #### `nibe_gpu::geom::frustum::frustum_bounds`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L388" title="View frustum_bounds on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L392" title="View frustum_bounds on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2920,7 +2924,7 @@ public fn frustum_bounds(frustum: Frustum) -> Box_3d_f32
 
 ### frustum_classify_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L285" title="View the first implementation of frustum_classify_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L289" title="View the first implementation of frustum_classify_box on GitHub">Source</a></p>
 
 Returns a mask of planes crossed by `box`, or [`frustum_outside`](geom.md#geom-frustum--const-frustum_outside) if the
 box is empty or wholly outside a selected plane.
@@ -2945,7 +2949,7 @@ plane may be classified either way. Plane normals need not have unit length.
 
 #### `nibe_gpu::geom::frustum::frustum_classify_box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L285" title="View frustum_classify_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L289" title="View frustum_classify_box on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2960,7 +2964,7 @@ public fn frustum_classify_box(frustum: Frustum, box: Box_3d_f32, mask: u32) -> 
 
 ### frustum_classify_oriented_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L478" title="View the first implementation of frustum_classify_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L482" title="View the first implementation of frustum_classify_oriented_box on GitHub">Source</a></p>
 
 Returns a mask of planes crossed by an oriented box, or [`frustum_outside`](geom.md#geom-frustum--const-frustum_outside)
 if `box` is empty or the oriented box is wholly outside a selected plane.
@@ -2989,7 +2993,7 @@ length, and the same magnitude limit applies.
 
 #### `nibe_gpu::geom::frustum::frustum_classify_oriented_box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L478" title="View frustum_classify_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L482" title="View frustum_classify_oriented_box on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3004,7 +3008,7 @@ public fn frustum_classify_oriented_box(frustum: Frustum, box: Box_3d_f32, linea
 
 ### frustum_classify_sphere
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L250" title="View the first implementation of frustum_classify_sphere on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L254" title="View the first implementation of frustum_classify_sphere on GitHub">Source</a></p>
 
 Returns a mask of planes crossed by the sphere, or [`frustum_outside`](geom.md#geom-frustum--const-frustum_outside)
 if a selected plane rejects it.
@@ -3037,7 +3041,7 @@ clear unless `radius` exceeds the offset.
 
 #### `nibe_gpu::geom::frustum::frustum_classify_sphere`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L250" title="View frustum_classify_sphere on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L254" title="View frustum_classify_sphere on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3052,7 +3056,7 @@ public fn frustum_classify_sphere(frustum: Frustum, centre: vec3f, radius: f32, 
 
 ### frustum_corners
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L331" title="View the first implementation of frustum_corners on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L335" title="View the first implementation of frustum_corners on GitHub">Source</a></p>
 
 Returns the eight corners of `frustum`, where three of its planes meet.
 
@@ -3080,7 +3084,7 @@ plane, as at the corners of a frustum with a very narrow field of view.
 
 #### `nibe_gpu::geom::frustum::frustum_corners`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L331" title="View frustum_corners on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L335" title="View frustum_corners on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3091,11 +3095,54 @@ public fn frustum_corners(frustum: Frustum) -> array<vec3f, 8>
 
 </div>
 
+<div id="geom-frustum--fn-frustum_corners_overlap_oriented_box"></div>
+
+### frustum_corners_overlap_oriented_box
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L571" title="View the first implementation of frustum_corners_overlap_oriented_box on GitHub">Source</a></p>
+
+Returns whether the frustum and oriented box overlap along each box
+face normal. Returns `false` for an empty box or if all eight corners
+lie strictly beyond a single box face. Touching counts as overlap.
+
+Pass the finite points from [`frustum_corners`](geom.md#geom-frustum--fn-frustum_corners), reusable across boxes.
+Run this after [`frustum_overlaps_oriented_box`](geom.md#geom-frustum--fn-frustum_overlaps_oriented_box) to reject more boxes.
+The two tests together can still miss a gap between edges.
+Use [`frustum_overlaps_oriented_box_sat`](geom.md#geom-frustum--fn-frustum_overlaps_oriented_box_sat) for the complete test.
+
+The box consists of `linear * p + translation` for local points `p` in
+`box`. Shear, reflection, singular transforms and zero extents are
+allowed. Pairs of columns supply the face normals by cross product.
+The test skips normals with every component smaller than $`2^{-126}`$ in
+magnitude. If no normal remains, any nonempty box passes.
+
+Entries of `linear` and nonempty box bounds must have magnitude at most
+$`2^{40}`$. Corner error and projection rounding can change the result near
+contact, especially for nearly parallel columns or large translations.
+Rounding can produce a nonzero normal even for parallel columns.
+
+<div class="nibe-variants" data-family="frustum_corners_overlap_oriented_box" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::frustum::frustum_corners_overlap_oriented_box">
+
+#### `nibe_gpu::geom::frustum::frustum_corners_overlap_oriented_box`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L571" title="View frustum_corners_overlap_oriented_box on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn frustum_corners_overlap_oriented_box(corners: array<vec3f, 8>, box: Box_3d_f32, linear: mat3x3f, translation: vec3f) -> bool
+```
+
+</div>
+
+</div>
+
 <div id="geom-frustum--fn-frustum_from_matrix"></div>
 
 ### frustum_from_matrix
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L143" title="View the first implementation of frustum_from_matrix on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L147" title="View the first implementation of frustum_from_matrix on GitHub">Source</a></p>
 
 Returns the six inward-facing boundary planes of a camera's visible
 region. See [`Frustum`](geom.md#geom-frustum--struct-frustum) for the plane order.
@@ -3131,7 +3178,7 @@ $`2^{16}`$. Reversed-depth matrices do not have this loss.
 
 #### `nibe_gpu::geom::frustum::frustum_from_matrix`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L143" title="View frustum_from_matrix on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L147" title="View frustum_from_matrix on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3146,7 +3193,7 @@ public fn frustum_from_matrix(clip_from_world: mat4x4f) -> Frustum
 
 ### frustum_overlaps_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L209" title="View the first implementation of frustum_overlaps_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L213" title="View the first implementation of frustum_overlaps_box on GitHub">Source</a></p>
 
 Returns whether `box` may overlap the selected part of `frustum`.
 Returns `false` for an empty box or a box wholly outside any selected plane.
@@ -3166,7 +3213,7 @@ reported either way. Plane normals need not have unit length.
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L209" title="View frustum_overlaps_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L213" title="View frustum_overlaps_box on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3181,7 +3228,7 @@ public fn frustum_overlaps_box(frustum: Frustum, box: Box_3d_f32, mask: u32) -> 
 
 ### frustum_overlaps_oriented_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L430" title="View the first implementation of frustum_overlaps_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L434" title="View the first implementation of frustum_overlaps_oriented_box on GitHub">Source</a></p>
 
 Returns whether an oriented box may overlap the selected part of
 `frustum`. Returns `false` for an empty `box` or a box wholly outside any
@@ -3221,7 +3268,7 @@ that products of three of them stay finite.
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_oriented_box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L430" title="View frustum_overlaps_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L434" title="View frustum_overlaps_oriented_box on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3232,11 +3279,55 @@ public fn frustum_overlaps_oriented_box(frustum: Frustum, box: Box_3d_f32, linea
 
 </div>
 
+<div id="geom-frustum--fn-frustum_overlaps_oriented_box_sat"></div>
+
+### frustum_overlaps_oriented_box_sat
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L610" title="View the first implementation of frustum_overlaps_oriented_box_sat on GitHub">Source</a></p>
+
+Returns whether the frustum and oriented box share a point, including
+contact at a face, edge or corner. An empty box returns `false`.
+
+Uses the complete separating-axis test. It first tests all six planes
+with [`frustum_overlaps_oriented_box`](geom.md#geom-frustum--fn-frustum_overlaps_oriented_box), then the box face normals with
+[`frustum_corners_overlap_oriented_box`](geom.md#geom-frustum--fn-frustum_corners_overlap_oriented_box), then axes perpendicular to
+an edge of each shape. As for the box normals, the test skips cross
+products whose components are all smaller than $`2^{-126}`$ in magnitude.
+
+The box consists of `linear * p + translation` for local points `p` in
+`box`. Reflections, shears, singular transforms and zero extents are
+allowed, including boxes reduced to a plane figure, segment or point.
+
+Requires a bounded convex frustum with six faces and eight distinct
+finite corners in [`frustum_corners`](geom.md#geom-frustum--fn-frustum_corners) order. Its computed corners and
+edge vectors must fit the library's input range. The magnitude limits
+of both tests above apply. Corner and projection errors can change
+the result near contact. Rounding can produce a nonzero axis for
+parallel edges. A skipped or inaccurately computed axis can hide a
+gap, especially for nearly parallel edges.
+
+<div class="nibe-variants" data-family="frustum_overlaps_oriented_box_sat" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::frustum::frustum_overlaps_oriented_box_sat">
+
+#### `nibe_gpu::geom::frustum::frustum_overlaps_oriented_box_sat`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L610" title="View frustum_overlaps_oriented_box_sat on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn frustum_overlaps_oriented_box_sat(frustum: Frustum, box: Box_3d_f32, linear: mat3x3f, translation: vec3f) -> bool
+```
+
+</div>
+
+</div>
+
 <div id="geom-frustum--fn-frustum_overlaps_sphere"></div>
 
 ### frustum_overlaps_sphere
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L187" title="View the first implementation of frustum_overlaps_sphere on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L191" title="View the first implementation of frustum_overlaps_sphere on GitHub">Source</a></p>
 
 Returns whether a sphere may overlap the selected part of `frustum`.
 The sphere is rejected only if a selected plane's signed distance at
@@ -3263,7 +3354,7 @@ which never rejects a sphere.
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_sphere`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L187" title="View frustum_overlaps_sphere on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L191" title="View frustum_overlaps_sphere on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
