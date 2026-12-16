@@ -66,7 +66,8 @@
   with 1 to 32 bits per field, arbitrary bit offsets and word-aligned blocks.
 - [x] [Pack a block as offsets](../lib/collections.md#module-collectionsdevicepacked_offsets)
   from its minimum. Reduce each block first to find its minimum and bit width.
-- [ ] Test ID counter sets under contention across workgroups.
+- [x] Test [ID counter sets](../lib/collections.md#module-collectionsdeviceid_counter)
+  under contention across workgroups.
 - [ ] Benchmark batched bit claims, deferred releases and summary levels
   for nearly full bitsets.
 
@@ -106,10 +107,9 @@ can later move to a package of their own.
   separating-axis test.
 - [ ] Fit oriented bounding boxes to point sets, minimizing volume or
   surface area.
-- [ ] Add the smallest [sphere](../lib/geom.md#module-geomsphere)
-  enclosing two spheres, and an enclosing sphere for a point set built
-  from reductions. Merging many spheres depends on their order, so fix
-  the order and return the same sphere at every lane count.
+- [x] Find the [smallest sphere enclosing two spheres](../lib/geom.md#geom-sphere--fn-sphere_merge)
+  and [enclose a point set](../lib/geom.md#geom-sphere_reduce--fn-reduce_enclosing_sphere)
+  by reducing coordinate extrema independently of lane count.
 - [ ] Add generalized winding numbers for inside tests against triangle
   soups and polylines.
 - [ ] Add marching squares and marching cubes for extracting isosurfaces

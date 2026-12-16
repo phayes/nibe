@@ -4592,6 +4592,46 @@ points on the edge from points outside.
 
 </div>
 
+<div id="geom-sphere--fn-sphere_merge"></div>
+
+### sphere_merge
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L391" title="View the first implementation of sphere_merge on GitHub">Source</a></p>
+
+Returns the smallest sphere enclosing both closed spheres, up to `f32`
+rounding. The result packs the centre in `xyz` and the radius in `w`.
+Radii must be nonnegative. Here radius zero represents a point.
+If one sphere contains the other, including internal tangency or
+coincident centres, the result is the larger sphere.
+
+Supports coordinates and radii up to $`2^{124}`$ in magnitude. The result
+radius can exceed this limit. Check it before using it in another merge.
+
+Near internal tangency, rounding can change the containment decision.
+The radius is measured from the rounded centre, so it can grow when the
+centre spacing approaches one coordinate's rounding step. Rounding can
+still leave boundary points outside. Use a margin for conservative bounds.
+
+Merging is not associative. Fix both input order and grouping for
+repeatable reductions, and track empty inputs separately.
+
+<div class="nibe-variants" data-family="sphere_merge" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::sphere::sphere_merge">
+
+#### `nibe_gpu::geom::sphere::sphere_merge`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere.wesl#L391" title="View sphere_merge on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sphere_merge(centre_a: vec3f, radius_a: f32, centre_b: vec3f, radius_b: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
 <div id="geom-sphere--fn-family-sphere_overlaps_box"></div>
 
 ### sphere_overlaps_box
@@ -4792,6 +4832,81 @@ public fn spheres_overlap_i32(centre_a: vec3i, radius_a: u32, centre_b: vec3i, r
 
 The result is exact for every input. Use [`spheres_gap_sign`](geom.md#geom-sphere--fn-spheres_gap_sign) to tell
 touching spheres from separated ones.
+
+</div>
+
+</div>
+
+## Module `geom/sphere_reduce`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere_reduce.wesl" title="View shaders/geom/sphere_reduce.wesl on GitHub">Source</a></p>
+
+Enclose a point set in one pass over the points. Split the points among
+lanes in any order. Each lane builds a local box, then all lanes call
+[`reduce_enclosing_sphere`](geom.md#geom-sphere_reduce--fn-reduce_enclosing_sphere) once, including lanes with no points.
+
+```wesl
+import workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::geom::box::{box_empty_3d_f32, box_expand_3d_f32};
+import nibe_gpu::geom::sphere_reduce::reduce_enclosing_sphere;
+
+var bounds = box_empty_3d_f32();
+for (var i = ctx.index; i < count; i += WORKGROUP_SIZE) {
+    bounds = box_expand_3d_f32(bounds, points[i]);
+}
+let sphere = reduce_enclosing_sphere(bounds, ctx);
+```
+
+<div id="geom-sphere_reduce--fn-reduce_enclosing_sphere"></div>
+
+### reduce_enclosing_sphere
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere_reduce.wesl#L55" title="View the first implementation of reduce_enclosing_sphere on GitHub">Source</a></p>
+
+Returns a closed sphere enclosing all lanes' boxes, with centre in
+`xyz` and radius in `w`, as in [`sphere_merge`](geom.md#geom-sphere--fn-sphere_merge).
+Empty boxes contribute nothing. An empty set returns `vec4f(0, 0, 0, -1)`.
+Check for that sentinel before using the sphere. Coincident points give
+radius zero, which represents a point here.
+
+The centre is the midpoint of the combined box. The radius reaches its
+farthest corner with a rounding margin, so it can exceed the smallest
+enclosing radius when corners are unoccupied. Only coordinate extrema
+cross lanes. For fixed floating-point evaluation the result is independent
+of point order and lane count, apart from the sign of zero.
+
+The usual magnitude limits apply only to nonempty boxes. Empty boxes,
+including the sentinel from [`box_empty_3d_f32`](geom.md#geom-box--fn-box_empty_3d_f32),
+are exempt. The radius includes a relative margin of $`2^{-18}`$ for ordinary
+WGSL rounding. Enclosure depends on preserving the offsets from the
+rounded centre. If fast math reassociates them into half-spans, the
+sphere can miss an endpoint when the midpoint rounds to the other one.
+
+Workgroup collective, compute only. All lanes call in uniform control flow
+with the entry point's `ctx` unchanged. The `WORKGROUP_SIZE` override must
+match the total invocation count in the workgroup, which need not be a
+power of two. With `subgroups` enabled, Naga requires both Y and Z to be 1.
+The result is workgroup-uniform and can control branches or loops that
+call other collectives.
+
+Requires `4 * WORKGROUP_SIZE` free ordinary scratch words. With
+`6 * WORKGROUP_SIZE` free, the extrema take one reduction instead of two.
+With `subgroups`, three additional workgroup variables of 4, 16 and 32
+bytes count as 64 bytes total toward the device limit. On exhaustion the
+reduction records the shortfall without touching the failed region.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+<div class="nibe-variants" data-family="reduce_enclosing_sphere" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::sphere_reduce::reduce_enclosing_sphere">
+
+#### `nibe_gpu::geom::sphere_reduce::reduce_enclosing_sphere`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/sphere_reduce.wesl#L55" title="View reduce_enclosing_sphere on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_enclosing_sphere(bounds: Box_3d_f32, ctx: WorkgroupContext) -> vec4f
+```
 
 </div>
 
