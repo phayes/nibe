@@ -1,0 +1,138 @@
+import nibe_gpu::math::float::comparison::approx_eq_vec2f;
+{% for t in types(kind="float") if t.lanes in [2, 3] %}
+import nibe_gpu::geom::box::{
+    Box_{{ t.dim }}_f32,
+    box_empty_{{ t.dim }}_f32,
+    prepare_box_ray_{{ t.dim }},
+    box_ray_interval_prepared_{{ t.dim }},
+    box_ray_interval_conservative_prepared_{{ t.dim }},
+};
+{% endfor %}
+
+{% for t in types(kind="float") if t.lanes in [2, 3] %}
+{% set box = "Box_" ~ t.dim ~ "_f32" %}
+{% set prepare = "prepare_box_ray_" ~ t.dim %}
+{% for conservative in [false, true] %}
+{% set query = ("box_ray_interval_conservative_prepared_" if conservative else "box_ray_interval_prepared_") ~ t.dim %}
+
+// x = 4 - 3t, y = -2 + 2t. The first box limits entry on x and
+// exit on y. The second limits entry on y and exit on x.
+@expects(vec4<bool>(true))
+fn test_{{ query }}_reuse() -> vec4<bool> {
+    let ray = {{ prepare }}({{ literal(t, [4,-2,1][:t.lanes]) }}, {{ literal(t, [-3,2,0][:t.lanes]) }});
+    let a = {{ box }}({{ literal(t, [-8,-2,1][:t.lanes]) }}, {{ literal(t, [1,4,2][:t.lanes]) }});
+    let b = {{ box }}({{ literal(t, [7,-8,0][:t.lanes]) }}, {{ literal(t, [16,-2,1][:t.lanes]) }});
+    let positive = {{ query }}(a, ray, -8.0, 8.0);
+    let negative = {{ query }}(b, ray, -8.0, 8.0);
+    {% if conservative %}
+    // Outward bounds within 2^-19 of the exact endpoints.
+    return vec4(
+        positive.x >= 0.9999980926513672 && positive.x <= 1.0,
+        positive.y >= 3.0 && positive.y <= 3.0000057220458984,
+        negative.x >= -3.0000057220458984 && negative.x <= -3.0,
+        negative.y >= -1.0 && negative.y <= -0.9999980926513672,
+    );
+    {% else %}
+    // Allow 2^-20 relative error for reciprocal and product rounding.
+    return vec4(
+        approx_eq_vec2f(positive, vec2f(1.0, 3.0), 0.0, 9.5367431640625e-7),
+        approx_eq_vec2f(negative, vec2f(-3.0, -1.0), 0.0, 9.5367431640625e-7),
+        all({{ query }}(a, ray, 1.5, 2.5) == vec2f(1.5, 2.5)),
+        all({{ query }}(b, ray, -2.5, -1.5) == vec2f(-2.5, -1.5)),
+    );
+    {% endif %}
+}
+
+// Travel along the last axis on a face, then outside the parallel slab.
+@expects(vec4<bool>(true))
+fn test_{{ query }}_parallel() -> vec4<bool> {
+    let ray = {{ prepare }}({{ t.zero }}, {{ literal(t, ([-0.0,2] if t.lanes == 2 else [-0.0,0,2])) }});
+    let face = {{ box }}({{ literal(t, ([0,2] if t.lanes == 2 else [0,0,2])) }}, {{ t.wgsl }}(6.0));
+    let outside = {{ box }}({{ t.one }}, {{ t.wgsl }}(6.0));
+    let span = {{ query }}(face, ray, 0.0, 4.0);
+    return vec4(
+        {% if conservative %}
+        span.x >= 0.9999980926513672 && span.x <= 1.0,
+        span.y >= 3.0 && span.y <= 3.0000057220458984,
+        {% else %}
+        abs(span.x - 1.0) <= 9.5367431640625e-7,
+        abs(span.y - 3.0) <= 2.86102294921875e-6,
+        {% endif %}
+        all({{ query }}(face, ray, 1.5, 2.5) == vec2f(1.5, 2.5)),
+        all({{ query }}(outside, ray, 0.0, 4.0) == vec2f(1.0, 0.0)),
+    );
+}
+
+@expects(vec4f(-2.0, 4.0, 1.0, 0.0))
+fn test_{{ query }}_stationary() -> vec4f {
+    let ray = {{ prepare }}({{ t.one }}, {{ t.zero }});
+    let point = {{ box }}({{ t.one }}, {{ t.one }});
+    return vec4f({{ query }}(point, ray, -2.0, 4.0), {{ query }}(point, ray, 1.0000001, 1.0));
+}
+
+@expects(vec4f(1.0, 0.0, 1.0, 0.0))
+fn test_{{ query }}_miss() -> vec4f {
+    let ray = {{ prepare }}({{ t.zero }}, {{ t.one }});
+    let gap = {{ box }}({{ literal(t, [0,1.00001,0][:t.lanes]) }}, {{ literal(t, [1,2,2][:t.lanes]) }});
+    return vec4f({{ query }}(box_empty_{{ t.dim }}_f32(), ray, -4.0, 4.0), {{ query }}(gap, ray, 0.0, 4.0));
+}
+{% endfor %}
+
+// A point at t = 1 with the smallest supported nonzero direction.
+// The exact hit must survive clipping at either endpoint.
+@expects(vec4<bool>(true))
+fn test_prepared_endpoints_{{ t.dim }}() -> vec4<bool> {
+    let step = {{ t.wgsl }}(8.673617379884035e-19);
+    let ray = {{ prepare }}({{ t.zero }}, step);
+    let point = {{ box }}(step, step);
+    let before = box_ray_interval_conservative_prepared_{{ t.dim }}(point, ray, 0.0, 1.0);
+    let after = box_ray_interval_conservative_prepared_{{ t.dim }}(point, ray, 1.0, 2.0);
+    let miss = box_ray_interval_conservative_prepared_{{ t.dim }}(point, ray, 0.0, 0.5);
+    return vec4(before.y == 1.0, after.x == 1.0 && after.y >= 1.0, before.x <= 1.0, all(miss == vec2f(1.0, 0.0)));
+}
+
+// The x exit and y entry coincide at 1 - 5 * 2^-27, between consecutive
+// floats 0.99999994 and 1. The z slab in 3D spans the entire crossing.
+@expects(vec4<bool>(true))
+fn test_prepared_graze_{{ t.dim }}() -> vec4<bool> {
+    let ray = {{ prepare }}({{ literal(t, [3.725290298461914e-08,1.1175870895385742e-07,0][:t.lanes]) }}, {{ literal(t, [1,3,-2][:t.lanes]) }});
+    let box = {{ box }}({{ literal(t, [-1,3,-8][:t.lanes]) }}, {{ literal(t, [1,10,8][:t.lanes]) }});
+    let span = box_ray_interval_conservative_prepared_{{ t.dim }}(box, ray, 0.0, 4.0);
+    return vec4(span.x <= 0.99999994, span.y >= 1.0, span.x >= 0.9999981, span.y <= 1.0000018);
+}
+
+// Reversing the direction puts the same graze at -1 + 5 * 2^-27.
+// The adjacent floats bracket the exact hit. Check outward rounding
+// before clipping, then clip each endpoint separately to its neighbor.
+@expects(vec4<bool>(true))
+fn test_prepared_negative_graze_{{ t.dim }}() -> vec4<bool> {
+    let ray = {{ prepare }}({{ literal(t, [3.725290298461914e-08,1.1175870895385742e-07,0][:t.lanes]) }}, {{ literal(t, [-1,-3,2][:t.lanes]) }});
+    let box = {{ box }}({{ literal(t, [-1,3,-8][:t.lanes]) }}, {{ literal(t, [1,10,8][:t.lanes]) }});
+    let span = box_ray_interval_conservative_prepared_{{ t.dim }}(box, ray, -4.0, 0.0);
+    let lower = box_ray_interval_conservative_prepared_{{ t.dim }}(box, ray, -1.0, 0.0);
+    let upper = box_ray_interval_conservative_prepared_{{ t.dim }}(box, ray, -4.0, -0.99999994);
+    return vec4(
+        span.x >= -1.0000018 && span.x <= -1.0,
+        span.y >= -0.99999994 && span.y <= -0.9999981,
+        lower.x == -1.0 && lower.y >= -0.99999994,
+        upper.y == -0.99999994 && upper.x <= -1.0,
+    );
+}
+
+// A face distance of 2^-60 divided by 2^60 gives a point hit at
+// 2^-120. Both ends must remain normal and within 2^-19 of that time.
+@expects(vec4<bool>(true))
+fn test_prepared_small_time_{{ t.dim }}() -> vec4<bool> {
+    let ray = {{ prepare }}({{ t.zero }}, {{ t.wgsl }}(1.152921504606847e18));
+    let face = {{ t.wgsl }}(8.673617379884035e-19);
+    let point = {{ box }}(face, face);
+    let span = box_ray_interval_conservative_prepared_{{ t.dim }}(point, ray, 0.0, 1.0);
+    const exact = 7.52316384526264e-37;
+    return vec4(
+        span.x <= exact,
+        span.y >= exact,
+        span.x >= exact * 0.9999980926513671875,
+        span.y <= exact * 1.0000019073486328125,
+    );
+}
+{% endfor %}

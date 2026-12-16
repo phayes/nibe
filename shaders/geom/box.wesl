@@ -39,6 +39,17 @@
 //! from `nibe_gpu::geom::circle`. For a sphere, use
 //! [`sphere_overlaps_box`](nibe_gpu::geom::sphere::sphere_overlaps_box)
 //! from `nibe_gpu::geom::sphere`.
+//!
+//! For repeated tests, prepare the ray once. Each box can use a different
+//! range of `t`, for example as the closest known hit gets nearer.
+//!
+//! ```wesl
+//! import nibe_gpu::geom::box::{prepare_box_ray_3d, box_ray_interval_conservative_prepared_3d};
+//!
+//! let ray = prepare_box_ray_3d(origin, direction);
+//! let left = box_ray_interval_conservative_prepared_3d(a, ray, 0.0, t_max);
+//! let right = box_ray_interval_conservative_prepared_3d(b, ray, 0.0, t_max);
+//! ```
 
 // Provenance: original Nibe code. The ray test is the standard slab method.
 import nibe_gpu::bits::float::ulp::{ulp_step_vec2f, ulp_step_vec3f};
@@ -376,18 +387,19 @@ public fn box_ray_interval_2d(
     let low = select(box.low, origin, empty);
     let high = select(box.high, origin, empty);
 
-    // Divide by one on axes the ray runs parallel to; those axes only limit
-    // the ray through the inside test below.
+    // Divide directly. On parallel axes divide by one to avoid division
+    // by zero, then test the origin against the slab below.
     let parallel = abs(direction) < vec2f(5.421011e-20);
     let divisor = select(direction, vec2f(1.0), parallel);
     let t_low = (low - origin) / divisor;
     let t_high = (high - origin) / divisor;
+
     let near = select(min(t_low, t_high), vec2f(t_min), parallel);
     let far = select(max(t_low, t_high), vec2f(t_max), parallel);
 
-    // The ray is inside the box where it is inside every slab.
     let t_enter = max(t_min, max(near.x, near.y));
     let t_exit = min(t_max, min(far.x, far.y));
+
     let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
     let hit = t_enter <= t_exit && !empty && !outside_parallel;
     return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
@@ -446,25 +458,30 @@ public fn box_ray_interval_conservative_2d(
     let low = select(box.low, origin, empty);
     let high = select(box.high, origin, empty);
 
-    // Find where the ray enters and leaves each slab, dividing by one on axes
-    // the ray runs parallel to, exactly as `box_ray_interval` does.
+    // Divide directly. On parallel axes divide by one to avoid division
+    // by zero, then test the origin against the slab below.
     let parallel = abs(direction) < vec2f(5.421011e-20);
     let divisor = select(direction, vec2f(1.0), parallel);
     let t_low = (low - origin) / divisor;
     let t_high = (high - origin) / divisor;
+
     let near = select(min(t_low, t_high), vec2f(t_min), parallel);
     let far = select(max(t_low, t_high), vec2f(t_max), parallel);
+
     let entry = max(near.x, near.y);
     let exit = min(far.x, far.y);
 
-    // Each slab value is within about 7 * 2^-24 of its magnitude of the exact
-    // value: one subtraction within 1 ULP and one division within 2.5 ULP.
-    // Move the latest entry down and the earliest exit up by 2^-20
-    // (16 * 2^-24) of their magnitude, which covers that error and the
-    // rounding of the product itself with room to spare. Widening is
-    // monotonic, so widening after `max` and `min` gives the same result as
-    // widening each slab. On parallel axes, `t_min` and `t_max` may be moved
-    // too, but the clipping below restores them.
+    // Count relative error in units of 2^-24. Nonzero slab times stay
+    // normal throughout the supported range.
+
+    // The subtraction costs at most 2 units and direct division at most
+    // 5 (2.5 ULP). Including the final widening product's 2 units, the
+    // compounded error is below 10 units.
+
+    // Moving outward by 16 units therefore encloses the exact value
+    // within 32 units (2^-19) for either sign. Widening is monotonic,
+    // so we can widen after reducing the slabs. Clipping restores any
+    // parallel-axis limits moved by the widening.
     let widen_up = 1.00000095367431640625;
     let widen_down = 0.99999904632568359375;
     let entry_low = entry * select(widen_up, widen_down, entry > 0.0);
@@ -473,6 +490,136 @@ public fn box_ray_interval_conservative_2d(
     // The ray is inside the box where it is inside every slab.
     let t_enter = max(t_min, entry_low);
     let t_exit = min(t_max, exit_high);
+
+    let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
+    let hit = t_enter <= t_exit && !empty && !outside_parallel;
+    return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
+}
+
+/// A ray for repeated box tests. Construct it with [`prepare_box_ray`] and
+/// pass it unchanged. Keep this value in the shader. Its boolean mask
+/// prevents using it in a storage or uniform buffer.
+/// @family PreparedBoxRay
+/// @variant dim=2d
+public struct PreparedBoxRay_2d {
+    /// The point at `t = 0`.
+    origin: vec2f,
+
+    /// Signed reciprocal direction, with one on parallel axes.
+    inverse: vec2f,
+
+    /// True where the direction component is zero.
+    parallel: vec2<bool>,
+}
+
+/// Prepares `origin + t * direction` for repeated calls to
+/// [`box_ray_interval_prepared`] or [`box_ray_interval_conservative_prepared`].
+/// The direction need not be normalized. A zero vector tests the fixed
+/// point `origin` throughout the requested interval.
+///
+/// @family prepare_box_ray
+/// @variant dim=2d
+@must_use public fn prepare_box_ray_2d(origin: vec2f, direction: vec2f) -> PreparedBoxRay_2d {
+    let parallel = abs(direction) < vec2f(5.421011e-20);
+    // Substitute one before division on parallel axes. Every nonzero
+    // direction component in the supported range has a normal reciprocal.
+    let divisor = select(direction, vec2f(1.0), parallel);
+    return PreparedBoxRay_2d(origin, vec2f(1.0) / divisor, parallel);
+}
+
+/// Returns the interval from [`box_ray_interval`] for a `ray` from
+/// [`prepare_box_ray`], clipped to `[t_min, t_max]`. Every miss returns
+/// `vec2f(1.0, 0.0)`. Rounding can differ by a few ULP and change whether
+/// a grazing ray hits.
+///
+/// @family box_ray_interval_prepared
+/// @variant dim=2d
+@must_use
+public fn box_ray_interval_prepared_2d(
+    box: Box_2d_f32,
+    ray: PreparedBoxRay_2d,
+    t_min: f32,
+    t_max: f32,
+) -> vec2f {
+    let origin = ray.origin;
+
+    // Use a box at the origin when `box` is empty, so its corners can't
+    // overflow; the result is a miss either way.
+    let empty = box_is_empty_2d_f32(box);
+    let low = select(box.low, origin, empty);
+    let high = select(box.high, origin, empty);
+
+    let parallel = ray.parallel;
+    let t_low = (low - origin) * ray.inverse;
+    let t_high = (high - origin) * ray.inverse;
+
+    let near = select(min(t_low, t_high), vec2f(t_min), parallel);
+    let far = select(max(t_low, t_high), vec2f(t_max), parallel);
+
+    let t_enter = max(t_min, max(near.x, near.y));
+    let t_exit = min(t_max, min(far.x, far.y));
+
+    let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
+    let hit = t_enter <= t_exit && !empty && !outside_parallel;
+    return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
+}
+
+/// Returns a widened interval for a `ray` from [`prepare_box_ray`] with the
+/// same guarantees and input requirements as [`box_ray_interval_conservative`].
+/// The interval contains every exact hit in `[t_min, t_max]` and stays
+/// inside that range. Each end widens by at most 2^-19 of its magnitude,
+/// including rounding during preparation. Every miss returns `vec2f(1.0, 0.0)`.
+///
+/// Known issue: on Metal through wgpu, [fast math](../known_issues.md#fast-math-on-metal)
+/// can change the arithmetic enough to miss a grazing hit.
+///
+/// @family box_ray_interval_conservative_prepared
+/// @variant dim=2d
+@must_use
+public fn box_ray_interval_conservative_prepared_2d(
+    box: Box_2d_f32,
+    ray: PreparedBoxRay_2d,
+    t_min: f32,
+    t_max: f32,
+) -> vec2f {
+    let origin = ray.origin;
+
+    // Use a box at the origin when `box` is empty, so its corners can't
+    // overflow; the result is a miss either way.
+    let empty = box_is_empty_2d_f32(box);
+    let low = select(box.low, origin, empty);
+    let high = select(box.high, origin, empty);
+
+    let parallel = ray.parallel;
+    let t_low = (low - origin) * ray.inverse;
+    let t_high = (high - origin) * ray.inverse;
+
+    let near = select(min(t_low, t_high), vec2f(t_min), parallel);
+    let far = select(max(t_low, t_high), vec2f(t_max), parallel);
+
+    let entry = max(near.x, near.y);
+    let exit = min(far.x, far.y);
+
+    // Count relative error in units of 2^-24. Nonzero slab times stay
+    // normal throughout the supported range.
+
+    // The reciprocal costs at most 5 units (2.5 ULP), the subtraction
+    // and multiplication at most 2 each. Including the final widening
+    // product's 2 units, the compounded error is below 12 units.
+
+    // Moving outward by 16 units therefore encloses the exact value
+    // within 32 units (2^-19) for either sign. Widening is monotonic,
+    // so we can widen after reducing the slabs. Clipping restores any
+    // parallel-axis limits moved by the widening.
+    let widen_up = 1.00000095367431640625;
+    let widen_down = 0.99999904632568359375;
+    let entry_low = entry * select(widen_up, widen_down, entry > 0.0);
+    let exit_high = exit * select(widen_down, widen_up, exit > 0.0);
+
+    // The ray is inside the box where it is inside every slab.
+    let t_enter = max(t_min, entry_low);
+    let t_exit = min(t_max, exit_high);
+
     let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
     let hit = t_enter <= t_exit && !empty && !outside_parallel;
     return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
@@ -1075,18 +1222,19 @@ public fn box_ray_interval_3d(
     let low = select(box.low, origin, empty);
     let high = select(box.high, origin, empty);
 
-    // Divide by one on axes the ray runs parallel to; those axes only limit
-    // the ray through the inside test below.
+    // Divide directly. On parallel axes divide by one to avoid division
+    // by zero, then test the origin against the slab below.
     let parallel = abs(direction) < vec3f(5.421011e-20);
     let divisor = select(direction, vec3f(1.0), parallel);
     let t_low = (low - origin) / divisor;
     let t_high = (high - origin) / divisor;
+
     let near = select(min(t_low, t_high), vec3f(t_min), parallel);
     let far = select(max(t_low, t_high), vec3f(t_max), parallel);
 
-    // The ray is inside the box where it is inside every slab.
     let t_enter = max(t_min, max(max(near.x, near.y), near.z));
     let t_exit = min(t_max, min(min(far.x, far.y), far.z));
+
     let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
     let hit = t_enter <= t_exit && !empty && !outside_parallel;
     return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
@@ -1145,25 +1293,30 @@ public fn box_ray_interval_conservative_3d(
     let low = select(box.low, origin, empty);
     let high = select(box.high, origin, empty);
 
-    // Find where the ray enters and leaves each slab, dividing by one on axes
-    // the ray runs parallel to, exactly as `box_ray_interval` does.
+    // Divide directly. On parallel axes divide by one to avoid division
+    // by zero, then test the origin against the slab below.
     let parallel = abs(direction) < vec3f(5.421011e-20);
     let divisor = select(direction, vec3f(1.0), parallel);
     let t_low = (low - origin) / divisor;
     let t_high = (high - origin) / divisor;
+
     let near = select(min(t_low, t_high), vec3f(t_min), parallel);
     let far = select(max(t_low, t_high), vec3f(t_max), parallel);
+
     let entry = max(max(near.x, near.y), near.z);
     let exit = min(min(far.x, far.y), far.z);
 
-    // Each slab value is within about 7 * 2^-24 of its magnitude of the exact
-    // value: one subtraction within 1 ULP and one division within 2.5 ULP.
-    // Move the latest entry down and the earliest exit up by 2^-20
-    // (16 * 2^-24) of their magnitude, which covers that error and the
-    // rounding of the product itself with room to spare. Widening is
-    // monotonic, so widening after `max` and `min` gives the same result as
-    // widening each slab. On parallel axes, `t_min` and `t_max` may be moved
-    // too, but the clipping below restores them.
+    // Count relative error in units of 2^-24. Nonzero slab times stay
+    // normal throughout the supported range.
+
+    // The subtraction costs at most 2 units and direct division at most
+    // 5 (2.5 ULP). Including the final widening product's 2 units, the
+    // compounded error is below 10 units.
+
+    // Moving outward by 16 units therefore encloses the exact value
+    // within 32 units (2^-19) for either sign. Widening is monotonic,
+    // so we can widen after reducing the slabs. Clipping restores any
+    // parallel-axis limits moved by the widening.
     let widen_up = 1.00000095367431640625;
     let widen_down = 0.99999904632568359375;
     let entry_low = entry * select(widen_up, widen_down, entry > 0.0);
@@ -1172,6 +1325,136 @@ public fn box_ray_interval_conservative_3d(
     // The ray is inside the box where it is inside every slab.
     let t_enter = max(t_min, entry_low);
     let t_exit = min(t_max, exit_high);
+
+    let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
+    let hit = t_enter <= t_exit && !empty && !outside_parallel;
+    return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
+}
+
+/// A ray for repeated box tests. Construct it with [`prepare_box_ray`] and
+/// pass it unchanged. Keep this value in the shader. Its boolean mask
+/// prevents using it in a storage or uniform buffer.
+/// @family PreparedBoxRay
+/// @variant dim=3d
+public struct PreparedBoxRay_3d {
+    /// The point at `t = 0`.
+    origin: vec3f,
+
+    /// Signed reciprocal direction, with one on parallel axes.
+    inverse: vec3f,
+
+    /// True where the direction component is zero.
+    parallel: vec3<bool>,
+}
+
+/// Prepares `origin + t * direction` for repeated calls to
+/// [`box_ray_interval_prepared`] or [`box_ray_interval_conservative_prepared`].
+/// The direction need not be normalized. A zero vector tests the fixed
+/// point `origin` throughout the requested interval.
+///
+/// @family prepare_box_ray
+/// @variant dim=3d
+@must_use public fn prepare_box_ray_3d(origin: vec3f, direction: vec3f) -> PreparedBoxRay_3d {
+    let parallel = abs(direction) < vec3f(5.421011e-20);
+    // Substitute one before division on parallel axes. Every nonzero
+    // direction component in the supported range has a normal reciprocal.
+    let divisor = select(direction, vec3f(1.0), parallel);
+    return PreparedBoxRay_3d(origin, vec3f(1.0) / divisor, parallel);
+}
+
+/// Returns the interval from [`box_ray_interval`] for a `ray` from
+/// [`prepare_box_ray`], clipped to `[t_min, t_max]`. Every miss returns
+/// `vec2f(1.0, 0.0)`. Rounding can differ by a few ULP and change whether
+/// a grazing ray hits.
+///
+/// @family box_ray_interval_prepared
+/// @variant dim=3d
+@must_use
+public fn box_ray_interval_prepared_3d(
+    box: Box_3d_f32,
+    ray: PreparedBoxRay_3d,
+    t_min: f32,
+    t_max: f32,
+) -> vec2f {
+    let origin = ray.origin;
+
+    // Use a box at the origin when `box` is empty, so its corners can't
+    // overflow; the result is a miss either way.
+    let empty = box_is_empty_3d_f32(box);
+    let low = select(box.low, origin, empty);
+    let high = select(box.high, origin, empty);
+
+    let parallel = ray.parallel;
+    let t_low = (low - origin) * ray.inverse;
+    let t_high = (high - origin) * ray.inverse;
+
+    let near = select(min(t_low, t_high), vec3f(t_min), parallel);
+    let far = select(max(t_low, t_high), vec3f(t_max), parallel);
+
+    let t_enter = max(t_min, max(max(near.x, near.y), near.z));
+    let t_exit = min(t_max, min(min(far.x, far.y), far.z));
+
+    let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
+    let hit = t_enter <= t_exit && !empty && !outside_parallel;
+    return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
+}
+
+/// Returns a widened interval for a `ray` from [`prepare_box_ray`] with the
+/// same guarantees and input requirements as [`box_ray_interval_conservative`].
+/// The interval contains every exact hit in `[t_min, t_max]` and stays
+/// inside that range. Each end widens by at most 2^-19 of its magnitude,
+/// including rounding during preparation. Every miss returns `vec2f(1.0, 0.0)`.
+///
+/// Known issue: on Metal through wgpu, [fast math](../known_issues.md#fast-math-on-metal)
+/// can change the arithmetic enough to miss a grazing hit.
+///
+/// @family box_ray_interval_conservative_prepared
+/// @variant dim=3d
+@must_use
+public fn box_ray_interval_conservative_prepared_3d(
+    box: Box_3d_f32,
+    ray: PreparedBoxRay_3d,
+    t_min: f32,
+    t_max: f32,
+) -> vec2f {
+    let origin = ray.origin;
+
+    // Use a box at the origin when `box` is empty, so its corners can't
+    // overflow; the result is a miss either way.
+    let empty = box_is_empty_3d_f32(box);
+    let low = select(box.low, origin, empty);
+    let high = select(box.high, origin, empty);
+
+    let parallel = ray.parallel;
+    let t_low = (low - origin) * ray.inverse;
+    let t_high = (high - origin) * ray.inverse;
+
+    let near = select(min(t_low, t_high), vec3f(t_min), parallel);
+    let far = select(max(t_low, t_high), vec3f(t_max), parallel);
+
+    let entry = max(max(near.x, near.y), near.z);
+    let exit = min(min(far.x, far.y), far.z);
+
+    // Count relative error in units of 2^-24. Nonzero slab times stay
+    // normal throughout the supported range.
+
+    // The reciprocal costs at most 5 units (2.5 ULP), the subtraction
+    // and multiplication at most 2 each. Including the final widening
+    // product's 2 units, the compounded error is below 12 units.
+
+    // Moving outward by 16 units therefore encloses the exact value
+    // within 32 units (2^-19) for either sign. Widening is monotonic,
+    // so we can widen after reducing the slabs. Clipping restores any
+    // parallel-axis limits moved by the widening.
+    let widen_up = 1.00000095367431640625;
+    let widen_down = 0.99999904632568359375;
+    let entry_low = entry * select(widen_up, widen_down, entry > 0.0);
+    let exit_high = exit * select(widen_down, widen_up, exit > 0.0);
+
+    // The ray is inside the box where it is inside every slab.
+    let t_enter = max(t_min, entry_low);
+    let t_exit = min(t_max, exit_high);
+
     let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
     let hit = t_enter <= t_exit && !empty && !outside_parallel;
     return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
