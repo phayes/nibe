@@ -901,6 +901,108 @@ fn test_set_take_up_to_concurrent_fills_capacity_vec2u(lane: u32) -> vec4<bool> 
         );
 }
 
+// Check bounds before marking. A missing record fails validation because
+// its zero-filled first IDs do not encode a refusal.
+fn fits_set_vec2u(
+    grant: IdCounterSetGrant_vec2u,
+    per_unit: vec2u,
+    asked: u32,
+    capacity: vec2u,
+) -> bool {
+    if grant.units > asked {
+        return false;
+    }
+    let count = grant.units * per_unit;
+    return grant.units == 0u || (all(count <= capacity) && all(grant.first <= capacity - count));
+}
+
+// One caller per workgroup asks for three units. Only counter 1 can
+// run short, even if all 16 callers hold room on the others at once.
+// Its 52 IDs fit five whole requests and two units of a sixth.
+
+fn take_across_groups_vec2u(lane: u32, @builtin(workgroup_id) group: vec3u) {
+    if lane == 0u {
+        var capacity = vec2u(large_capacity);
+        capacity.y = 52u;
+        let counters = set_of_vec2u(capacity);
+        let grant = id_counter_set_take_vec2u(&ids, counters, set_per_unit_vec2u, 3u);
+        if !fits_set_vec2u(grant, set_per_unit_vec2u, 3u, capacity) {
+            return;
+        }
+
+        record_set_vec2u(group.x, grant);
+    }
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@dispatch(16, 1, 1)
+@expects(vec4<bool>(true))
+@setup(start_set_at_zero_vec2u)
+@setup(take_across_groups_vec2u, 16, 1, 1)
+fn test_set_take_across_groups_vec2u(lane: u32, @builtin(workgroup_id) group: vec3u) -> vec4<bool> {
+    let grant = recorded_set_vec2u(group.x);
+
+    let valid = grant.units == 0u || grant.units == 3u;
+
+    let end = 15u * set_per_unit_vec2u;
+    // Counters may issue their ranges in different orders.
+    return vec4(
+            valid && set_grant_well_formed_vec2u(grant),
+            atomicLoad(&set_records[set_units_tally]) == 15u && all(set_nexts_vec2u() == end)
+            && all(set_reserveds_vec2u() == end),
+            all(set_refuseds_vec2u() == 33u * set_per_unit_vec2u) && set_guards_intact(2u),
+            group.x != 0u || set_marked_once_between_vec2u(vec2u(0u), end, lane),
+        );
+}
+
+fn take_up_to_across_groups_vec2u(lane: u32, @builtin(workgroup_id) group: vec3u) {
+    if lane == 0u {
+        var capacity = vec2u(large_capacity);
+        capacity.y = 52u;
+        let counters = set_of_vec2u(capacity);
+        let grant = id_counter_set_take_up_to_vec2u(&ids, counters, set_per_unit_vec2u, 3u);
+        if !fits_set_vec2u(grant, set_per_unit_vec2u, 3u, capacity) {
+            return;
+        }
+
+        if grant.units == 2u {
+            atomicAdd(&set_records[set_partial_tally], 1u);
+        }
+
+        record_set_vec2u(group.x, grant);
+    }
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@dispatch(16, 1, 1)
+@expects(vec4<bool>(true))
+@setup(start_set_at_zero_vec2u)
+@setup(take_up_to_across_groups_vec2u, 16, 1, 1)
+fn test_set_take_up_to_across_groups_vec2u(
+    lane: u32,
+    @builtin(workgroup_id) group: vec3u,
+) -> vec4<bool> {
+    let grant = recorded_set_vec2u(group.x);
+
+    // With 17 units granted, one pair leaves five triples and ten refusals.
+    let valid = (grant.units == 0u || grant.units == 2u || grant.units == 3u)
+        && atomicLoad(&set_records[set_partial_tally]) == 1u;
+
+    let end = 17u * set_per_unit_vec2u;
+    // Counters may issue their ranges in different orders.
+    return vec4(
+            valid && set_grant_well_formed_vec2u(grant),
+            atomicLoad(&set_records[set_units_tally]) == 17u && all(set_nexts_vec2u() == end)
+            && all(set_reserveds_vec2u() == end),
+            all(set_refuseds_vec2u() == 31u * set_per_unit_vec2u) && set_guards_intact(2u),
+            group.x != 0u || set_marked_once_between_vec2u(vec2u(0u), end, lane),
+        );
+}
+
 // A batch with room: every asking lane gets its units, at the same place in
 // every counter.
 fn take_set_batch_with_room_vec2u(ctx: WorkgroupContext) {
@@ -1304,6 +1406,108 @@ fn test_set_take_up_to_concurrent_fills_capacity_vec3u(lane: u32) -> vec4<bool> 
             && all(set_nexts_vec3u() == end) && all(set_reserveds_vec3u() == end),
             all(set_refuseds_vec3u() == 2u * end),
             set_marked_once_between_vec3u(vec3u(0u), end, lane),
+        );
+}
+
+// Check bounds before marking. A missing record fails validation because
+// its zero-filled first IDs do not encode a refusal.
+fn fits_set_vec3u(
+    grant: IdCounterSetGrant_vec3u,
+    per_unit: vec3u,
+    asked: u32,
+    capacity: vec3u,
+) -> bool {
+    if grant.units > asked {
+        return false;
+    }
+    let count = grant.units * per_unit;
+    return grant.units == 0u || (all(count <= capacity) && all(grant.first <= capacity - count));
+}
+
+// One caller per workgroup asks for three units. Only counter 1 can
+// run short, even if all 16 callers hold room on the others at once.
+// Its 52 IDs fit five whole requests and two units of a sixth.
+
+fn take_across_groups_vec3u(lane: u32, @builtin(workgroup_id) group: vec3u) {
+    if lane == 0u {
+        var capacity = vec3u(large_capacity);
+        capacity.y = 52u;
+        let counters = set_of_vec3u(capacity);
+        let grant = id_counter_set_take_vec3u(&ids, counters, set_per_unit_vec3u, 3u);
+        if !fits_set_vec3u(grant, set_per_unit_vec3u, 3u, capacity) {
+            return;
+        }
+
+        record_set_vec3u(group.x, grant);
+    }
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@dispatch(16, 1, 1)
+@expects(vec4<bool>(true))
+@setup(start_set_at_zero_vec3u)
+@setup(take_across_groups_vec3u, 16, 1, 1)
+fn test_set_take_across_groups_vec3u(lane: u32, @builtin(workgroup_id) group: vec3u) -> vec4<bool> {
+    let grant = recorded_set_vec3u(group.x);
+
+    let valid = grant.units == 0u || grant.units == 3u;
+
+    let end = 15u * set_per_unit_vec3u;
+    // Counters may issue their ranges in different orders.
+    return vec4(
+            valid && set_grant_well_formed_vec3u(grant),
+            atomicLoad(&set_records[set_units_tally]) == 15u && all(set_nexts_vec3u() == end)
+            && all(set_reserveds_vec3u() == end),
+            all(set_refuseds_vec3u() == 33u * set_per_unit_vec3u) && set_guards_intact(3u),
+            group.x != 0u || set_marked_once_between_vec3u(vec3u(0u), end, lane),
+        );
+}
+
+fn take_up_to_across_groups_vec3u(lane: u32, @builtin(workgroup_id) group: vec3u) {
+    if lane == 0u {
+        var capacity = vec3u(large_capacity);
+        capacity.y = 52u;
+        let counters = set_of_vec3u(capacity);
+        let grant = id_counter_set_take_up_to_vec3u(&ids, counters, set_per_unit_vec3u, 3u);
+        if !fits_set_vec3u(grant, set_per_unit_vec3u, 3u, capacity) {
+            return;
+        }
+
+        if grant.units == 2u {
+            atomicAdd(&set_records[set_partial_tally], 1u);
+        }
+
+        record_set_vec3u(group.x, grant);
+    }
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@dispatch(16, 1, 1)
+@expects(vec4<bool>(true))
+@setup(start_set_at_zero_vec3u)
+@setup(take_up_to_across_groups_vec3u, 16, 1, 1)
+fn test_set_take_up_to_across_groups_vec3u(
+    lane: u32,
+    @builtin(workgroup_id) group: vec3u,
+) -> vec4<bool> {
+    let grant = recorded_set_vec3u(group.x);
+
+    // With 17 units granted, one pair leaves five triples and ten refusals.
+    let valid = (grant.units == 0u || grant.units == 2u || grant.units == 3u)
+        && atomicLoad(&set_records[set_partial_tally]) == 1u;
+
+    let end = 17u * set_per_unit_vec3u;
+    // Counters may issue their ranges in different orders.
+    return vec4(
+            valid && set_grant_well_formed_vec3u(grant),
+            atomicLoad(&set_records[set_units_tally]) == 17u && all(set_nexts_vec3u() == end)
+            && all(set_reserveds_vec3u() == end),
+            all(set_refuseds_vec3u() == 31u * set_per_unit_vec3u) && set_guards_intact(3u),
+            group.x != 0u || set_marked_once_between_vec3u(vec3u(0u), end, lane),
         );
 }
 
@@ -1720,6 +1924,108 @@ fn test_set_take_up_to_concurrent_fills_capacity_vec4u(lane: u32) -> vec4<bool> 
             && all(set_nexts_vec4u() == end) && all(set_reserveds_vec4u() == end),
             all(set_refuseds_vec4u() == 2u * end),
             set_marked_once_between_vec4u(vec4u(0u), end, lane),
+        );
+}
+
+// Check bounds before marking. A missing record fails validation because
+// its zero-filled first IDs do not encode a refusal.
+fn fits_set_vec4u(
+    grant: IdCounterSetGrant_vec4u,
+    per_unit: vec4u,
+    asked: u32,
+    capacity: vec4u,
+) -> bool {
+    if grant.units > asked {
+        return false;
+    }
+    let count = grant.units * per_unit;
+    return grant.units == 0u || (all(count <= capacity) && all(grant.first <= capacity - count));
+}
+
+// One caller per workgroup asks for three units. Only counter 1 can
+// run short, even if all 16 callers hold room on the others at once.
+// Its 52 IDs fit five whole requests and two units of a sixth.
+
+fn take_across_groups_vec4u(lane: u32, @builtin(workgroup_id) group: vec3u) {
+    if lane == 0u {
+        var capacity = vec4u(large_capacity);
+        capacity.y = 52u;
+        let counters = set_of_vec4u(capacity);
+        let grant = id_counter_set_take_vec4u(&ids, counters, set_per_unit_vec4u, 3u);
+        if !fits_set_vec4u(grant, set_per_unit_vec4u, 3u, capacity) {
+            return;
+        }
+
+        record_set_vec4u(group.x, grant);
+    }
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@dispatch(16, 1, 1)
+@expects(vec4<bool>(true))
+@setup(start_set_at_zero_vec4u)
+@setup(take_across_groups_vec4u, 16, 1, 1)
+fn test_set_take_across_groups_vec4u(lane: u32, @builtin(workgroup_id) group: vec3u) -> vec4<bool> {
+    let grant = recorded_set_vec4u(group.x);
+
+    let valid = grant.units == 0u || grant.units == 3u;
+
+    let end = 15u * set_per_unit_vec4u;
+    // Counters may issue their ranges in different orders.
+    return vec4(
+            valid && set_grant_well_formed_vec4u(grant),
+            atomicLoad(&set_records[set_units_tally]) == 15u && all(set_nexts_vec4u() == end)
+            && all(set_reserveds_vec4u() == end),
+            all(set_refuseds_vec4u() == 33u * set_per_unit_vec4u) && set_guards_intact(4u),
+            group.x != 0u || set_marked_once_between_vec4u(vec4u(0u), end, lane),
+        );
+}
+
+fn take_up_to_across_groups_vec4u(lane: u32, @builtin(workgroup_id) group: vec3u) {
+    if lane == 0u {
+        var capacity = vec4u(large_capacity);
+        capacity.y = 52u;
+        let counters = set_of_vec4u(capacity);
+        let grant = id_counter_set_take_up_to_vec4u(&ids, counters, set_per_unit_vec4u, 3u);
+        if !fits_set_vec4u(grant, set_per_unit_vec4u, 3u, capacity) {
+            return;
+        }
+
+        if grant.units == 2u {
+            atomicAdd(&set_records[set_partial_tally], 1u);
+        }
+
+        record_set_vec4u(group.x, grant);
+    }
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8196u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@dispatch(16, 1, 1)
+@expects(vec4<bool>(true))
+@setup(start_set_at_zero_vec4u)
+@setup(take_up_to_across_groups_vec4u, 16, 1, 1)
+fn test_set_take_up_to_across_groups_vec4u(
+    lane: u32,
+    @builtin(workgroup_id) group: vec3u,
+) -> vec4<bool> {
+    let grant = recorded_set_vec4u(group.x);
+
+    // With 17 units granted, one pair leaves five triples and ten refusals.
+    let valid = (grant.units == 0u || grant.units == 2u || grant.units == 3u)
+        && atomicLoad(&set_records[set_partial_tally]) == 1u;
+
+    let end = 17u * set_per_unit_vec4u;
+    // Counters may issue their ranges in different orders.
+    return vec4(
+            valid && set_grant_well_formed_vec4u(grant),
+            atomicLoad(&set_records[set_units_tally]) == 17u && all(set_nexts_vec4u() == end)
+            && all(set_reserveds_vec4u() == end),
+            all(set_refuseds_vec4u() == 31u * set_per_unit_vec4u) && set_guards_intact(4u),
+            group.x != 0u || set_marked_once_between_vec4u(vec4u(0u), end, lane),
         );
 }
 
@@ -2186,4 +2492,53 @@ fn test_set_take_crossed_scarcity(lane: u32) -> vec4<bool> {
     var settled = counters_settled(lane);
     settled.y &= units_agree && next.x <= capacity.x && next.y <= capacity.y;
     return settled;
+}
+
+// Each of 16 workgroups asks for two units. Even groups need more of
+// counter 0, odd groups more of counter 1. A caller can hold room on one
+// counter and have to give it back when the other runs short.
+fn take_crossed_groups(lane: u32, @builtin(workgroup_id) group: vec3u) {
+    if lane != 0u {
+        return;
+    }
+    let counters = set_of_vec3u(vec3u(40u, 40u, 64u));
+    let exact = group.x % 2u == 0u;
+    let per_unit = select(vec3u(1u, 4u, 2u), vec3u(4u, 1u, 1u), exact);
+    var grant: IdCounterSetGrant_vec3u;
+    if exact {
+        grant = id_counter_set_take_vec3u(&ids, counters, per_unit, 2u);
+    } else {
+        grant = id_counter_set_take_up_to_vec3u(&ids, counters, per_unit, 2u);
+    }
+    // A missing record leaves this group's success flag clear.
+    if !fits_set_vec3u(grant, per_unit, 2u, counters.capacity) {
+        return;
+    }
+    let valid = (!exact || grant.units != 1u) && shaped_grant_ok_vec3u(grant, per_unit);
+    let tally = select(set_second_units_tally, set_units_tally, exact);
+    record_shaped_vec3u(group.x, grant, vec3u(0u, 1u, 2u), per_unit, 2u, valid, tally);
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@buffer(set_records, 8204u, 0u)
+@buffer(set_marks, 32768u, 0u)
+@dispatch(16, 1, 1)
+@expects(vec4<bool>(true))
+@setup(start_set_at_zero_vec3u)
+@setup(take_crossed_groups, 16, 1, 1)
+fn test_set_crossed_groups_release_reservations(
+    lane: u32,
+    @builtin(workgroup_id) group: vec3u,
+) -> vec4<bool> {
+    // Temporary holds can leave capacity unused. Account for each shape
+    // separately after all callers have finished.
+    let a = atomicLoad(&set_records[set_units_tally]);
+    let b = atomicLoad(&set_records[set_second_units_tally]);
+    let used = vec3u(4u * a + b, a + 4u * b, a + 2u * b);
+    return vec4(
+            atomicLoad(&set_records[group.x * 8u]) == 1u && all(used <= vec3u(40u, 40u, 64u)),
+            all(set_nexts_vec3u() == used) && all(set_reserveds_vec3u() == used),
+            all(set_refuseds_vec3u() == vec3u(80u, 80u, 48u) - used) && set_guards_intact(3u),
+            group.x != 0u || set_marked_once_between_vec3u(vec3u(0u), used, lane),
+        );
 }
