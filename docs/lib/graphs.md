@@ -308,3 +308,129 @@ public fn assemble_csr(step: ReduceByKeyStep, data: ptr<storage, array<u32>, rea
 
 </div>
 
+## Module `graphs/label_propagation`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/graphs/label_propagation.wesl" title="View shaders/graphs/label_propagation.wesl on GitHub">Source</a></p>
+
+Run one synchronous round of weighted label propagation under a common
+part weight cap. A node's label is its part ID. Score a part by the
+sum of outgoing edge weights to its members, ignoring self-loops.
+Gain is the destination score minus the current score. Stay unless
+gain is positive. Among equal positive gains choose the lowest part ID.
+
+
+<h3 id="graphs-label_propagation-dispatch-sequence">Dispatch sequence</h3>
+
+
+For `n` nodes and `p` parts, keep the verified CSR, old labels and node
+weights immutable. The exact sum of the initial node weights in each
+part must fit in `u32` and be at most `cap`. An overflowing `atomicAdd`
+wraps modulo $`2^{32}`$ and would overstate the free space.
+Skip empty graphs. Use separate storage bindings with four-byte alignment
+and stride for scalar arrays. Exclusive ends must fit in `u32` and their
+bindings. Both kernels require `unrestricted_pointer_parameters`.
+
+1. Clear `loads` to zero. Dispatch [proposal](graphs.md#graphs-label_propagation--fn-propose_labels) once per
+   node. This also totals the initial weights and copies the old labels.
+2. Bind the keys read-only and run every dispatch of
+   [SortPlan](../tutorial/sort.md) with
+   [radix_sort_indices](device.md#device-sort--fn-radix_sort_indices).
+   Generate indices at offset zero for capacity and count `n`. Use
+   primary key offset zero (part) and secondary offset `n` (complement
+   of gain), both 32 bits. Stability breaks ties by ascending node ID.
+   Follow the plan's workspace and scratch requirements. Require a
+   successful sort before admission.
+3. Bind the sorted indices and initial loads read-only. Dispatch
+   [admission](graphs.md#graphs-label_propagation--fn-admit_labels) once per sorted position. Read `next` after
+   dispatch completion. Swap old and new label bindings to repeat.
+
+Gains assume all other labels stay fixed. Simultaneous moves need not
+improve the cut. Repeated rounds can oscillate, for example when two
+adjacent nodes keep swapping their labels.
+
+For example, use separate compute entry points with `ceil(n / 64)`
+groups of 64 and pass `global_invocation_id.x` as `i`.
+
+```wesl
+// Before sorting.
+propose_labels(n, starts, &csr, &labels, &weights, &table, &loads, &keys, &next, i);
+// After sorting, with read-only views of the preceding outputs.
+admit_labels(n, cap, &weights, &initial, &sorted_keys, &order, &next, i);
+```
+
+<div id="graphs-label_propagation--fn-admit_labels"></div>
+
+### admit_labels
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/graphs/label_propagation.wesl#L143" title="View the first implementation of admit_labels on GitHub">Source</a></p>
+
+Moves the longest fitting prefix of proposals for each destination.
+Only the first position of each part walks its run. Stop at the first
+overweight node even if later nodes would fit. Staying nodes sort last
+and consume no space. Departures never increase this round's budget.
+
+Admission needs only sorted proposals with their node weights and
+initial part budgets. It reads no edges. The run leader may examine
+up to `n` proposals serially. A segmented prefix sum that wraps in
+`u32` could make an overweight prefix appear to fit again.
+
+Compute only. Call once per sorted position `i` with the same `n`,
+node weights, `2 * n` proposal keys, `p` initial loads, sorted permutation
+`order` of `n` nodes and initialized `next` from the module sequence.
+Extra indices do nothing. Each node has at most one writer.
+
+<div class="nibe-variants" data-family="admit_labels" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::graphs::label_propagation::admit_labels">
+
+#### `nibe_gpu::graphs::label_propagation::admit_labels`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/graphs/label_propagation.wesl#L143" title="View admit_labels on GitHub">Source</a></p>
+
+```wgsl
+public fn admit_labels(n: u32, cap: u32, weights: ptr<storage, array<u32>, read>, initial: ptr<storage, array<u32>, read>, keys: ptr<storage, array<u32>, read>, order: ptr<storage, array<u32>, read>, next: ptr<storage, array<u32>, read_write>, i: u32)
+```
+
+</div>
+
+</div>
+
+<div id="graphs-label_propagation--fn-propose_labels"></div>
+
+### propose_labels
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/graphs/label_propagation.wesl#L65" title="View the first implementation of propose_labels on GitHub">Source</a></p>
+
+Writes node `i`'s destination and complemented gain at `keys[i]` and
+`keys[n + i]`. A staying node uses its own part and zero gain.
+Copies `labels[i]` to `next[i]` and adds `weights[i]` to its old part's
+load. Compute only, once per node as above. Extra indices do nothing.
+
+Pass the word offsets of the CSR offsets, columns and edge weights in
+`starts.xyz`. The `n + 1` offsets start at zero and never decrease.
+The last offset `m` counts both columns and edge weights. Columns are
+below `n`. Each row's score for each part must fit in `u32`.
+
+Supply `n` labels below `p`, `n` node weights, `p` zeroed atomic loads,
+`2 * n` key words and `n` output labels. Reserve `2 * m` temporary
+`vec2u` entries in `table` with eight-byte alignment and stride.
+For `m == 0`, bind at least one unused `vec2u` instead.
+Each invocation owns its row's region. No initialization is needed.
+Linear probing can take quadratic time in the row length on collisions.
+
+<div class="nibe-variants" data-family="propose_labels" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::graphs::label_propagation::propose_labels">
+
+#### `nibe_gpu::graphs::label_propagation::propose_labels`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/graphs/label_propagation.wesl#L65" title="View propose_labels on GitHub">Source</a></p>
+
+```wgsl
+public fn propose_labels(n: u32, starts: vec3u, csr: ptr<storage, array<u32>, read>, labels: ptr<storage, array<u32>, read>, weights: ptr<storage, array<u32>, read>, table: ptr<storage, array<vec2u>, read_write>, loads: ptr<storage, array<atomic<u32>>, read_write>, keys: ptr<storage, array<u32>, read_write>, next: ptr<storage, array<u32>, read_write>, i: u32)
+```
+
+</div>
+
+</div>
+

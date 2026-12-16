@@ -86,13 +86,13 @@ can later move to a package of their own.
   the chains of labels by pointer jumping.
 - [x] Compare fixed rounds with [reading a change flag between batches](../lib/graphs.md#module-graphscomponents)
   by counting rounds and readbacks on stars and paths.
-- [ ] Add one synchronous round of **label propagation under a weight
-  cap**. Each node proposes its best neighbouring part. Sort the
+- [x] Add one synchronous round of [label propagation under a weight cap](../lib/graphs.md#module-graphslabel_propagation).
+  Each node proposes its best neighbouring part. Sort the
   proposals for each part by gain and then node index, and admit the
   prefix that fits.
 - [ ] Evaluate moving that admission into `device` as a segment
   primitive. It reads no edges.
-- [ ] Test that no part exceeds the cap on a star, a clique and a long
+- [x] Test that no part exceeds the cap on a star, a clique and a long
   path. On the star, a round without the cap moves every leaf into the
   hub's part.
 
@@ -155,8 +155,8 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
   Define tile shapes and scratch requirements in the function contracts.
 - [ ] Add a workgroup tile FFT that shares its scratch layout with the
   matrix multiply.
-- [ ] Add **sparse matrix–vector products** over CSR and block-CSR, plus
-  conjugate-gradient and Jacobi solvers built from device-wide reductions.
+- [x] Add [sparse matrix–vector products](../lib/linalg.md#module-linalgsparse) over CSR and block-CSR.
+- [ ] Add conjugate-gradient and Jacobi solvers built from device-wide reductions.
 - [ ] Adopt a **gradient companion** convention (`_grad` functions returning
   value and derivative) and apply it to SDFs, interpolation, curves and
   transforms, following the existing noise derivatives.
