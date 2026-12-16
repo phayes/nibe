@@ -3368,6 +3368,221 @@ public fn packed_write(words: ptr<storage, array<u32>, read_write>, field: Packe
 
 </div>
 
+## Module `collections/device/packed_offsets`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl" title="View shaders/collections/device/packed_offsets.wesl on GitHub">Source</a></p>
+
+Compress a block of `u32` values by subtracting its minimum and packing
+the offsets at the smallest width that holds the largest offset.
+Keep the four words of [`OffsetBlock`](collections.md#collections-device-packed_offsets--struct-offsetblock) metadata separately from the
+payload, even for constant blocks.
+To pack many blocks tightly, reduce each block, prefix sum their
+`words` counts, then pack each block at its exclusive prefix.
+
+Bind distinct storage arrays of `u32` with [WGSL layout](https://www.w3.org/TR/WGSL/#memory-layouts)
+(4-byte alignment and stride). Starts and lengths count words and
+must describe in-bounds slices. For nonempty slices the last indices
+`start + count - 1` and `first + block.words - 1` must fit in `u32`.
+The bit length of the payload may exceed $`2^{32} - 1`$.
+Keep the source initialized and unchanged
+through both passes. Each output word belongs to one workgroup. Separate
+conflicting accesses with a uniform `storageBarrier()` within a workgroup
+or separate dispatches across workgroups. The pointer functions require
+`unrestricted_pointer_parameters`.
+
+Configure `WORKGROUP_SIZE` independently for each reduction and packing
+dispatch to match the entry point's total invocation count per workgroup.
+The two passes may use different workgroup sizes.
+
+With `2 * WORKGROUP_SIZE` free ordinary scratch words, one workgroup
+can pack a nonempty block into at most `count` payload words and read
+its last value on every lane. If `scratch_max_missing(ctx)` is nonzero,
+discard the descriptor before packing or reading.
+
+```wesl
+let block = reduce_offset_block(&source, 0u, count, ctx);
+pack_offsets(&source, 0u, block, &words, 0u, ctx);
+storageBarrier();
+let last = offset_read(&words, 0u, block, count - 1u);
+```
+
+<div id="collections-device-packed_offsets--struct-offsetblock"></div>
+
+### OffsetBlock
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L47" title="View the first implementation of OffsetBlock on GitHub">Source</a></p>
+
+Metadata for one word-aligned block. In storage the fields occupy
+consecutive words in declaration order, with a 16-byte array stride.
+
+<div class="nibe-variants" data-family="OffsetBlock" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_offsets::OffsetBlock">
+
+#### `nibe_gpu::collections::device::packed_offsets::OffsetBlock`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L47" title="View OffsetBlock on GitHub">Source</a></p>
+
+```wgsl
+public struct OffsetBlock {
+    minimum: u32,
+    width: u32,
+    count: u32,
+    words: u32,
+}
+```
+
+Fields:
+
+- `minimum: u32`
+
+  Smallest value, or zero for an empty block.
+
+- `width: u32`
+
+  Bits per offset, from 0 to 32. Empty and constant blocks use zero.
+
+- `count: u32`
+
+  Number of source values.
+
+- `words: u32`
+
+  Payload length in words, rounded up.
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_offsets--fn-offset_read"></div>
+
+### offset_read
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L153" title="View the first implementation of offset_read on GitHub">Source</a></p>
+
+Returns the original value at zero-based `index < block.count` from
+`read_write` storage. Pass the payload start and metadata used by
+[`pack_offsets`](collections.md#collections-device-packed_offsets--fn-pack_offsets). For widths 1 to 32 the field's last word
+`first + floor(((index + 1) * block.width - 1) / 32)` must fit in
+`u32` and lie in the initialized payload. Keep it free of concurrent writes.
+Constant blocks return their minimum without a load.
+Compute and fragment stages only.
+
+<div class="nibe-variants" data-family="offset_read" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_offsets::offset_read">
+
+#### `nibe_gpu::collections::device::packed_offsets::offset_read`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L153" title="View offset_read on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn offset_read(words: ptr<storage, array<u32>, read_write>, first: u32, block: OffsetBlock, index: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_offsets--fn-offset_read_only"></div>
+
+### offset_read_only
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L133" title="View the first implementation of offset_read_only on GitHub">Source</a></p>
+
+Returns the original value at zero-based `index < block.count` from
+`read` storage. Pass the payload start and metadata used by
+[`pack_offsets`](collections.md#collections-device-packed_offsets--fn-pack_offsets). For widths 1 to 32 the field's last word
+`first + floor(((index + 1) * block.width - 1) / 32)` must fit in
+`u32` and lie in the initialized payload. Keep it free of concurrent writes.
+Constant blocks return their minimum without a load.
+
+<div class="nibe-variants" data-family="offset_read_only" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_offsets::offset_read_only">
+
+#### `nibe_gpu::collections::device::packed_offsets::offset_read_only`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L133" title="View offset_read_only on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn offset_read_only(words: ptr<storage, array<u32>, read>, first: u32, block: OffsetBlock, index: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_offsets--fn-pack_offsets"></div>
+
+### pack_offsets
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L101" title="View the first implementation of pack_offsets on GitHub">Source</a></p>
+
+Writes `block.words` whole words starting at `first` in read-write storage.
+Pass the same read-only source and start as in [`reduce_offset_block`](collections.md#collections-device-packed_offsets--fn-reduce_offset_block)
+and its unchanged result. Offsets appear in source order, low bits
+first, with zero high padding. Zero width writes nothing. Width 32
+stores one offset per word. Output needs no initialization.
+
+Compute workgroup collective. All lanes call in uniform control flow
+with identical slices and metadata and their entry-point context.
+Synchronize storage before other lanes read or reuse the output.
+
+<div class="nibe-variants" data-family="pack_offsets" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_offsets::pack_offsets">
+
+#### `nibe_gpu::collections::device::packed_offsets::pack_offsets`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L101" title="View pack_offsets on GitHub">Source</a></p>
+
+```wgsl
+public fn pack_offsets(source: ptr<storage, array<u32>, read>, start: u32, block: OffsetBlock, words: ptr<storage, array<u32>, read_write>, first: u32, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_offsets--fn-reduce_offset_block"></div>
+
+### reduce_offset_block
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L71" title="View the first implementation of reduce_offset_block on GitHub">Source</a></p>
+
+Returns the layout for `count` values beginning at `start` in read-only
+storage. The width is the bit length of the difference between the
+maximum and minimum.
+
+Compute workgroup collective. All lanes call in uniform control flow
+with the same slice and their entry-point context. Every lane receives
+the workgroup-uniform result.
+
+Borrows `2 * WORKGROUP_SIZE` free ordinary scratch words until return.
+With `subgroups`, the reduction also uses 4-byte and 16-byte workgroup
+variables counting as 16 bytes each toward the device limit. Exhaustion
+records the shortfall without touching the failed region. Discard the
+result if `scratch_max_missing(ctx)` is nonzero.
+
+<div class="nibe-variants" data-family="reduce_offset_block" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_offsets::reduce_offset_block">
+
+#### `nibe_gpu::collections::device::packed_offsets::reduce_offset_block`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_offsets.wesl#L71" title="View reduce_offset_block on GitHub">Source</a></p>
+
+```wgsl
+public fn reduce_offset_block(source: ptr<storage, array<u32>, read>, start: u32, count: u32, ctx: WorkgroupContext) -> OffsetBlock
+```
+
+</div>
+
+</div>
+
 ## Module `collections/hash_probe`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/hash_probe.wesl" title="View shaders/collections/hash_probe.wesl on GitHub">Source</a></p>

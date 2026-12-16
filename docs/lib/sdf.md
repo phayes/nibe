@@ -2019,6 +2019,77 @@ public fn sdf_twist(point: vec3f, axis: vec3f, rate: f32) -> vec3f
 
 </div>
 
+## Module `sdf/polyhedra`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/polyhedra.wesl" title="View shaders/sdf/polyhedra.wesl on GitHub">Source</a></p>
+
+Exact Euclidean signed distances to regular polyhedra centred on the origin.
+Distances are negative inside, zero on the surface and positive outside.
+Rounding near the surface can change the sign. Very small exterior
+distances can round to zero when offset components smaller than $`2^{-63}`$
+in magnitude have squares that flush to zero.
+
+<div id="sdf-polyhedra--fn-sdf_icosahedron"></div>
+
+### sdf_icosahedron
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/polyhedra.wesl#L58" title="View the first implementation of sdf_icosahedron on GitHub">Source</a></p>
+
+Returns the signed distance from `point` to a regular icosahedron centred
+on the origin. Its vertices are `(0, ±1, ±φ)` and their cyclic permutations,
+with independent signs and φ the golden ratio. Scale each vertex by
+`radius / sqrt(1 + φ²)`.
+
+`radius` is the nonnegative distance to each vertex from the origin.
+Zero gives the distance to the origin.
+
+<div class="nibe-variants" data-family="sdf_icosahedron" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::polyhedra::sdf_icosahedron">
+
+#### `nibe_gpu::sdf::polyhedra::sdf_icosahedron`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/polyhedra.wesl#L58" title="View sdf_icosahedron on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_icosahedron(point: vec3f, radius: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="sdf-polyhedra--fn-sdf_tetrahedron"></div>
+
+### sdf_tetrahedron
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/polyhedra.wesl#L34" title="View the first implementation of sdf_tetrahedron on GitHub">Source</a></p>
+
+Returns the signed distance from `point` to a regular tetrahedron centred
+on the origin. Its vertices are `(-1, 1, 1)`, `(1, -1, 1)`, `(1, 1, -1)`
+and `(-1, -1, -1)`, each scaled by `radius / sqrt(3)`.
+
+`radius` is the nonnegative distance to each vertex from the origin.
+Zero gives the distance to the origin.
+
+<div class="nibe-variants" data-family="sdf_tetrahedron" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::polyhedra::sdf_tetrahedron">
+
+#### `nibe_gpu::sdf::polyhedra::sdf_tetrahedron`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/polyhedra.wesl#L34" title="View sdf_tetrahedron on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_tetrahedron(point: vec3f, radius: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ## Module `sdf/primitives`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl" title="View shaders/sdf/primitives.wesl on GitHub">Source</a></p>

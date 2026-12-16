@@ -60,8 +60,8 @@
 - [ ] Add queues and sparse arrays.
 - [x] Add [bit-packed arrays](../lib/collections.md#module-collectionsdevicepacked_array)
   with 1 to 32 bits per field, arbitrary bit offsets and word-aligned blocks.
-- [ ] Pack a block as offsets from its minimum, at a width derived from
-  its range. Reduce the minimum and range per block first.
+- [x] [Pack a block as offsets](../lib/collections.md#module-collectionsdevicepacked_offsets)
+  from its minimum. Reduce each block first to find its minimum and bit width.
 - [ ] Test ID counter sets under contention across workgroups.
 - [ ] Benchmark batched bit claims, deferred releases and summary levels
   for nearly full bitsets.
@@ -163,8 +163,10 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [ ] Extend colour spaces and blending. Add Hill’s ACES fit and AgX.
 - [ ] Benchmark faster sRGB conversions and add band-limited cosine palettes.
 - [ ] Add exact signed distances for ellipses and spheroids.
-- [ ] Add an exact signed distance function for a regular tetrahedron.
-- [ ] Add an exact signed distance function for a regular icosahedron.
+- [x] Add an exact signed distance function for a regular
+  [tetrahedron](../lib/sdf.md#sdf-polyhedra--fn-sdf_tetrahedron).
+- [x] Add an exact signed distance function for a regular
+  [icosahedron](../lib/sdf.md#sdf-polyhedra--fn-sdf_icosahedron).
 - [ ] Check neighbouring cells when repeating asymmetric shapes.
 - [ ] Test that exact signed distances have unit gradients where smooth
   and change by at most the distance between sample points.
