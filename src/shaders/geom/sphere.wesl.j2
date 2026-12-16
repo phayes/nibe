@@ -6,3 +6,63 @@
 // unit direction to avoid overflow.
 
 {{ define_round_shapes(3) }}
+
+// Scale before squaring. The floor keeps the reciprocal finite even for
+// zero offsets or tiny residuals after rounding the merged centre.
+fn sphere_distance(delta: vec3f) -> f32 {
+    let d = abs(delta);
+    let scale = max(max(d.x, d.y), max(d.z, 7.888609052210118e-31)); // 2^-100
+    return scale * length(delta / scale);
+}
+
+/// Returns the smallest sphere enclosing both closed spheres, up to `f32`
+/// rounding. The result packs the centre in `xyz` and the radius in `w`.
+/// Radii must be nonnegative. Here radius zero represents a point.
+/// If one sphere contains the other, including internal tangency or
+/// coincident centres, the result is the larger sphere.
+///
+/// Supports coordinates and radii up to 2^124 in magnitude. The result
+/// radius can exceed this limit. Check it before using it in another merge.
+///
+/// Near internal tangency, rounding can change the containment decision.
+/// The radius is measured from the rounded centre, so it can grow when the
+/// centre spacing approaches one coordinate's rounding step. Rounding can
+/// still leave boundary points outside. Use a margin for conservative bounds.
+///
+/// Merging is not associative. Fix both input order and grouping for
+/// repeatable reductions, and track empty inputs separately.
+@must_use
+public fn sphere_merge(
+    centre_a: vec3f, radius_a: f32,
+    centre_b: vec3f, radius_b: f32,
+) -> vec4f {
+    let delta = centre_b - centre_a;
+    let d = sphere_distance(delta);
+    let difference = radius_b - radius_a;
+    if d <= abs(difference) {
+        return select(vec4f(centre_a, radius_a), vec4f(centre_b, radius_b), difference > 0.0);
+    }
+
+    // The two outer endpoints on the line of centres form a diameter.
+    // Shift its midpoint towards the larger sphere. Near containment,
+    // measure the small remaining shift from that sphere instead.
+    var centre: vec3f;
+    if abs(difference) <= 0.5 * d {
+        // Divide the half-difference first when its ratio stays normal
+        // even at the largest separation (d < 2^126). Normalizing delta
+        // first can lose a small component before a large shift restores it.
+        let midpoint = 0.5 * (centre_a + centre_b);
+        if abs(difference) >= 2.0 {
+            centre = midpoint + ((0.5 * difference) / d) * delta;
+        } else {
+            centre = midpoint + (0.5 * difference) * (delta / d);
+        }
+    } else {
+        let shift = (0.5 * (d - abs(difference)) / d) * delta;
+        centre = select(centre_a + shift, centre_b - shift, difference > 0.0);
+    }
+
+    let reach_a = sphere_distance(centre - centre_a) + radius_a;
+    let reach_b = sphere_distance(centre - centre_b) + radius_b;
+    return vec4f(centre, max(reach_a, reach_b));
+}
