@@ -1,0 +1,90 @@
+import nibe_gpu::graphs::csr::CsrLayout;
+import nibe_gpu::linalg::sparse::{csr_matvec, block_csr_matvec, block_csr_matvec_offsets};
+import nibe_gpu::math::float::comparison::approx_eq_abs_f32;
+
+@expects(vec2u(49u, 17u))
+fn test_block_row_starts() -> vec2u {
+    // Three preceding 3-by-4 blocks, then the last row of the fourth.
+    return block_csr_matvec_offsets(5u, 9u, vec2u(3u, 4u), 3u, 2u, 2u);
+}
+
+@group(1) @binding(0) var<storage, read_write> packed: array<u32>;
+@group(1) @binding(1) var<storage, read> matrix: array<u32>;
+@group(1) @binding(2) var<storage, read_write> input_words: array<u32>;
+@group(1) @binding(3) var<storage, read> x: array<u32>;
+@group(1) @binding(4) var<storage, read_write> y: array<u32>;
+
+{# Exact products. Scalar row 1 visits column 4 twice. Rows 4 and 5 repeat.
+   The 3-by-2 blocks contribute (11,25,5) and (4,4,5) to the first block row. #}
+{% for name, h, w, offsets, columns, weights, vector, expected in [
+    ("scalar", 1, 1, [0,0,5,5,5,6,7,7], [4,1,0,4,2,3,3],
+        [2,3,0.5,4,-1,-7,-7], [2,-3,4,1,5], [0,18,0,0,-7,-7,0]),
+    ("singleton", 1, 1, [0,1], [0], [-0.5], [7], [-3.5]),
+    ("cancellation", 1, 1, [0,3], [0,1,2], [1024,7.0625,-524286], [1024,1,2], [11.0625]),
+    ("wide_repeated", 2, 3, [0,2], [1,1],
+        [1,2,3,-2,1,2, 2,3,-1,1,-1,-2], [5,6,7,2,-1,3], [7,-2]),
+    ("square", 2, 2, [0,1], [0], [1,2,-3,4], [5,-2], [1,-23]),
+    ("rectangular", 3, 2, [0,2,2,3], [1,0,0],
+        [1,2,3,4,-1,2, 2,0,1,-2,3,1, 0,3,-1,0,2,2],
+        [2,-1,3,4], [15,29,10, 0,0,0, -3,-2,2]),
+    ("empty", 1, 1, [0,0,0,0], [], [], [], [0,0,0]),
+    ("zero_rows", 3, 5, [0], [], [], [], [])
+] %}
+{% set rows = offsets|length - 1 %}
+{% set size = expected|length + 3 %}
+
+fn prepare_{{ name }}(lane: u32) {
+    if lane != 0u {
+        return;
+    }
+{% for v in offsets %}
+    packed[{{ 1 + loop.index0 }}] = {{ v }}u;
+{% endfor %}
+{% for v in columns %}
+    packed[{{ 10 + loop.index0 }}] = {{ v }}u;
+{% endfor %}
+{% for v in weights %}
+    packed[{{ 18 + loop.index0 }}] = bitcast<u32>({{ literal("f32", v) }});
+{% endfor %}
+{% for v in vector %}
+    input_words[{{ 2 + loop.index0 }}] = bitcast<u32>({{ literal("f32", v) }});
+{% endfor %}
+}
+
+fn multiply_{{ name }}(@builtin(global_invocation_id) id: vec3u) {
+    let csr = CsrLayout({{ rows }}u, 1u, 10u, 18u);
+{% if h == 1 %}
+    csr_matvec(csr, &matrix, &x, 2u, &y, 1u, id.x);
+{% else %}
+    block_csr_matvec(csr, vec2u({{ h }}u, {{ w }}u), &matrix, &x, 2u, &y, 1u, id.x);
+{% endif %}
+}
+
+@buffer(packed, 37u, 0x42000000u)
+@buffer_view(matrix, packed)
+@buffer(input_words, 8u, 0x42000000u)
+@buffer_view(x, input_words)
+@buffer(y, {{ size }}u, 0x42000000u)
+@setup(prepare_{{ name }})
+@setup(multiply_{{ name }}, {{ size }}, 1, 1)
+{% if name == "cancellation" %}
+// Exact products sum to 1048576 + 7.0625 - 1048572 = 11.0625.
+// Adding the small term first to either large term can lose low bits.
+// Allow one f32 spacing at 2^20. The final subtraction is exact.
+@expects(vec4<bool>(true))
+fn test_matvec_cancellation(lane: u32) -> vec4<bool> {
+    return vec4(bitcast<f32>(y[0]) == 32.0,
+        approx_eq_abs_f32(bitcast<f32>(y[1]), {{ literal("f32", expected[0]) }}, 0.125),
+        bitcast<f32>(y[2]) == 32.0, bitcast<f32>(y[3]) == 32.0);
+}
+{% else %}
+@expects(array<f32, {{ size }}>(32.0, {% for v in expected %}{{ literal("f32", v) }}, {% endfor %}32.0, 32.0))
+fn test_matvec_{{ name }}(lane: u32) -> array<f32, {{ size }}> {
+    var actual: array<f32, {{ size }}>;
+    for (var i = 0u; i < {{ size }}u; i++) {
+        actual[i] = bitcast<f32>(y[i]);
+    }
+    return actual;
+}
+{% endif %}
+{% endfor %}
