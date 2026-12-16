@@ -4,7 +4,7 @@
 
 ## Module `curve/arc_length`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/curve/arc_length.wesl.j2" title="View the template src/shaders/curve/arc_length.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/arc_length.wesl" title="View shaders/curve/arc_length.wesl on GitHub">Source</a></p>
 
 [Arc length](https://en.wikipedia.org/wiki/Arc_length) of Bézier curves by fixed 8-point [Gauss–Legendre quadrature](https://en.wikipedia.org/wiki/Gauss%E2%80%93Legendre_quadrature).
 
@@ -168,7 +168,7 @@ public fn quadratic_bezier_arc_length_vec4f(curve: QuadraticBezier_vec4f, t0: f3
 
 ## Module `curve/bezier`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/curve/bezier.wesl.j2" title="View the template src/shaders/curve/bezier.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier.wesl" title="View shaders/curve/bezier.wesl on GitHub">Source</a></p>
 
 Quadratic and cubic [Bézier curves](https://en.wikipedia.org/wiki/B%C3%A9zier_curve): points, derivatives, tangents,
 subdivision, and a quick length estimate.
@@ -1229,7 +1229,7 @@ public fn quadratic_bezier_tangent_vec4f(curve: QuadraticBezier_vec4f, t: f32) -
 
 ## Module `curve/bezier_patch`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/curve/bezier_patch.wesl.j2" title="View the template src/shaders/curve/bezier_patch.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/bezier_patch.wesl" title="View shaders/curve/bezier_patch.wesl on GitHub">Source</a></p>
 
 Bilinear and bicubic [Bézier patches](https://en.wikipedia.org/wiki/B%C3%A9zier_surface): points, partial derivatives, and normals
 of parametric surfaces.
@@ -2415,7 +2415,7 @@ public fn bilinear_patch_second_derivative_uv_vec4f(surface: BilinearPatch_vec4f
 
 ## Module `curve/frame`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/curve/frame.wesl.j2" title="View the template src/shaders/curve/frame.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/frame.wesl" title="View shaders/curve/frame.wesl on GitHub">Source</a></p>
 
 Rotation-minimizing frames along a sampled 3D curve.
 
@@ -2505,7 +2505,7 @@ public fn rotation_minimizing_step(x0: vec3f, t0: vec3f, r0: vec3f, x1: vec3f, t
 
 ## Module `curve/hermite`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/curve/hermite.wesl.j2" title="View the template src/shaders/curve/hermite.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/curve/hermite.wesl" title="View shaders/curve/hermite.wesl on GitHub">Source</a></p>
 
 [Cubic Hermite](https://en.wikipedia.org/wiki/Cubic_Hermite_spline) and uniform [Catmull–Rom](https://en.wikipedia.org/wiki/Cubic_Hermite_spline#Catmull%E2%80%93Rom_spline) curve segments, and their conversion
 to cubic Bézier curves.

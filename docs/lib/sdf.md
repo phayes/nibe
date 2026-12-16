@@ -4,7 +4,7 @@
 
 ## Module `sdf/draw`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sdf/draw.wesl.j2" title="View the template src/shaders/sdf/draw.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/draw.wesl" title="View shaders/sdf/draw.wesl on GitHub">Source</a></p>
 
 Turn a signed distance into antialiased coverage, for drawing shapes from
 modules such as `sdf::primitives` and `sdf::operators`.
@@ -249,7 +249,7 @@ public fn sdf_stroke_coverage_fwidth(distance: f32, half_width: f32) -> f32
 
 ## Module `sdf/gradient`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sdf/gradient.wesl.j2" title="View the template src/shaders/sdf/gradient.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl" title="View shaders/sdf/gradient.wesl on GitHub">Source</a></p>
 
 Signed distances that come with their gradient: the direction in which
 the distance grows fastest, and how fast. On and near a surface, the
@@ -656,7 +656,7 @@ public fn sdf_sphere_grad(point: vec3f, radius: f32) -> vec4f
 
 ## Module `sdf/operators`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sdf/operators.wesl.j2" title="View the template src/shaders/sdf/operators.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl" title="View shaders/sdf/operators.wesl on GitHub">Source</a></p>
 
 Combine, reshape, and repeat signed-distance shapes from modules such as
 `sdf::primitives`. Blend shapes together, add flat bevels or rounded
@@ -2021,7 +2021,7 @@ public fn sdf_twist(point: vec3f, axis: vec3f, rate: f32) -> vec3f
 
 ## Module `sdf/primitives`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/sdf/primitives.wesl.j2" title="View the template src/shaders/sdf/primitives.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl" title="View shaders/sdf/primitives.wesl on GitHub">Source</a></p>
 
 Measure how far a point is from a basic 2D or 3D shape. Signed distance
 functions (SDFs) are useful for drawing outlines, testing collisions, and

@@ -4,7 +4,7 @@
 
 ## Module `memory/index`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/memory/index.wesl.j2" title="View the template src/shaders/memory/index.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/index.wesl" title="View shaders/memory/index.wesl on GitHub">Source</a></p>
 
 Convert grid coordinates to array indices and back.
 
@@ -176,7 +176,7 @@ returned coordinate is less than the matching component of `dims`.
 
 ## Module `memory/stride`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/memory/stride.wesl.j2" title="View the template src/shaders/memory/stride.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/memory/stride.wesl" title="View shaders/memory/stride.wesl on GitHub">Source</a></p>
 
 Array strides and grid-edge handling.
 

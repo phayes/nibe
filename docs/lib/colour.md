@@ -4,7 +4,7 @@
 
 ## Module `colour/adjust`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/colour/adjust.wesl.j2" title="View the template src/shaders/colour/adjust.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/adjust.wesl" title="View shaders/colour/adjust.wesl on GitHub">Source</a></p>
 
 Recolour linear-light RGB colours: tint them toward another colour, or
 round their brightness into flat bands for toon-style shading.
@@ -198,7 +198,7 @@ public fn tint_preserve_luminance(rgb: vec3f, tint: vec3f, amount: f32) -> vec3f
 
 ## Module `colour/hsl_hsv`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/colour/hsl_hsv.wesl.j2" title="View the template src/shaders/colour/hsl_hsv.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl" title="View shaders/colour/hsl_hsv.wesl on GitHub">Source</a></p>
 
 Convert RGB colours to and from HSL (hue, saturation, lightness) and HSV
 (hue, saturation, value), for picking and adjusting colours by hue.
@@ -706,7 +706,7 @@ a nonnegative alpha scales the result by the same amount, up to rounding.
 
 ## Module `colour/luminance`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/colour/luminance.wesl.j2" title="View the template src/shaders/colour/luminance.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/luminance.wesl" title="View shaders/colour/luminance.wesl on GitHub">Source</a></p>
 
 Measure how bright a linear-light RGB colour is, accounting for the eye's
 different sensitivity to red, green, and blue.
@@ -751,7 +751,7 @@ public fn luminance(rgb: vec3f) -> f32
 
 ## Module `colour/palette`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/colour/palette.wesl.j2" title="View the template src/shaders/colour/palette.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl" title="View shaders/colour/palette.wesl on GitHub">Source</a></p>
 
 Generate smoothly cycling RGB colours from a position or time value.
 
@@ -815,7 +815,7 @@ public fn cosine_palette(t: f32, a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> vec3
 
 ## Module `colour/tone_map`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/colour/tone_map.wesl.j2" title="View the template src/shaders/colour/tone_map.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl" title="View shaders/colour/tone_map.wesl on GitHub">Source</a></p>
 
 Tone map linear-light HDR colours into the displayable range: compress
 values that can be far above `1` into a curve that approaches or reaches `1`.
@@ -1352,7 +1352,7 @@ bound below apply to red, green, and blue.
 
 ## Module `colour/transfer`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/colour/transfer.wesl.j2" title="View the template src/shaders/colour/transfer.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/transfer.wesl" title="View shaders/colour/transfer.wesl on GitHub">Source</a></p>
 
 Convert between stored sRGB colours and linear-light colours for calculations.
 

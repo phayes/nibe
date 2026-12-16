@@ -4,7 +4,7 @@
 
 ## Module `light/attenuation`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/light/attenuation.wesl.j2" title="View the template src/shaders/light/attenuation.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/attenuation.wesl" title="View shaders/light/attenuation.wesl on GitHub">Source</a></p>
 
 Compute how a light's brightness falls off with distance from the light.
 
@@ -161,7 +161,7 @@ public fn windowed_inverse_square_attenuation(distance_squared: f32, range: f32,
 
 ## Module `light/fresnel`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/light/fresnel.wesl.j2" title="View the template src/shaders/light/fresnel.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/fresnel.wesl" title="View shaders/light/fresnel.wesl on GitHub">Source</a></p>
 
 Compute how much light a surface reflects, rather than transmits or
 absorbs, depending on the angle at which the light arrives.

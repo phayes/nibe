@@ -4,7 +4,7 @@
 
 ## Module `hash/float`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/hash/float.wesl.j2" title="View the template src/shaders/hash/float.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/float.wesl" title="View shaders/hash/float.wesl on GitHub">Source</a></p>
 
 Convert integer hashes to [floating-point](https://en.wikipedia.org/wiki/Floating-point_arithmetic) values with [`hash_to_unit`](hash.md#hash-float--fn-family-hash_to_unit) and
 [`hash_to_signed_unit`](hash.md#hash-float--fn-family-hash_to_signed_unit).
@@ -180,7 +180,7 @@ Works on each component separately.
 
 ## Module `hash/integer`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/hash/integer.wesl.j2" title="View the template src/shaders/hash/integer.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/integer.wesl" title="View shaders/hash/integer.wesl on GitHub">Source</a></p>
 
 Integer hashing, repeatable random values, and stable assignment of keys to slots.
 
@@ -671,7 +671,7 @@ public fn weighted_rendezvous_score(key: u32, slot: u32, weight: f32) -> f32
 
 ## Module `hash/vector`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/hash/vector.wesl.j2" title="View the template src/shaders/hash/vector.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/hash/vector.wesl" title="View shaders/hash/vector.wesl on GitHub">Source</a></p>
 
 Hash coordinates into integer values with [`pcg2d`](hash.md#hash-vector--fn-pcg2d), [`hash`](hash.md#hash-vector--fn-family-hash), [`xxhash32`](hash.md#hash-vector--fn-family-xxhash32)
 and [`hash_cell`](hash.md#hash-vector--fn-family-hash_cell), or scramble a single integer with [`fmix32`](hash.md#hash-vector--fn-fmix32).

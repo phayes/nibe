@@ -4,7 +4,7 @@
 
 ## Module `bits/field`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/field.wesl.j2" title="View the template src/shaders/bits/field.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/field.wesl" title="View shaders/bits/field.wesl on GitHub">Source</a></p>
 
 Reorder bytes and bits, count whether set bits are odd or even, and select or
 remove the lowest set bit in unsigned integers.
@@ -387,7 +387,7 @@ Works on each component separately.
 
 ## Module `bits/float/classify`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/classify.wesl.j2" title="View the template src/shaders/bits/float/classify.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/classify.wesl" title="View shaders/bits/float/classify.wesl on GitHub">Source</a></p>
 
 Classification of `f32` values by their [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754) bit pattern.
 
@@ -1148,7 +1148,7 @@ bits `30` to `23`, and mantissa in bits `22` to `0`. Exact for every bit pattern
 
 ## Module `bits/float/compare`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/compare.wesl.j2" title="View the template src/shaders/bits/float/compare.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/compare.wesl" title="View shaders/bits/float/compare.wesl on GitHub">Source</a></p>
 
 Comparison of `f32` values stored as their [IEEE-754](https://en.wikipedia.org/wiki/IEEE_754) bit patterns.
 
@@ -1253,7 +1253,7 @@ are equal.
 
 ## Module `bits/float/ordered`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/ordered.wesl.j2" title="View the template src/shaders/bits/float/ordered.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ordered.wesl" title="View shaders/bits/float/ordered.wesl on GitHub">Source</a></p>
 
 Order-preserving integer encoding of `f32` values: [`encode_ordered`](bits.md#bits-float-ordered--fn-family-encode_ordered) and
 [`decode_ordered`](bits.md#bits-float-ordered--fn-family-decode_ordered).
@@ -1443,7 +1443,7 @@ Works on each component separately.
 
 ## Module `bits/float/ulp`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/float/ulp.wesl.j2" title="View the template src/shaders/bits/float/ulp.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/float/ulp.wesl" title="View shaders/bits/float/ulp.wesl on GitHub">Source</a></p>
 
 Move floating-point values up or down in small, exact steps with
 [`ulp_step`](bits.md#bits-float-ulp--fn-family-ulp_step).
@@ -1550,7 +1550,7 @@ Moves each component by the matching component of `steps`.
 
 ## Module `bits/interleave`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/interleave.wesl.j2" title="View the template src/shaders/bits/interleave.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/interleave.wesl" title="View shaders/bits/interleave.wesl on GitHub">Source</a></p>
 
 Combine two or three unsigned components by alternating their bits, or
 separate a combined value back into its components.
@@ -2036,7 +2036,7 @@ low 21 bits.
 
 ## Module `bits/mask`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/mask.wesl.j2" title="View the template src/shaders/bits/mask.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/mask.wesl" title="View shaders/bits/mask.wesl on GitHub">Source</a></p>
 
 [Bit masks](https://en.wikipedia.org/wiki/Mask_%28computing%29), [rotation](https://en.wikipedia.org/wiki/Circular_shift), and [alignment](https://en.wikipedia.org/wiki/Data_structure_alignment) for unsigned integers.
 
@@ -2587,7 +2587,7 @@ Rotates each component using the matching component of `amount`.
 
 ## Module `bits/power_of_two`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/bits/power_of_two.wesl.j2" title="View the template src/shaders/bits/power_of_two.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/power_of_two.wesl" title="View shaders/bits/power_of_two.wesl on GitHub">Source</a></p>
 
 [Power-of-two](https://en.wikipedia.org/wiki/Power_of_two) tests and rounding: [`is_power_of_two`](bits.md#bits-power_of_two--fn-family-is_power_of_two),
 [`next_power_of_two`](bits.md#bits-power_of_two--fn-family-next_power_of_two), [`floor_log2`](bits.md#bits-power_of_two--fn-family-floor_log2), and [`ceil_log2`](bits.md#bits-power_of_two--fn-family-ceil_log2).
