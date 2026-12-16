@@ -12,7 +12,7 @@
   [segmented scan and reduction](../tutorial/segments.md#scan-each-row).
 - [ ] Evaluate weighing cut edges in that split. It would then need a
   graph as well as positions.
-- [ ] Plan a **wide tree** with up to eight children per node over
+- [x] Plan a [wide tree](../lib/spatial.md#module-spatialwide_tree) with up to eight children per node over
   sorted items. Keep the plan apart from the bounds, as
   [`spatial::bvh_build`](../lib/spatial.md#module-spatialbvh_build) does,
   so callers can reduce boxes, spheres or their own values up the tree.
@@ -112,7 +112,7 @@ can later move to a package of their own.
 - [x] Find the [smallest sphere enclosing two spheres](../lib/geom.md#geom-sphere--fn-sphere_merge)
   and [enclose a point set](../lib/geom.md#geom-sphere_reduce--fn-reduce_enclosing_sphere)
   by reducing coordinate extrema independently of lane count.
-- [ ] Add generalized winding numbers for inside tests against triangle
+- [x] Add [generalized winding numbers](../lib/geom.md#module-geomwinding) for inside tests against triangle
   soups and polylines.
 - [ ] Add marching squares and marching cubes for extracting isosurfaces
   from sampled fields, with compaction of the output triangles.

@@ -6257,3 +6257,198 @@ public fn triangle_signed_area(a: vec2f, b: vec2f, c: vec2f) -> f32
 
 </div>
 
+## Module `geom/winding`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl" title="View shaders/geom/winding.wesl on GitHub">Source</a></p>
+
+Generalized winding numbers for oriented polylines and triangle soups.
+
+Start with `Winding()` and add one [`segment_winding`](geom.md#geom-winding--fn-segment_winding) per directed edge
+or one [`triangle_winding`](geom.md#geom-winding--fn-triangle_winding) per oriented face. For a closed path, repeat
+the first vertex at the end of the `count` vertices in this example.
+
+```wesl
+var total = Winding();
+for (var i = 1u; i < count; i++) {
+    total = winding_add(total, segment_winding(vertices[i - 1u], vertices[i], p));
+}
+let side = winding_classify(total, 0.001);
+```
+
+A simple counterclockwise loop or outward-facing closed shell gives
+approximately +1 inside and 0 outside. Reversing every primitive negates
+the sum. Overlapping layers add and opposite orientations cancel.
+Open shapes can give fractional values even far from a boundary.
+
+These are `f32` estimates. For well-conditioned angles allow about $`4 \times 10^{-5}`$
+turns per primitive for `atan` rounding. Nearly opposite rays, thin faces
+and points near the surface can have much larger errors. The ambiguity
+tests below can themselves change with rounding. Use a separate distance
+test for a world-space boundary tolerance.
+
+<div id="geom-winding--struct-winding"></div>
+
+### Winding
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L33" title="View the first implementation of Winding on GitHub">Source</a></p>
+
+A signed winding contribution or sum. The zero value represents an empty shape.
+Use this value locally. For storage buffers, store the `f32` value and
+encode the `bool` flag separately as a `u32`.
+
+<div class="nibe-variants" data-family="Winding" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::winding::Winding">
+
+#### `nibe_gpu::geom::winding::Winding`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L33" title="View Winding on GitHub">Source</a></p>
+
+```wgsl
+public struct Winding {
+    value: f32,
+    ambiguous: bool,
+}
+```
+
+Fields:
+
+- `value: f32`
+
+  Signed number of turns, excluding ambiguous contributions.
+
+- `ambiguous: bool`
+
+  True if any contribution was ambiguous. The sum is then incomplete.
+
+</div>
+
+</div>
+
+<div id="geom-winding--fn-segment_winding"></div>
+
+### segment_winding
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L78" title="View the first implementation of segment_winding on GitHub">Source</a></p>
+
+Returns the signed angle from `a - p` to `b - p` divided by 2π.
+Counterclockwise is positive. A zero-length edge contributes zero
+even at its endpoint.
+
+Either endpoint or nearly opposite rays give an ambiguous zero.
+For unit rays the test requires cosine at most $`4 \times 10^{-6}`$ and absolute
+sine at most $`4 \times 10^{-6}`$. Collinear points beyond the edge contribute zero
+up to rounding.
+
+<div class="nibe-variants" data-family="segment_winding" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::winding::segment_winding">
+
+#### `nibe_gpu::geom::winding::segment_winding`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L78" title="View segment_winding on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn segment_winding(a: vec2f, b: vec2f, p: vec2f) -> Winding
+```
+
+</div>
+
+</div>
+
+<div id="geom-winding--fn-triangle_winding"></div>
+
+### triangle_winding
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L111" title="View the first implementation of triangle_winding on GitHub">Source</a></p>
+
+Returns the signed solid angle of `(a, b, c)` at `p` divided by 4π.
+The contribution is positive on the side opposite the right-hand
+normal `cross(b - a, c - a)`.
+
+Collapsed and nearly collinear faces contribute zero even at a vertex
+when twice the area divided by the squared longest edge is at most $`1 \times 10^{-6}`$.
+Skipping thin faces can leave holes in a closed shell and change the
+classification without setting `ambiguous`.
+
+Otherwise vertices and points on or very near the face (including its
+edges) give an ambiguous zero. For unit rays `u`, `v`, `w` from `p` to
+the vertices, this includes absolute triple products at most $`4 \times 10^{-6}`$
+when `1 + dot(u, v) + dot(v, w) + dot(w, u)` is at most $`4 \times 10^{-6}`$.
+Coplanar points outside this region contribute zero up to rounding.
+
+<div class="nibe-variants" data-family="triangle_winding" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::winding::triangle_winding">
+
+#### `nibe_gpu::geom::winding::triangle_winding`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L111" title="View triangle_winding on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn triangle_winding(a: vec3f, b: vec3f, c: vec3f, p: vec3f) -> Winding
+```
+
+</div>
+
+</div>
+
+<div id="geom-winding--fn-winding_add"></div>
+
+### winding_add
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L44" title="View the first implementation of winding_add on GitHub">Source</a></p>
+
+Returns the sum of two contributions or partial sums at the same point.
+Propagates ambiguity from either input. Keep partial sums finite.
+Prefer a balanced reduction for long lists to limit rounding loss.
+Cancellation can still leave a large relative error near zero.
+
+<div class="nibe-variants" data-family="winding_add" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::winding::winding_add">
+
+#### `nibe_gpu::geom::winding::winding_add`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L44" title="View winding_add on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn winding_add(a: Winding, b: Winding) -> Winding
+```
+
+</div>
+
+</div>
+
+<div id="geom-winding--fn-winding_classify"></div>
+
+### winding_classify
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L53" title="View the first implementation of winding_classify on GitHub">Source</a></p>
+
+Returns 1 for inside, -1 for outside or 0 for uncertain.
+An ambiguous sum or a magnitude within `margin` of 0.5 inclusive is
+uncertain. Larger magnitudes count as inside regardless of orientation.
+Pass a nonnegative `margin` in turns to allow for accumulated error.
+This threshold is a heuristic for open or inconsistently oriented shapes.
+
+<div class="nibe-variants" data-family="winding_classify" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::winding::winding_classify">
+
+#### `nibe_gpu::geom::winding::winding_classify`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/winding.wesl#L53" title="View winding_classify on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn winding_classify(total: Winding, margin: f32) -> i32
+```
+
+</div>
+
+</div>
+

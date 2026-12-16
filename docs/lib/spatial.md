@@ -3533,3 +3533,254 @@ Requires `k` below `27`.
 
 </div>
 
+## Module `spatial/wide_tree`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl" title="View shaders/spatial/wide_tree.wesl on GitHub">Source</a></p>
+
+Plan an eight-way reduction tree over items in their existing order.
+No sort or keys are needed. The item count alone determines the plan,
+so the same tree works for boxes, spheres or other caller-defined values.
+
+Keep the items in one array and allocate `node_count` values in a
+separate array for all internal nodes. Start with the items. While
+more than one value remains, dispatch one invocation per group of
+eight consecutive values, including a final short group. Use the
+resulting number of groups as the next value count. Give each dispatch
+its own zero-based level number and finish its writes before reading
+them in the next dispatch. No other temporary storage is needed.
+
+For example, to sum `u32` values modulo $`2^{32}`$, bind `items` for reading
+and `nodes` for reading and writing. Call this helper with the global
+invocation index `i` in a one-dimensional dispatch.
+
+```wesl
+import nibe_gpu::spatial::wide_tree::{wide_tree_level, wide_tree_children};
+
+@group(0) @binding(0) var<storage, read> items: array<u32>;
+@group(0) @binding(1) var<storage, read_write> nodes: array<u32>;
+
+fn sum_node(count: u32, level: u32, i: u32) {
+    let row = wide_tree_level(count, level);
+    let children = wide_tree_children(row, i);
+    if children.count == 0u { return; }
+    var sum = 0u;
+    for (var j = 0u; j < children.count; j++) {
+        let k = children.first + j;
+        if level == 0u { sum += items[k]; }
+        else { sum += nodes[k]; }
+    }
+    nodes[row.first + i] = sum;
+}
+```
+
+Surplus invocations get an empty child range and must skip the write.
+For two or more items, read the root at node index `node_count - 1`
+in a later dispatch. Skip all passes for zero
+items (no root) or one item (the item itself is the root).
+All plan indices and counts are exact for every `u32` item count.
+The caller must ensure the arrays fit the device and any added base
+offsets fit `u32`.
+
+<div id="spatial-wide_tree--struct-widetreelevel"></div>
+
+### WideTreeLevel
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L65" title="View the first implementation of WideTreeLevel on GitHub">Source</a></p>
+
+One reduction pass in a wide tree.
+
+<div class="nibe-variants" data-family="WideTreeLevel" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::wide_tree::WideTreeLevel">
+
+#### `nibe_gpu::spatial::wide_tree::WideTreeLevel`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L65" title="View WideTreeLevel on GitHub">Source</a></p>
+
+```wgsl
+public struct WideTreeLevel {
+    first: u32,
+    count: u32,
+    inputs: WideTreeRange,
+}
+```
+
+Fields:
+
+- `first: u32`
+
+  Index of the first output in the node array.
+
+- `count: u32`
+
+  Number of output nodes.
+
+- `inputs: WideTreeRange`
+
+  Input items at level zero or the preceding level's nodes otherwise.
+
+</div>
+
+</div>
+
+<div id="spatial-wide_tree--struct-widetreeplan"></div>
+
+### WideTreePlan
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L49" title="View the first implementation of WideTreePlan on GitHub">Source</a></p>
+
+Storage and dispatch counts for a wide tree.
+
+<div class="nibe-variants" data-family="WideTreePlan" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::wide_tree::WideTreePlan">
+
+#### `nibe_gpu::spatial::wide_tree::WideTreePlan`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L49" title="View WideTreePlan on GitHub">Source</a></p>
+
+```wgsl
+public struct WideTreePlan {
+    node_count: u32,
+    level_count: u32,
+}
+```
+
+Fields:
+
+- `node_count: u32`
+
+  Number of internal nodes across all levels, at most 613566757.
+
+- `level_count: u32`
+
+  Number of reduction dispatches, at most 11.
+
+</div>
+
+</div>
+
+<div id="spatial-wide_tree--struct-widetreerange"></div>
+
+### WideTreeRange
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L57" title="View the first implementation of WideTreeRange on GitHub">Source</a></p>
+
+A contiguous range of items or internal nodes.
+
+<div class="nibe-variants" data-family="WideTreeRange" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::wide_tree::WideTreeRange">
+
+#### `nibe_gpu::spatial::wide_tree::WideTreeRange`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L57" title="View WideTreeRange on GitHub">Source</a></p>
+
+```wgsl
+public struct WideTreeRange {
+    first: u32,
+    count: u32,
+}
+```
+
+Fields:
+
+- `first: u32`
+
+  Index of the first element in its array.
+
+- `count: u32`
+
+  Number of elements.
+
+</div>
+
+</div>
+
+<div id="spatial-wide_tree--fn-wide_tree_children"></div>
+
+### wide_tree_children
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L120" title="View the first implementation of wide_tree_children on GitHub">Source</a></p>
+
+Returns the ordered children of local node `i` in a level returned by
+[`wide_tree_level`](spatial.md#spatial-wide_tree--fn-wide_tree_level). Node `i` consumes inputs starting at position
+`8 * i` within the level's input range. Each node has eight children
+except the last, which has one to eight. Returns an empty range at
+zero for `i >= level.count`.
+
+<div class="nibe-variants" data-family="wide_tree_children" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::wide_tree::wide_tree_children">
+
+#### `nibe_gpu::spatial::wide_tree::wide_tree_children`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L120" title="View wide_tree_children on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn wide_tree_children(level: WideTreeLevel, i: u32) -> WideTreeRange
+```
+
+</div>
+
+</div>
+
+<div id="spatial-wide_tree--fn-wide_tree_level"></div>
+
+### wide_tree_level
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L95" title="View the first implementation of wide_tree_level on GitHub">Source</a></p>
+
+Returns the input and output ranges for zero-based reduction `level`
+over `item_count` items. Outputs are packed from index zero in ascending
+level order. Returns all zeros for any absent level.
+
+Known issue: [Metal wide tree indexing](../known_issues.md#metal-wide-tree-indexing).
+On Apple M1 Max with Metal, carrying the input start through the loop
+gave the wrong root children for 83 items. Subtracting the input count
+from the output start above level zero avoids that extra loop variable.
+
+<div class="nibe-variants" data-family="wide_tree_level" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::wide_tree::wide_tree_level">
+
+#### `nibe_gpu::spatial::wide_tree::wide_tree_level`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L95" title="View wide_tree_level on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn wide_tree_level(item_count: u32, level: u32) -> WideTreeLevel
+```
+
+</div>
+
+</div>
+
+<div id="spatial-wide_tree--fn-wide_tree_plan"></div>
+
+### wide_tree_plan
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L76" title="View the first implementation of wide_tree_plan on GitHub">Source</a></p>
+
+Returns the storage and dispatch counts for `item_count` ordered items.
+Both counts are zero for fewer than two items.
+
+<div class="nibe-variants" data-family="wide_tree_plan" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::wide_tree::wide_tree_plan">
+
+#### `nibe_gpu::spatial::wide_tree::wide_tree_plan`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/wide_tree.wesl#L76" title="View wide_tree_plan on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn wide_tree_plan(item_count: u32) -> WideTreePlan
+```
+
+</div>
+
+</div>
+

@@ -3,6 +3,25 @@
 This page lists platform behavior that can make a Nibe function miss its
 documented contract even though the shader source is correct.
 
+## Metal wide tree indexing
+
+On an Apple M1 Max with Metal, an earlier version of
+[`wide_tree_level`](lib/spatial.md#spatial-wide_tree--fn-wide_tree_level)
+carried both the input and output starts through a loop. When the caller
+used the input start to load child summaries, the root of an 83-item
+tree read the wrong pair of nodes. This happened at all 17 tested
+workgroup sizes in both plain and subgroup modes.
+
+With a guard at index zero of an array of `vec4u` records, the root
+should read records 12 and 13 and write record 14. Initializing the
+buffer with consecutive words starting at 100 showed that the root
+instead read records 14 and 15. Writing out the indices themselves
+gave the expected values. The cause is unresolved.
+
+Nibe now derives the input start from the output start and input
+count above level zero. This passes the same test on the M1 Max.
+Run `niffer test spatial::wide_tree` to check the reduction on your device.
+
 ## Metal BVH endpoint hits
 
 On an Apple M1 Max with Metal, loops using `bvh_ray_step` and
