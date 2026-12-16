@@ -1,0 +1,161 @@
+import nibe_gpu::animation::penner::{back_overshoot, back_in_out_overshoot};
+
+// Samples at 1/8, 7/8, 1/4 and 3/4. Polynomial and bounce values
+// are dyadic. For bounce, the first two parabolas give (11/16)^2
+// and (11/8 - 1.5)^2 + 0.75 before halving.
+// Transcendental references use double precision, with unreduced
+// phases and the exponential normalized by 1023. Allow WGSL's 2^-11
+// trig error scaled by amplitude, plus phase and exp2 rounding.
+{% set cases = [
+    ["ease_in_penner_elastic", [0.002011491, -0.364118829, -0.005524272, 0.088388348], 0.0005],
+    ["ease_out_penner_elastic", [1.364118829, 0.997988509, 0.911611652, 1.005524272], 0.0005],
+    ["ease_in_out_penner_elastic", [-0.001381068, 1.001381068, 0.011969444, 0.988030556], 0.00025],
+    ["ease_out_in_penner_elastic", [0.455805826, 0.544194174, 0.5078125, 0.4921875], 0.00025],
+    ["ease_out_in_elastic", [0.466175244, 0.533824756, 0.511048543, 0.488951457], 0.00025],
+    ["ease_out_in_bounce", [0.236328125, 0.763671875, 0.3828125, 0.6171875], 0.0],
+    ["ease_out_in_exponential", [0.412014010, 0.587985990, 0.484848485, 0.515151515], 0.0000015],
+    ["ease_out_in_quadratic", [0.21875, 0.78125, 0.375, 0.625], 0.0],
+    ["ease_out_in_cubic", [0.2890625, 0.7109375, 0.4375, 0.5625], 0.0],
+    ["ease_out_in_quartic", [0.341796875, 0.658203125, 0.46875, 0.53125], 0.0],
+    ["ease_out_in_quintic", [0.38134765625, 0.61865234375, 0.484375, 0.515625], 0.0],
+    ["ease_out_in_back", [0.359375, 0.78125, 0.5625, 0.5625], 0.0, [1, -1, 2, 0]],
+    ["ease_out_in", [0.21875, 0.7109375, 0.146446609, 0.5], 0.00003, [2, 3, 0.5, 64]],
+] %}
+{%- for t in types(kind="float") %}
+import nibe_gpu::math::float::comparison::approx_eq_abs_{{ t.name }};
+{%- for c in cases %}
+import nibe_gpu::animation::penner::{{ c[0] }}_{{ t.name }};
+{%- endfor %}
+{%- endfor %}
+
+@expects(vec2f(1.70158, 2.5949095))
+fn test_back_coefficients() -> vec2f {
+    return vec2f(back_overshoot, back_in_out_overshoot);
+}
+
+{% macro sample(t, values, offset) -%}
+{{ t.wgsl }}(
+{%- for i in range(t.lanes) -%}
+{{ literal("f32", values[(offset + i) % (values|length)]) }}{{ ", " if not loop.last }}
+{%- endfor -%}
+)
+{%- endmacro %}
+{% for t in types(kind="float") %}
+{% for c in cases %}
+{% set name = c[0] ~ "_" ~ t.name %}
+{% set polynomial = c[0] in ["ease_out_in_quadratic", "ease_out_in_cubic", "ease_out_in_quartic", "ease_out_in_quintic", "ease_out_in_back"] %}
+{% set single = c[0] in ["ease_in_penner_elastic", "ease_out_penner_elastic"] %}
+{% set extra = ", " ~ literal(t, 64 if c[0] == "ease_out_in" else 16777216) if c|length > 3 else "" %}
+
+@expects(true)
+fn test_{{ name }}_samples() -> bool {
+    {% for offset in range(0, 4, t.lanes) %}
+    let actual_{{ offset }} = {{ name }}({{ sample(t, [0.125, 0.875, 0.25, 0.75], offset) }}{% if c|length > 3 %}, {{ sample(t, c[3], offset) }}{% endif %});
+    {% endfor %}
+    return
+    {% for offset in range(0, 4, t.lanes) %}
+        approx_eq_abs_{{ t.name }}(actual_{{ offset }}, {{ sample(t, c[1], offset) }}, {{ c[2] }}){{ " &&" if not loop.last else ";" }}
+    {% endfor %}
+}
+
+@expects(true)
+fn test_{{ name }}_boundaries() -> bool {
+    {% set inputs = [0, 1, 0.5] if polynomial else [0, 1, -1, 2] if single else [0, 1, 0.5, -1, 2] %}
+    {% set expected = [0, 1, 0.5] if polynomial else [0, 1, 0, 1] if single else [0, 1, 0.5, 0, 1] %}
+    return
+    {% for offset in range(0, inputs|length, t.lanes) %}
+        {% if t.lanes > 1 %}all({% endif %}{{ name }}({{ sample(t, inputs, offset) }}{{ extra }}) == {{ sample(t, expected, offset) }}{% if t.lanes > 1 %}){% endif %}{{ " &&" if not loop.last else ";" }}
+    {% endfor %}
+}
+{% endfor %}
+
+// At t = -0.5 and 1.5 the distance in half durations is 2.
+// The four powers then give 4, 8, 16 and 32. Back with coefficient
+// -2^24 gives 4 * (2 - 2^24) before scaling and translation.
+{% for suffix, left, right in [
+    ["quadratic", -1.5, 2.5], ["cubic", -3.5, 4.5],
+    ["quartic", -7.5, 8.5], ["quintic", -15.5, 16.5],
+    ["back", 33554428, -33554428]
+] %}
+{% set extra = ", " ~ literal(t, -16777216) if suffix == "back" else "" %}
+
+@expects(vec2<bool>(true))
+fn test_extend_{{ suffix }}_{{ t.name }}() -> vec2<bool> {
+    let left = ease_out_in_{{ suffix }}_{{ t.name }}({{ literal(t, -0.5) }}{{ extra }});
+    let right = ease_out_in_{{ suffix }}_{{ t.name }}({{ literal(t, 1.5) }}{{ extra }});
+    return vec2(
+        approx_eq_abs_{{ t.name }}(left, {{ literal(t, left) }}, 0.0),
+        approx_eq_abs_{{ t.name }}(right, {{ literal(t, right) }}, 0.0),
+    );
+}
+{% endfor %}
+
+// The lower bound maps to 2^23. The half-unit translation rounds
+// away in each result, leaving exactly -2^(23n - 1).
+// At the upper bound, round ((2^23 - 1)^n + 1)/2 to nearest f32.
+// Only the first two binomial terms survive rounding at each power.
+{% set reduce = "all" if t.lanes > 1 else "" %}
+{% for side, bound, values in [
+    ["lower", -4194303.5, ["-35184372088832.0", "-295147905179352825856.0", "-2.4758800785707605e27", "-2.076918743413931e34"]],
+    ["upper", 4194304, ["35184363700224.0", "2.9514779962623656e20", "2.4758788979791398e27", "2.0769175054738918e34"]]
+] %}
+
+@expects(vec4<bool>(true))
+fn test_{{ side }}_bound_{{ t.name }}() -> vec4<bool> {
+    let x = {{ literal(t, bound) }};
+    return vec4(
+        {% for power in ["quadratic", "cubic", "quartic", "quintic"] %}
+        {{ reduce }}(ease_out_in_{{ power }}_{{ t.name }}(x) == {{ t.wgsl }}({{ values[loop.index0] }})),
+        {% endfor %}
+    );
+}
+{% endfor %}
+
+// At t = 2^-26 the linear term (3 + 2^24)t is about 0.25.
+// Higher terms and rounding of the cubic contribute less than 2e-7.
+@expects(true)
+fn test_back_near_start_{{ t.name }}() -> bool {
+    let value = ease_out_in_back_{{ t.name }}({{ t.wgsl }}(1.4901161193847656e-8), {{ literal(t, 16777216) }});
+    return approx_eq_abs_{{ t.name }}(value, {{ literal(t, 0.25) }}, 0.0000002);
+}
+
+// At 1/5 the Penner cosines are all -1/2. The bounce parabola
+// gives (0.75 + 0.4^2)/2. Allow 1e-6 for rounding that parabola
+// and the same transcendental tolerances as at dyadic arguments.
+@expects(vec4<bool>(true))
+fn test_penner_one_fifth_{{ t.name }}() -> vec4<bool> {
+    let x = {{ literal(t, 0.2) }};
+    return vec4(
+        approx_eq_abs_{{ t.name }}(ease_in_penner_elastic_{{ t.name }}(x), {{ literal(t, -0.001953125) }}, 0.0005),
+        approx_eq_abs_{{ t.name }}(ease_out_penner_elastic_{{ t.name }}(x), {{ literal(t, 1.125) }}, 0.0005),
+        approx_eq_abs_{{ t.name }}(ease_in_out_penner_elastic_{{ t.name }}(x), {{ literal(t, -0.00390625) }}, 0.00025),
+        approx_eq_abs_{{ t.name }}(ease_out_in_penner_elastic_{{ t.name }}(x), {{ literal(t, 0.515625) }}, 0.00025),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_out_in_one_fifth_{{ t.name }}() -> vec3<bool> {
+    let x = {{ literal(t, 0.2) }};
+    return vec3(
+        approx_eq_abs_{{ t.name }}(ease_out_in_elastic_{{ t.name }}(x), {{ literal(t, 0.509656781) }}, 0.00025),
+        approx_eq_abs_{{ t.name }}(ease_out_in_exponential_{{ t.name }}(x), {{ literal(t, 0.469208211) }}, 0.0000015),
+        approx_eq_abs_{{ t.name }}(ease_out_in_bounce_{{ t.name }}(x), {{ literal(t, 0.455) }}, 0.000001),
+    );
+}
+
+// At distance nearly one, the envelope reduces the trig error below
+// 5e-7. Allow another 5e-7 for rounding, well below the smallest jump.
+@expects(vec3<bool>(true))
+fn test_penner_jumps_{{ t.name }}() -> vec3<bool> {
+    let a = {{ literal(t, 0.000001) }};
+    let b = {{ literal(t, 0.999999) }};
+    return vec3(
+        approx_eq_abs_{{ t.name }}(ease_in_penner_elastic_{{ t.name }}(a), {{ literal(t, -0.000488267) }}, 0.000001) &&
+        approx_eq_abs_{{ t.name }}(ease_out_penner_elastic_{{ t.name }}(b), {{ literal(t, 1.000488267) }}, 0.000001),
+        approx_eq_abs_{{ t.name }}(ease_in_out_penner_elastic_{{ t.name }}(a), {{ literal(t, 0.000084804) }}, 0.000001) &&
+        approx_eq_abs_{{ t.name }}(ease_in_out_penner_elastic_{{ t.name }}(b), {{ literal(t, 0.999915196) }}, 0.000001),
+        approx_eq_abs_{{ t.name }}(ease_out_in_penner_elastic_{{ t.name }}({{ literal(t, 0.499999) }}), {{ literal(t, 0.500244126) }}, 0.000001) &&
+        approx_eq_abs_{{ t.name }}(ease_out_in_penner_elastic_{{ t.name }}({{ literal(t, 0.500001) }}), {{ literal(t, 0.499755874) }}, 0.000001),
+    );
+}
+{% endfor %}

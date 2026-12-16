@@ -1,0 +1,174 @@
+//! Robert Penner's elastic curves, his back coefficients and out-in easing.
+//!
+//! Out-in curves play an ease-out over the first half of the animation
+//! and an ease-in over the second, each at half height. For example,
+//! [`ease_out_in_elastic`] joins two continuous curves at the midpoint.
+//! [`ease_out_in_penner_elastic`] has a small jump there instead.
+//!
+//! Pass the back coefficients directly as `overshoot` in
+//! `animation::easing`, splatting them for vector arguments.
+
+import nibe_gpu::math::consts::below_pi_f32;
+{%- set families = ["", "_quadratic", "_cubic", "_quartic", "_quintic", "_back", "_exponential", "_bounce", "_elastic"] %}
+{%- for suffix in families %}
+{%- for t in types(kind="float") %}
+import nibe_gpu::animation::easing::ease_{{ "out" if suffix == "_back" else "in" }}{{ suffix }}_{{ t.name }};
+{%- endfor %}
+{%- endfor %}
+
+/// Penner's coefficient for [ease-in back](nibe_gpu::animation::easing::ease_in_back),
+/// [ease-out back](nibe_gpu::animation::easing::ease_out_back) and [`ease_out_in_back`].
+/// A full swing overshoots by about `10%`, a half swing by about `5%`.
+public const back_overshoot: f32 = 1.70158;
+
+/// Penner's coefficient for [ease-in-out back](nibe_gpu::animation::easing::ease_in_out_back).
+/// The factor of `1.525` brings each half swing to about `10%` overshoot.
+public const back_in_out_overshoot: f32 = 1.70158 * 1.525;
+
+{% macro components(t) -%}
+{%- if t.lanes > 1 %}
+///
+/// Works on matching components independently.
+{%- endif %}
+{%- endmacro %}
+{% macro elastic(t) -%}
+{{- components(t) }}
+///
+/// Clamps progress `t` to [0, 1] and returns exactly `0` and `1` at the ends.
+/// The amplitude and period are fixed. Expect absolute error up to about
+/// `5e-4` from WGSL's `cos` and `exp2`.
+{%- endmacro %}
+{% for t in types(kind="float") %}
+
+// Distance from the full-amplitude end is x. Shift by half a turn
+// to keep the cosine argument in [-π, π], then undo the sign flip.
+@must_use
+fn wave_{{ t.name }}(x: {{ t.wgsl }}, period: f32) -> {{ t.wgsl }} {
+    let phase = 2.0 * fract(x / period) - 1.0;
+    return -exp2(-10.0 * x) * cos(below_pi_f32 * phase);
+}
+
+/// Returns Penner's elastic ease-in, oscillating around `0` before rising to `1`.
+/// At distance `x = 1 - t` from the end the interior value is
+/// `2^(-10x) * cos(2πx / 0.3)`. The period is `0.3`. The curve jumps from
+/// `0` to a right limit of `-2^-11` at the start and ends continuously.
+/// For continuity at both ends use [ease-in elastic](nibe_gpu::animation::easing::ease_in_elastic).
+{{- elastic(t) }}
+///
+{{ variant("ease_in_penner_elastic", type=t) }}
+@must_use
+public fn ease_in_penner_elastic_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    let s = saturate(t);
+    let value = wave_{{ t.name }}({{ t.one }} - s, 0.3);
+    return select(value, s, (s == {{ t.zero }}) | (s == {{ t.one }}));
+}
+
+/// Returns Penner's elastic ease-out, oscillating around `1` with period
+/// `0.3` and interior value `1 - 2^(-10t) * cos(2πt / 0.3)`.
+/// The curve starts continuously and jumps from a left limit of
+/// `1 + 2^-11` to `1` at the end.
+{{- elastic(t) }}
+///
+{{ variant("ease_out_penner_elastic", type=t) }}
+@must_use
+public fn ease_out_penner_elastic_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    let s = saturate(t);
+    let value = {{ t.one }} - wave_{{ t.name }}(s, 0.3);
+    return select(value, s, (s == {{ t.zero }}) | (s == {{ t.one }}));
+}
+
+/// Returns Penner's elastic ease-in-out. Each half uses period `0.45` in
+/// its own time (`0.225` in `t`) and half the amplitude of [`ease_in_penner_elastic`].
+/// The halves meet continuously at exactly `0.5` with equal slopes.
+/// Both ends jump. The interior limits are `d = 2^-11 * cos(4π/9)` at
+/// the start and `1 - d` at the end.
+{{- elastic(t) }}
+///
+{{ variant("ease_in_out_penner_elastic", type=t) }}
+@must_use
+public fn ease_in_out_penner_elastic_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    let s = saturate(t);
+    let mid = {{ literal(t, 0.5) }};
+    let half = 0.5 * wave_{{ t.name }}(abs(2.0 * s - {{ t.one }}), 0.45);
+    let value = select(half, {{ t.one }} - half, s > mid);
+    return select(value, s, (s == {{ t.zero }}) | (s == mid) | (s == {{ t.one }}));
+}
+
+/// Returns [`ease_out_penner_elastic`] followed by [`ease_in_penner_elastic`].
+/// Each half has period `0.3` in its own time (`0.15` in `t`) and half
+/// amplitude. Both ends are continuous. At `t = 0.5` the result is exactly
+/// `0.5`, with left limit `0.5 + 2^-12` and right limit `0.5 - 2^-12`.
+{{- elastic(t) }}
+///
+{{ variant("ease_out_in_penner_elastic", type=t) }}
+@must_use
+public fn ease_out_in_penner_elastic_{{ t.name }}(t: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    let s = saturate(t);
+    let mid = {{ literal(t, 0.5) }};
+    let half = 0.5 * ease_out_penner_elastic_{{ t.name }}(2.0 * min(s, {{ t.one }} - s));
+    return select(half, {{ t.one }} - half, s > mid);
+}
+{% endfor %}
+{% for suffix in families %}
+{% set param = "power" if not suffix else "overshoot" if suffix == "_back" else "" %}
+{% for t in types(kind="float") %}
+
+/// Returns [ease-out](nibe_gpu::animation::easing::ease_out{{ suffix }}) followed
+/// by [ease-in](nibe_gpu::animation::easing::ease_in{{ suffix }}), each at half
+/// height over half the duration. The halves meet continuously at `t = 0.5`.
+{{- components(t) }}
+///
+/// Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+{%- if not suffix %}
+/// Clamps `t` to [0, 1]. Requires `0 < power <= 64`. At the midpoint
+/// the slope is zero above power `1`, one at `1` and infinite below `1`.
+/// Expect absolute error under about `3e-5` from WGSL's `pow`.
+{%- elif suffix == "_back" %}
+/// Positive `overshoot` swings past the midpoint in both directions.
+/// Use [`back_overshoot`] for Penner's curve or `0` for cubic easing.
+/// Requires `|overshoot| <= 2^24` and `|t| <= 2^22`. The cubic continues
+/// outside [0, 1]. Expect a few ULP relative to the largest term.
+{%- elif suffix in ["_exponential", "_bounce", "_elastic"] %}
+/// Clamps `t` to [0, 1]. Expect absolute error up to about
+{%- if suffix == "_elastic" %}
+/// `2.5e-4`. Each half makes `3.25` oscillations (period `2/13` in `t`).
+{%- elif suffix == "_bounce" %}
+/// `1e-6`. The slope changes abruptly at each rebound.
+{%- else %}
+/// `1.5e-6`. Rescaling the exponential removes the jump at the midpoint.
+{%- endif %}
+{%- else %}
+/// Requires `-4194303.5 <= t <= 4194304`. The polynomial continues
+/// outside [0, 1].
+/// Expect a few ULP relative to the larger of `0.5` and the power term.
+{%- endif %}
+///
+{{ variant("ease_out_in" ~ suffix, type=t) }}
+@must_use
+public fn ease_out_in{{ suffix }}_{{ t.name }}(t: {{ t.wgsl }}{% if param %}, {{ param }}: {{ t.wgsl }}{% endif %}) -> {{ t.wgsl }} {
+    let mid = {{ literal(t, 0.5) }};
+    {%- if not suffix or suffix in ["_exponential", "_bounce", "_elastic"] %}
+    let s = saturate(t);
+    {%- else %}
+    let s = t;
+    {%- endif %}
+    {%- if suffix == "_back" %}
+    // Pass distance from the nearer end directly. Forming 1 - 2t
+    // first can round to 1 and lose the entire overshoot term.
+    let half = 0.5 * ease_out_back_{{ t.name }}(2.0 * min(s, {{ t.one }} - s), overshoot);
+    return select(half, {{ t.one }} - half, s > mid);
+    {%- else %}
+    let x = abs(2.0 * s - {{ t.one }});
+    {%- if not suffix %}
+    // Avoid pow(0, power) even on lanes whose result will be replaced.
+    let half = 0.5 * ease_in_{{ t.name }}(select(x, {{ t.one }}, x == {{ t.zero }}), power);
+    let value = select(mid - half, mid + half, s > mid);
+    return select(value, s, (s == {{ t.zero }}) | (s == mid) | (s == {{ t.one }}));
+    {%- else %}
+    let half = 0.5 * ease_in{{ suffix }}_{{ t.name }}(x);
+    return select(mid - half, mid + half, s > mid);
+    {%- endif %}
+    {%- endif %}
+}
+{% endfor %}
+{% endfor %}
