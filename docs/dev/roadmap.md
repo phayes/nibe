@@ -49,7 +49,8 @@
 
 ## Collections
 
-- [ ] Add `DeviceHashMap` for key–value operations.
+- [x] Add [`DeviceHashMap`](../lib/collections.md#collections-device-hash_map--struct-devicehashmap)
+  for key–value operations.
 - [ ] Evaluate [hash table designs](ideas/gpu-hash-map.md) for high occupancy
   and wide keys. Match CPU and GPU probe sequences and report full tables
   to the host.
@@ -140,7 +141,7 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 ## Mathematics and signal processing
 
 - [ ] Add matrix decompositions, linear solvers and eigenvalue routines.
-- [ ] Add Jacobians, higher-order differences and one-sided differences.
+- [x] Add [Jacobians, higher-order differences and one-sided differences](../lib/diff.md#module-diffstencil).
 - [ ] Add root finding and numerical integration.
 - [x] Add [dense convolution and correlation](../lib/filtering.md#module-filteringconvolution) on sampled images and volumes.
 - [ ] Add Fourier transforms and one-dimensional convolution and correlation.

@@ -892,9 +892,60 @@ Store `u32` keys and their values in a GPU storage buffer, with concurrent
 insertion and lookup from many workgroups. Use a map to associate each key
 with a record, count repeated keys, or keep a set of unique keys.
 
-You allocate the buffer and choose a fixed capacity. Nibe manages the key
-in each entry and returns its buffer index; you read and write the value
-words that follow it. Entries stay in place while their keys are live.
+You allocate the buffer and choose a fixed capacity. Entries stay in place
+while their keys are live.
+
+Use [`DeviceHashMap`](collections.md#collections-device-hash_map--struct-devicehashmap) for one `u32` value per key. For sets, wider records,
+custom hashes or direct access to stable entry indices, use
+[`RawDeviceHashMap`](collections.md#collections-device-hash_map--struct-rawdevicehashmap) and manage the value words yourself.
+
+
+<h3 id="collections-device-hash_map-store-one-value-per-key">Store one value per key</h3>
+
+
+Bind 2048 atomic words for this example. Call each function in a separate
+dispatch, in order. Clear with one invocation, then insert and query with
+as many invocations as needed.
+
+```wesl
+import nibe_gpu::collections::device::hash_map::{
+    DeviceHashMap, HashMapValue, device_hash_map_clear, device_hash_map_insert,
+    device_hash_map_get, hash_map_full,
+};
+
+@group(0) @binding(0) var<storage, read_write> table: array<atomic<u32>>;
+const map = DeviceHashMap(0u, 1024u);
+
+fn clear_table() {
+    device_hash_map_clear(&table, map, 0u, 1u);
+}
+
+fn add_owner(key: u32, owner: u32) -> bool {
+    return device_hash_map_insert(&table, map, key, owner) != hash_map_full;
+}
+
+fn lookup_owner(key: u32) -> HashMapValue {
+    return device_hash_map_get(&table, map, key);
+}
+```
+
+Record any [`hash_map_full`](collections.md#collections-device-hash_map--const-hash_map_full) result for the host as in the raw example
+below. A duplicate leaves the winner's value intact. Seeing the key or
+receiving [`hash_map_present`](collections.md#collections-device-hash_map--const-hash_map_present) does not publish that value to another
+invocation. Follow "Scheduling operations" below for both interfaces.
+In particular, give each of these operations its own phase per table:
+
+- Clear with [`device_hash_map_clear`](collections.md#collections-device-hash_map--fn-device_hash_map_clear).
+- Insert with [`device_hash_map_insert`](collections.md#collections-device-hash_map--fn-device_hash_map_insert) or [`device_hash_map_insert_exclusive`](collections.md#collections-device-hash_map--fn-device_hash_map_insert_exclusive),
+  choosing just one for the whole phase.
+- Read with [`device_hash_map_get`](collections.md#collections-device-hash_map--fn-device_hash_map_get) or [`device_hash_map_get_read_only`](collections.md#collections-device-hash_map--fn-device_hash_map_get_read_only).
+- Update existing values with any combination of [`device_hash_map_add`](collections.md#collections-device-hash_map--fn-device_hash_map_add),
+  [`device_hash_map_exchange`](collections.md#collections-device-hash_map--fn-device_hash_map_exchange) and [`device_hash_map_compare_exchange`](collections.md#collections-device-hash_map--fn-device_hash_map_compare_exchange).
+  Concurrent updates to one key take effect in an unspecified order.
+- Remove keys with [`device_hash_map_remove`](collections.md#collections-device-hash_map--fn-device_hash_map_remove).
+
+Repeat phases as needed. To count duplicates during insertion itself,
+use the raw interface as in "Count occurrences of each key".
 
 
 <h3 id="collections-device-hash_map-before-you-start">Before you start</h3>
@@ -1073,7 +1124,7 @@ fn count_keys(@builtin(global_invocation_id) id: vec3u) {
 
 Both [`hash_map_new`](collections.md#collections-device-hash_map--const-hash_map_new) and [`hash_map_present`](collections.md#collections-device-hash_map--const-hash_map_present) contribute to the count. Do not
 reset a counter in the `hash_map_new` branch: another invocation may have
-already incremented it. Insertion itself never writes value words.
+already incremented it. [`hash_map_insert_if_absent`](collections.md#collections-device-hash_map--fn-hash_map_insert_if_absent) never writes value words.
 The later query dispatch reads the completed counts; for input
 `[7, 9, 7]`, it produces `[2, 1, 2]`. Counts use `u32` arithmetic and wrap
 if they exceed `0xffffffffu`.
@@ -1285,11 +1336,101 @@ public const hash_map_missing: u32 = 0xffffffffu;
 The entry word returned when a key has no entry: a find that misses, an
 erase that doesn't remove the key, or a full table.
 
+<div id="collections-device-hash_map--struct-devicehashmap"></div>
+
+### DeviceHashMap
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L867" title="View the first implementation of DeviceHashMap on GitHub">Source</a></p>
+
+Describes a fixed-capacity map of `u32` keys to `u32` values in the same
+[WGSL layout](https://www.w3.org/TR/WGSL/#memory-layouts) as
+[`RawDeviceHashMap(offset, capacity, 2u)`](collections.md#collections-device-hash_map--struct-rawdevicehashmap).
+Each entry occupies two consecutive 4-byte words, key first.
+Provide at least `offset + 2 * capacity` words, with the total fitting in
+`u32`. Use the same region and default hash throughout the table's lifetime.
+
+Initialize with [`device_hash_map_clear`](collections.md#collections-device-hash_map--fn-device_hash_map_clear) or supply a [`RawDeviceHashMap`](collections.md#collections-device-hash_map--struct-rawdevicehashmap)
+with the two-word layout above. Use
+[`probe_empty_key`](collections.md#collections-hash_probe--const-probe_empty_key) for unused keys,
+[`probe_erased_key`](collections.md#collections-hash_probe--const-probe_erased_key) for deletions
+and [`lowbias32`](hash.md#hash-integer--fn-lowbias32) with linear probing
+as described in "Choose capacity and hashes".
+Every `device_hash_map_*` operation requires keys in `0u` through
+`0xfffffffdu`. Values may use all 32 bits. Follow the module's phase
+rules. Writable storage requires a compute or fragment shader.
+
+<div class="nibe-variants" data-family="DeviceHashMap" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::DeviceHashMap">
+
+#### `nibe_gpu::collections::device::hash_map::DeviceHashMap`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L867" title="View DeviceHashMap on GitHub">Source</a></p>
+
+```wgsl
+public struct DeviceHashMap {
+    offset: u32,
+    capacity: u32,
+}
+```
+
+Fields:
+
+- `offset: u32`
+
+  Index of the first key in words from the start of the buffer.
+
+- `capacity: u32`
+
+  Number of entries, a power of two of at least 1.
+
+</div>
+
+</div>
+
+<div id="collections-device-hash_map--struct-hashmapvalue"></div>
+
+### HashMapValue
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L876" title="View the first implementation of HashMapValue on GitHub">Source</a></p>
+
+Result of a lookup or atomic update. Check `found` to distinguish a
+missing key from a stored zero.
+
+<div class="nibe-variants" data-family="HashMapValue" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::HashMapValue">
+
+#### `nibe_gpu::collections::device::hash_map::HashMapValue`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L876" title="View HashMapValue on GitHub">Source</a></p>
+
+```wgsl
+public struct HashMapValue {
+    found: bool,
+    value: u32,
+}
+```
+
+Fields:
+
+- `found: bool`
+
+  Whether the key was present.
+
+- `value: u32`
+
+  Value observed before any update by this call, or zero on a miss.
+
+</div>
+
+</div>
+
 <div id="collections-device-hash_map--struct-rawdevicehashmap"></div>
 
 ### RawDeviceHashMap
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L355" title="View the first implementation of RawDeviceHashMap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L404" title="View the first implementation of RawDeviceHashMap on GitHub">Source</a></p>
 
 Buffer offset, entry capacity, and entry size of a hash table stored in
 `u32` words. Defines the region occupied by the table, allowing several
@@ -1311,7 +1452,7 @@ words.
 
 #### `nibe_gpu::collections::device::hash_map::RawDeviceHashMap`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L355" title="View RawDeviceHashMap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L404" title="View RawDeviceHashMap on GitHub">Source</a></p>
 
 ```wgsl
 public struct RawDeviceHashMap {
@@ -1343,7 +1484,7 @@ Fields:
 
 ### RawDeviceHashMapInsert
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L373" title="View the first implementation of RawDeviceHashMapInsert on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L422" title="View the first implementation of RawDeviceHashMapInsert on GitHub">Source</a></p>
 
 Insertion status and buffer index of the key's entry.
 
@@ -1359,7 +1500,7 @@ initializing a new entry's values.
 
 #### `nibe_gpu::collections::device::hash_map::RawDeviceHashMapInsert`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L373" title="View RawDeviceHashMapInsert on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L422" title="View RawDeviceHashMapInsert on GitHub">Source</a></p>
 
 ```wgsl
 public struct RawDeviceHashMapInsert {
@@ -1384,11 +1525,258 @@ Fields:
 
 </div>
 
+<div id="collections-device-hash_map--fn-device_hash_map_add"></div>
+
+### device_hash_map_add
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L961" title="View the first implementation of device_hash_map_add on GitHub">Source</a></p>
+
+Atomically adds `value` to the value of `key` in `map` in `buffer`,
+wrapping modulo $`2^{32}`$.
+Returns the old value. A missing key leaves the table unchanged and
+returns `found = false`. Concurrent updates require a phase with fixed keys.
+
+<div class="nibe-variants" data-family="device_hash_map_add" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::device_hash_map_add">
+
+#### `nibe_gpu::collections::device::hash_map::device_hash_map_add`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L961" title="View device_hash_map_add on GitHub">Source</a></p>
+
+```wgsl
+public fn device_hash_map_add(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32, value: u32) -> HashMapValue
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-hash_map--fn-device_hash_map_clear"></div>
+
+### device_hash_map_clear
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L891" title="View the first implementation of device_hash_map_clear on GitHub">Source</a></p>
+
+Clears entries `first`, `first + step`, ... below `map.capacity` in
+`buffer`, marking keys empty and zeroing values. As for [`hash_map_clear`](collections.md#collections-device-hash_map--fn-hash_map_clear),
+partition entries exactly once in a dedicated phase with positive `step`
+and `map.capacity - 1 + step` fitting in `u32`.
+
+<div class="nibe-variants" data-family="device_hash_map_clear" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::device_hash_map_clear">
+
+#### `nibe_gpu::collections::device::hash_map::device_hash_map_clear`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L891" title="View device_hash_map_clear on GitHub">Source</a></p>
+
+```wgsl
+public fn device_hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, first: u32, step: u32)
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-hash_map--fn-device_hash_map_compare_exchange"></div>
+
+### device_hash_map_compare_exchange
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L997" title="View the first implementation of device_hash_map_compare_exchange on GitHub">Source</a></p>
+
+Atomically replaces the value of `key` in `map` in `buffer` with `value`
+exactly when `result.found && result.value == expected`. Retries spurious
+failures without a fixed bound.
+Returns the old value. A missing key leaves the table unchanged and
+returns `found = false`. Concurrent updates require a phase with fixed keys.
+
+<div class="nibe-variants" data-family="device_hash_map_compare_exchange" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::device_hash_map_compare_exchange">
+
+#### `nibe_gpu::collections::device::hash_map::device_hash_map_compare_exchange`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L997" title="View device_hash_map_compare_exchange on GitHub">Source</a></p>
+
+```wgsl
+public fn device_hash_map_compare_exchange(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32, expected: u32, value: u32) -> HashMapValue
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-hash_map--fn-device_hash_map_exchange"></div>
+
+### device_hash_map_exchange
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L978" title="View the first implementation of device_hash_map_exchange on GitHub">Source</a></p>
+
+Atomically replaces the value of `key` in `map` in `buffer` with `value`.
+Returns the old value. A missing key leaves the table unchanged and
+returns `found = false`. Concurrent updates require a phase with fixed keys.
+
+<div class="nibe-variants" data-family="device_hash_map_exchange" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::device_hash_map_exchange">
+
+#### `nibe_gpu::collections::device::hash_map::device_hash_map_exchange`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L978" title="View device_hash_map_exchange on GitHub">Source</a></p>
+
+```wgsl
+public fn device_hash_map_exchange(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32, value: u32) -> HashMapValue
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-hash_map--fn-device_hash_map_get"></div>
+
+### device_hash_map_get
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L943" title="View the first implementation of device_hash_map_get on GitHub">Source</a></p>
+
+Returns the value of `key` in `map` in `buffer` during a query phase.
+Finish all writes before querying. See [`device_hash_map_get_read_only`](collections.md#collections-device-hash_map--fn-device_hash_map_get_read_only)
+for a read-only binding.
+
+<div class="nibe-variants" data-family="device_hash_map_get" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::device_hash_map_get">
+
+#### `nibe_gpu::collections::device::hash_map::device_hash_map_get`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L943" title="View device_hash_map_get on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn device_hash_map_get(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32) -> HashMapValue
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-hash_map--fn-device_hash_map_get_read_only"></div>
+
+### device_hash_map_get_read_only
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L1018" title="View the first implementation of device_hash_map_get_read_only on GitHub">Source</a></p>
+
+Returns the value of `key` in `map` through a read-only binding of
+`buffer`. Use in any shader stage after all writes have finished.
+
+<div class="nibe-variants" data-family="device_hash_map_get_read_only" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::device_hash_map_get_read_only">
+
+#### `nibe_gpu::collections::device::hash_map::device_hash_map_get_read_only`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L1018" title="View device_hash_map_get_read_only on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn device_hash_map_get_read_only(buffer: ptr<storage, array<u32>, read>, map: DeviceHashMap, key: u32) -> HashMapValue
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-hash_map--fn-device_hash_map_insert"></div>
+
+### device_hash_map_insert
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L908" title="View the first implementation of device_hash_map_insert on GitHub">Source</a></p>
+
+Adds `key` with `value` to `map` in `buffer`, returning [`hash_map_new`](collections.md#collections-device-hash_map--const-hash_map_new).
+Returns [`hash_map_present`](collections.md#collections-device-hash_map--const-hash_map_present) without replacing an existing value, or
+[`hash_map_full`](collections.md#collections-device-hash_map--const-hash_map_full) if the key is absent and no usable entry remains.
+Read or update values only in a later phase.
+Concurrent duplicates are allowed. If insertion succeeds, exactly one
+caller stores its value and the others get [`hash_map_present`](collections.md#collections-device-hash_map--const-hash_map_present). Erased
+entries count as occupied. Use [`device_hash_map_insert_exclusive`](collections.md#collections-device-hash_map--fn-device_hash_map_insert_exclusive) in
+a separate phase to reclaim them.
+
+<div class="nibe-variants" data-family="device_hash_map_insert" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::device_hash_map_insert">
+
+#### `nibe_gpu::collections::device::hash_map::device_hash_map_insert`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L908" title="View device_hash_map_insert on GitHub">Source</a></p>
+
+```wgsl
+public fn device_hash_map_insert(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32, value: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-hash_map--fn-device_hash_map_insert_exclusive"></div>
+
+### device_hash_map_insert_exclusive
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L927" title="View the first implementation of device_hash_map_insert_exclusive on GitHub">Source</a></p>
+
+Adds `key` with `value` to `map` in `buffer`, returning [`hash_map_new`](collections.md#collections-device-hash_map--const-hash_map_new).
+Returns [`hash_map_present`](collections.md#collections-device-hash_map--const-hash_map_present) without replacing an existing value, or
+[`hash_map_full`](collections.md#collections-device-hash_map--const-hash_map_full) if the key is absent and no usable entry remains.
+Read or update values only in a later phase.
+Each key must have at most one inserter in this phase. Different keys
+can compete for empty and erased entries.
+
+<div class="nibe-variants" data-family="device_hash_map_insert_exclusive" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::device_hash_map_insert_exclusive">
+
+#### `nibe_gpu::collections::device::hash_map::device_hash_map_insert_exclusive`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L927" title="View device_hash_map_insert_exclusive on GitHub">Source</a></p>
+
+```wgsl
+public fn device_hash_map_insert_exclusive(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32, value: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-hash_map--fn-device_hash_map_remove"></div>
+
+### device_hash_map_remove
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L1034" title="View the first implementation of device_hash_map_remove on GitHub">Source</a></p>
+
+Removes `key` from `map` in `buffer` and zeros its value. Only the caller
+that removed the key gets `true`. Run removals in their own phase.
+Only [`device_hash_map_insert_exclusive`](collections.md#collections-device-hash_map--fn-device_hash_map_insert_exclusive) can reuse the entry before clear.
+
+<div class="nibe-variants" data-family="device_hash_map_remove" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::hash_map::device_hash_map_remove">
+
+#### `nibe_gpu::collections::device::hash_map::device_hash_map_remove`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L1034" title="View device_hash_map_remove on GitHub">Source</a></p>
+
+```wgsl
+public fn device_hash_map_remove(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32) -> bool
+```
+
+</div>
+
+</div>
+
 <div id="collections-device-hash_map--fn-hash_map_clear"></div>
 
 ### hash_map_clear
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L734" title="View the first implementation of hash_map_clear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L783" title="View the first implementation of hash_map_clear on GitHub">Source</a></p>
 
 Empties part of the table `map` in `buffer`: sets the key word of each of
 entries `first`, `first + step`, `first + 2 * step`, ... below `capacity`
@@ -1410,7 +1798,7 @@ Requires `step > 0` and `capacity - 1 + step` to fit in `u32`.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_clear`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L734" title="View hash_map_clear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L783" title="View hash_map_clear on GitHub">Source</a></p>
 
 ```wgsl
 public fn hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, default_value: u32, first: u32, step: u32)
@@ -1424,7 +1812,7 @@ public fn hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, m
 
 ### hash_map_contains
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L626" title="View the first implementation of hash_map_contains on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L675" title="View the first implementation of hash_map_contains on GitHub">Source</a></p>
 
 Returns true if `key` is in the table `map` in `buffer`. Uses
 [`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32) as the hash;
@@ -1446,7 +1834,7 @@ module's "Scheduling operations" section.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_contains`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L626" title="View hash_map_contains on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L675" title="View hash_map_contains on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1461,7 +1849,7 @@ public fn hash_map_contains(buffer: ptr<storage, array<atomic<u32>>, read_write>
 
 ### hash_map_contains_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L640" title="View the first implementation of hash_map_contains_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L689" title="View the first implementation of hash_map_contains_hashed on GitHub">Source</a></p>
 
 Returns true if `key`, whose hash is `hash`, is in the table `map` in
 `buffer`.
@@ -1475,7 +1863,7 @@ table must hash `key` to the same `hash`.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_contains_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L640" title="View hash_map_contains_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L689" title="View hash_map_contains_hashed on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1490,7 +1878,7 @@ public fn hash_map_contains_hashed(buffer: ptr<storage, array<atomic<u32>>, read
 
 ### hash_map_erase
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L667" title="View the first implementation of hash_map_erase on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L716" title="View the first implementation of hash_map_erase on GitHub">Source</a></p>
 
 Removes `key` from the table `map` in `buffer`, sets each of its entry's
 value words to `default_value`, and returns the entry's key word index.
@@ -1516,7 +1904,7 @@ invocation may use the entry's value words in this phase. A later
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_erase`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L667" title="View hash_map_erase on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L716" title="View hash_map_erase on GitHub">Source</a></p>
 
 ```wgsl
 public fn hash_map_erase(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, default_value: u32) -> u32
@@ -1530,7 +1918,7 @@ public fn hash_map_erase(buffer: ptr<storage, array<atomic<u32>>, read_write>, m
 
 ### hash_map_erase_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L682" title="View the first implementation of hash_map_erase_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L731" title="View the first implementation of hash_map_erase_hashed on GitHub">Source</a></p>
 
 Removes `key`, whose hash is `hash`, from the table `map` in `buffer`, sets
 each of its entry's value words to `default_value`, and returns the entry's
@@ -1545,7 +1933,7 @@ table must hash `key` to the same `hash`.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_erase_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L682" title="View hash_map_erase_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L731" title="View hash_map_erase_hashed on GitHub">Source</a></p>
 
 ```wgsl
 public fn hash_map_erase_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, hash: u32, default_value: u32) -> u32
@@ -1559,7 +1947,7 @@ public fn hash_map_erase_hashed(buffer: ptr<storage, array<atomic<u32>>, read_wr
 
 ### hash_map_find
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L576" title="View the first implementation of hash_map_find on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L625" title="View the first implementation of hash_map_find on GitHub">Source</a></p>
 
 Returns the buffer index of the key word of `key`'s entry in the table
 `map` in `buffer`, or [`hash_map_missing`](collections.md#collections-device-hash_map--const-hash_map_missing) if the key isn't there. Uses
@@ -1583,7 +1971,7 @@ only in a phase after the one that wrote them; see the module's
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_find`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L576" title="View hash_map_find on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L625" title="View hash_map_find on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1598,7 +1986,7 @@ public fn hash_map_find(buffer: ptr<storage, array<atomic<u32>>, read_write>, ma
 
 ### hash_map_find_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L591" title="View the first implementation of hash_map_find_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L640" title="View the first implementation of hash_map_find_hashed on GitHub">Source</a></p>
 
 Returns the buffer index of the key word of `key`'s entry, whose hash is
 `hash`, in the table `map` in `buffer`, or [`hash_map_missing`](collections.md#collections-device-hash_map--const-hash_map_missing) if the key
@@ -1613,7 +2001,7 @@ table must hash `key` to the same `hash`.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_find_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L591" title="View hash_map_find_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L640" title="View hash_map_find_hashed on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1628,7 +2016,7 @@ public fn hash_map_find_hashed(buffer: ptr<storage, array<atomic<u32>>, read_wri
 
 ### hash_map_find_read_only
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L765" title="View the first implementation of hash_map_find_read_only on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L814" title="View the first implementation of hash_map_find_read_only on GitHub">Source</a></p>
 
 Returns the buffer index of the key word of `key`'s entry in the table
 `map` in a read-only `buffer`, or [`hash_map_missing`](collections.md#collections-device-hash_map--const-hash_map_missing) if the key isn't
@@ -1652,7 +2040,7 @@ binding of the same buffer while another binding changes the table.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_find_read_only`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L765" title="View hash_map_find_read_only on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L814" title="View hash_map_find_read_only on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1667,7 +2055,7 @@ public fn hash_map_find_read_only(buffer: ptr<storage, array<u32>, read>, map: R
 
 ### hash_map_find_read_only_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L780" title="View the first implementation of hash_map_find_read_only_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L829" title="View the first implementation of hash_map_find_read_only_hashed on GitHub">Source</a></p>
 
 Returns the buffer index of the key word of `key`'s entry, whose hash is
 `hash`, in the table `map` in a read-only `buffer`, or [`hash_map_missing`](collections.md#collections-device-hash_map--const-hash_map_missing)
@@ -1682,7 +2070,7 @@ on the table must hash `key` to the same `hash`.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_find_read_only_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L780" title="View hash_map_find_read_only_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L829" title="View hash_map_find_read_only_hashed on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1697,7 +2085,7 @@ public fn hash_map_find_read_only_hashed(buffer: ptr<storage, array<u32>, read>,
 
 ### hash_map_insert_exclusive
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L487" title="View the first implementation of hash_map_insert_exclusive on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L536" title="View the first implementation of hash_map_insert_exclusive on GitHub">Source</a></p>
 
 Adds `key` to the table `map` in `buffer` unless it is already there, and
 returns its entry, reusing an erased entry where it can. Uses
@@ -1726,7 +2114,7 @@ concurrent inserts of other keys took them all.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_insert_exclusive`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L487" title="View hash_map_insert_exclusive on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L536" title="View hash_map_insert_exclusive on GitHub">Source</a></p>
 
 ```wgsl
 public fn hash_map_insert_exclusive(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32) -> RawDeviceHashMapInsert
@@ -1740,7 +2128,7 @@ public fn hash_map_insert_exclusive(buffer: ptr<storage, array<atomic<u32>>, rea
 
 ### hash_map_insert_exclusive_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L501" title="View the first implementation of hash_map_insert_exclusive_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L550" title="View the first implementation of hash_map_insert_exclusive_hashed on GitHub">Source</a></p>
 
 Adds `key`, whose hash is `hash`, to the table `map` in `buffer` unless it
 is already there, and returns its entry, reusing an erased entry where it
@@ -1755,7 +2143,7 @@ operation on the table must hash `key` to the same `hash`.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_insert_exclusive_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L501" title="View hash_map_insert_exclusive_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L550" title="View hash_map_insert_exclusive_hashed on GitHub">Source</a></p>
 
 ```wgsl
 public fn hash_map_insert_exclusive_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, hash: u32) -> RawDeviceHashMapInsert
@@ -1769,7 +2157,7 @@ public fn hash_map_insert_exclusive_hashed(buffer: ptr<storage, array<atomic<u32
 
 ### hash_map_insert_if_absent
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L417" title="View the first implementation of hash_map_insert_if_absent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L466" title="View the first implementation of hash_map_insert_if_absent on GitHub">Source</a></p>
 
 Adds `key` to the table `map` in `buffer` unless it is already there, and
 returns its entry. Uses
@@ -1796,7 +2184,7 @@ key's search path has been left unused since the last clear.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_insert_if_absent`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L417" title="View hash_map_insert_if_absent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L466" title="View hash_map_insert_if_absent on GitHub">Source</a></p>
 
 ```wgsl
 public fn hash_map_insert_if_absent(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32) -> RawDeviceHashMapInsert
@@ -1810,7 +2198,7 @@ public fn hash_map_insert_if_absent(buffer: ptr<storage, array<atomic<u32>>, rea
 
 ### hash_map_insert_if_absent_hashed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L430" title="View the first implementation of hash_map_insert_if_absent_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L479" title="View the first implementation of hash_map_insert_if_absent_hashed on GitHub">Source</a></p>
 
 Adds `key`, whose hash is `hash`, to the table `map` in `buffer` unless it
 is already there, and returns its entry.
@@ -1824,7 +2212,7 @@ operation on the table must hash `key` to the same `hash`.
 
 #### `nibe_gpu::collections::device::hash_map::hash_map_insert_if_absent_hashed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L430" title="View hash_map_insert_if_absent_hashed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl#L479" title="View hash_map_insert_if_absent_hashed on GitHub">Source</a></p>
 
 ```wgsl
 public fn hash_map_insert_if_absent_hashed(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: RawDeviceHashMap, key: u32, hash: u32) -> RawDeviceHashMapInsert
@@ -7129,6 +7517,341 @@ in `u32`.
 ```wgsl
 @must_use
 public fn hash_map_value_index(map: RawWorkgroupHashMap, slot: u32, word: u32) -> u32
+```
+
+</div>
+
+</div>
+
+## Module `collections/workgroup/raw/hash_set` (unstable)
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl" title="View shaders/collections/workgroup/raw/hash_set.wesl on GitHub">Source</a></p>
+
+Deduplicate `u32` keys in a caller-owned workgroup array. Each entry
+occupies one atomic word. Use these functions only in compute
+shaders with `unrestricted_pointer_parameters`. Set the `WORKGROUP_SIZE`
+override from `workgroup::context` to the entry point's total number of
+invocations per workgroup.
+
+```wesl
+// With keys declared as var<workgroup> keys: array<atomic<u32>, ATOMIC_SCRATCH_SIZE>;
+let table = RawWorkgroupHashSet(0u, 16u);
+hash_set_clear(&keys, table, ctx);
+let status = hash_set_insert(&keys, table, ctx.index % 16u);
+workgroupBarrier();
+let found = hash_set_contains(&keys, table, 0u);
+```
+
+
+<h3 id="collections-workgroup-raw-hash_set-storage-and-keys">Storage and keys</h3>
+
+
+Use `ATOMIC_SCRATCH_SIZE` from `workgroup::scratch` for the array length.
+Reserve the region described by [`RawWorkgroupHashSet`](collections.md#collections-workgroup-raw-hash_set--struct-rawworkgrouphashset) exclusively for
+this set until all invocations finish accessing it. Synchronize with
+`workgroupBarrier()` before repurposing the words.
+
+Keys range from `0u` through `0xfffffffdu`. The remaining words are
+[`probe_empty_key`](collections.md#collections-hash_probe--const-probe_empty_key)
+(`0xffffffffu`, unused) and
+[`probe_erased_key`](collections.md#collections-hash_probe--const-probe_erased_key)
+(`0xfffffffeu`, a tombstone that keeps the probe chain intact).
+Zero is a valid key, so zero-initialized
+memory does not represent an empty set.
+
+Searches start at `hash & (capacity - 1u)` and advance by
+[`probe_stride(key)`](collections.md#collections-hash_probe--fn-probe_stride).
+The default `hash` is [`lowbias32(key)`](hash.md#hash-integer--fn-lowbias32).
+Use the same starting hash for each key throughout its use in the set.
+Each search visits at most `capacity` entries. Exclusive insertion may
+make a second pass to claim an entry. Inserts and removals may retry
+weak compare-and-exchange on one entry without a fixed retry bound.
+
+
+<h3 id="collections-workgroup-raw-hash_set-phases">Phases</h3>
+
+
+Call [`hash_set_clear`](collections.md#collections-workgroup-raw-hash_set--fn-hash_set_clear) before first use. All other operations are
+invocation-local. Separate insertion, exclusive insertion, removal and
+stable membership queries with `workgroupBarrier()` in uniform control
+flow. Within an insertion phase use the same insertion function throughout,
+including the choice between default and `_hashed` versions.
+Membership queries may also run alongside updates if either observation
+of a changing key is acceptable.
+
+Both insertion modes return a `u32` status from
+`nibe_gpu::collections::workgroup::hash_map`.
+- [`hash_map_new`](collections.md#collections-workgroup-hash_map--const-hash_map_new)
+  means this invocation added the key.
+- [`hash_map_present`](collections.md#collections-workgroup-hash_map--const-hash_map_present)
+  means the key was already present.
+- [`hash_map_full`](collections.md#collections-workgroup-hash_map--const-hash_map_full)
+  means the key was absent and the insertion mode had no usable entry.
+
+**Unstable API:** may change incompatibly in any release. The workgroup array type may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+
+<div id="collections-workgroup-raw-hash_set--struct-rawworkgrouphashset"></div>
+
+### RawWorkgroupHashSet
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L80" title="View the first implementation of RawWorkgroupHashSet on GitHub">Source</a></p>
+
+Describes a contiguous region of `keys`. Requires
+`keys_first + capacity <= ATOMIC_SCRATCH_SIZE` without wrapping.
+
+<div class="nibe-variants" data-family="RawWorkgroupHashSet" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::RawWorkgroupHashSet">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::RawWorkgroupHashSet`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L80" title="View RawWorkgroupHashSet on GitHub">Source</a></p>
+
+```wgsl
+public struct RawWorkgroupHashSet {
+    keys_first: u32,
+    capacity: u32,
+}
+```
+
+Fields:
+
+- `keys_first: u32`
+
+  Word offset of the first entry.
+
+- `capacity: u32`
+
+  Number of entries, a power of two from 1 through $`2^{31}`$.
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-raw-hash_set--fn-hash_set_clear"></div>
+
+### hash_set_clear
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L95" title="View the first implementation of hash_set_clear on GitHub">Source</a></p>
+
+Clears all keys and tombstones, restoring the full capacity.
+Every invocation must call this collective in uniform control flow with
+the same array and descriptor and its unchanged entry-point `ctx`.
+Workgroup barriers precede and follow the writes.
+
+<div class="nibe-variants" data-family="hash_set_clear" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::hash_set_clear">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::hash_set_clear`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L95" title="View hash_set_clear on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_clear(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, table: RawWorkgroupHashSet, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-raw-hash_set--fn-hash_set_contains"></div>
+
+### hash_set_contains
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L150" title="View the first implementation of hash_set_contains on GitHub">Source</a></p>
+
+Returns whether the search observed `key`. Wait for the update phase
+to finish for a stable answer.
+
+<div class="nibe-variants" data-family="hash_set_contains" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::hash_set_contains">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::hash_set_contains`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L150" title="View hash_set_contains on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn hash_set_contains(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, table: RawWorkgroupHashSet, key: u32) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-raw-hash_set--fn-hash_set_contains_hashed"></div>
+
+### hash_set_contains_hashed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L160" title="View the first implementation of hash_set_contains_hashed on GitHub">Source</a></p>
+
+Like [`hash_set_contains`](collections.md#collections-workgroup-raw-hash_set--fn-hash_set_contains) with `hash` as the starting hash for `key`.
+
+<div class="nibe-variants" data-family="hash_set_contains_hashed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::hash_set_contains_hashed">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::hash_set_contains_hashed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L160" title="View hash_set_contains_hashed on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn hash_set_contains_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, table: RawWorkgroupHashSet, key: u32, hash: u32) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-raw-hash_set--fn-hash_set_insert"></div>
+
+### hash_set_insert
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L108" title="View the first implementation of hash_set_insert on GitHub">Source</a></p>
+
+Adds `key` if absent and returns the insertion status. When concurrent
+inserts of the same absent key claim an unused entry, exactly one gets
+`hash_map_new` and the others get `hash_map_present`. If no unused entry
+remains and the key is absent, all get `hash_map_full` even if there
+are tombstones.
+
+<div class="nibe-variants" data-family="hash_set_insert" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::hash_set_insert">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::hash_set_insert`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L108" title="View hash_set_insert on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_insert(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, table: RawWorkgroupHashSet, key: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-raw-hash_set--fn-hash_set_insert_exclusive"></div>
+
+### hash_set_insert_exclusive
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L130" title="View the first implementation of hash_set_insert_exclusive on GitHub">Source</a></p>
+
+Adds `key` if absent and returns the insertion status. Reuses tombstones
+after checking for an existing key farther along the probe chain.
+Only one invocation may insert a given key in this phase. Different
+invocations may insert different keys concurrently.
+
+<div class="nibe-variants" data-family="hash_set_insert_exclusive" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::hash_set_insert_exclusive">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::hash_set_insert_exclusive`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L130" title="View hash_set_insert_exclusive on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_insert_exclusive(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, table: RawWorkgroupHashSet, key: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-raw-hash_set--fn-hash_set_insert_exclusive_hashed"></div>
+
+### hash_set_insert_exclusive_hashed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L139" title="View the first implementation of hash_set_insert_exclusive_hashed on GitHub">Source</a></p>
+
+Like [`hash_set_insert_exclusive`](collections.md#collections-workgroup-raw-hash_set--fn-hash_set_insert_exclusive) with `hash` as the starting hash for `key`.
+
+<div class="nibe-variants" data-family="hash_set_insert_exclusive_hashed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::hash_set_insert_exclusive_hashed">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::hash_set_insert_exclusive_hashed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L139" title="View hash_set_insert_exclusive_hashed on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_insert_exclusive_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, table: RawWorkgroupHashSet, key: u32, hash: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-raw-hash_set--fn-hash_set_insert_hashed"></div>
+
+### hash_set_insert_hashed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L117" title="View the first implementation of hash_set_insert_hashed on GitHub">Source</a></p>
+
+Like [`hash_set_insert`](collections.md#collections-workgroup-raw-hash_set--fn-hash_set_insert) with `hash` as the starting hash for `key`.
+
+<div class="nibe-variants" data-family="hash_set_insert_hashed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::hash_set_insert_hashed">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::hash_set_insert_hashed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L117" title="View hash_set_insert_hashed on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_insert_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, table: RawWorkgroupHashSet, key: u32, hash: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-raw-hash_set--fn-hash_set_remove"></div>
+
+### hash_set_remove
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L172" title="View the first implementation of hash_set_remove on GitHub">Source</a></p>
+
+Replaces `key` with a tombstone and returns true if this call removed it.
+Concurrent removals of a present key return true exactly once.
+
+<div class="nibe-variants" data-family="hash_set_remove" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::hash_set_remove">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::hash_set_remove`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L172" title="View hash_set_remove on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_remove(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, table: RawWorkgroupHashSet, key: u32) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-raw-hash_set--fn-hash_set_remove_hashed"></div>
+
+### hash_set_remove_hashed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L181" title="View the first implementation of hash_set_remove_hashed on GitHub">Source</a></p>
+
+Like [`hash_set_remove`](collections.md#collections-workgroup-raw-hash_set--fn-hash_set_remove) with `hash` as the starting hash for `key`.
+
+<div class="nibe-variants" data-family="hash_set_remove_hashed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::raw::hash_set::hash_set_remove_hashed">
+
+#### `nibe_gpu::collections::workgroup::raw::hash_set::hash_set_remove_hashed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_set.wesl#L181" title="View hash_set_remove_hashed on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_remove_hashed(keys: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, table: RawWorkgroupHashSet, key: u32, hash: u32) -> bool
 ```
 
 </div>

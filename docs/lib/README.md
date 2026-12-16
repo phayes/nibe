@@ -9,6 +9,7 @@
 | [Colour](colour.md) | sRGB transfer curves, luminance, HSL and HSV, hue rotation and blending, tone mapping, and colour palettes. |
 | [Device](device.md) | Prefix sums across workgroups, using separate buffers or a shared array. |
 | [Curve](curve.md) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. |
+| [Diff](diff.md) | Finite differences on regular grids, including gradients, Jacobians, Hessians and derivatives at grid edges. |
 | [Dispatch](dispatch.md) | Workgroup counts, invocation indices, and grid-stride loops for compute dispatches. |
 | [Encoding](encoding.md) | Quantization, normalized integers, octahedral encoding, and compact numeric formats. |
 | [Filtering](filtering.md) | Binomial blur, convolution and correlation on images and volumes, edge detection and dithering. |

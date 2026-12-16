@@ -14,6 +14,13 @@ samples that you have already loaded or evaluated.
   from nine samples in 2D or nineteen in 3D.
 - [`central_laplacian`](diff.md#diff-stencil--fn-family-central_laplacian) estimates the Laplacian of a scalar field, with the
   5-point stencil in 2D and the 7-point stencil in 3D.
+- [`central_jacobian`](diff.md#diff-stencil--fn-family-central_jacobian) gives the full derivative matrix of a vector field.
+- [`forward_derivative`](diff.md#diff-stencil--fn-family-forward_derivative) and [`backward_derivative`](diff.md#diff-stencil--fn-family-backward_derivative) estimate the first
+  derivative from one side of a grid point.
+- [`central_first_derivative`](diff.md#diff-stencil--fn-family-central_first_derivative) and [`central_second_derivative`](diff.md#diff-stencil--fn-family-central_second_derivative) give
+  fourth-order accuracy along one axis.
+- [`central_third_derivative`](diff.md#diff-stencil--fn-family-central_third_derivative) and [`central_fourth_derivative`](diff.md#diff-stencil--fn-family-central_fourth_derivative) estimate
+  higher derivatives along one axis.
 - [`central_divergence`](diff.md#diff-stencil--fn-family-central_divergence) and [`central_curl`](diff.md#diff-stencil--fn-family-central_curl) estimate the divergence and
   curl of a vector field.
 
@@ -21,7 +28,10 @@ samples that you have already loaded or evaluated.
 <h3 id="diff-stencil-samples-and-spacing">Samples and spacing</h3>
 
 
-Every function takes the field's values at the neighbours of a point `p`,
+The single-axis stencils accept scalar or vector samples. For vectors
+they differentiate each component independently using the same spacing.
+
+The 2D and 3D functions take samples around a point `p`,
 one step away along each axis. `x_minus` is the sample at `p` minus
 `spacing.x` along x, and `x_plus` the sample at `p` plus `spacing.x`; the
 `y` and `z` samples follow the same pattern. [`central_laplacian`](diff.md#diff-stencil--fn-family-central_laplacian) and
@@ -40,24 +50,30 @@ poor or zero result.
 <h3 id="diff-stencil-grid-edges">Grid edges</h3>
 
 
-At the edge of a grid, choose the samples to pass yourself, for example
-with the index modes in `memory::stride`. Clamping a missing neighbour to
-the centre sample halves the difference on that axis: the result becomes
-`(x_plus - centre) / (2 spacing.x)`.
+Use [`forward_derivative`](diff.md#diff-stencil--fn-family-forward_derivative) at the low end of an axis and
+[`backward_derivative`](diff.md#diff-stencil--fn-family-backward_derivative) at the high end. Each needs two neighbours on
+the available side. For a vector field the result is one Jacobian column.
+
+For centred stencils you can choose boundary samples with the index modes
+in `memory::stride`. At the low x edge, clamping `x_minus` to `centre` in
+the two-sample centred first derivative gives
+`(x_plus - centre) / (2 spacing.x)`. For a locally linear field this is
+half the true x derivative. In general the ratio depends on the field.
 
 
 <h3 id="diff-stencil-accuracy">Accuracy</h3>
 
 
-Central differences are exact for fields that are quadratic in the
-position: [`central_gradient`](diff.md#diff-stencil--fn-family-central_gradient), [`central_divergence`](diff.md#diff-stencil--fn-family-central_divergence) and [`central_curl`](diff.md#diff-stencil--fn-family-central_curl)
-then return the true derivatives, up to `f32` rounding.
-[`central_laplacian`](diff.md#diff-stencil--fn-family-central_laplacian) is exact for cubic fields. For other fields the error
-shrinks with the square of `spacing`.
+For smooth fields the 2D and 3D stencils have second-order truncation
+error in the largest spacing. Up to rounding, their first derivatives
+are exact for quadratic fields and their second derivatives for cubics.
+The single-axis stencils give their accuracy below.
 
 Each difference subtracts nearby samples, so its rounding error is relative
 to the samples. When the samples are large and nearly
-equal, the result has few correct bits.
+equal, the result has few correct bits. For a derivative of order `n`
+along one axis, decreasing the spacing `h` amplifies sample errors
+in proportion to $`1/h^n`$.
 
 
 <h3 id="diff-stencil-example">Example</h3>
@@ -95,11 +111,80 @@ fn surface_normal(p: vec3f, h: f32) -> vec3f {
 sample rounds to the same value, the gradient is zero; check its length
 first if `p` can be there.
 
+<div id="diff-stencil--fn-family-backward_derivative"></div>
+
+### backward_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L430" title="View the first implementation of backward_derivative on GitHub">Source</a></p>
+
+Returns the first derivative at `p` along the positive axis
+using a backward difference.
+
+Pass samples at `p`, `p - h` and `p - 2h` in that order, with positive
+spacing `h`. The truncation error is second order in `h` for smooth
+fields. Quadratics are exact up to rounding.
+
+<div class="nibe-variants" data-family="backward_derivative" data-axes="type">
+
+<div class="nibe-variant" id="diff-stencil--fn-backward_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::diff::stencil::backward_derivative_f32">
+
+#### `nibe_gpu::diff::stencil::backward_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L430" title="View backward_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn backward_derivative_f32(centre: f32, one: f32, two: f32, h: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-backward_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::backward_derivative_vec2f">
+
+#### `nibe_gpu::diff::stencil::backward_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L542" title="View backward_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn backward_derivative_vec2f(centre: vec2f, one: vec2f, two: vec2f, h: f32) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-backward_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::backward_derivative_vec3f">
+
+#### `nibe_gpu::diff::stencil::backward_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L655" title="View backward_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn backward_derivative_vec3f(centre: vec3f, one: vec3f, two: vec3f, h: f32) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-backward_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::diff::stencil::backward_derivative_vec4f">
+
+#### `nibe_gpu::diff::stencil::backward_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L768" title="View backward_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn backward_derivative_vec4f(centre: vec4f, one: vec4f, two: vec4f, h: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
 <div id="diff-stencil--fn-family-central_curl"></div>
 
 ### central_curl
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L302" title="View the first implementation of central_curl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L318" title="View the first implementation of central_curl on GitHub">Source</a></p>
 
 Every component of `spacing` must be positive.
 
@@ -109,7 +194,7 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::diff::stencil::central_curl_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L302" title="View central_curl_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L318" title="View central_curl_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -128,7 +213,7 @@ right and y up, it is positive where the field turns counter-clockwise.
 
 #### `nibe_gpu::diff::stencil::central_curl_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L324" title="View central_curl_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L340" title="View central_curl_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -147,7 +232,7 @@ values at the six neighbours:
 
 ### central_divergence
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L255" title="View the first implementation of central_divergence on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L271" title="View the first implementation of central_divergence on GitHub">Source</a></p>
 
 Every component of `spacing` must be positive.
 
@@ -157,7 +242,7 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::diff::stencil::central_divergence_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L255" title="View central_divergence_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L271" title="View central_divergence_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -176,7 +261,7 @@ Only the x components of `x_minus` and `x_plus`, and the y components of
 
 #### `nibe_gpu::diff::stencil::central_divergence_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L277" title="View central_divergence_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L293" title="View central_divergence_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -193,11 +278,148 @@ components of the y and z samples, affect the result.
 
 </div>
 
+<div id="diff-stencil--fn-family-central_first_derivative"></div>
+
+### central_first_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L442" title="View the first implementation of central_first_derivative on GitHub">Source</a></p>
+
+Returns the first derivative at `p` along one axis.
+Pass samples at offsets `(-2h, -h, h, 2h)` with positive spacing `h`.
+
+The truncation error is fourth order in `h` for smooth fields.
+Quartics are exact up to rounding.
+
+<div class="nibe-variants" data-family="central_first_derivative" data-axes="type">
+
+<div class="nibe-variant" id="diff-stencil--fn-central_first_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::diff::stencil::central_first_derivative_f32">
+
+#### `nibe_gpu::diff::stencil::central_first_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L442" title="View central_first_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_first_derivative_f32(minus_two: f32, minus: f32, plus: f32, plus_two: f32, h: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_first_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_first_derivative_vec2f">
+
+#### `nibe_gpu::diff::stencil::central_first_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L555" title="View central_first_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_first_derivative_vec2f(minus_two: vec2f, minus: vec2f, plus: vec2f, plus_two: vec2f, h: f32) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_first_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_first_derivative_vec3f">
+
+#### `nibe_gpu::diff::stencil::central_first_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L668" title="View central_first_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_first_derivative_vec3f(minus_two: vec3f, minus: vec3f, plus: vec3f, plus_two: vec3f, h: f32) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_first_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::diff::stencil::central_first_derivative_vec4f">
+
+#### `nibe_gpu::diff::stencil::central_first_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L781" title="View central_first_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_first_derivative_vec4f(minus_two: vec4f, minus: vec4f, plus: vec4f, plus_two: vec4f, h: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="diff-stencil--fn-family-central_fourth_derivative"></div>
+
+### central_fourth_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L505" title="View the first implementation of central_fourth_derivative on GitHub">Source</a></p>
+
+Returns the fourth derivative at `p` along one axis.
+Pass samples at offsets `(-2h, -h, 0, h, 2h)`. Keep `h` between $`2^{-30}`$ and
+$`2^{30}`$ inclusive so its fourth power stays normal. Each result must fit in `f32`.
+
+The truncation error is second order in `h` for smooth fields.
+Polynomials through degree five are exact up to rounding.
+
+<div class="nibe-variants" data-family="central_fourth_derivative" data-axes="type">
+
+<div class="nibe-variant" id="diff-stencil--fn-central_fourth_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::diff::stencil::central_fourth_derivative_f32">
+
+#### `nibe_gpu::diff::stencil::central_fourth_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L505" title="View central_fourth_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_fourth_derivative_f32(minus_two: f32, minus: f32, centre: f32, plus: f32, plus_two: f32, h: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_fourth_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_fourth_derivative_vec2f">
+
+#### `nibe_gpu::diff::stencil::central_fourth_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L618" title="View central_fourth_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_fourth_derivative_vec2f(minus_two: vec2f, minus: vec2f, centre: vec2f, plus: vec2f, plus_two: vec2f, h: f32) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_fourth_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_fourth_derivative_vec3f">
+
+#### `nibe_gpu::diff::stencil::central_fourth_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L731" title="View central_fourth_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_fourth_derivative_vec3f(minus_two: vec3f, minus: vec3f, centre: vec3f, plus: vec3f, plus_two: vec3f, h: f32) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_fourth_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::diff::stencil::central_fourth_derivative_vec4f">
+
+#### `nibe_gpu::diff::stencil::central_fourth_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L844" title="View central_fourth_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_fourth_derivative_vec4f(minus_two: vec4f, minus: vec4f, centre: vec4f, plus: vec4f, plus_two: vec4f, h: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
 <div id="diff-stencil--fn-family-central_gradient"></div>
 
 ### central_gradient
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L93" title="View the first implementation of central_gradient on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L109" title="View the first implementation of central_gradient on GitHub">Source</a></p>
 
 Every component of `spacing` must be positive.
 
@@ -207,7 +429,7 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::diff::stencil::central_gradient_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L93" title="View central_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L109" title="View central_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -224,7 +446,7 @@ same along y.
 
 #### `nibe_gpu::diff::stencil::central_gradient_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L112" title="View central_gradient_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L128" title="View central_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -243,7 +465,7 @@ same along y and z.
 
 ### central_hessian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L138" title="View the first implementation of central_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L154" title="View the first implementation of central_hessian on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="central_hessian" data-axes="dim">
 
@@ -251,7 +473,7 @@ same along y and z.
 
 #### `nibe_gpu::diff::stencil::central_hessian_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L138" title="View central_hessian_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L154" title="View central_hessian_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -275,7 +497,7 @@ to get the minimum and maximum directional second derivatives.
 
 #### `nibe_gpu::diff::stencil::central_hessian_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L168" title="View central_hessian_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L184" title="View central_hessian_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -300,11 +522,55 @@ The stencil is exact for cubic polynomials up to rounding.
 
 </div>
 
+<div id="diff-stencil--fn-family-central_jacobian"></div>
+
+### central_jacobian
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L367" title="View the first implementation of central_jacobian on GitHub">Source</a></p>
+
+Returns the Jacobian of a vector field at `p` by central differences.
+Column `i` differentiates the whole vector along axis `i` in coordinate
+order. Entry `J[i][j]` differentiates field component `j` along axis `i`.
+
+Pass the field one step before and after `p` on each axis separately.
+Each component of `spacing` must be positive. For smooth fields each
+column has second-order accuracy in its axis spacing.
+
+<div class="nibe-variants" data-family="central_jacobian" data-axes="dim">
+
+<div class="nibe-variant" id="diff-stencil--fn-central_jacobian_2d" data-dim="2d" data-qualified-name="nibe_gpu::diff::stencil::central_jacobian_2d">
+
+#### `nibe_gpu::diff::stencil::central_jacobian_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L367" title="View central_jacobian_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_jacobian_2d(x_minus: vec2f, x_plus: vec2f, y_minus: vec2f, y_plus: vec2f, spacing: vec2f) -> mat2x2f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_jacobian_3d" data-dim="3d" data-qualified-name="nibe_gpu::diff::stencil::central_jacobian_3d">
+
+#### `nibe_gpu::diff::stencil::central_jacobian_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L391" title="View central_jacobian_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_jacobian_3d(x_minus: vec3f, x_plus: vec3f, y_minus: vec3f, y_plus: vec3f, z_minus: vec3f, z_plus: vec3f, spacing: vec3f) -> mat3x3f
+```
+
+</div>
+
+</div>
+
 <div id="diff-stencil--fn-family-central_laplacian"></div>
 
 ### central_laplacian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L200" title="View the first implementation of central_laplacian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L216" title="View the first implementation of central_laplacian on GitHub">Source</a></p>
 
 Every component of `spacing` must be positive.
 
@@ -317,7 +583,7 @@ can overflow when the spacing is tiny and the samples differ greatly.
 
 #### `nibe_gpu::diff::stencil::central_laplacian_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L200" title="View central_laplacian_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L216" title="View central_laplacian_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -334,7 +600,7 @@ centre and its four neighbours: the sum over both axes of
 
 #### `nibe_gpu::diff::stencil::central_laplacian_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L227" title="View central_laplacian_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L243" title="View central_laplacian_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -344,6 +610,213 @@ public fn central_laplacian_3d(centre: f32, x_minus: f32, x_plus: f32, y_minus: 
 Returns the 7-point Laplacian of a 3D scalar field from the sample at the
 centre and its six neighbours: the sum over all three axes of
 `(minus - 2 centre + plus) / spacing²`.
+
+</div>
+
+</div>
+
+<div id="diff-stencil--fn-family-central_second_derivative"></div>
+
+### central_second_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L462" title="View the first implementation of central_second_derivative on GitHub">Source</a></p>
+
+Returns the second derivative at `p` along one axis.
+Pass samples at offsets `(-2h, -h, 0, h, 2h)` with positive spacing `h`.
+Each result must fit in `f32`.
+
+The truncation error is fourth order in `h` for smooth fields.
+Polynomials through degree five are exact up to rounding.
+
+<div class="nibe-variants" data-family="central_second_derivative" data-axes="type">
+
+<div class="nibe-variant" id="diff-stencil--fn-central_second_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::diff::stencil::central_second_derivative_f32">
+
+#### `nibe_gpu::diff::stencil::central_second_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L462" title="View central_second_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_second_derivative_f32(minus_two: f32, minus: f32, centre: f32, plus: f32, plus_two: f32, h: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_second_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_second_derivative_vec2f">
+
+#### `nibe_gpu::diff::stencil::central_second_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L575" title="View central_second_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_second_derivative_vec2f(minus_two: vec2f, minus: vec2f, centre: vec2f, plus: vec2f, plus_two: vec2f, h: f32) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_second_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_second_derivative_vec3f">
+
+#### `nibe_gpu::diff::stencil::central_second_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L688" title="View central_second_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_second_derivative_vec3f(minus_two: vec3f, minus: vec3f, centre: vec3f, plus: vec3f, plus_two: vec3f, h: f32) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_second_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::diff::stencil::central_second_derivative_vec4f">
+
+#### `nibe_gpu::diff::stencil::central_second_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L801" title="View central_second_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_second_derivative_vec4f(minus_two: vec4f, minus: vec4f, centre: vec4f, plus: vec4f, plus_two: vec4f, h: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="diff-stencil--fn-family-central_third_derivative"></div>
+
+### central_third_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L485" title="View the first implementation of central_third_derivative on GitHub">Source</a></p>
+
+Returns the third derivative at `p` along one axis.
+Pass samples at offsets `(-2h, -h, h, 2h)`. Keep `h` between $`2^{-40}`$ and
+$`2^{40}`$ inclusive so its cube stays normal. Each result must fit in `f32`.
+
+The truncation error is second order in `h` for smooth fields.
+Quartics are exact up to rounding.
+
+<div class="nibe-variants" data-family="central_third_derivative" data-axes="type">
+
+<div class="nibe-variant" id="diff-stencil--fn-central_third_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::diff::stencil::central_third_derivative_f32">
+
+#### `nibe_gpu::diff::stencil::central_third_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L485" title="View central_third_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_third_derivative_f32(minus_two: f32, minus: f32, plus: f32, plus_two: f32, h: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_third_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::central_third_derivative_vec2f">
+
+#### `nibe_gpu::diff::stencil::central_third_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L598" title="View central_third_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_third_derivative_vec2f(minus_two: vec2f, minus: vec2f, plus: vec2f, plus_two: vec2f, h: f32) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_third_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::central_third_derivative_vec3f">
+
+#### `nibe_gpu::diff::stencil::central_third_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L711" title="View central_third_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_third_derivative_vec3f(minus_two: vec3f, minus: vec3f, plus: vec3f, plus_two: vec3f, h: f32) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-central_third_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::diff::stencil::central_third_derivative_vec4f">
+
+#### `nibe_gpu::diff::stencil::central_third_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L824" title="View central_third_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn central_third_derivative_vec4f(minus_two: vec4f, minus: vec4f, plus: vec4f, plus_two: vec4f, h: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="diff-stencil--fn-family-forward_derivative"></div>
+
+### forward_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L417" title="View the first implementation of forward_derivative on GitHub">Source</a></p>
+
+Returns the first derivative at `p` along the positive axis
+using a forward difference.
+
+Pass samples at `p`, `p + h` and `p + 2h` in that order, with positive
+spacing `h`. The truncation error is second order in `h` for smooth
+fields. Quadratics are exact up to rounding.
+
+<div class="nibe-variants" data-family="forward_derivative" data-axes="type">
+
+<div class="nibe-variant" id="diff-stencil--fn-forward_derivative_f32" data-type="f32" data-qualified-name="nibe_gpu::diff::stencil::forward_derivative_f32">
+
+#### `nibe_gpu::diff::stencil::forward_derivative_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L417" title="View forward_derivative_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn forward_derivative_f32(centre: f32, one: f32, two: f32, h: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-forward_derivative_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::diff::stencil::forward_derivative_vec2f">
+
+#### `nibe_gpu::diff::stencil::forward_derivative_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L528" title="View forward_derivative_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn forward_derivative_vec2f(centre: vec2f, one: vec2f, two: vec2f, h: f32) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-forward_derivative_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::diff::stencil::forward_derivative_vec3f">
+
+#### `nibe_gpu::diff::stencil::forward_derivative_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L641" title="View forward_derivative_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn forward_derivative_vec3f(centre: vec3f, one: vec3f, two: vec3f, h: f32) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="diff-stencil--fn-forward_derivative_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::diff::stencil::forward_derivative_vec4f">
+
+#### `nibe_gpu::diff::stencil::forward_derivative_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/diff/stencil.wesl#L754" title="View forward_derivative_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn forward_derivative_vec4f(centre: vec4f, one: vec4f, two: vec4f, h: f32) -> vec4f
+```
 
 </div>
 
