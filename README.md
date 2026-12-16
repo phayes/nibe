@@ -25,9 +25,6 @@ Nibe aims to make GPU programming more modular, composable, and portable through
 - [Getting Started](https://phayes.github.io/nibe/getting-started.html) - Add Nibe to your project and write your first shader.
 - [Library Reference](https://phayes.github.io/nibe/lib/) - Detailed function signatures, documentation, and API contracts.
 - [Workgroup Integration](https://phayes.github.io/nibe/workgroup.html) - Configure workgroup dimensions, invocation contexts, and subgroup functionality.
-- [Stream compaction](https://phayes.github.io/nibe/tutorial/compact.html) - Select or partition records and dispatch the next pass on the GPU.
-- [Stable radix sort](https://phayes.github.io/nibe/tutorial/sort.html) - Sort indices by one or more unsigned keys on the GPU.
-- [Device-wide prefix sums](https://phayes.github.io/nibe/tutorial/scan.html) - Use the Rust and TypeScript scan planners included in `nibe_gpu`.
 - [Known Issues](https://phayes.github.io/nibe/known_issues.html) - Floating-point rules and platform defects that can affect results.
 
 ## Design Philosophy
