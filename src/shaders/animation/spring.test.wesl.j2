@@ -1,0 +1,129 @@
+{% for t in types(kind="float") %}
+import nibe_gpu::animation::spring::damped_spring_{{ t.name }};
+import nibe_gpu::math::float::comparison::approx_eq_abs_{{ t.name }};
+{% endfor %}
+import nibe_gpu::math::float::comparison::approx_eq_rel_vec2f;
+
+// For position 3, velocity -1 and goal 1, critical displacement
+// is (2 + 3t) exp(-2t). Scale all three inputs together per lane.
+// Allow several ULP for exp and the subsequent arithmetic.
+{% for t in types(kind="float") %}
+
+@expects(vec2(true))
+fn test_critical_{{ t.name }}() -> vec2<bool> {
+    {% if t.lanes == 1 %}
+    let scale = 1.0f;
+    {% else %}
+    let scale = {{ literal(t, [1, -1, 0.5, -2][:t.lanes]) }};
+    {% endif %}
+    let state = damped_spring_{{ t.name }}(3.0 * scale, -scale, scale, 2.0, 1.0, 0.75);
+    return vec2(
+        approx_eq_abs_{{ t.name }}(state.position, 1.94830318 * scale, 4e-6),
+        approx_eq_abs_{{ t.name }}(state.velocity, -1.22721588 * scale, 4e-6),
+    );
+}
+{% endfor %}
+
+@expects(vec2f(3.0, -1.0))
+fn test_zero_time() -> vec2f {
+    let state = damped_spring_f32(3.0, -1.0, 1.0, 2.0, 1.5, 0.0);
+    return vec2f(state.position, state.velocity);
+}
+
+// Double precision matrix exponential applied to (2, -0.5) in units
+// of displacement and velocity / omega, summed through degree 80.
+// Allow 2^-11 per trig call scaled by the initial state and frequency,
+// or a few parts per million for the series and exponential branches.
+{% for name, ratio, x, v, tol in [
+    ("undamped", 0.0, 0.64272691, -4.06071715, 0.003),
+    ("under", 0.6, 1.62621880, -1.75781363, 0.002),
+    ("below", 0.999755859375, 1.94814995, -1.22744063, 0.000005),
+    ("previous", 0.9999999403953552, 1.94830314, -1.22721594, 0.000005),
+    ("next", 1.0000001192092896, 1.94830326, -1.22721577, 0.000005),
+    ("above", 1.000244140625, 1.94845637, -1.22699121, 0.000005),
+    ("over", 1.25, 2.08559293, -1.03580587, 0.000005),
+] %}
+
+@expects(true)
+fn test_{{ name }}() -> bool {
+    let state = damped_spring_f32(3.0, -1.0, 1.0, 2.0, {{ ratio }}, 0.75);
+    return approx_eq_abs_vec2f(vec2f(state.position, state.velocity), vec2f({{ x }}, {{ v }}), {{ tol }});
+}
+{% endfor %}
+
+// Unit step from rest by the same matrix exponential on (-1, 0).
+// Relative comparisons resolve movement far below one ULP at the goal.
+// The last pair straddles damping_ratio * dt = 0.5. Allow rounding
+// in the series or exponential and the final arithmetic.
+{% for name, ratio, dt, x, v in [
+    ("under", 0.5, 0.0001, 4.99983333e-9, 9.9995e-5),
+    ("critical", 1.0, 0.0001, 4.99966668e-9, 9.99900005e-5),
+    ("over", 2.0, 0.0001, 4.99933339e-9, 9.99800025e-5),
+    ("boundary", 1.0, 0.5, 0.0902040104, 0.30326533),
+    ("below_half_decay", 4096.0, 0.00012183189392089844, 5.46344418e-9, 7.707535896e-5),
+    ("above_half_decay", 4096.0, 0.00012230873107910156, 5.50023842e-9, 7.725077766e-5),
+] %}
+
+@expects(true)
+fn test_small_{{ name }}() -> bool {
+    let state = damped_spring_f32(0.0, 0.0, 1.0, 1.0, {{ ratio }}, {{ dt }});
+    return approx_eq_rel_vec2f(vec2f(state.position, state.velocity), vec2f({{ x }}, {{ v }}), 2e-6);
+}
+{% endfor %}
+
+// The fast mode has vanished. The slow mode has initial amplitude
+// 1.999975005 and decay rate 0.00010000000025 per second.
+// Check its small velocity to a few parts per million too.
+@expects(true)
+fn test_heavy_damping() -> bool {
+    let state = damped_spring_f32(3.0, -1.0, 1.0, 2.0, 10000.0, 0.75);
+    return approx_eq_rel_vec2f(vec2f(state.position, state.velocity), vec2f(2.99982501, -0.00019998250), 3e-6);
+}
+
+// At 2^-60 the first nonzero terms t²/2 and t round exactly.
+@expects(vec2f(3.76158192263132e-37, 8.673617379884035e-19))
+fn test_shortest_step() -> vec2f {
+    let state = damped_spring_f32(0.0, 0.0, 1.0, 1.0, 1.0, 8.673617379884035e-19);
+    return vec2f(state.position, state.velocity);
+}
+
+@expects(vec2f(1.0, 0.0))
+fn test_settled() -> vec2f {
+    let state = damped_spring_f32(3.0, -1.0, 1.0, 2.0, 1.0, 32768.0);
+    return vec2f(state.position, state.velocity);
+}
+
+// Same unit step across phase 0.5. Below it allow series rounding.
+// Above it the two trig errors contribute at most (1 + 0.75) * 2^-11
+// to position and 1.25 * 2^-11 to velocity before decay.
+@expects(vec2(true))
+fn test_half_radian() -> vec2<bool> {
+    let lo = damped_spring_f32(0.0, 0.0, 1.0, 1.0, 0.6, 0.6240234375);
+    let hi = damped_spring_f32(0.0, 0.0, 1.0, 1.0, 0.6, 0.6259765625);
+    return vec2(
+        approx_eq_abs_vec2f(vec2f(lo.position, lo.velocity), vec2f(0.149316833, 0.41153196), 2e-6),
+        approx_eq_abs_vec2f(vec2f(hi.position, hi.velocity), vec2f(0.150121286, 0.41222732), 9e-4),
+    );
+}
+
+// Starting at the goal gives x = v0 t exp(-omega t) at critical damping.
+// At t = 0.5 both outputs equal exp(-0.5) up to series rounding.
+@expects(true)
+fn test_small_initial_velocity() -> bool {
+    let state = damped_spring_f32(0.0, 2.0, 0.0, 1.0, 1.0, 0.5);
+    return approx_eq_rel_vec2f(vec2f(state.position, state.velocity), vec2f(0.60653066), 2e-6);
+}
+
+// With v0 = omega = 2^60, x = 68 exp(-68). Dividing the decayed
+// coefficient by omega first would round it to zero. Scale x by 2^60
+// for comparison. Allow 139 ULP for exp(-68) plus arithmetic rounding.
+@expects(true)
+fn test_decayed_velocity_contribution() -> bool {
+    let omega = 1152921504606846976.0f;
+    let state = damped_spring_f32(0.0, omega, 0.0, omega, 1.0, 68.0 / omega);
+    return approx_eq_rel_vec2f(
+        vec2f(state.position * omega, state.velocity),
+        vec2f(1.997487836e-28 * omega, -2.269079818e-10),
+        2e-5,
+    );
+}
