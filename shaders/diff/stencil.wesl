@@ -7,12 +7,22 @@
 //!   from nine samples in 2D or nineteen in 3D.
 //! - [`central_laplacian`] estimates the Laplacian of a scalar field, with the
 //!   5-point stencil in 2D and the 7-point stencil in 3D.
+//! - [`central_jacobian`] gives the full derivative matrix of a vector field.
+//! - [`forward_derivative`] and [`backward_derivative`] estimate the first
+//!   derivative from one side of a grid point.
+//! - [`central_first_derivative`] and [`central_second_derivative`] give
+//!   fourth-order accuracy along one axis.
+//! - [`central_third_derivative`] and [`central_fourth_derivative`] estimate
+//!   higher derivatives along one axis.
 //! - [`central_divergence`] and [`central_curl`] estimate the divergence and
 //!   curl of a vector field.
 //!
 //! ### Samples and spacing
 //!
-//! Every function takes the field's values at the neighbours of a point `p`,
+//! The single-axis stencils accept scalar or vector samples. For vectors
+//! they differentiate each component independently using the same spacing.
+//!
+//! The 2D and 3D functions take samples around a point `p`,
 //! one step away along each axis. `x_minus` is the sample at `p` minus
 //! `spacing.x` along x, and `x_plus` the sample at `p` plus `spacing.x`; the
 //! `y` and `z` samples follow the same pattern. [`central_laplacian`] and
@@ -29,22 +39,28 @@
 //!
 //! ### Grid edges
 //!
-//! At the edge of a grid, choose the samples to pass yourself, for example
-//! with the index modes in `memory::stride`. Clamping a missing neighbour to
-//! the centre sample halves the difference on that axis: the result becomes
-//! `(x_plus - centre) / (2 spacing.x)`.
+//! Use [`forward_derivative`] at the low end of an axis and
+//! [`backward_derivative`] at the high end. Each needs two neighbours on
+//! the available side. For a vector field the result is one Jacobian column.
+//!
+//! For centred stencils you can choose boundary samples with the index modes
+//! in `memory::stride`. At the low x edge, clamping `x_minus` to `centre` in
+//! the two-sample centred first derivative gives
+//! `(x_plus - centre) / (2 spacing.x)`. For a locally linear field this is
+//! half the true x derivative. In general the ratio depends on the field.
 //!
 //! ### Accuracy
 //!
-//! Central differences are exact for fields that are quadratic in the
-//! position: [`central_gradient`], [`central_divergence`] and [`central_curl`]
-//! then return the true derivatives, up to `f32` rounding.
-//! [`central_laplacian`] is exact for cubic fields. For other fields the error
-//! shrinks with the square of `spacing`.
+//! For smooth fields the 2D and 3D stencils have second-order truncation
+//! error in the largest spacing. Up to rounding, their first derivatives
+//! are exact for quadratic fields and their second derivatives for cubics.
+//! The single-axis stencils give their accuracy below.
 //!
 //! Each difference subtracts nearby samples, so its rounding error is relative
 //! to the samples. When the samples are large and nearly
-//! equal, the result has few correct bits.
+//! equal, the result has few correct bits. For a derivative of order `n`
+//! along one axis, decreasing the spacing `h` amplifies sample errors
+//! in proportion to $`1/h^n`$.
 //!
 //! ### Example
 //!
@@ -336,4 +352,505 @@ public fn central_curl_3d(
     let dy = (y_plus - y_minus) / (2.0 * spacing.y);
     let dz = (z_plus - z_minus) / (2.0 * spacing.z);
     return vec3f(dy.z - dz.y, dz.x - dx.z, dx.y - dy.x);
+}
+
+/// Returns the Jacobian of a vector field at `p` by central differences.
+/// Column `i` differentiates the whole vector along axis `i` in coordinate
+/// order. Entry `J[i][j]` differentiates field component `j` along axis `i`.
+///
+/// Pass the field one step before and after `p` on each axis separately.
+/// Each component of `spacing` must be positive. For smooth fields each
+/// column has second-order accuracy in its axis spacing.
+///
+/// @family central_jacobian
+/// @variant dim=2d
+@must_use
+public fn central_jacobian_2d(
+    x_minus: vec2f,
+    x_plus: vec2f,
+    y_minus: vec2f,
+    y_plus: vec2f,
+    spacing: vec2f,
+) -> mat2x2f {
+    return mat2x2f(
+            (x_plus - x_minus) / (2.0 * spacing.x),
+            (y_plus - y_minus) / (2.0 * spacing.y),
+        );
+}
+
+/// Returns the Jacobian of a vector field at `p` by central differences.
+/// Column `i` differentiates the whole vector along axis `i` in coordinate
+/// order. Entry `J[i][j]` differentiates field component `j` along axis `i`.
+///
+/// Pass the field one step before and after `p` on each axis separately.
+/// Each component of `spacing` must be positive. For smooth fields each
+/// column has second-order accuracy in its axis spacing.
+///
+/// @family central_jacobian
+/// @variant dim=3d
+@must_use
+public fn central_jacobian_3d(
+    x_minus: vec3f,
+    x_plus: vec3f,
+    y_minus: vec3f,
+    y_plus: vec3f,
+    z_minus: vec3f,
+    z_plus: vec3f,
+    spacing: vec3f,
+) -> mat3x3f {
+    return mat3x3f(
+            (x_plus - x_minus) / (2.0 * spacing.x),
+            (y_plus - y_minus) / (2.0 * spacing.y),
+            (z_plus - z_minus) / (2.0 * spacing.z),
+        );
+}
+
+/// Returns the first derivative at `p` along the positive axis
+/// using a forward difference.
+///
+/// Pass samples at `p`, `p + h` and `p + 2h` in that order, with positive
+/// spacing `h`. The truncation error is second order in `h` for smooth
+/// fields. Quadratics are exact up to rounding.
+///
+/// @family forward_derivative
+/// @variant type=f32
+@must_use public fn forward_derivative_f32(centre: f32, one: f32, two: f32, h: f32) -> f32 {
+    return (4.0 * (one - centre) - (two - centre)) / (2.0 * h);
+}
+
+/// Returns the first derivative at `p` along the positive axis
+/// using a backward difference.
+///
+/// Pass samples at `p`, `p - h` and `p - 2h` in that order, with positive
+/// spacing `h`. The truncation error is second order in `h` for smooth
+/// fields. Quadratics are exact up to rounding.
+///
+/// @family backward_derivative
+/// @variant type=f32
+@must_use public fn backward_derivative_f32(centre: f32, one: f32, two: f32, h: f32) -> f32 {
+    return (4.0 * (centre - one) - (centre - two)) / (2.0 * h);
+}
+
+/// Returns the first derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, h, 2h)` with positive spacing `h`.
+///
+/// The truncation error is fourth order in `h` for smooth fields.
+/// Quartics are exact up to rounding.
+///
+/// @family central_first_derivative
+/// @variant type=f32
+@must_use
+public fn central_first_derivative_f32(
+    minus_two: f32,
+    minus: f32,
+    plus: f32,
+    plus_two: f32,
+    h: f32,
+) -> f32 {
+    return (8.0 * (plus - minus) - (plus_two - minus_two)) / (12.0 * h);
+}
+
+/// Returns the second derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, 0, h, 2h)` with positive spacing `h`.
+/// Each result must fit in `f32`.
+///
+/// The truncation error is fourth order in `h` for smooth fields.
+/// Polynomials through degree five are exact up to rounding.
+///
+/// @family central_second_derivative
+/// @variant type=f32
+@must_use
+public fn central_second_derivative_f32(
+    minus_two: f32,
+    minus: f32,
+    centre: f32,
+    plus: f32,
+    plus_two: f32,
+    h: f32,
+) -> f32 {
+    let inner = (plus - centre) + (minus - centre);
+    let outer = (plus_two - centre) + (minus_two - centre);
+    return (16.0 * inner - outer) / (12.0 * h * h);
+}
+
+/// Returns the third derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, h, 2h)`. Keep `h` between 2^-40 and
+/// 2^40 inclusive so its cube stays normal. Each result must fit in `f32`.
+///
+/// The truncation error is second order in `h` for smooth fields.
+/// Quartics are exact up to rounding.
+///
+/// @family central_third_derivative
+/// @variant type=f32
+@must_use
+public fn central_third_derivative_f32(
+    minus_two: f32,
+    minus: f32,
+    plus: f32,
+    plus_two: f32,
+    h: f32,
+) -> f32 {
+    return ((plus_two - minus_two) - 2.0 * (plus - minus)) / (2.0 * h * h * h);
+}
+
+/// Returns the fourth derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, 0, h, 2h)`. Keep `h` between 2^-30 and
+/// 2^30 inclusive so its fourth power stays normal. Each result must fit in `f32`.
+///
+/// The truncation error is second order in `h` for smooth fields.
+/// Polynomials through degree five are exact up to rounding.
+///
+/// @family central_fourth_derivative
+/// @variant type=f32
+@must_use
+public fn central_fourth_derivative_f32(
+    minus_two: f32,
+    minus: f32,
+    centre: f32,
+    plus: f32,
+    plus_two: f32,
+    h: f32,
+) -> f32 {
+    let inner = (plus - centre) + (minus - centre);
+    let outer = (plus_two - centre) + (minus_two - centre);
+    return (outer - 4.0 * inner) / (h * h * h * h);
+}
+
+/// Returns the first derivative at `p` along the positive axis
+/// using a forward difference.
+///
+/// Pass samples at `p`, `p + h` and `p + 2h` in that order, with positive
+/// spacing `h`. The truncation error is second order in `h` for smooth
+/// fields. Quadratics are exact up to rounding.
+///
+/// @family forward_derivative
+/// @variant type=vec2f
+@must_use
+public fn forward_derivative_vec2f(centre: vec2f, one: vec2f, two: vec2f, h: f32) -> vec2f {
+    return (4.0 * (one - centre) - (two - centre)) / (2.0 * h);
+}
+
+/// Returns the first derivative at `p` along the positive axis
+/// using a backward difference.
+///
+/// Pass samples at `p`, `p - h` and `p - 2h` in that order, with positive
+/// spacing `h`. The truncation error is second order in `h` for smooth
+/// fields. Quadratics are exact up to rounding.
+///
+/// @family backward_derivative
+/// @variant type=vec2f
+@must_use
+public fn backward_derivative_vec2f(centre: vec2f, one: vec2f, two: vec2f, h: f32) -> vec2f {
+    return (4.0 * (centre - one) - (centre - two)) / (2.0 * h);
+}
+
+/// Returns the first derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, h, 2h)` with positive spacing `h`.
+///
+/// The truncation error is fourth order in `h` for smooth fields.
+/// Quartics are exact up to rounding.
+///
+/// @family central_first_derivative
+/// @variant type=vec2f
+@must_use
+public fn central_first_derivative_vec2f(
+    minus_two: vec2f,
+    minus: vec2f,
+    plus: vec2f,
+    plus_two: vec2f,
+    h: f32,
+) -> vec2f {
+    return (8.0 * (plus - minus) - (plus_two - minus_two)) / (12.0 * h);
+}
+
+/// Returns the second derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, 0, h, 2h)` with positive spacing `h`.
+/// Each result must fit in `f32`.
+///
+/// The truncation error is fourth order in `h` for smooth fields.
+/// Polynomials through degree five are exact up to rounding.
+///
+/// @family central_second_derivative
+/// @variant type=vec2f
+@must_use
+public fn central_second_derivative_vec2f(
+    minus_two: vec2f,
+    minus: vec2f,
+    centre: vec2f,
+    plus: vec2f,
+    plus_two: vec2f,
+    h: f32,
+) -> vec2f {
+    let inner = (plus - centre) + (minus - centre);
+    let outer = (plus_two - centre) + (minus_two - centre);
+    return (16.0 * inner - outer) / (12.0 * h * h);
+}
+
+/// Returns the third derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, h, 2h)`. Keep `h` between 2^-40 and
+/// 2^40 inclusive so its cube stays normal. Each result must fit in `f32`.
+///
+/// The truncation error is second order in `h` for smooth fields.
+/// Quartics are exact up to rounding.
+///
+/// @family central_third_derivative
+/// @variant type=vec2f
+@must_use
+public fn central_third_derivative_vec2f(
+    minus_two: vec2f,
+    minus: vec2f,
+    plus: vec2f,
+    plus_two: vec2f,
+    h: f32,
+) -> vec2f {
+    return ((plus_two - minus_two) - 2.0 * (plus - minus)) / (2.0 * h * h * h);
+}
+
+/// Returns the fourth derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, 0, h, 2h)`. Keep `h` between 2^-30 and
+/// 2^30 inclusive so its fourth power stays normal. Each result must fit in `f32`.
+///
+/// The truncation error is second order in `h` for smooth fields.
+/// Polynomials through degree five are exact up to rounding.
+///
+/// @family central_fourth_derivative
+/// @variant type=vec2f
+@must_use
+public fn central_fourth_derivative_vec2f(
+    minus_two: vec2f,
+    minus: vec2f,
+    centre: vec2f,
+    plus: vec2f,
+    plus_two: vec2f,
+    h: f32,
+) -> vec2f {
+    let inner = (plus - centre) + (minus - centre);
+    let outer = (plus_two - centre) + (minus_two - centre);
+    return (outer - 4.0 * inner) / (h * h * h * h);
+}
+
+/// Returns the first derivative at `p` along the positive axis
+/// using a forward difference.
+///
+/// Pass samples at `p`, `p + h` and `p + 2h` in that order, with positive
+/// spacing `h`. The truncation error is second order in `h` for smooth
+/// fields. Quadratics are exact up to rounding.
+///
+/// @family forward_derivative
+/// @variant type=vec3f
+@must_use
+public fn forward_derivative_vec3f(centre: vec3f, one: vec3f, two: vec3f, h: f32) -> vec3f {
+    return (4.0 * (one - centre) - (two - centre)) / (2.0 * h);
+}
+
+/// Returns the first derivative at `p` along the positive axis
+/// using a backward difference.
+///
+/// Pass samples at `p`, `p - h` and `p - 2h` in that order, with positive
+/// spacing `h`. The truncation error is second order in `h` for smooth
+/// fields. Quadratics are exact up to rounding.
+///
+/// @family backward_derivative
+/// @variant type=vec3f
+@must_use
+public fn backward_derivative_vec3f(centre: vec3f, one: vec3f, two: vec3f, h: f32) -> vec3f {
+    return (4.0 * (centre - one) - (centre - two)) / (2.0 * h);
+}
+
+/// Returns the first derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, h, 2h)` with positive spacing `h`.
+///
+/// The truncation error is fourth order in `h` for smooth fields.
+/// Quartics are exact up to rounding.
+///
+/// @family central_first_derivative
+/// @variant type=vec3f
+@must_use
+public fn central_first_derivative_vec3f(
+    minus_two: vec3f,
+    minus: vec3f,
+    plus: vec3f,
+    plus_two: vec3f,
+    h: f32,
+) -> vec3f {
+    return (8.0 * (plus - minus) - (plus_two - minus_two)) / (12.0 * h);
+}
+
+/// Returns the second derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, 0, h, 2h)` with positive spacing `h`.
+/// Each result must fit in `f32`.
+///
+/// The truncation error is fourth order in `h` for smooth fields.
+/// Polynomials through degree five are exact up to rounding.
+///
+/// @family central_second_derivative
+/// @variant type=vec3f
+@must_use
+public fn central_second_derivative_vec3f(
+    minus_two: vec3f,
+    minus: vec3f,
+    centre: vec3f,
+    plus: vec3f,
+    plus_two: vec3f,
+    h: f32,
+) -> vec3f {
+    let inner = (plus - centre) + (minus - centre);
+    let outer = (plus_two - centre) + (minus_two - centre);
+    return (16.0 * inner - outer) / (12.0 * h * h);
+}
+
+/// Returns the third derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, h, 2h)`. Keep `h` between 2^-40 and
+/// 2^40 inclusive so its cube stays normal. Each result must fit in `f32`.
+///
+/// The truncation error is second order in `h` for smooth fields.
+/// Quartics are exact up to rounding.
+///
+/// @family central_third_derivative
+/// @variant type=vec3f
+@must_use
+public fn central_third_derivative_vec3f(
+    minus_two: vec3f,
+    minus: vec3f,
+    plus: vec3f,
+    plus_two: vec3f,
+    h: f32,
+) -> vec3f {
+    return ((plus_two - minus_two) - 2.0 * (plus - minus)) / (2.0 * h * h * h);
+}
+
+/// Returns the fourth derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, 0, h, 2h)`. Keep `h` between 2^-30 and
+/// 2^30 inclusive so its fourth power stays normal. Each result must fit in `f32`.
+///
+/// The truncation error is second order in `h` for smooth fields.
+/// Polynomials through degree five are exact up to rounding.
+///
+/// @family central_fourth_derivative
+/// @variant type=vec3f
+@must_use
+public fn central_fourth_derivative_vec3f(
+    minus_two: vec3f,
+    minus: vec3f,
+    centre: vec3f,
+    plus: vec3f,
+    plus_two: vec3f,
+    h: f32,
+) -> vec3f {
+    let inner = (plus - centre) + (minus - centre);
+    let outer = (plus_two - centre) + (minus_two - centre);
+    return (outer - 4.0 * inner) / (h * h * h * h);
+}
+
+/// Returns the first derivative at `p` along the positive axis
+/// using a forward difference.
+///
+/// Pass samples at `p`, `p + h` and `p + 2h` in that order, with positive
+/// spacing `h`. The truncation error is second order in `h` for smooth
+/// fields. Quadratics are exact up to rounding.
+///
+/// @family forward_derivative
+/// @variant type=vec4f
+@must_use
+public fn forward_derivative_vec4f(centre: vec4f, one: vec4f, two: vec4f, h: f32) -> vec4f {
+    return (4.0 * (one - centre) - (two - centre)) / (2.0 * h);
+}
+
+/// Returns the first derivative at `p` along the positive axis
+/// using a backward difference.
+///
+/// Pass samples at `p`, `p - h` and `p - 2h` in that order, with positive
+/// spacing `h`. The truncation error is second order in `h` for smooth
+/// fields. Quadratics are exact up to rounding.
+///
+/// @family backward_derivative
+/// @variant type=vec4f
+@must_use
+public fn backward_derivative_vec4f(centre: vec4f, one: vec4f, two: vec4f, h: f32) -> vec4f {
+    return (4.0 * (centre - one) - (centre - two)) / (2.0 * h);
+}
+
+/// Returns the first derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, h, 2h)` with positive spacing `h`.
+///
+/// The truncation error is fourth order in `h` for smooth fields.
+/// Quartics are exact up to rounding.
+///
+/// @family central_first_derivative
+/// @variant type=vec4f
+@must_use
+public fn central_first_derivative_vec4f(
+    minus_two: vec4f,
+    minus: vec4f,
+    plus: vec4f,
+    plus_two: vec4f,
+    h: f32,
+) -> vec4f {
+    return (8.0 * (plus - minus) - (plus_two - minus_two)) / (12.0 * h);
+}
+
+/// Returns the second derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, 0, h, 2h)` with positive spacing `h`.
+/// Each result must fit in `f32`.
+///
+/// The truncation error is fourth order in `h` for smooth fields.
+/// Polynomials through degree five are exact up to rounding.
+///
+/// @family central_second_derivative
+/// @variant type=vec4f
+@must_use
+public fn central_second_derivative_vec4f(
+    minus_two: vec4f,
+    minus: vec4f,
+    centre: vec4f,
+    plus: vec4f,
+    plus_two: vec4f,
+    h: f32,
+) -> vec4f {
+    let inner = (plus - centre) + (minus - centre);
+    let outer = (plus_two - centre) + (minus_two - centre);
+    return (16.0 * inner - outer) / (12.0 * h * h);
+}
+
+/// Returns the third derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, h, 2h)`. Keep `h` between 2^-40 and
+/// 2^40 inclusive so its cube stays normal. Each result must fit in `f32`.
+///
+/// The truncation error is second order in `h` for smooth fields.
+/// Quartics are exact up to rounding.
+///
+/// @family central_third_derivative
+/// @variant type=vec4f
+@must_use
+public fn central_third_derivative_vec4f(
+    minus_two: vec4f,
+    minus: vec4f,
+    plus: vec4f,
+    plus_two: vec4f,
+    h: f32,
+) -> vec4f {
+    return ((plus_two - minus_two) - 2.0 * (plus - minus)) / (2.0 * h * h * h);
+}
+
+/// Returns the fourth derivative at `p` along one axis.
+/// Pass samples at offsets `(-2h, -h, 0, h, 2h)`. Keep `h` between 2^-30 and
+/// 2^30 inclusive so its fourth power stays normal. Each result must fit in `f32`.
+///
+/// The truncation error is second order in `h` for smooth fields.
+/// Polynomials through degree five are exact up to rounding.
+///
+/// @family central_fourth_derivative
+/// @variant type=vec4f
+@must_use
+public fn central_fourth_derivative_vec4f(
+    minus_two: vec4f,
+    minus: vec4f,
+    centre: vec4f,
+    plus: vec4f,
+    plus_two: vec4f,
+    h: f32,
+) -> vec4f {
+    let inner = (plus - centre) + (minus - centre);
+    let outer = (plus_two - centre) + (minus_two - centre);
+    return (outer - 4.0 * inner) / (h * h * h * h);
 }

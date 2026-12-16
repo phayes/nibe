@@ -1,0 +1,22 @@
+{% for t in types(kind="float") %}
+import nibe_gpu::diff::stencil::{forward_derivative_{{ t.name }}, backward_derivative_{{ t.name }}};
+{% endfor %}
+
+// The two endpoints of [0, 4] have different slopes and share the middle sample.
+fn quadratic(x: f32) -> vec4f {
+    return vec4f(7.0) + x * vec4f(-3.0, 2.0, 5.0, -1.0)
+        + x * x * vec4f(2.0, -1.0, 3.0, -4.0);
+}
+{% for t in types(kind="float") %}
+{% set lanes = "xyzw"[:t.lanes] %}
+
+@expects(vec4f(-3.0, 2.0, 5.0, -1.0).{{ lanes }})
+fn test_forward_derivative_{{ t.name }}() -> {{ t.wgsl }} {
+    return forward_derivative_{{ t.name }}(quadratic(0.0).{{ lanes }}, quadratic(2.0).{{ lanes }}, quadratic(4.0).{{ lanes }}, 2.0);
+}
+
+@expects(vec4f(13.0, -6.0, 29.0, -33.0).{{ lanes }})
+fn test_backward_derivative_{{ t.name }}() -> {{ t.wgsl }} {
+    return backward_derivative_{{ t.name }}(quadratic(4.0).{{ lanes }}, quadratic(2.0).{{ lanes }}, quadratic(0.0).{{ lanes }}, 2.0);
+}
+{% endfor %}
