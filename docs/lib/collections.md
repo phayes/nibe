@@ -884,6 +884,336 @@ public fn bitset_try_set(words: ptr<storage, array<atomic<u32>>, read_write>, fi
 
 </div>
 
+## Module `collections/device/brick_grid`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl" title="View shaders/collections/device/brick_grid.wesl on GitHub">Source</a></p>
+
+Store a sparse 3D scalar field as dense 4 × 4 × 4 bricks. Only bricks
+touched by input points need voxel storage. A dense directory maps each
+brick coordinate to its pool ID in constant time. Its cost is four bytes
+per possible brick, including empty bricks, plus eight bytes for counters.
+
+
+<h3 id="collections-device-brick_grid-storage">Storage</h3>
+
+
+Supply two disjoint read-write storage arrays. Both have 4-byte alignment
+and stride under the [WGSL layout rules](https://www.w3.org/TR/WGSL/#memory-layouts).
+All offsets and lengths count words. Both exclusive ends must fit in `u32`
+and the respective buffers. Pointer calls require `unrestricted_pointer_parameters`.
+
+- `state` holds atomic unsigned words starting at `grid.offset`. The first
+  two count allocated and refused **distinct bricks**, respectively.
+  Next comes one word per brick in x-fastest order, then y, then z.
+  Each holds an ID below `capacity`, [`brick_empty`](collections.md#collections-device-brick_grid--const-brick_empty) or [`brick_refused`](collections.md#collections-device-brick_grid--const-brick_refused).
+- `voxels` holds `64 * capacity` unsigned words starting at `grid.base`.
+  Each word stores the bits of one `f32`. Brick IDs index consecutive
+  blocks of 64 words in the same axis order as the directory.
+
+The pointer functions use read-write storage in compute shaders. Even
+lookup, load and sampling require a read-write binding for the atomic
+directory. The two address helpers work in any shader stage.
+
+
+<h3 id="collections-device-brick_grid-dispatch-order">Dispatch order</h3>
+
+
+Use separate compute dispatches for each step, with the same descriptor
+and storage. Calls are invocation-local. Keep the regions exclusive to
+these operations until the last reader finishes.
+
+1. Reset every state word. Old pool contents are unreachable.
+2. Allocate once per point, in any order across workgroups. Only the
+   first claim per brick takes an ID and fills the brick. The counter's
+   weak exchanges must eventually succeed without contention. No caller
+   waits for another workgroup or reads voxel data in this phase.
+3. Inspect the counts with `atomicLoad`. If any bricks were refused,
+   use the partial field or reset and rebuild with more capacity.
+   Optionally write voxels by index, with one writer per voxel.
+4. Read the field. Finish all reads before resetting for another build.
+   Atomic directory updates alone do not publish voxel writes.
+
+Each section below belongs in a separate dispatch. Recreate the same
+`grid` value in each shader.
+
+```wesl
+// One invocation in the reset dispatch for a 3 × 2 × 1 directory.
+let grid = RawDeviceBrickGrid(vec3u(3, 2, 1), 0u, 0u, 4u);
+for (var i = 0u; i < 8u; i++) {
+    brick_grid_reset_word(&state, grid, i);
+}
+// Allocation dispatch, once per point.
+brick_grid_allocate(&state, &voxels, grid, point, 0.0);
+// Write dispatch, once per distinct voxel.
+let word = brick_grid_lookup(&state, grid, point);
+if word != brick_empty {
+    voxels[word] = bitcast<u32>(value);
+}
+// Sampling dispatch.
+let density = brick_grid_sample(&state, &voxels, grid, position, 0.0);
+```
+
+### Constants
+
+Module: `nibe_gpu::collections::device::brick_grid`
+
+<div id="collections-device-brick_grid--const-brick_empty"></div>
+
+#### `brick_empty`
+
+```wgsl
+public const brick_empty: u32 = 0xffffffffu;
+```
+
+An untouched directory entry or a missing word index.
+
+<div id="collections-device-brick_grid--const-brick_refused"></div>
+
+#### `brick_refused`
+
+```wgsl
+public const brick_refused: u32 = 0xfffffffeu;
+```
+
+A claimed directory entry that has no ID yet or ran out of capacity.
+
+<div id="collections-device-brick_grid--struct-rawdevicebrickgrid"></div>
+
+### RawDeviceBrickGrid
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L72" title="View the first implementation of RawDeviceBrickGrid on GitHub">Source</a></p>
+
+Layout of a brick grid with its first voxel at the origin.
+
+<div class="nibe-variants" data-family="RawDeviceBrickGrid" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::brick_grid::RawDeviceBrickGrid">
+
+#### `nibe_gpu::collections::device::brick_grid::RawDeviceBrickGrid`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L72" title="View RawDeviceBrickGrid on GitHub">Source</a></p>
+
+```wgsl
+public struct RawDeviceBrickGrid {
+    dims: vec3u,
+    offset: u32,
+    base: u32,
+    capacity: u32,
+}
+```
+
+Fields:
+
+- `dims: vec3u`
+
+  Positive brick counts along each axis. Each must be at most $`2^{29}`$
+  and their product plus two must fit in `u32`.
+
+- `offset: u32`
+
+  First counter word in `state`.
+
+- `base: u32`
+
+  First pool word in `voxels`.
+
+- `capacity: u32`
+
+  Maximum number of allocated bricks. Zero is allowed.
+
+</div>
+
+</div>
+
+<div id="collections-device-brick_grid--fn-brick_grid_allocate"></div>
+
+### brick_grid_allocate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L130" title="View the first implementation of brick_grid_allocate on GitHub">Source</a></p>
+
+Requests the brick containing voxel `p` in the allocation dispatch.
+Ignores points outside the grid. Pass the same `fill` for all calls.
+Each new brick starts with all 64 voxels set to `fill`.
+
+When capacity runs out, which bricks get IDs is unspecified. Each
+refused brick increments `state[grid.offset + 1]` once and stays
+missing until reset. Both counts are bounded by the directory length.
+
+<div class="nibe-variants" data-family="brick_grid_allocate" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::brick_grid::brick_grid_allocate">
+
+#### `nibe_gpu::collections::device::brick_grid::brick_grid_allocate`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L130" title="View brick_grid_allocate on GitHub">Source</a></p>
+
+```wgsl
+public fn brick_grid_allocate(state: ptr<storage, array<atomic<u32>>, read_write>, voxels: ptr<storage, array<u32>, read_write>, grid: RawDeviceBrickGrid, p: vec3i, fill: f32)
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-brick_grid--fn-brick_grid_entry"></div>
+
+### brick_grid_entry
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L95" title="View the first implementation of brick_grid_entry on GitHub">Source</a></p>
+
+Returns the absolute directory word for voxel `p`, or [`brick_empty`](collections.md#collections-device-brick_grid--const-brick_empty)
+outside the grid. Each axis runs from zero through `4 * dims - 1`.
+
+<div class="nibe-variants" data-family="brick_grid_entry" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::brick_grid::brick_grid_entry">
+
+#### `nibe_gpu::collections::device::brick_grid::brick_grid_entry`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L95" title="View brick_grid_entry on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn brick_grid_entry(grid: RawDeviceBrickGrid, p: vec3i) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-brick_grid--fn-brick_grid_load"></div>
+
+### brick_grid_load
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L174" title="View the first implementation of brick_grid_load on GitHub">Source</a></p>
+
+Reads voxel `p` after writes finish. Returns `background` for absent,
+refused or out-of-grid voxels.
+
+<div class="nibe-variants" data-family="brick_grid_load" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::brick_grid::brick_grid_load">
+
+#### `nibe_gpu::collections::device::brick_grid::brick_grid_load`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L174" title="View brick_grid_load on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn brick_grid_load(state: ptr<storage, array<atomic<u32>>, read_write>, voxels: ptr<storage, array<u32>, read_write>, grid: RawDeviceBrickGrid, p: vec3i, background: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-brick_grid--fn-brick_grid_lookup"></div>
+
+### brick_grid_lookup
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L159" title="View the first implementation of brick_grid_lookup on GitHub">Source</a></p>
+
+Returns the absolute pool word for voxel `p` after allocation, or
+[`brick_empty`](collections.md#collections-device-brick_grid--const-brick_empty) for absent, refused or out-of-grid voxels.
+
+<div class="nibe-variants" data-family="brick_grid_lookup" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::brick_grid::brick_grid_lookup">
+
+#### `nibe_gpu::collections::device::brick_grid::brick_grid_lookup`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L159" title="View brick_grid_lookup on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn brick_grid_lookup(state: ptr<storage, array<atomic<u32>>, read_write>, grid: RawDeviceBrickGrid, p: vec3i) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-brick_grid--fn-brick_grid_reset_word"></div>
+
+### brick_grid_reset_word
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L115" title="View the first implementation of brick_grid_reset_word on GitHub">Source</a></p>
+
+Initializes one relative state word. Call once per index from zero
+through the product of `grid.dims` plus one in the reset dispatch.
+
+<div class="nibe-variants" data-family="brick_grid_reset_word" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::brick_grid::brick_grid_reset_word">
+
+#### `nibe_gpu::collections::device::brick_grid::brick_grid_reset_word`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L115" title="View brick_grid_reset_word on GitHub">Source</a></p>
+
+```wgsl
+public fn brick_grid_reset_word(state: ptr<storage, array<atomic<u32>>, read_write>, grid: RawDeviceBrickGrid, i: u32)
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-brick_grid--fn-brick_grid_sample"></div>
+
+### brick_grid_sample
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L194" title="View the first implementation of brick_grid_sample on GitHub">Source</a></p>
+
+Samples the finished field with voxel centers at integer coordinates.
+Each missing corner contributes `background` with its usual weight.
+Requires each component of `position` in [$`-2^{31}`$, $`2^{31}`$).
+Rounding follows [`trilinear_f32`](math.md#math-interpolation--fn-trilinear_f32),
+including possible loss of small corner values near large ones.
+
+<div class="nibe-variants" data-family="brick_grid_sample" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::brick_grid::brick_grid_sample">
+
+#### `nibe_gpu::collections::device::brick_grid::brick_grid_sample`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L194" title="View brick_grid_sample on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn brick_grid_sample(state: ptr<storage, array<atomic<u32>>, read_write>, voxels: ptr<storage, array<u32>, read_write>, grid: RawDeviceBrickGrid, position: vec3f, background: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-brick_grid--fn-brick_grid_word"></div>
+
+### brick_grid_word
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L106" title="View the first implementation of brick_grid_word on GitHub">Source</a></p>
+
+Returns the absolute pool word for voxel `p` in its brick with ID `id`.
+Returns [`brick_empty`](collections.md#collections-device-brick_grid--const-brick_empty) for any ID outside the pool, including both
+directory sentinels. Only the low two bits of each coordinate are used.
+
+<div class="nibe-variants" data-family="brick_grid_word" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::brick_grid::brick_grid_word">
+
+#### `nibe_gpu::collections::device::brick_grid::brick_grid_word`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/brick_grid.wesl#L106" title="View brick_grid_word on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn brick_grid_word(grid: RawDeviceBrickGrid, id: u32, p: vec3i) -> u32
+```
+
+</div>
+
+</div>
+
 ## Module `collections/device/hash_map`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl" title="View shaders/collections/device/hash_map.wesl on GitHub">Source</a></p>

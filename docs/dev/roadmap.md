@@ -4,9 +4,9 @@
 
 - [x] Implement [reductions](../tutorial/reduce.md) with overflow and order contracts.
 - [ ] Compare a compact BVH refit schedule with scanning the plan per split bit.
-- [ ] Split a [Morton-ordered](../lib/spatial.md#module-spatialmorton) list
-  of weighted items into consecutive runs that never exceed a
-  **weight cap**. Return the same runs at every lane count.
+- [x] Split a [Morton-ordered](../lib/spatial.md#module-spatialmorton) list into
+  [consecutive runs under a weight cap](../lib/device.md#module-deviceweighted_runs).
+  Return the same runs at every lane count.
 - [ ] Choose the cuts by cost instead. Bisect the sorted list by surface
   area and underfill until every part fits the cap, one level per
   [segmented scan and reduction](../tutorial/segments.md#scan-each-row).
@@ -58,9 +58,9 @@
   [scratch](../lib/collections.md#collections-workgroup-hash_set--struct-workgrouphashset)
   and [raw](../lib/collections.md#collections-workgroup-raw-hash_set--struct-rawworkgrouphashset)
   interfaces.
-- [ ] Add a **sparse brick grid** for 3D fields: a hashed or two-level
-  index of dense bricks, with allocation from point sets, in-place
-  rebuilds, voxel lookup and trilinear sampling across brick borders.
+- [x] Add a [sparse brick grid](../lib/collections.md#module-collectionsdevicebrick_grid)
+  for 3D fields with a two-level index, allocation from point sets,
+  in-place rebuilds, voxel lookup and trilinear sampling across brick borders.
 - [x] Add [bounded queues](../lib/collections.md#module-collectionsdevicequeue)
   and [sparse arrays](../lib/collections.md#module-collectionsdevicesparse_array).
 - [x] Add [bit-packed arrays](../lib/collections.md#module-collectionsdevicepacked_array)

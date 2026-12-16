@@ -4,10 +4,10 @@
 |---|---|
 | [Animation](animation.md) | Easing curves and analytic damped springs. |
 | [Bits](bits.md) | Bit manipulation, masks, packing, alignment, and interleaving. |
-| [Collections](collections.md) | Bitsets, bit-packed and sparse arrays, queues, hash maps and sets, ID counters, sorted searches and CSR structures. |
+| [Collections](collections.md) | Bitsets, bit-packed and sparse arrays, brick grids, queues, hash maps and sets, ID counters, sorted searches and CSR structures. |
 | [Collectives](collectives.md) | Workgroup reductions, scans, votes, broadcasts, sorting, histograms, and compaction. |
 | [Colour](colour.md) | sRGB transfer curves, luminance, HSL and HSV, hue rotation and blending, tone mapping, and colour palettes. |
-| [Device](device.md) | Prefix sums across workgroups, using separate buffers or a shared array. |
+| [Device](device.md) | Scans, reductions, sorting, histograms, compaction and weight-capped runs across workgroups. |
 | [Curve](curve.md) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. |
 | [Diff](diff.md) | Finite differences on regular grids, including gradients, Jacobians, Hessians and derivatives at grid edges. |
 | [Dispatch](dispatch.md) | Workgroup counts, invocation indices, and grid-stride loops for compute dispatches. |

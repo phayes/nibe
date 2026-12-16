@@ -1995,3 +1995,95 @@ public fn radix_sort_indices(step: SortStep, keys: ptr<storage, array<u32>, read
 
 </div>
 
+## Module `device/weighted_runs`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/weighted_runs.wesl" title="View shaders/device/weighted_runs.wesl on GitHub">Source</a></p>
+
+Split weights in traversal order into the longest consecutive runs that
+fit a cap. For Morton order, sort first and supply weights in that order.
+No keys are needed. A tie fits, including any following zeros. For
+`[3, 2, 0, 4]` with cap `5`, the offsets are `[0, 3, 4]`.
+All zeros form one run even at cap zero. Cuts are independent of lane
+count. Sums are exact even when the list total exceeds `u32`.
+
+
+<h3 id="device-weighted_runs-buffers-and-result">Buffers and result</h3>
+
+
+For `n` items let `t = ceil(n / 256)`. Bind disjoint storage arrays of
+`u32` (4-byte alignment and stride). All word counts must fit `u32`.
+Supply at least `max(1, n)` read-only weights, `max(1, 3*n + 2*t)`
+read-write work words and `n + 2` read-write output words. No clearing
+is needed. Keep all three bindings unchanged through the last dispatch.
+
+Read the run count from `cuts[0]` and the offsets including the exclusive
+end from `cuts[1]` through `cuts[count + 1]`. Empty input writes `[0, 0]`.
+If any weight exceeds the cap, the entire split fails and also writes
+`[0, 0]`. A zero count for nonempty input therefore signals failure.
+Ignore remaining words. Reuse work storage after the last dispatch.
+
+
+<h3 id="device-weighted_runs-dispatch-order">Dispatch order</h3>
+
+
+Dispatch [`weighted_runs`](device.md#device-weighted_runs--fn-weighted_runs) once per phase in order 0, 1, 2. Only phase 1
+is required for empty input. Cover at least `t` invocations in phases 0
+and 2. Phase 1 needs just one workgroup. Extra invocations are harmless.
+Use a grid whose total invocation count fits `u32`.
+
+Keep the weights, count and cap fixed. Make writes to `work` and `cuts`
+visible to the next dispatch and read the result only after the final
+writes are visible. Phase 1 overwrites tile summaries. On retry or any
+input change, restart the full sequence for the new input.
+
+```wesl
+public import workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::device::weighted_runs::weighted_runs;
+import nibe_gpu::dispatch::linear_invocation_index;
+
+@group(0) @binding(0) var<uniform> params: vec4u;
+@group(0) @binding(1) var<storage, read> weights: array<u32>;
+@group(0) @binding(2) var<storage, read_write> work: array<u32>;
+@group(0) @binding(3) var<storage, read_write> cuts: array<u32>;
+
+@compute @workgroup_size(WORKGROUP_SIZE)
+fn split(@builtin(workgroup_id) group: vec3u, @builtin(num_workgroups) grid: vec3u,
+         @builtin(local_invocation_index) lane: u32) {
+    let i = linear_invocation_index(group, grid, lane, WORKGROUP_SIZE);
+    weighted_runs(params.x, params.y, params.z, i, &weights, &work, &cuts);
+}
+```
+
+The outer passes process tiles in parallel. The middle pass walks the
+tiles serially with at most nine binary search probes per tile. Account
+for this linear growth in tile count when budgeting dispatch time.
+
+<div id="device-weighted_runs--fn-weighted_runs"></div>
+
+### weighted_runs
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/weighted_runs.wesl#L162" title="View the first implementation of weighted_runs on GitHub">Source</a></p>
+
+Performs one dispatch of the device-wide split described above.
+Pass the same item count `n` and weight limit `cap` throughout, the
+current `phase` (0 summarize, 1 resolve, 2 emit) and the zero-based
+linear invocation index `i`. Each invocation calls once. Use the module's
+storage layout with `cuts` as output. Compute only. Requires
+`unrestricted_pointer_parameters`.
+
+<div class="nibe-variants" data-family="weighted_runs" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::device::weighted_runs::weighted_runs">
+
+#### `nibe_gpu::device::weighted_runs::weighted_runs`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/device/weighted_runs.wesl#L162" title="View weighted_runs on GitHub">Source</a></p>
+
+```wgsl
+public fn weighted_runs(n: u32, cap: u32, phase: u32, i: u32, weights: ptr<storage, array<u32>, read>, work: ptr<storage, array<u32>, read_write>, cuts: ptr<storage, array<u32>, read_write>)
+```
+
+</div>
+
+</div>
+
