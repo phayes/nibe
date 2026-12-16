@@ -14,6 +14,7 @@
 | [Encoding](encoding.md) | Quantization, normalized integers, octahedral encoding, and compact numeric formats. |
 | [Filtering](filtering.md) | Binomial blur, convolution and correlation on images and volumes, edge detection and dithering. |
 | [Geom](geom.md) | Geometric primitives, bounding volumes, barycentric coordinates, distances, and intersections. |
+| [Graphs](graphs.md) | Compressed sparse row assembly from weighted node pairs. |
 | [Hash](hash.md) | Integer, floating-point, and vector hash functions. |
 | [Light](light.md) | Fresnel reflectance and light distance attenuation. |
 | [Linalg](linalg.md) | Linear algebra, matrix operations, decompositions, linear systems, and eigenvalues. |

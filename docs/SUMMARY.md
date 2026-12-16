@@ -20,6 +20,7 @@
   - [Encoding](lib/encoding.md)
   - [Filtering](lib/filtering.md)
   - [Geom](lib/geom.md)
+  - [Graphs](lib/graphs.md)
   - [Hash](lib/hash.md)
   - [Light](lib/light.md)
   - [Linalg](lib/linalg.md)

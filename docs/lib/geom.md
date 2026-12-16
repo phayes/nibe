@@ -5143,6 +5143,8 @@ let second = triangle_segment_intersection_prepared(a, c, d, segment);
 [`triangle_segment_crossing_grid`](geom.md#geom-triangle--fn-triangle_segment_crossing_grid) decides exactly, on integer grid
 coordinates, whether a segment crosses a triangle, only touches it, or
 misses it, so triangles that share an edge or corner always agree.
+Use [`triangle_segment_crossing_perturbed_grid`](geom.md#geom-triangle--fn-triangle_segment_crossing_perturbed_grid) to count crossings
+through a tessellated surface.
 
 [`triangle_ray_intersection`](geom.md#geom-triangle--fn-triangle_ray_intersection) finds ray hits; [`triangle_closest_point`](geom.md#geom-triangle--fn-family-triangle_closest_point)
 finds nearest points. For a hit or nearest point, they return [barycentric coordinates](https://en.wikipedia.org/wiki/Barycentric_coordinate_system):
@@ -5185,7 +5187,7 @@ way.
 
 ### PreparedTriangleSegment
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L369" title="View the first implementation of PreparedTriangleSegment on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L372" title="View the first implementation of PreparedTriangleSegment on GitHub">Source</a></p>
 
 A segment for repeated [triangle tests](geom.md#geom-triangle--fn-triangle_segment_intersection_prepared).
 Construct it with [`prepare_triangle_segment`](geom.md#geom-triangle--fn-prepare_triangle_segment) and pass it unchanged.
@@ -5196,7 +5198,7 @@ Construct it with [`prepare_triangle_segment`](geom.md#geom-triangle--fn-prepare
 
 #### `nibe_gpu::geom::triangle::PreparedTriangleSegment`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L369" title="View PreparedTriangleSegment on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L372" title="View PreparedTriangleSegment on GitHub">Source</a></p>
 
 ```wgsl
 public struct PreparedTriangleSegment {
@@ -5233,7 +5235,7 @@ Fields:
 
 ### TriangleClosestPoint
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L816" title="View the first implementation of TriangleClosestPoint on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L901" title="View the first implementation of TriangleClosestPoint on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="TriangleClosestPoint" data-axes="dim">
 
@@ -5241,7 +5243,7 @@ Fields:
 
 #### `nibe_gpu::geom::triangle::TriangleClosestPoint_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L816" title="View TriangleClosestPoint_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L901" title="View TriangleClosestPoint_2d on GitHub">Source</a></p>
 
 ```wgsl
 public struct TriangleClosestPoint_2d {
@@ -5271,7 +5273,7 @@ Fields:
 
 #### `nibe_gpu::geom::triangle::TriangleClosestPoint_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1014" title="View TriangleClosestPoint_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1099" title="View TriangleClosestPoint_3d on GitHub">Source</a></p>
 
 ```wgsl
 public struct TriangleClosestPoint_3d {
@@ -5303,7 +5305,7 @@ Fields:
 
 ### TriangleRayHit
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L433" title="View the first implementation of TriangleRayHit on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L436" title="View the first implementation of TriangleRayHit on GitHub">Source</a></p>
 
 The hit or miss result from [`triangle_ray_intersection`](geom.md#geom-triangle--fn-triangle_ray_intersection), including
 the hit location and which face was hit.
@@ -5314,7 +5316,7 @@ the hit location and which face was hit.
 
 #### `nibe_gpu::geom::triangle::TriangleRayHit`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L433" title="View TriangleRayHit on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L436" title="View TriangleRayHit on GitHub">Source</a></p>
 
 ```wgsl
 public struct TriangleRayHit {
@@ -5355,7 +5357,7 @@ Fields:
 
 ### prepare_triangle_segment
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L645" title="View the first implementation of prepare_triangle_segment on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L648" title="View the first implementation of prepare_triangle_segment on GitHub">Source</a></p>
 
 Prepares the segment from `p0` to `p1` for repeated calls to
 [`triangle_segment_intersection_prepared`](geom.md#geom-triangle--fn-triangle_segment_intersection_prepared). Equal endpoints give a
@@ -5367,7 +5369,7 @@ segment that always misses.
 
 #### `nibe_gpu::geom::triangle::prepare_triangle_segment`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L645" title="View prepare_triangle_segment on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L648" title="View prepare_triangle_segment on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5382,7 +5384,7 @@ public fn prepare_triangle_segment(p0: vec3f, p1: vec3f) -> PreparedTriangleSegm
 
 ### triangle_area
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L158" title="View the first implementation of triangle_area on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L161" title="View the first implementation of triangle_area on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="triangle_area" data-axes="dim">
 
@@ -5390,7 +5392,7 @@ public fn prepare_triangle_segment(p0: vec3f, p1: vec3f) -> PreparedTriangleSegm
 
 #### `nibe_gpu::geom::triangle::triangle_area_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L296" title="View triangle_area_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L299" title="View triangle_area_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5410,7 +5412,7 @@ nearly on a straight line, rounding can give zero or a small nonzero area.
 
 #### `nibe_gpu::geom::triangle::triangle_area_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L158" title="View triangle_area_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L161" title="View triangle_area_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5436,7 +5438,7 @@ as squares underflow, and may compute as zero.
 
 ### triangle_area_vector
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L126" title="View the first implementation of triangle_area_vector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L129" title="View the first implementation of triangle_area_vector on GitHub">Source</a></p>
 
 Returns the area vector `cross(b - a, c - a)`: perpendicular to the triangle,
 with length twice its area. A zero-area triangle gives the zero vector.
@@ -5447,7 +5449,7 @@ with length twice its area. A zero-area triangle gives the zero vector.
 
 #### `nibe_gpu::geom::triangle::triangle_area_vector`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L126" title="View triangle_area_vector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L129" title="View triangle_area_vector on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5462,7 +5464,7 @@ public fn triangle_area_vector(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 
 ### triangle_centroid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L100" title="View the first implementation of triangle_centroid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L103" title="View the first implementation of triangle_centroid on GitHub">Source</a></p>
 
 Returns the mean of the corners `a`, `b`, and `c`.
 
@@ -5482,7 +5484,7 @@ can then give an infinite result. See
 
 #### `nibe_gpu::geom::triangle::triangle_centroid_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L100" title="View triangle_centroid_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L103" title="View triangle_centroid_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5495,7 +5497,7 @@ public fn triangle_centroid_2d(a: vec2f, b: vec2f, c: vec2f) -> vec2f
 
 #### `nibe_gpu::geom::triangle::triangle_centroid_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L119" title="View triangle_centroid_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L122" title="View triangle_centroid_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5510,7 +5512,7 @@ public fn triangle_centroid_3d(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 
 ### triangle_closest_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1000" title="View the first implementation of triangle_closest_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1085" title="View the first implementation of triangle_closest_point on GitHub">Source</a></p>
 
 Returns the closest point on triangle `a`, `b`, `c` to `p`, as corner
 weights, together with its squared distance from `p`. The triangle includes
@@ -5541,7 +5543,7 @@ This keeps products of four differences normal and their sums finite.
 
 #### `nibe_gpu::geom::triangle::triangle_closest_point_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1000" title="View triangle_closest_point_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1085" title="View triangle_closest_point_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5568,7 +5570,7 @@ distance is zero unless `p` is within rounding of an edge.
 
 #### `nibe_gpu::geom::triangle::triangle_closest_point_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1204" title="View triangle_closest_point_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1289" title="View triangle_closest_point_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5602,7 +5604,7 @@ the triangle, that is the closest point.
 
 ### triangle_corner_angle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L176" title="View the first implementation of triangle_corner_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L179" title="View the first implementation of triangle_corner_angle on GitHub">Source</a></p>
 
 Returns the interior angle at `corner` of the triangle with corners `corner`,
 `p`, and `q`, in radians from 0 to π.
@@ -5618,7 +5620,7 @@ The error is at most about $`2.5 \times 10^{-4}`$ radians.
 
 #### `nibe_gpu::geom::triangle::triangle_corner_angle_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L176" title="View triangle_corner_angle_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L179" title="View triangle_corner_angle_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5635,7 +5637,7 @@ For smaller products, underflow can increase the error.
 
 #### `nibe_gpu::geom::triangle::triangle_corner_angle_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L230" title="View triangle_corner_angle_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L233" title="View triangle_corner_angle_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5657,7 +5659,7 @@ For smaller products, underflow can increase the error.
 
 ### triangle_corner_cotangent
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L207" title="View the first implementation of triangle_corner_cotangent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L210" title="View the first implementation of triangle_corner_cotangent on GitHub">Source</a></p>
 
 Returns the cotangent of the interior angle at `corner` of the triangle with
 corners `corner`, `p`, and `q`. The cotangent is cosine divided by sine;
@@ -5679,7 +5681,7 @@ or π, rounding of the cross product dominates; no error bound is promised.
 
 #### `nibe_gpu::geom::triangle::triangle_corner_cotangent_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L207" title="View triangle_corner_cotangent_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L210" title="View triangle_corner_cotangent_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5703,7 +5705,7 @@ For smaller products, underflow can increase the error.
 
 #### `nibe_gpu::geom::triangle::triangle_corner_cotangent_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L264" title="View triangle_corner_cotangent_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L267" title="View triangle_corner_cotangent_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5732,7 +5734,7 @@ For smaller products, underflow can increase the error.
 
 ### triangle_normal
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L141" title="View the first implementation of triangle_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L144" title="View the first implementation of triangle_normal on GitHub">Source</a></p>
 
 Returns the triangle's unit normal, or the zero vector when the triangle is too
 small to normalize reliably.
@@ -5752,7 +5754,7 @@ true area is small or zero.
 
 #### `nibe_gpu::geom::triangle::triangle_normal`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L141" title="View triangle_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L144" title="View triangle_normal on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5767,7 +5769,7 @@ public fn triangle_normal(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 
 ### triangle_quality
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L313" title="View the first implementation of triangle_quality on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L316" title="View the first implementation of triangle_quality on GitHub">Source</a></p>
 
 Returns the triangle's quality, `4 * sqrt(3) * area / (sum of squared edge
 lengths)`: 1 for an equilateral triangle, smaller for less regular shapes,
@@ -5782,7 +5784,7 @@ order up to rounding.
 
 #### `nibe_gpu::geom::triangle::triangle_quality_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L313" title="View triangle_quality_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L316" title="View triangle_quality_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5799,7 +5801,7 @@ collinear triangles whose doubled area underflows.
 
 #### `nibe_gpu::geom::triangle::triangle_quality_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L348" title="View triangle_quality_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L351" title="View triangle_quality_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5823,7 +5825,7 @@ differences stay normal and their sums stay finite.
 
 ### triangle_ray_intersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L519" title="View the first implementation of triangle_ray_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L522" title="View the first implementation of triangle_ray_intersection on GitHub">Source</a></p>
 
 Finds where a ray meets triangle `a`, `b`, `c`. A hit must lie at
 `origin + t * direction` with `t_min <= t <= t_max`.
@@ -5900,7 +5902,7 @@ for the two triangles, so the watertight guarantee is not promised there. See
 
 #### `nibe_gpu::geom::triangle::triangle_ray_intersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L519" title="View triangle_ray_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L522" title="View triangle_ray_intersection on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5915,7 +5917,7 @@ public fn triangle_ray_intersection(a: vec3f, b: vec3f, c: vec3f, origin: vec3f,
 
 ### triangle_segment_crossing_grid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L762" title="View the first implementation of triangle_segment_crossing_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L765" title="View the first implementation of triangle_segment_crossing_grid on GitHub">Source</a></p>
 
 Classifies how the segment from `p0` to `p1` meets triangle `a`, `b`, `c`
 on integer grid coordinates. The triangle includes its edges and corners.
@@ -5957,7 +5959,7 @@ coordinates.
 
 #### `nibe_gpu::geom::triangle::triangle_segment_crossing_grid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L762" title="View triangle_segment_crossing_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L765" title="View triangle_segment_crossing_grid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5968,11 +5970,61 @@ public fn triangle_segment_crossing_grid(a: vec3i, b: vec3i, c: vec3i, p0: vec3i
 
 </div>
 
+<div id="geom-triangle--fn-triangle_segment_crossing_perturbed_grid"></div>
+
+### triangle_segment_crossing_perturbed_grid
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L854" title="View the first implementation of triangle_segment_crossing_perturbed_grid on GitHub">Source</a></p>
+
+Returns whether the segment from `p0` to `p1` crosses the interior of
+triangle `a`, `b`, `c` after translating both endpoints by
+$`(\epsilon, \epsilon^2, \epsilon^3)`$ for all sufficiently small positive
+$`\epsilon`$. The test is exact and symbolic. Reversing the segment or
+permuting the corners leaves the answer unchanged. Axis order matters.
+
+Count a crossing strictly between the translated endpoints. An endpoint
+on the original plane moves to the side given by the first nonzero
+component of `cross(b - a, c - a)` in x, y, z order. Coplanar segments,
+zero-length segments and triangles with zero area always give `false`.
+Use [`triangle_segment_crossing_grid`](geom.md#geom-triangle--fn-triangle_segment_crossing_grid) to classify unshifted contacts.
+
+A crossing strictly between the original endpoints at a shared edge or
+vertex counts exactly once if the incident triangles project along the
+segment onto a tiling of a neighborhood of the hit without overlap.
+The translation moves the projected hit off every edge line, since each
+line lifts to a plane with a nonzero normal and the first nonzero normal
+component determines the shift across it. The hit stays in that
+neighborhood, so exactly one projected interior contains it. Its plane
+intersection stays between the endpoints by continuity.
+
+At an open boundary the shift can leave the surface. At a tangent fold
+the projections can overlap, so both faces or neither can count.
+
+Requires a coordinate span of at most $`2^{31} - 1`$ on each axis across all
+five input points.
+
+<div class="nibe-variants" data-family="triangle_segment_crossing_perturbed_grid" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::triangle::triangle_segment_crossing_perturbed_grid">
+
+#### `nibe_gpu::geom::triangle::triangle_segment_crossing_perturbed_grid`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L854" title="View triangle_segment_crossing_perturbed_grid on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn triangle_segment_crossing_perturbed_grid(a: vec3i, b: vec3i, c: vec3i, p0: vec3i, p1: vec3i) -> bool
+```
+
+</div>
+
+</div>
+
 <div id="geom-triangle--fn-triangle_segment_intersection"></div>
 
 ### triangle_segment_intersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L631" title="View the first implementation of triangle_segment_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L634" title="View the first implementation of triangle_segment_intersection on GitHub">Source</a></p>
 
 Finds where the segment from `p0` to `p1` meets triangle `a`, `b`, `c`.
 
@@ -6033,7 +6085,7 @@ there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::geom::triangle::triangle_segment_intersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L631" title="View triangle_segment_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L634" title="View triangle_segment_intersection on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6048,7 +6100,7 @@ public fn triangle_segment_intersection(a: vec3f, b: vec3f, c: vec3f, p0: vec3f,
 
 ### triangle_segment_intersection_prepared
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L664" title="View the first implementation of triangle_segment_intersection_prepared on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L667" title="View the first implementation of triangle_segment_intersection_prepared on GitHub">Source</a></p>
 
 Finds where a segment from [`prepare_triangle_segment`](geom.md#geom-triangle--fn-prepare_triangle_segment) meets triangle
 `a`, `b`, `c`. Pass the prepared value unchanged for each triangle.
@@ -6068,7 +6120,7 @@ there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::geom::triangle::triangle_segment_intersection_prepared`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L664" title="View triangle_segment_intersection_prepared on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L667" title="View triangle_segment_intersection_prepared on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6083,7 +6135,7 @@ public fn triangle_segment_intersection_prepared(a: vec3f, b: vec3f, c: vec3f, s
 
 ### triangle_signed_area
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L281" title="View the first implementation of triangle_signed_area on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L284" title="View the first implementation of triangle_signed_area on GitHub">Source</a></p>
 
 Returns the signed area of the 2D triangle `a`, `b`, `c`: positive when the
 corners are counter-clockwise, negative when they are clockwise, and zero
@@ -6103,7 +6155,7 @@ For nearly collinear corners, rounding can give the wrong sign or zero; use
 
 #### `nibe_gpu::geom::triangle::triangle_signed_area`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L281" title="View triangle_signed_area on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L284" title="View triangle_signed_area on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

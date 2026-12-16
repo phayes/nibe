@@ -77,7 +77,7 @@
 Keep graph modules dependent on `device` and `collections` only, so they
 can later move to a package of their own.
 
-- [ ] Assemble [CSR rows](../lib/collections.md#module-collectionscsr)
+- [x] Assemble [CSR rows](../lib/graphs.md#module-graphscsr)
   from a list of node pairs. Sort the pairs, sum the weights of repeated
   pairs [by key](../tutorial/by_key.md) and write the row offsets.
   Sparse matrices need the same step.
@@ -98,8 +98,8 @@ can later move to a package of their own.
 
 ## Geometry
 
-- [ ] Use symbolic perturbation to count a shared edge crossing exactly
-  once in grid segment–triangle tests.
+- [x] Use [symbolic perturbation](../lib/geom.md#geom-triangle--fn-triangle_segment_crossing_perturbed_grid)
+  to count a shared edge crossing exactly once in grid segment–triangle tests.
 - [x] Prepare a [segment](../lib/geom.md#geom-triangle--fn-prepare_triangle_segment)
   once for repeated triangle tests and a [ray](../lib/geom.md#geom-box--fn-family-prepare_box_ray)
   once for repeated box tests. Preserve the conservative ray interval.
