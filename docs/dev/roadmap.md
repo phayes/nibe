@@ -4,6 +4,20 @@
 
 - [x] Implement [reductions](../tutorial/reduce.md) with overflow and order contracts.
 - [ ] Compare a compact BVH refit schedule with scanning the plan per split bit.
+- [ ] Split a [Morton-ordered](../lib/spatial.md#module-spatialmorton) list
+  of weighted items into consecutive runs that never exceed a
+  **weight cap**. Return the same runs at every lane count.
+- [ ] Choose the cuts by cost instead. Bisect the sorted list by surface
+  area and underfill until every part fits the cap, one level per
+  [segmented scan and reduction](../tutorial/segments.md#scan-each-row).
+- [ ] Evaluate weighing cut edges in that split. It would then need a
+  graph as well as positions.
+- [ ] Plan a **wide tree** with up to eight children per node over
+  sorted items. Keep the plan apart from the bounds, as
+  [`spatial::bvh_build`](../lib/spatial.md#module-spatialbvh_build) does,
+  so callers can reduce boxes, spheres or their own values up the tree.
+- [ ] Compare building wide nodes bottom-up over the sorted order with
+  collapsing the binary tree.
 - [ ] Benchmark scan sizes, register use and occupancy across GPUs.
 - [ ] Evaluate indirect dispatch for lengths computed on the GPU.
 - [x] Implement [run-length encoding and unique](../tutorial/runs.md).
@@ -44,9 +58,38 @@
   index of dense bricks, with allocation from point sets, in-place
   rebuilds, voxel lookup and trilinear sampling across brick borders.
 - [ ] Add queues and sparse arrays.
+- [ ] Add **bit-packed arrays**: read and write fields of 1 to 32 bits at
+  any bit offset in a word array. Start each block on a word boundary so
+  workgroups can pack blocks without sharing a word.
+- [ ] Pack a block as offsets from its minimum, at a width derived from
+  its range. Reduce the minimum and range per block first.
 - [ ] Test ID counter sets under contention across workgroups.
 - [ ] Benchmark batched bit claims, deferred releases and summary levels
   for nearly full bitsets.
+
+## Graphs
+
+Keep graph modules dependent on `device` and `collections` only, so they
+can later move to a package of their own.
+
+- [ ] Assemble [CSR rows](../lib/collections.md#module-collectionscsr)
+  from a list of node pairs. Sort the pairs, sum the weights of repeated
+  pairs [by key](../tutorial/by_key.md) and write the row offsets.
+  Sparse matrices need the same step.
+- [ ] Label **connected components** with the smallest node index in
+  each. Hook each node to its smallest neighbouring label, then shorten
+  the chains of labels by pointer jumping.
+- [ ] Compare a fixed number of rounds with a counter read between
+  batches of rounds for detecting that labelling has finished.
+- [ ] Add one synchronous round of **label propagation under a weight
+  cap**. Each node proposes its best neighbouring part. Sort the
+  proposals for each part by gain and then node index, and admit the
+  prefix that fits.
+- [ ] Evaluate moving that admission into `device` as a segment
+  primitive. It reads no edges.
+- [ ] Test that no part exceeds the cap on a star, a clique and a long
+  path. On the star, a round without the cap moves every leaf into the
+  hub's part.
 
 ## Geometry
 
@@ -60,6 +103,10 @@
   separating-axis test.
 - [ ] Fit oriented bounding boxes to point sets, minimizing volume or
   surface area.
+- [ ] Add the smallest [sphere](../lib/geom.md#module-geomsphere)
+  enclosing two spheres, and an enclosing sphere for a point set built
+  from reductions. Merging many spheres depends on their order, so fix
+  the order and return the same sphere at every lane count.
 - [ ] Add generalized winding numbers for inside tests against triangle
   soups and polylines.
 - [ ] Add marching squares and marching cubes for extracting isosurfaces
@@ -139,6 +186,9 @@
 - [ ] Benchmark [row sorting](../lib/collectives.md#sort_segment) with original
   indices, batched short rows or merged runs.
 - [ ] Evaluate separate ID reservation and claim calls and versioned IDs for reuse.
+- [ ] Add graph contraction and multilevel coarsening if capped label
+  propagation leaves cuts well short of a multilevel partitioner. Decide
+  then whether graphs become a package of their own.
 - [ ] Add Gaussian and mean curvature for Bézier patches.
 - [ ] Add second derivatives for 1D value noise and ping-pong and weighted
   fractal sums.
