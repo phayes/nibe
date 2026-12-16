@@ -2,9 +2,58 @@
 //! insertion and lookup from many workgroups. Use a map to associate each key
 //! with a record, count repeated keys, or keep a set of unique keys.
 //!
-//! You allocate the buffer and choose a fixed capacity. Nibe manages the key
-//! in each entry and returns its buffer index; you read and write the value
-//! words that follow it. Entries stay in place while their keys are live.
+//! You allocate the buffer and choose a fixed capacity. Entries stay in place
+//! while their keys are live.
+//!
+//! Use [`DeviceHashMap`] for one `u32` value per key. For sets, wider records,
+//! custom hashes or direct access to stable entry indices, use
+//! [`RawDeviceHashMap`] and manage the value words yourself.
+//!
+//! ### Store one value per key
+//!
+//! Bind 2048 atomic words for this example. Call each function in a separate
+//! dispatch, in order. Clear with one invocation, then insert and query with
+//! as many invocations as needed.
+//!
+//! ```wesl
+//! import nibe_gpu::collections::device::hash_map::{
+//!     DeviceHashMap, HashMapValue, device_hash_map_clear, device_hash_map_insert,
+//!     device_hash_map_get, hash_map_full,
+//! };
+//!
+//! @group(0) @binding(0) var<storage, read_write> table: array<atomic<u32>>;
+//! const map = DeviceHashMap(0u, 1024u);
+//!
+//! fn clear_table() {
+//!     device_hash_map_clear(&table, map, 0u, 1u);
+//! }
+//!
+//! fn add_owner(key: u32, owner: u32) -> bool {
+//!     return device_hash_map_insert(&table, map, key, owner) != hash_map_full;
+//! }
+//!
+//! fn lookup_owner(key: u32) -> HashMapValue {
+//!     return device_hash_map_get(&table, map, key);
+//! }
+//! ```
+//!
+//! Record any [`hash_map_full`] result for the host as in the raw example
+//! below. A duplicate leaves the winner's value intact. Seeing the key or
+//! receiving [`hash_map_present`] does not publish that value to another
+//! invocation. Follow "Scheduling operations" below for both interfaces.
+//! In particular, give each of these operations its own phase per table:
+//!
+//! - Clear with [`device_hash_map_clear`].
+//! - Insert with [`device_hash_map_insert`] or [`device_hash_map_insert_exclusive`],
+//!   choosing just one for the whole phase.
+//! - Read with [`device_hash_map_get`] or [`device_hash_map_get_read_only`].
+//! - Update existing values with any combination of [`device_hash_map_add`],
+//!   [`device_hash_map_exchange`] and [`device_hash_map_compare_exchange`].
+//!   Concurrent updates to one key take effect in an unspecified order.
+//! - Remove keys with [`device_hash_map_remove`].
+//!
+//! Repeat phases as needed. To count duplicates during insertion itself,
+//! use the raw interface as in "Count occurrences of each key".
 //!
 //! ### Before you start
 //!
@@ -175,7 +224,7 @@
 //!
 //! Both [`hash_map_new`] and [`hash_map_present`] contribute to the count. Do not
 //! reset a counter in the `hash_map_new` branch: another invocation may have
-//! already incremented it. Insertion itself never writes value words.
+//! already incremented it. [`hash_map_insert_if_absent`] never writes value words.
 //! The later query dispatch reads the completed counts; for input
 //! `[7, 9, 7]`, it produces `[2, 1, 2]`. Counts use `u32` arithmetic and wrap
 //! if they exceed `0xffffffffu`.
@@ -730,4 +779,129 @@ public fn hash_map_find_read_only_hashed(buffer: ptr<storage, array<u32>, read>,
         slot = probe_next(slot, map.capacity);
     }
     return hash_map_missing;
+}
+
+/// Describes a fixed-capacity map of `u32` keys to `u32` values in the same
+/// [WGSL layout](https://www.w3.org/TR/WGSL/#memory-layouts) as
+/// [`RawDeviceHashMap(offset, capacity, 2u)`](nibe_gpu::collections::device::hash_map::RawDeviceHashMap).
+/// Each entry occupies two consecutive 4-byte words, key first.
+/// Provide at least `offset + 2 * capacity` words, with the total fitting in
+/// `u32`. Use the same region and default hash throughout the table's lifetime.
+///
+/// Initialize with [`device_hash_map_clear`] or supply a [`RawDeviceHashMap`]
+/// with the two-word layout above. Use
+/// [`probe_empty_key`](nibe_gpu::collections::hash_probe::probe_empty_key) for unused keys,
+/// [`probe_erased_key`](nibe_gpu::collections::hash_probe::probe_erased_key) for deletions
+/// and [`lowbias32`](nibe_gpu::hash::integer::lowbias32) with linear probing
+/// as described in "Choose capacity and hashes".
+/// Every `device_hash_map_*` operation requires keys in `0u` through
+/// `0xfffffffdu`. Values may use all 32 bits. Follow the module's phase
+/// rules. Writable storage requires a compute or fragment shader.
+public struct DeviceHashMap {
+    /// Index of the first key in words from the start of the buffer.
+    offset: u32,
+    /// Number of entries, a power of two of at least 1.
+    capacity: u32,
+}
+
+/// Result of a lookup or atomic update. Check `found` to distinguish a
+/// missing key from a stored zero.
+public struct HashMapValue {
+    /// Whether the key was present.
+    found: bool,
+    /// Value observed before any update by this call, or zero on a miss.
+    value: u32,
+}
+
+@must_use
+fn raw_map(map: DeviceHashMap) -> RawDeviceHashMap {
+    return RawDeviceHashMap(map.offset, map.capacity, 2u);
+}
+
+/// Clears entries `first`, `first + step`, ... below `map.capacity` in
+/// `buffer`, marking keys empty and zeroing values. As for [`hash_map_clear`],
+/// partition entries exactly once in a dedicated phase with positive `step`
+/// and `map.capacity - 1 + step` fitting in `u32`.
+public fn device_hash_map_clear(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, first: u32, step: u32) {
+    hash_map_clear(buffer, raw_map(map), 0u, first, step);
+}
+
+{% for suffix, insert in [("", "hash_map_insert_if_absent"), ("_exclusive", "hash_map_insert_exclusive")] %}
+
+/// Adds `key` with `value` to `map` in `buffer`, returning [`hash_map_new`].
+/// Returns [`hash_map_present`] without replacing an existing value, or
+/// [`hash_map_full`] if the key is absent and no usable entry remains.
+/// Read or update values only in a later phase.
+{% if suffix -%}
+/// Each key must have at most one inserter in this phase. Different keys
+/// can compete for empty and erased entries.
+{% else -%}
+/// Concurrent duplicates are allowed. If insertion succeeds, exactly one
+/// caller stores its value and the others get [`hash_map_present`]. Erased
+/// entries count as occupied. Use [`device_hash_map_insert_exclusive`] in
+/// a separate phase to reclaim them.
+{% endif -%}
+public fn device_hash_map_insert{{ suffix }}(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32, value: u32) -> u32 {
+    let result = {{ insert }}(buffer, raw_map(map), key);
+    if result.status == hash_map_new {
+        atomicStore(&(*buffer)[result.entry_word + 1u], value);
+    }
+    return result.status;
+}
+{% endfor %}
+
+{% for name, operation in [("get", "atomicLoad"), ("add", "atomicAdd"), ("exchange", "atomicExchange"), ("compare_exchange", "atomicCompareExchangeWeak")] %}
+
+{% if name == "get" -%}
+/// Returns the value of `key` in `map` in `buffer` during a query phase.
+/// Finish all writes before querying. See [`device_hash_map_get_read_only`]
+/// for a read-only binding.
+@must_use
+{% else -%}
+{% if name == "add" -%}
+/// Atomically adds `value` to the value of `key` in `map` in `buffer`,
+/// wrapping modulo 2^32.
+{% elif name == "exchange" -%}
+/// Atomically replaces the value of `key` in `map` in `buffer` with `value`.
+{% else -%}
+/// Atomically replaces the value of `key` in `map` in `buffer` with `value`
+/// exactly when `result.found && result.value == expected`. Retries spurious
+/// failures without a fixed bound.
+{% endif -%}
+/// Returns the old value. A missing key leaves the table unchanged and
+/// returns `found = false`. Concurrent updates require a phase with fixed keys.
+{% endif -%}
+public fn device_hash_map_{{ name }}(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32{% if name == "compare_exchange" %}, expected: u32{% endif %}{% if name != "get" %}, value: u32{% endif %}) -> HashMapValue {
+    let entry = hash_map_find(buffer, raw_map(map), key);
+    if entry == hash_map_missing {
+        return HashMapValue(false, 0u);
+    }
+    {% if name == "compare_exchange" %}
+    var attempt = atomicCompareExchangeWeak(&(*buffer)[entry + 1u], expected, value);
+    while !attempt.exchanged && attempt.old_value == expected {
+        attempt = atomicCompareExchangeWeak(&(*buffer)[entry + 1u], expected, value);
+    }
+    return HashMapValue(true, attempt.old_value);
+    {% else %}
+    return HashMapValue(true, {{ operation }}(&(*buffer)[entry + 1u]{% if name != "get" %}, value{% endif %}));
+    {% endif %}
+}
+{% endfor %}
+
+/// Returns the value of `key` in `map` through a read-only binding of
+/// `buffer`. Use in any shader stage after all writes have finished.
+@must_use
+public fn device_hash_map_get_read_only(buffer: ptr<storage, array<u32>, read>, map: DeviceHashMap, key: u32) -> HashMapValue {
+    let entry = hash_map_find_read_only(buffer, raw_map(map), key);
+    if entry == hash_map_missing {
+        return HashMapValue(false, 0u);
+    }
+    return HashMapValue(true, (*buffer)[entry + 1u]);
+}
+
+/// Removes `key` from `map` in `buffer` and zeros its value. Only the caller
+/// that removed the key gets `true`. Run removals in their own phase.
+/// Only [`device_hash_map_insert_exclusive`] can reuse the entry before clear.
+public fn device_hash_map_remove(buffer: ptr<storage, array<atomic<u32>>, read_write>, map: DeviceHashMap, key: u32) -> bool {
+    return hash_map_erase(buffer, raw_map(map), key, 0u) != hash_map_missing;
 }
