@@ -5542,6 +5542,290 @@ public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool
 
 </div>
 
+## Module `collections/workgroup/hash_set` (unstable)
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl" title="View shaders/collections/workgroup/hash_set.wesl on GitHub">Source</a></p>
+
+Deduplicate `u32` keys across one workgroup using only atomic scratch.
+Use these functions in compute shaders with `unrestricted_pointer_parameters`.
+Set `WORKGROUP_SIZE` to the entry point's total invocations per workgroup.
+
+```wesl
+// Each invocation checks whether any invocation inserted zero.
+let handle = hash_set_create(16u, ctx);
+if hash_set_ok(handle) {
+    _ = hash_set_insert(handle, ctx.index & 15u);
+    workgroupBarrier();
+    let has_zero = hash_set_contains(handle, 0u);
+    hash_set_destroy(handle, ctx);
+}
+```
+
+
+<h3 id="collections-workgroup-hash_set-storage-and-lifetime">Storage and lifetime</h3>
+
+
+Each set owns one `atomic_scratch` word per entry at the pool end,
+rounded up to whole blocks of `ATOMIC_SCRATCH_POOL_BLOCK_WORDS` words.
+The pool holds at most 64 blocks. Each block defaults to
+`ATOMIC_SCRATCH_SIZE` divided by 64, rounded up. A set needs one
+contiguous run of blocks. Padding adds no entries.
+Check [`hash_set_ok`](collections.md#collections-workgroup-hash_set--fn-hash_set_ok) before use. Pass the successful handle unchanged
+until you destroy it. Sets may stay live across collectives and be
+destroyed in any order.
+
+Keys range from `0u` through `0xfffffffdu`. The two largest words mark
+empty and removed entries. Only [`hash_set_clear`](collections.md#collections-workgroup-hash_set--fn-hash_set_clear) recovers removed
+entries. For tombstone reuse, custom hashes or caller-owned arrays, use
+`nibe_gpu::collections::workgroup::raw::hash_set`.
+
+
+<h3 id="collections-workgroup-hash_set-concurrent-access">Concurrent access</h3>
+
+
+Any invocations may insert together or remove together. Separate inserts
+from removals with `workgroupBarrier()` in uniform control flow. For
+stable membership queries, use barriers to separate reads from updates.
+Each search visits at most `capacity` entries. Updates may retry weak
+compare-and-exchange without a fixed bound.
+
+**Unstable API:** may change incompatibly in any release. Its layout in atomic scratch may change with WESL [const generics](https://github.com/webgpu-tools/wesl-spec/issues/180).
+
+<div id="collections-workgroup-hash_set--struct-workgrouphashset"></div>
+
+### WorkgroupHashSet
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L57" title="View the first implementation of WorkgroupHashSet on GitHub">Source</a></p>
+
+Handle returned by [`hash_set_create`](collections.md#collections-workgroup-hash_set--fn-hash_set_create).
+
+<div class="nibe-variants" data-family="WorkgroupHashSet" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_set::WorkgroupHashSet">
+
+#### `nibe_gpu::collections::workgroup::hash_set::WorkgroupHashSet`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L57" title="View WorkgroupHashSet on GitHub">Source</a></p>
+
+```wgsl
+public struct WorkgroupHashSet {
+    keys: Allocation,
+    capacity: u32,
+}
+```
+
+Fields:
+
+- `keys: Allocation`
+
+  Pool allocation in `atomic_scratch`, or a failed allocation.
+
+- `capacity: u32`
+
+  Number of entries, excluding any pool padding.
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-hash_set--fn-hash_set_clear"></div>
+
+### hash_set_clear
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L105" title="View the first implementation of hash_set_clear on GitHub">Source</a></p>
+
+Removes every key and tombstone from the set's atomic words, restoring
+full capacity. Every invocation must call in uniform control flow with
+the same live set and its unchanged entry-point `ctx`. Workgroup barriers
+precede and follow the writes.
+
+<div class="nibe-variants" data-family="hash_set_clear" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_set::hash_set_clear">
+
+#### `nibe_gpu::collections::workgroup::hash_set::hash_set_clear`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L105" title="View hash_set_clear on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_clear(handle: WorkgroupHashSet, ctx: WorkgroupContext)
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-hash_set--fn-hash_set_contains"></div>
+
+### hash_set_contains
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L124" title="View the first implementation of hash_set_contains on GitHub">Source</a></p>
+
+Returns whether the search observed `key`. During a concurrent update
+of that key, either result is possible. `key` must be at most `0xfffffffdu`.
+
+<div class="nibe-variants" data-family="hash_set_contains" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_set::hash_set_contains">
+
+#### `nibe_gpu::collections::workgroup::hash_set::hash_set_contains`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L124" title="View hash_set_contains on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn hash_set_contains(handle: WorkgroupHashSet, key: u32) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-hash_set--fn-hash_set_create"></div>
+
+### hash_set_create
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L78" title="View the first implementation of hash_set_create on GitHub">Source</a></p>
+
+Creates an empty set with room for `capacity` keys. Every invocation
+must call in uniform control flow with the same power of two from 1
+through $`2^{31}`$ and its unchanged entry-point `ctx`. The result is
+workgroup-uniform.
+
+Requires `capacity` free contiguous atomic pool words rounded up to whole
+blocks. On exhaustion, returns a failed handle without holding storage.
+The pool records missing blocks beyond the longest free run in words.
+`atomic_scratch_max_missing(ctx)` reports the workgroup's largest atomic
+scratch shortfall in words.
+
+<div class="nibe-variants" data-family="hash_set_create" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_set::hash_set_create">
+
+#### `nibe_gpu::collections::workgroup::hash_set::hash_set_create`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L78" title="View hash_set_create on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_create(capacity: u32, ctx: WorkgroupContext) -> WorkgroupHashSet
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-hash_set--fn-hash_set_destroy"></div>
+
+### hash_set_destroy
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L97" title="View the first implementation of hash_set_destroy on GitHub">Source</a></p>
+
+Releases the set's atomic pool allocation. Returns true on success or
+false if the allocation was rejected and remains allocated. The result
+is workgroup-uniform.
+
+After finishing all accesses, every invocation must call in uniform
+control flow with the same live set and its unchanged entry-point `ctx`.
+
+<div class="nibe-variants" data-family="hash_set_destroy" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_set::hash_set_destroy">
+
+#### `nibe_gpu::collections::workgroup::hash_set::hash_set_destroy`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L97" title="View hash_set_destroy on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_destroy(handle: WorkgroupHashSet, ctx: WorkgroupContext) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-hash_set--fn-hash_set_insert"></div>
+
+### hash_set_insert
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L118" title="View the first implementation of hash_set_insert on GitHub">Source</a></p>
+
+Adds `key` if absent. `key` must be at most `0xfffffffdu`.
+Returns a status from `nibe_gpu::collections::workgroup::hash_map`.
+When concurrent inserts add the same key, exactly one returns
+[`hash_map_new`](collections.md#collections-workgroup-hash_map--const-hash_map_new).
+The others and later duplicates return
+[`hash_map_present`](collections.md#collections-workgroup-hash_map--const-hash_map_present).
+An absent key with no unused entry returns
+[`hash_map_full`](collections.md#collections-workgroup-hash_map--const-hash_map_full),
+even if there are tombstones.
+
+<div class="nibe-variants" data-family="hash_set_insert" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_set::hash_set_insert">
+
+#### `nibe_gpu::collections::workgroup::hash_set::hash_set_insert`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L118" title="View hash_set_insert on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_insert(handle: WorkgroupHashSet, key: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-hash_set--fn-hash_set_ok"></div>
+
+### hash_set_ok
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L87" title="View the first implementation of hash_set_ok on GitHub">Source</a></p>
+
+Returns whether [`hash_set_create`](collections.md#collections-workgroup-hash_set--fn-hash_set_create) succeeded.
+
+<div class="nibe-variants" data-family="hash_set_ok" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_set::hash_set_ok">
+
+#### `nibe_gpu::collections::workgroup::hash_set::hash_set_ok`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L87" title="View hash_set_ok on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn hash_set_ok(handle: WorkgroupHashSet) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="collections-workgroup-hash_set--fn-hash_set_remove"></div>
+
+### hash_set_remove
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L131" title="View the first implementation of hash_set_remove on GitHub">Source</a></p>
+
+Replaces `key` with a tombstone and returns whether this call removed it.
+`key` must be at most `0xfffffffdu`.
+Concurrent removals of a present key return true exactly once.
+
+<div class="nibe-variants" data-family="hash_set_remove" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::workgroup::hash_set::hash_set_remove">
+
+#### `nibe_gpu::collections::workgroup::hash_set::hash_set_remove`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_set.wesl#L131" title="View hash_set_remove on GitHub">Source</a></p>
+
+```wgsl
+public fn hash_set_remove(handle: WorkgroupHashSet, key: u32) -> bool
+```
+
+</div>
+
+</div>
+
 ## Module `collections/workgroup/id_counter` (unstable)
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl" title="View shaders/collections/workgroup/id_counter.wesl on GitHub">Source</a></p>

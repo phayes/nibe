@@ -4,7 +4,7 @@
 |---|---|
 | [Animation](animation.md) | Easing curves and analytic damped springs. |
 | [Bits](bits.md) | Bit manipulation, masks, packing, alignment, and interleaving. |
-| [Collections](collections.md) | Bitsets, bit-packed arrays, hash maps, ID counters, sorted searches and CSR structures. |
+| [Collections](collections.md) | Bitsets, bit-packed arrays, hash maps and sets, ID counters, sorted searches and CSR structures. |
 | [Collectives](collectives.md) | Workgroup reductions, scans, votes, broadcasts, sorting, histograms, and compaction. |
 | [Colour](colour.md) | sRGB transfer curves, luminance, HSL and HSV, hue rotation and blending, tone mapping, and colour palettes. |
 | [Device](device.md) | Prefix sums across workgroups, using separate buffers or a shared array. |

@@ -2354,6 +2354,1048 @@ Works on each component separately.
 
 </div>
 
+## Module `animation/penner`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl" title="View shaders/animation/penner.wesl on GitHub">Source</a></p>
+
+Robert Penner's elastic curves, his back coefficients and out-in easing.
+
+Out-in curves play an ease-out over the first half of the animation
+and an ease-in over the second, each at half height. For example,
+[`ease_out_in_elastic`](animation.md#animation-penner--fn-family-ease_out_in_elastic) joins two continuous curves at the midpoint.
+[`ease_out_in_penner_elastic`](animation.md#animation-penner--fn-family-ease_out_in_penner_elastic) has a small jump there instead.
+
+Pass the back coefficients directly as `overshoot` in
+`animation::easing`, splatting them for vector arguments.
+
+### Constants
+
+Module: `nibe_gpu::animation::penner`
+
+<div id="animation-penner--const-back_overshoot"></div>
+
+#### `back_overshoot`
+
+```wgsl
+public const back_overshoot: f32 = 1.70158;
+```
+
+Penner's coefficient for [ease-in back](animation.md#animation-easing--fn-family-ease_in_back),
+[ease-out back](animation.md#animation-easing--fn-family-ease_out_back) and [`ease_out_in_back`](animation.md#animation-penner--fn-family-ease_out_in_back).
+A full swing overshoots by about `10%`, a half swing by about `5%`.
+
+<div id="animation-penner--const-back_in_out_overshoot"></div>
+
+#### `back_in_out_overshoot`
+
+```wgsl
+public const back_in_out_overshoot: f32 = 1.70158 * 1.525;
+```
+
+Penner's coefficient for [ease-in-out back](animation.md#animation-easing--fn-family-ease_in_out_back).
+The factor of `1.525` brings each half swing to about `10%` overshoot.
+
+<div id="animation-penner--fn-family-ease_in_out_penner_elastic"></div>
+
+### ease_in_out_penner_elastic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L113" title="View the first implementation of ease_in_out_penner_elastic on GitHub">Source</a></p>
+
+Returns Penner's elastic ease-in-out. Each half uses period `0.45` in
+its own time (`0.225` in `t`) and half the amplitude of [`ease_in_penner_elastic`](animation.md#animation-penner--fn-family-ease_in_penner_elastic).
+The halves meet continuously at exactly `0.5` with equal slopes.
+Both ends jump. The interior limits are `d = 2^-11 * cos(4π/9)` at
+the start and `1 - d` at the end.
+
+Clamps progress `t` to [0, 1] and returns exactly `0` and `1` at the ends.
+The amplitude and period are fixed. Expect absolute error up to about
+`5e-4` from WGSL's `cos` and `exp2`.
+
+<div class="nibe-variants" data-family="ease_in_out_penner_elastic" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_in_out_penner_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_in_out_penner_elastic_f32">
+
+#### `nibe_gpu::animation::penner::ease_in_out_penner_elastic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L113" title="View ease_in_out_penner_elastic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_in_out_penner_elastic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_in_out_penner_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_in_out_penner_elastic_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_in_out_penner_elastic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L199" title="View ease_in_out_penner_elastic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_in_out_penner_elastic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_in_out_penner_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_in_out_penner_elastic_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_in_out_penner_elastic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L287" title="View ease_in_out_penner_elastic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_in_out_penner_elastic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_in_out_penner_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_in_out_penner_elastic_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_in_out_penner_elastic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L375" title="View ease_in_out_penner_elastic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_in_out_penner_elastic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_in_penner_elastic"></div>
+
+### ease_in_penner_elastic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L78" title="View the first implementation of ease_in_penner_elastic on GitHub">Source</a></p>
+
+Returns Penner's elastic ease-in, oscillating around `0` before rising to `1`.
+At distance `x = 1 - t` from the end the interior value is
+`2^(-10x) * cos(2πx / 0.3)`. The period is `0.3`. The curve jumps from
+`0` to a right limit of `-2^-11` at the start and ends continuously.
+For continuity at both ends use [ease-in elastic](animation.md#animation-easing--fn-family-ease_in_elastic).
+
+Clamps progress `t` to [0, 1] and returns exactly `0` and `1` at the ends.
+The amplitude and period are fixed. Expect absolute error up to about
+`5e-4` from WGSL's `cos` and `exp2`.
+
+<div class="nibe-variants" data-family="ease_in_penner_elastic" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_in_penner_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_in_penner_elastic_f32">
+
+#### `nibe_gpu::animation::penner::ease_in_penner_elastic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L78" title="View ease_in_penner_elastic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_in_penner_elastic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_in_penner_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_in_penner_elastic_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_in_penner_elastic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L160" title="View ease_in_penner_elastic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_in_penner_elastic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_in_penner_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_in_penner_elastic_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_in_penner_elastic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L248" title="View ease_in_penner_elastic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_in_penner_elastic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_in_penner_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_in_penner_elastic_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_in_penner_elastic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L336" title="View ease_in_penner_elastic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_in_penner_elastic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in"></div>
+
+### ease_out_in
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L414" title="View the first implementation of ease_out_in on GitHub">Source</a></p>
+
+Returns [ease-out](animation.md#animation-easing--fn-family-ease_out) followed
+by [ease-in](animation.md#animation-easing--fn-family-ease_in), each at half
+height over half the duration. The halves meet continuously at `t = 0.5`.
+
+Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+Clamps `t` to [0, 1]. Requires `0 < power <= 64`. At the midpoint
+the slope is zero above power `1`, one at `1` and infinite below `1`.
+Expect absolute error under about `3e-5` from WGSL's `pow`.
+
+<div class="nibe-variants" data-family="ease_out_in" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L414" title="View ease_out_in_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_f32(t: f32, power: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L437" title="View ease_out_in_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_vec2f(t: vec2f, power: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L460" title="View ease_out_in_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_vec3f(t: vec3f, power: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L483" title="View ease_out_in_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_vec4f(t: vec4f, power: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in_back"></div>
+
+### ease_out_in_back
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L833" title="View the first implementation of ease_out_in_back on GitHub">Source</a></p>
+
+Returns [ease-out](animation.md#animation-easing--fn-family-ease_out_back) followed
+by [ease-in](animation.md#animation-easing--fn-family-ease_in_back), each at half
+height over half the duration. The halves meet continuously at `t = 0.5`.
+
+Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+Positive `overshoot` swings past the midpoint in both directions.
+Use [`back_overshoot`](animation.md#animation-penner--const-back_overshoot) for Penner's curve or `0` for cubic easing.
+Requires `|overshoot| <= 2^24` and `|t| <= 2^22`. The cubic continues
+outside [0, 1]. Expect a few ULP relative to the largest term.
+
+<div class="nibe-variants" data-family="ease_out_in_back" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_back_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_back_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_back_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L833" title="View ease_out_in_back_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_back_f32(t: f32, overshoot: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_back_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_back_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_back_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L856" title="View ease_out_in_back_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_back_vec2f(t: vec2f, overshoot: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_back_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_back_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_back_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L879" title="View ease_out_in_back_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_back_vec3f(t: vec3f, overshoot: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_back_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_back_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_back_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L902" title="View ease_out_in_back_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_back_vec4f(t: vec4f, overshoot: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in_bounce"></div>
+
+### ease_out_in_bounce
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L999" title="View the first implementation of ease_out_in_bounce on GitHub">Source</a></p>
+
+Returns [ease-out](animation.md#animation-easing--fn-family-ease_out_bounce) followed
+by [ease-in](animation.md#animation-easing--fn-family-ease_in_bounce), each at half
+height over half the duration. The halves meet continuously at `t = 0.5`.
+
+Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+Clamps `t` to [0, 1]. Expect absolute error up to about
+`1e-6`. The slope changes abruptly at each rebound.
+
+<div class="nibe-variants" data-family="ease_out_in_bounce" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_bounce_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_bounce_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_bounce_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L999" title="View ease_out_in_bounce_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_bounce_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_bounce_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_bounce_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_bounce_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L1019" title="View ease_out_in_bounce_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_bounce_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_bounce_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_bounce_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_bounce_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L1039" title="View ease_out_in_bounce_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_bounce_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_bounce_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_bounce_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_bounce_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L1059" title="View ease_out_in_bounce_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_bounce_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in_cubic"></div>
+
+### ease_out_in_cubic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L586" title="View the first implementation of ease_out_in_cubic on GitHub">Source</a></p>
+
+Returns [ease-out](animation.md#animation-easing--fn-family-ease_out_cubic) followed
+by [ease-in](animation.md#animation-easing--fn-family-ease_in_cubic), each at half
+height over half the duration. The halves meet continuously at `t = 0.5`.
+
+Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+Requires `-4194303.5 <= t <= 4194304`. The polynomial continues
+outside [0, 1].
+Expect a few ULP relative to the larger of `0.5` and the power term.
+
+<div class="nibe-variants" data-family="ease_out_in_cubic" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_cubic_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_cubic_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_cubic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L586" title="View ease_out_in_cubic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_cubic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_cubic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_cubic_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_cubic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L607" title="View ease_out_in_cubic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_cubic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_cubic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_cubic_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_cubic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L628" title="View ease_out_in_cubic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_cubic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_cubic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_cubic_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_cubic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L649" title="View ease_out_in_cubic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_cubic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in_elastic"></div>
+
+### ease_out_in_elastic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L1077" title="View the first implementation of ease_out_in_elastic on GitHub">Source</a></p>
+
+Returns [ease-out](animation.md#animation-easing--fn-family-ease_out_elastic) followed
+by [ease-in](animation.md#animation-easing--fn-family-ease_in_elastic), each at half
+height over half the duration. The halves meet continuously at `t = 0.5`.
+
+Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+Clamps `t` to [0, 1]. Expect absolute error up to about
+`2.5e-4`. Each half makes `3.25` oscillations (period `2/13` in `t`).
+
+<div class="nibe-variants" data-family="ease_out_in_elastic" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_elastic_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_elastic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L1077" title="View ease_out_in_elastic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_elastic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_elastic_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_elastic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L1097" title="View ease_out_in_elastic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_elastic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_elastic_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_elastic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L1117" title="View ease_out_in_elastic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_elastic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_elastic_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_elastic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L1137" title="View ease_out_in_elastic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_elastic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in_exponential"></div>
+
+### ease_out_in_exponential
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L921" title="View the first implementation of ease_out_in_exponential on GitHub">Source</a></p>
+
+Returns [ease-out](animation.md#animation-easing--fn-family-ease_out_exponential) followed
+by [ease-in](animation.md#animation-easing--fn-family-ease_in_exponential), each at half
+height over half the duration. The halves meet continuously at `t = 0.5`.
+
+Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+Clamps `t` to [0, 1]. Expect absolute error up to about
+`1.5e-6`. Rescaling the exponential removes the jump at the midpoint.
+
+<div class="nibe-variants" data-family="ease_out_in_exponential" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_exponential_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_exponential_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_exponential_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L921" title="View ease_out_in_exponential_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_exponential_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_exponential_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_exponential_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_exponential_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L941" title="View ease_out_in_exponential_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_exponential_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_exponential_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_exponential_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_exponential_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L961" title="View ease_out_in_exponential_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_exponential_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_exponential_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_exponential_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_exponential_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L981" title="View ease_out_in_exponential_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_exponential_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in_penner_elastic"></div>
+
+### ease_out_in_penner_elastic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L132" title="View the first implementation of ease_out_in_penner_elastic on GitHub">Source</a></p>
+
+Returns [`ease_out_penner_elastic`](animation.md#animation-penner--fn-family-ease_out_penner_elastic) followed by [`ease_in_penner_elastic`](animation.md#animation-penner--fn-family-ease_in_penner_elastic).
+Each half has period `0.3` in its own time (`0.15` in `t`) and half
+amplitude. Both ends are continuous. At `t = 0.5` the result is exactly
+`0.5`, with left limit `0.5 + 2^-12` and right limit `0.5 - 2^-12`.
+
+Clamps progress `t` to [0, 1] and returns exactly `0` and `1` at the ends.
+The amplitude and period are fixed. Expect absolute error up to about
+`5e-4` from WGSL's `cos` and `exp2`.
+
+<div class="nibe-variants" data-family="ease_out_in_penner_elastic" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_penner_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_penner_elastic_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_penner_elastic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L132" title="View ease_out_in_penner_elastic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_penner_elastic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_penner_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_penner_elastic_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_penner_elastic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L220" title="View ease_out_in_penner_elastic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_penner_elastic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_penner_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_penner_elastic_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_penner_elastic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L308" title="View ease_out_in_penner_elastic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_penner_elastic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_penner_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_penner_elastic_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_penner_elastic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L396" title="View ease_out_in_penner_elastic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_penner_elastic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in_quadratic"></div>
+
+### ease_out_in_quadratic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L504" title="View the first implementation of ease_out_in_quadratic on GitHub">Source</a></p>
+
+Returns [ease-out](animation.md#animation-easing--fn-family-ease_out_quadratic) followed
+by [ease-in](animation.md#animation-easing--fn-family-ease_in_quadratic), each at half
+height over half the duration. The halves meet continuously at `t = 0.5`.
+
+Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+Requires `-4194303.5 <= t <= 4194304`. The polynomial continues
+outside [0, 1].
+Expect a few ULP relative to the larger of `0.5` and the power term.
+
+<div class="nibe-variants" data-family="ease_out_in_quadratic" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quadratic_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quadratic_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quadratic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L504" title="View ease_out_in_quadratic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quadratic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quadratic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quadratic_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quadratic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L525" title="View ease_out_in_quadratic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quadratic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quadratic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quadratic_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quadratic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L546" title="View ease_out_in_quadratic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quadratic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quadratic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quadratic_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quadratic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L567" title="View ease_out_in_quadratic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quadratic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in_quartic"></div>
+
+### ease_out_in_quartic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L668" title="View the first implementation of ease_out_in_quartic on GitHub">Source</a></p>
+
+Returns [ease-out](animation.md#animation-easing--fn-family-ease_out_quartic) followed
+by [ease-in](animation.md#animation-easing--fn-family-ease_in_quartic), each at half
+height over half the duration. The halves meet continuously at `t = 0.5`.
+
+Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+Requires `-4194303.5 <= t <= 4194304`. The polynomial continues
+outside [0, 1].
+Expect a few ULP relative to the larger of `0.5` and the power term.
+
+<div class="nibe-variants" data-family="ease_out_in_quartic" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quartic_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quartic_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quartic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L668" title="View ease_out_in_quartic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quartic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quartic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quartic_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quartic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L689" title="View ease_out_in_quartic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quartic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quartic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quartic_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quartic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L710" title="View ease_out_in_quartic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quartic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quartic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quartic_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quartic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L731" title="View ease_out_in_quartic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quartic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_in_quintic"></div>
+
+### ease_out_in_quintic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L750" title="View the first implementation of ease_out_in_quintic on GitHub">Source</a></p>
+
+Returns [ease-out](animation.md#animation-easing--fn-family-ease_out_quintic) followed
+by [ease-in](animation.md#animation-easing--fn-family-ease_in_quintic), each at half
+height over half the duration. The halves meet continuously at `t = 0.5`.
+
+Progress `t` gives exactly `0`, `0.5` and `1` at those three values.
+Requires `-4194303.5 <= t <= 4194304`. The polynomial continues
+outside [0, 1].
+Expect a few ULP relative to the larger of `0.5` and the power term.
+
+<div class="nibe-variants" data-family="ease_out_in_quintic" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quintic_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quintic_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quintic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L750" title="View ease_out_in_quintic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quintic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quintic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quintic_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quintic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L771" title="View ease_out_in_quintic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quintic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quintic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quintic_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quintic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L792" title="View ease_out_in_quintic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quintic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_in_quintic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_in_quintic_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_in_quintic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L813" title="View ease_out_in_quintic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_in_quintic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
+<div id="animation-penner--fn-family-ease_out_penner_elastic"></div>
+
+### ease_out_penner_elastic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L95" title="View the first implementation of ease_out_penner_elastic on GitHub">Source</a></p>
+
+Returns Penner's elastic ease-out, oscillating around `1` with period
+`0.3` and interior value `1 - 2^(-10t) * cos(2πt / 0.3)`.
+The curve starts continuously and jumps from a left limit of
+`1 + 2^-11` to `1` at the end.
+
+Clamps progress `t` to [0, 1] and returns exactly `0` and `1` at the ends.
+The amplitude and period are fixed. Expect absolute error up to about
+`5e-4` from WGSL's `cos` and `exp2`.
+
+<div class="nibe-variants" data-family="ease_out_penner_elastic" data-axes="type">
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_penner_elastic_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::penner::ease_out_penner_elastic_f32">
+
+#### `nibe_gpu::animation::penner::ease_out_penner_elastic_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L95" title="View ease_out_penner_elastic_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_penner_elastic_f32(t: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_penner_elastic_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::penner::ease_out_penner_elastic_vec2f">
+
+#### `nibe_gpu::animation::penner::ease_out_penner_elastic_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L179" title="View ease_out_penner_elastic_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_penner_elastic_vec2f(t: vec2f) -> vec2f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_penner_elastic_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::penner::ease_out_penner_elastic_vec3f">
+
+#### `nibe_gpu::animation::penner::ease_out_penner_elastic_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L267" title="View ease_out_penner_elastic_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_penner_elastic_vec3f(t: vec3f) -> vec3f
+```
+
+Works on matching components independently.
+
+</div>
+
+<div class="nibe-variant" id="animation-penner--fn-ease_out_penner_elastic_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::penner::ease_out_penner_elastic_vec4f">
+
+#### `nibe_gpu::animation::penner::ease_out_penner_elastic_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/penner.wesl#L355" title="View ease_out_penner_elastic_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ease_out_penner_elastic_vec4f(t: vec4f) -> vec4f
+```
+
+Works on matching components independently.
+
+</div>
+
+</div>
+
 ## Module `animation/spring`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl" title="View shaders/animation/spring.wesl on GitHub">Source</a></p>

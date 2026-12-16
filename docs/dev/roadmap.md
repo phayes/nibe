@@ -54,7 +54,10 @@
 - [ ] Evaluate [hash table designs](ideas/gpu-hash-map.md) for high occupancy
   and wide keys. Match CPU and GPU probe sequences and report full tables
   to the host.
-- [ ] Add a dedicated workgroup hash set with scratch and raw interfaces.
+- [x] Add a dedicated workgroup hash set with
+  [scratch](../lib/collections.md#collections-workgroup-hash_set--struct-workgrouphashset)
+  and [raw](../lib/collections.md#collections-workgroup-raw-hash_set--struct-rawworkgrouphashset)
+  interfaces.
 - [ ] Add a **sparse brick grid** for 3D fields: a hashed or two-level
   index of dense bricks, with allocation from point sets, in-place
   rebuilds, voxel lookup and trilinear sampling across brick borders.
@@ -174,7 +177,7 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [x] Add an [analytic damped spring solver](../lib/animation.md#module-animationspring)
   that stays accurate near critical damping.
 - [ ] Add spline interpolation and skinning.
-- [ ] Add Penner’s elastic easing, back overshoot constants and out-in curves.
+- [x] Add [Penner’s elastic easing, back overshoot constants and out-in curves](../lib/animation.md#module-animationpenner).
 
 ## Tooling and tests
 
