@@ -2,7 +2,12 @@
 // and shared boundaries. Simple cases use hand-calculated results that are
 // exactly representable; cases sensitive to rounding state their tolerance
 // or check hit consistency.
-import nibe_gpu::geom::triangle::{triangle_segment_intersection, TriangleRayHit};
+import nibe_gpu::geom::triangle::{
+    prepare_triangle_segment,
+    triangle_segment_intersection,
+    triangle_segment_intersection_prepared,
+    TriangleRayHit,
+};
 import nibe_gpu::geom::barycentric::barycentric_interpolate_vec3f;
 import nibe_gpu::bits::float::ordered::{encode_ordered_f32, encode_ordered_vec3f};
 {% from "testing/f32_bits.j2" import define_within, define_within_for %}
@@ -29,6 +34,54 @@ fn packed(result: TriangleRayHit) -> vec4f {
 // Returns `(hit, front)` for flag comparisons.
 fn flags(result: TriangleRayHit) -> vec2<bool> {
     return vec2(result.hit, result.front);
+}
+
+// The x-dominant segment crosses z = 5 at (1, 0.5) and z = 6 at
+// (3, 1), exactly on the diagonal shared by the two upper triangles.
+@expects(vec4<bool>(true))
+fn test_prepared_segment_reuse() -> vec4<bool> {
+    let segment = prepare_triangle_segment(vec3f(-1.0, 0.0, 4.0), vec3f(7.0, 2.0, 8.0));
+    let lower = triangle_segment_intersection_prepared(tri_a, tri_b, tri_c, segment);
+    let a = vec3f(0.0, 0.0, 6.0);
+    let b = vec3f(4.0, 0.0, 6.0);
+    let c = vec3f(0.0, 4.0, 6.0);
+    let d = vec3f(4.0, 4.0, 6.0);
+    let left = triangle_segment_intersection_prepared(a, b, c, segment);
+    let right = triangle_segment_intersection_prepared(d, c, b, segment);
+    let outside = triangle_segment_intersection_prepared(tri_b, tri_c, vec3f(4.0, 4.0, 5.0), segment);
+    return vec4(
+        lower.hit && !lower.front && all(packed(lower) == vec4f(0.25, 0.625, 0.25, 0.125)),
+        left.hit && !left.front && all(packed(left) == vec4f(0.5, 0.0, 0.75, 0.25)),
+        right.hit && !right.front && all(packed(right) == vec4f(0.5, 0.0, 0.25, 0.75)),
+        !outside.hit && !outside.front && all(packed(outside) == vec4f(0.0)),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_prepared_segment_reversed() -> vec3<bool> {
+    let segment = prepare_triangle_segment(vec3f(7.0, 2.0, 8.0), vec3f(-1.0, 0.0, 4.0));
+    let result = triangle_segment_intersection_prepared(tri_a, tri_b, tri_c, segment);
+    return vec3(result.hit, result.front, all(packed(result) == vec4f(0.75, 0.625, 0.25, 0.125)));
+}
+
+// Direction (2, 4, -4) ties y and z. The final point lies one unit
+// along the eight-unit ab edge and two along ac, approached from +z.
+@expects(vec3<bool>(true))
+fn test_prepared_segment_tied_axes_endpoint() -> vec3<bool> {
+    let segment = prepare_triangle_segment(vec3f(1023.0, -514.0, 260.0), vec3f(1025.0, -510.0, 256.0));
+    let a = vec3f(1024.0, -512.0, 256.0);
+    let b = vec3f(1032.0, -512.0, 256.0);
+    let c = vec3f(1024.0, -504.0, 256.0);
+    let result = triangle_segment_intersection_prepared(a, b, c, segment);
+    return vec3(result.hit, result.front, all(packed(result) == vec4f(1.0, 0.625, 0.125, 0.25)));
+}
+
+@expects(vec3<bool>(false, false, true))
+fn test_prepared_segment_zero_length() -> vec3<bool> {
+    let point = vec3f(1.0, 1.0, 5.0);
+    let segment = prepare_triangle_segment(point, point);
+    let result = triangle_segment_intersection_prepared(tri_a, tri_b, tri_c, segment);
+    return vec3(result.hit, result.front, all(packed(result) == vec4f(0.0)));
 }
 
 // Hits through the interior, edges and corners.

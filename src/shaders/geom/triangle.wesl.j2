@@ -2,6 +2,14 @@
 //! corners. Also finds where a [ray](https://en.wikipedia.org/wiki/Ray_casting) or a line segment hits the triangle and which point on it is nearest to a query point.
 //!
 //! [`triangle_segment_intersection`] is the segment version of the ray test.
+//! For several triangles, prepare the segment once.
+//!
+//! ```wesl
+//! let segment = prepare_triangle_segment(p0, p1);
+//! let first = triangle_segment_intersection_prepared(a, b, c, segment);
+//! let second = triangle_segment_intersection_prepared(a, c, d, segment);
+//! ```
+//!
 //! [`triangle_segment_crossing_grid`] decides exactly, on integer grid
 //! coordinates, whether a segment crosses a triangle, only touches it, or
 //! misses it, so triangles that share an edge or corner always agree.
@@ -277,19 +285,26 @@ public fn triangle_quality_{{ q.dim }}(a: {{ q.wgsl }}, b: {{ q.wgsl }}, c: {{ q
 }
 {% endfor %}
 
-// Settings for viewing the triangle along the ray. `axes` lists the original
-// axes in local x/y/z order. `shear` removes sideways ray motion, and `along`
-// stores the ray direction's component on the chosen z axis.
-struct RayShear {
+/// A segment for repeated [triangle tests](triangle_segment_intersection_prepared).
+/// Construct it with [`prepare_triangle_segment`] and pass it unchanged.
+public struct PreparedTriangleSegment {
+    /// Starting point.
+    origin: vec3f,
+
+    /// Coordinate indices in local x, y, z order, with the dominant axis last.
     axes: vec3u,
+
+    /// Local x and y displacement per unit of local z.
     shear: vec2f,
+
+    /// Signed displacement along local z. Zero marks a zero-length segment.
     along: f32,
 }
 
 // Chooses a view along the nonzero `direction`, using its largest-magnitude
 // component as local z. For a negative component, swapping x and y keeps the
 // projected area's sign consistent with the triangle's front and back faces.
-fn ray_shear(direction: vec3f) -> RayShear {
+fn ray_shear(origin: vec3f, direction: vec3f) -> PreparedTriangleSegment {
     let size = abs(direction);
     var kz = 2u;
     if (size.x >= size.y && size.x >= size.z) {
@@ -305,14 +320,14 @@ fn ray_shear(direction: vec3f) -> RayShear {
         ky = swap;
     }
     let along = direction[kz];
-    return RayShear(vec3u(kx, ky, kz), vec2f(direction[kx], direction[ky]) / along, along);
+    return PreparedTriangleSegment(origin, vec3u(kx, ky, kz), vec2f(direction[kx], direction[ky]) / along, along);
 }
 
 // Moves a corner into coordinates where the ray starts at zero and follows
 // local z. Applying the same transform to shared corners gives identical
 // coordinates for neighbouring triangles tested against the same ray.
-fn sheared_corner(corner: vec3f, origin: vec3f, ray: RayShear) -> vec3f {
-    let offset = corner - origin;
+fn sheared_corner(corner: vec3f, ray: PreparedTriangleSegment) -> vec3f {
+    let offset = corner - ray.origin;
     let z = offset[ray.axes.z];
     return vec3f(offset[ray.axes.x] - ray.shear.x * z, offset[ray.axes.y] - ray.shear.y * z, z);
 }
@@ -427,6 +442,17 @@ public fn triangle_ray_intersection(
     t_min: f32,
     t_max: f32,
 ) -> TriangleRayHit {
+    return intersect_sheared_ray(a, b, c, ray_shear(origin, direction), t_min, t_max);
+}
+
+fn intersect_sheared_ray(
+    a: vec3f,
+    b: vec3f,
+    c: vec3f,
+    ray: PreparedTriangleSegment,
+    t_min: f32,
+    t_max: f32,
+) -> TriangleRayHit {
     let miss = TriangleRayHit(false, 0.0, vec3f(0.0), false);
 
     // Check for zero area before changing coordinates, since rounding in that
@@ -439,10 +465,9 @@ public fn triangle_ray_intersection(
     }
 
     // View the corners from the ray origin, with the ray along local z.
-    let ray = ray_shear(direction);
-    let sa = sheared_corner(a, origin, ray);
-    let sb = sheared_corner(b, origin, ray);
-    let sc = sheared_corner(c, origin, ray);
+    let sa = sheared_corner(a, ray);
+    let sb = sheared_corner(b, ray);
+    let sc = sheared_corner(c, ray);
 
     // Mixed edge signs put the ray outside the triangle. Otherwise, dividing
     // these values by their sum gives the corner weights.
@@ -517,12 +542,40 @@ public fn triangle_ray_intersection(
 /// there. See [known issues](../known_issues.md#fast-math-on-metal).
 @must_use
 public fn triangle_segment_intersection(a: vec3f, b: vec3f, c: vec3f, p0: vec3f, p1: vec3f) -> TriangleRayHit {
-    // The ray test needs a nonzero direction.
+    return triangle_segment_intersection_prepared(a, b, c, prepare_triangle_segment(p0, p1));
+}
+
+/// Prepares the segment from `p0` to `p1` for repeated calls to
+/// [`triangle_segment_intersection_prepared`]. Equal endpoints give a
+/// segment that always misses.
+@must_use
+public fn prepare_triangle_segment(p0: vec3f, p1: vec3f) -> PreparedTriangleSegment {
     let direction = p1 - p0;
     if (all(direction == vec3f(0.0))) {
+        return PreparedTriangleSegment(p0, vec3u(0u, 1u, 2u), vec2f(0.0), 0.0);
+    }
+    return ray_shear(p0, direction);
+}
+
+/// Finds where a segment from [`prepare_triangle_segment`] meets triangle
+/// `a`, `b`, `c`. Pass the prepared value unchanged for each triangle.
+///
+/// The input limits, rounding and hit rules of [`triangle_segment_intersection`]
+/// apply. Both endpoints count, with `t` from 0 to 1 in preparation order.
+/// A zero-length segment always misses. See [`TriangleRayHit`] for the
+/// corner weights, face orientation and miss values.
+///
+/// Known issue: on Metal through wgpu, fast math can change `hit` for segments
+/// within a few ULP of an edge, and the watertight guarantee is not promised
+/// there. See [known issues](../known_issues.md#fast-math-on-metal).
+@must_use
+public fn triangle_segment_intersection_prepared(
+    a: vec3f, b: vec3f, c: vec3f, segment: PreparedTriangleSegment,
+) -> TriangleRayHit {
+    if (segment.along == 0.0) {
         return TriangleRayHit(false, 0.0, vec3f(0.0), false);
     }
-    return triangle_ray_intersection(a, b, c, p0, direction, 0.0, 1.0);
+    return intersect_sheared_ray(a, b, c, segment, 0.0, 1.0);
 }
 
 // Returns `v` without the coordinate on `axis`, keeping the other two in
