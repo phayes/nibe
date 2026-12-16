@@ -16,6 +16,14 @@
 //! [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Products and interpolations of unit quaternions drift from unit length
 //! as rounding accumulates; [`quat_normalize`] restores it.
 //!
+//! A [rotation vector](https://en.wikipedia.org/wiki/Axis%E2%80%93angle_representation#Rotation_vector) describes a turn with one `vec3f`.
+//! Its direction gives the axis and its length gives the angle in radians.
+//! For example, `vec3f(0.0, 0.0, 0.1)` turns by 0.1 radians about +z.
+//! [`quat_from_rotation_vector`] and [`quat_to_rotation_vector`] convert
+//! between rotation vectors and quaternions even for very small turns.
+//! These conversions are also called the exponential and logarithm maps.
+//! Use [`quat_apply_rotation_vector`] to update an orientation.
+//!
 //! ```wesl
 //! import nibe_gpu::transforms::quaternion::{quat_from_axis_angle, quat_mul, quat_rotate};
 //!
@@ -29,6 +37,7 @@
 //! }
 //! ```
 
+import nibe_gpu::math::consts::below_pi_f32;
 import nibe_gpu::math::vector::{angle_between_vec2f, normalize_or_vec3f, normalize_or_vec4f};
 import nibe_gpu::transforms::frame::orthonormal_basis;
 
@@ -79,6 +88,140 @@ public fn quat_to_axis_angle(q: vec4f) -> AxisAngle {
     let vector = q.xyz * s;
     let half = angle_between_vec2f(vec2f(1.0, 0.0), vec2f(abs(q.w), length(vector)));
     return AxisAngle(normalize_or_vec3f(vector, vec3f(1.0, 0.0, 0.0)), 2.0 * half);
+}
+
+/// Returns the unit quaternion for the rotation described by `rotation_vector`.
+///
+/// The vector points along the rotation axis. Its length gives the angle
+/// in radians and must be at most 2π. The function treats any longer vector
+/// as a full turn, including one whose length rounds just above 2π.
+///
+/// A zero vector gives exactly [`quat_identity`]. For tiny turns, this stays
+/// accurate without the separate unit axis that [`quat_from_axis_angle`] needs.
+///
+/// For turns smaller than π radians, `w` is positive. For larger turns,
+/// `w` is negative. Within about 2^-10 radians of π, `w` is close enough
+/// to zero that rounding in `cos` can give it either sign.
+///
+/// The result is within a few ULP of unit length. Component accuracy
+/// depends on the computed squared length of `rotation_vector`.
+///
+/// - At 1 or below, the error in each component of `xyz` is at most a few
+///   ULP of the exact length of `xyz`. The error in `w` is at most a few
+///   ULP of 1.
+/// - Above 1, WGSL's bounds for `sin` and `cos` allow an error of about
+///   2^-10 per component. The angle can be off by up to about 1.4e-3
+///   radians. `xyz` stays on the line through `rotation_vector` to within
+///   a few ULP. Within about 2^-10 radians of 2π, where the exact `xyz` is
+///   shorter than the error in `sin`, it may point the opposite way.
+@must_use
+public fn quat_from_rotation_vector(rotation_vector: vec3f) -> vec4f {
+    let angle_squared = dot(rotation_vector, rotation_vector);
+    if angle_squared <= 1.0 {
+        // For angles up to 1 radian, approximate `sin(angle / 2) / angle`
+        // and `cos(angle / 2)` as polynomials in the squared half-angle.
+        // The first factor approaches 0.5 at zero, so scaling the vector
+        // this way also handles a zero angle without dividing by it.
+        // With x = (angle / 2)^2, which is at most 1/4, the Taylor series are:
+        //   sin(angle / 2) / angle = 1/2 - x/12 + x^2/240 - x^3/10080
+        //   cos(angle / 2) = 1 - x/2 + x^2/24 - x^3/720 + x^4/40320
+        // The first omitted terms, x^4/725760 and x^5/3628800, are below
+        // 2^-27 and 2^-31, less than one ULP of either result.
+        let x = 0.25 * angle_squared;
+        let sine_over_angle = 0.5 + x * (-0.08333333333333333 + x * (0.004166666666666667 - x * 0.0000992063492063492));
+        let cosine = 1.0 + x * (-0.5 + x * (0.041666666666666664 + x * (-0.001388888888888889 + x * 0.0000248015873015873)));
+        return vec4f(rotation_vector * sine_over_angle, cosine);
+    }
+
+    // Near a full turn, the half-angle can round just above π. Cap it at
+    // the largest `f32` below π so WGSL's error bounds for `sin` and `cos` apply.
+    let angle = sqrt(angle_squared);
+    let half = min(0.5 * angle, below_pi_f32);
+
+    // Rounding in `sin` and `cos` can change the length. Normalize the result.
+    return quat_normalize(vec4f(rotation_vector * (sin(half) / angle), cos(half)));
+}
+
+/// Returns the shortest rotation vector for `q`. Its direction gives the
+/// axis and its length gives the angle in radians, from 0 to π.
+///
+/// Requires a nonzero `q`. Its length does not affect the rotation, so
+/// you can use a quaternion that has drifted from unit length.
+///
+/// - When `q.xyz` is zero, including for the identity, the result is
+///   exactly the zero vector.
+/// - For a half turn (`q.w` = 0), either direction along the axis is valid.
+///   `q` and `-q` give opposite vectors.
+/// - For all other turns, `q` and `-q` give the same vector.
+///
+/// After [`quat_from_rotation_vector`], a vector shorter than π comes back
+/// within the conversion error. A vector longer than π comes back as
+/// the shorter turn about the opposite axis.
+///
+/// Within about 2^-10 radians of π, rounding can give `w` either sign.
+/// You may get back either vector. Both describe the same rotation
+/// within the accuracy of [`quat_from_rotation_vector`].
+///
+/// Small turns stay accurate without having to recover a separate axis
+/// as in [`quat_to_axis_angle`].
+///
+/// - When the computed length of `q.xyz` is at most a quarter of `abs(q.w)`
+///   (angles up to about 0.49 radians), the error in each component is
+///   at most a few ULP of the exact vector's length.
+/// - Otherwise the direction is accurate to a few ULP. The length is
+///   within about 5e-4 radians of the exact angle by WGSL's `atan` bound.
+@must_use
+public fn quat_to_rotation_vector(q: vec4f) -> vec3f {
+    // Choose the sign of `q` that gives the shorter turn. Both half-angle
+    // terms carry the same scale factor, the length of `q`.
+    let vector = select(q.xyz, -q.xyz, q.w < 0.0);
+    let sine = length(vector);
+    let cosine = abs(q.w);
+    if sine <= 0.25 * cosine {
+        // Here `t` is the tangent of half the angle and is at most 1/4.
+        // Approximate `atan(t) / t` with a polynomial that gives 1 at zero.
+        // This avoids dividing by the length of a tiny or zero vector.
+        // The result is `vector * (angle / sine)`, and
+        // angle / sine = 2 * (atan(t) / t) / cosine. With y = t^2, which is
+        // at most 1/16, the Taylor series is:
+        //   atan(t) / t = 1 - y/3 + y^2/5 - y^3/7 + y^4/9 - y^5/11
+        // The first omitted term, y^6/13, is below 2^-27, less than one ULP.
+        let t = sine / cosine;
+        let y = t * t;
+        let atan_over_t = 1.0 + y * (-0.3333333333333333 + y * (0.2 + y * (-0.14285714285714285 + y * (0.1111111111111111 - y * 0.09090909090909091))));
+        return vector * (2.0 * atan_over_t / cosine);
+    }
+
+    // The vector now has a well-defined direction. Scale it to the full angle.
+    let angle = 2.0 * angle_between_vec2f(vec2f(1.0, 0.0), vec2f(cosine, sine));
+    return vector * (angle / sine);
+}
+
+/// Returns the unit quaternion that applies `q` first, then turns about
+/// the direction of `rotation_vector` by its length in radians.
+///
+/// Express `rotation_vector` in the coordinate system that `q` rotates into.
+/// For example, if `q` maps local coordinates to world coordinates, use
+/// a world-space axis. To advance one time step, multiply angular velocity
+/// in radians per second by the time step in seconds.
+///
+/// The result is
+/// [`quat_mul(quat_from_rotation_vector(rotation_vector), q)`](nibe_gpu::transforms::quaternion::quat_mul),
+/// normalized with [`quat_normalize`] to keep the length from drifting
+/// over repeated updates.
+///
+/// If the axis is in the starting coordinate system (local coordinates
+/// in the example), put `q` first and normalize the product. Use
+/// [`quat_normalize(quat_mul(q, quat_from_rotation_vector(rotation_vector)))`](nibe_gpu::transforms::quaternion::quat_mul).
+///
+/// `q` need not be exactly unit length, since the result is normalized. The
+/// requirements of [`quat_normalize`] apply to `q`.
+///
+/// Requires a `rotation_vector` no longer than 2π. The requirements and
+/// accuracy of [`quat_from_rotation_vector`] apply to the turn.
+@must_use
+public fn quat_apply_rotation_vector(q: vec4f, rotation_vector: vec3f) -> vec4f {
+    return quat_normalize(quat_mul(quat_from_rotation_vector(rotation_vector), q));
 }
 
 /// Returns the Hamilton product `a * b`: the rotation by `b` followed by the
