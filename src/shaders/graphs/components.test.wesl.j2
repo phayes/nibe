@@ -1,0 +1,156 @@
+import nibe_gpu::graphs::csr::CsrLayout;
+import nibe_gpu::graphs::components::{component_init, component_hook, component_jump};
+
+@group(1) @binding(0) var<storage, read> csr: array<u32>;
+@group(1) @binding(1) var<storage, read_write> labels: array<u32>;
+@group(1) @binding(2) var<storage, read> labels_in: array<u32>;
+@group(1) @binding(3) var<storage, read_write> hooks: array<u32>;
+@group(1) @binding(4) var<storage, read> hooks_in: array<u32>;
+@group(1) @binding(5) var<storage, read_write> changed: array<atomic<u32>>;
+
+@group(1) @binding(6) var<storage, read_write> fixture_data: array<u32>;
+
+// Each output has a guard word beyond the last node.
+fn initialize(@builtin(global_invocation_id) id: vec3u) {
+    component_init(arrayLength(&labels) - 1u, &labels, id.x);
+}
+
+fn hook(@builtin(global_invocation_id) id: vec3u) {
+    let n = arrayLength(&labels_in) - 1u;
+    let graph = CsrLayout(n, 1u, n + 3u, n + 3u + csr[n + 1u]);
+    component_hook(graph, &csr, &labels_in, &hooks, id.x);
+}
+
+fn jump(@builtin(global_invocation_id) id: vec3u) {
+    component_jump(arrayLength(&labels) - 1u, &hooks_in, &labels, &changed, id.x);
+}
+
+fn clear_change(lane: u32) {
+    if lane == 0u {
+        atomicStore(&changed[0], 0u);
+    }
+}
+
+{% macro run(n, rounds, reset_before_last=false) %}
+@buffer(labels, {{ n + 1 }}u, 999u)
+@buffer_view(labels_in, labels)
+@buffer(hooks, {{ n + 1 }}u, 888u)
+@buffer_view(hooks_in, hooks)
+@buffer(changed, 1u, 0u)
+@setup(initialize, {{ n + 1 }}, 1, 1)
+{% for r in range(rounds) %}
+{% if reset_before_last and loop.last %}
+@setup(clear_change)
+{% endif %}
+@setup(hook, {{ n + 1 }}, 1, 1)
+@setup(jump, {{ n + 1 }}, 1, 1)
+{% endfor %}
+{% endmacro %}
+
+// Path 1-7-3-6-2 has three local minima. Also 4-8, isolated 0,
+// and self-loops on 2 and 5. All weights are zero.
+// Only node 2 changes in round four. Round five changes nothing.
+{% for name, rounds, reset, expected, flag in [
+    ("local_minima", 1, false, [0,1,2,3,4,5,2,1,4], 1),
+    ("before_last_change", 3, false, [0,1,2,1,4,5,1,1,4], 1),
+    ("single_change_after_reset", 4, true, [0,1,1,1,4,5,1,1,4], 1),
+    ("merged", 4, false, [0,1,1,1,4,5,1,1,4], 1),
+    ("stable", 5, true, [0,1,1,1,4,5,1,1,4], 0)
+] %}
+
+@buffer(csr, array(999u, 0u,0u,1u,3u,5u,6u,7u,9u,11u,12u, 999u,
+    7u, 2u,6u, 6u,7u, 8u, 5u, 2u,3u, 1u,3u, 4u,
+    0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u))
+{{ run(9, rounds, reset) }}
+@expects(array({% for x in expected %}{{ x }}u, {% endfor %}999u, 888u, {{ flag }}u))
+fn test_{{ name }}(lane: u32) -> array<u32, 12> {
+    return array(labels[0], labels[1], labels[2], labels[3], labels[4],
+        labels[5], labels[6], labels[7], labels[8], labels[9], hooks[9], atomicLoad(&changed[0]));
+}
+{% endfor %}
+
+// On 0-5-4-3-2-1, node 1 keeps its own label until round n - 1.
+{% for rounds, last in [(4, 1), (5, 0)] %}
+
+@buffer(csr, array(999u, 0u,1u,2u,4u,6u,8u,10u, 999u,
+    5u, 2u, 1u,3u, 2u,4u, 3u,5u, 0u,4u,
+    1u,1u,1u,1u,1u,1u,1u,1u,1u,1u))
+{{ run(6, rounds) }}
+@expects(array(0u, {{ last }}u, 0u, 0u, 0u, 0u))
+fn test_descending_path_round_{{ rounds }}(lane: u32) -> array<u32, 6> {
+    return array(labels[0], labels[1], labels[2], labels[3], labels[4], labels[5]);
+}
+{% endfor %}
+
+// Offsets begin at 1 and columns at 260. The last 512 words
+// hold unit weights. Both graphs have 256 undirected edges.
+fn make_path(@builtin(global_invocation_id) id: vec3u) {
+    let i = id.x;
+    if i == 0u {
+        fixture_data[1] = 0u;
+        fixture_data[260] = 1u;
+    } else if i <= 256u {
+        let start = 2u * i - 1u;
+        fixture_data[1u + i] = start;
+        fixture_data[260u + start] = i - 1u;
+        if i < 256u {
+            fixture_data[261u + start] = i + 1u;
+        } else {
+            fixture_data[258] = 512u;
+        }
+    }
+}
+
+fn make_star(@builtin(global_invocation_id) id: vec3u) {
+    let i = id.x;
+    if i < 256u {
+        fixture_data[1u + i] = i;
+        fixture_data[260u + i] = 256u;
+        fixture_data[516u + i] = i;
+    } else if i == 256u {
+        fixture_data[257] = 256u;
+        fixture_data[258] = 512u;
+    }
+}
+
+{% for name, shape, rounds in [
+    ("path_first_jump", "path", 1), ("path", "path", 8),
+    ("star_converged", "star", 2), ("star", "star", 3)
+] %}
+
+@buffer(fixture_data, 1284u, 1u)
+@buffer_view(csr, fixture_data)
+@setup(make_{{ shape }}, 257, 1, 1)
+{{ run(257, rounds) }}
+@expects(true)
+fn test_{{ name }}(lane: u32) -> bool {
+    for (var i = 0u; i < 257u; i++) {
+{% if name == "path_first_jump" %}
+        if hooks[i] != max(i, 1u) - 1u || labels[i] != max(i, 2u) - 2u {
+{% else %}
+        if labels[i] != 0u {
+{% endif %}
+            return false;
+        }
+    }
+{% if name == "star" %}
+    // The hub changes in round one and leaves 1 through 255 in round two.
+    // The stable third round must preserve the batch flag.
+{% endif %}
+    return labels[257] == 999u && hooks[257] == 888u && atomicLoad(&changed[0]) == 1u;
+}
+{% endfor %}
+
+@buffer(csr, array(999u, 0u, 0u, 999u))
+{{ run(1, 1) }}
+@expects(vec4u(0u, 0u, 999u, 0u))
+fn test_single_isolate(lane: u32) -> vec4u {
+    return vec4u(labels[0], hooks[0], labels[1], atomicLoad(&changed[0]));
+}
+
+@buffer(csr, array(999u, 0u, 999u))
+{{ run(0, 1) }}
+@expects(vec3u(999u, 888u, 0u))
+fn test_empty_padding(lane: u32) -> vec3u {
+    return vec3u(labels[0], hooks[0], atomicLoad(&changed[0]));
+}
