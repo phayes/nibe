@@ -22,7 +22,7 @@
 //! }
 //! ```
 //!
-//! The tests are conservative: they reject an object only when it lies wholly
+//! The plane tests reject an object only when it lies wholly
 //! on the negative side of a selected boundary plane. Objects near edges or
 //! corners can pass even when they share no point with the frustum.
 //!
@@ -32,6 +32,10 @@
 //! transformed box, [`frustum_overlaps_oriented_box`] tests the box in
 //! its own orientation, which rejects more than testing its axis-aligned
 //! bounds.
+//! For a finite frustum, follow that test with
+//! [`frustum_corners_overlap_oriented_box`] to check the box faces too.
+//! Use [`frustum_overlaps_oriented_box_sat`] on its own when you also
+//! need to reject boxes that miss the frustum along an edge.
 //!
 //! The bounds test can only reject boxes that cross a frustum plane, so run
 //! it only when [`frustum_classify_box`] returns a nonzero mask. It pays
@@ -494,4 +498,113 @@ public fn frustum_classify_oriented_box(frustum: Frustum, box: Box_3d_f32, linea
         }
     }
     return crossed;
+}
+
+// Project both shapes relative to the box origin. Pull the axis back to
+// local coordinates to find the two extreme box corners without an inverse.
+fn axis_separates(axis: vec3f, corners: array<vec3f, 8>, box: Box_3d_f32, linear: mat3x3f, translation: vec3f) -> bool {
+    // A subnormal maximum can require a power above ldexp's limit.
+    const min_normal = 1.1754943508222875e-38;
+    if (all(abs(axis) < vec3f(min_normal))) {
+        return false;
+    }
+    // Keep products in range even when two long edges give a large axis.
+    let direction = plane_rescale(Plane(axis, 0.0)).normal;
+    let local = transpose(linear) * direction;
+    let positive = local > vec3f(0.0);
+    let low = dot(local, select(box.high, box.low, positive));
+    let high = dot(local, select(box.low, box.high, positive));
+
+    var points = corners;
+    var below = true;
+    var above = true;
+    for (var i = 0u; i < 8u; i++) {
+        let p = dot(direction, points[i] - translation);
+        below = below && p < low;
+        above = above && p > high;
+        if (!below && !above) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Returns whether the frustum and oriented box overlap along each box
+/// face normal. Returns `false` for an empty box or if all eight corners
+/// lie strictly beyond a single box face. Touching counts as overlap.
+///
+/// Pass the finite points from [`frustum_corners`], reusable across boxes.
+/// Run this after [`frustum_overlaps_oriented_box`] to reject more boxes.
+/// The two tests together can still miss a gap between edges.
+/// Use [`frustum_overlaps_oriented_box_sat`] for the complete test.
+///
+/// The box consists of `linear * p + translation` for local points `p` in
+/// `box`. Shear, reflection, singular transforms and zero extents are
+/// allowed. Pairs of columns supply the face normals by cross product.
+/// The test skips normals with every component smaller than 2^-126 in
+/// magnitude. If no normal remains, any nonempty box passes.
+///
+/// Entries of `linear` and nonempty box bounds must have magnitude at most
+/// 2^40. Corner error and projection rounding can change the result near
+/// contact, especially for nearly parallel columns or large translations.
+/// Rounding can produce a nonzero normal even for parallel columns.
+@must_use
+public fn frustum_corners_overlap_oriented_box(corners: array<vec3f, 8>, box: Box_3d_f32, linear: mat3x3f, translation: vec3f) -> bool {
+    if (box_is_empty_3d_f32(box)) {
+        return false;
+    }
+    for (var i = 0u; i < 3u; i++) {
+        let normal = cross(linear[i], linear[(i + 1u) % 3u]);
+        if (axis_separates(normal, corners, box, linear, translation)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Returns whether the frustum and oriented box share a point, including
+/// contact at a face, edge or corner. An empty box returns `false`.
+///
+/// Uses the complete separating-axis test. It first tests all six planes
+/// with [`frustum_overlaps_oriented_box`], then the box face normals with
+/// [`frustum_corners_overlap_oriented_box`], then axes perpendicular to
+/// an edge of each shape. As for the box normals, the test skips cross
+/// products whose components are all smaller than 2^-126 in magnitude.
+///
+/// The box consists of `linear * p + translation` for local points `p` in
+/// `box`. Reflections, shears, singular transforms and zero extents are
+/// allowed, including boxes reduced to a plane figure, segment or point.
+///
+/// Requires a bounded convex frustum with six faces and eight distinct
+/// finite corners in [`frustum_corners`] order. Its computed corners and
+/// edge vectors must fit the library's input range. The magnitude limits
+/// of both tests above apply. Corner and projection errors can change
+/// the result near contact. Rounding can produce a nonzero axis for
+/// parallel edges. A skipped or inaccurately computed axis can hide a
+/// gap, especially for nearly parallel edges.
+@must_use
+public fn frustum_overlaps_oriented_box_sat(frustum: Frustum, box: Box_3d_f32, linear: mat3x3f, translation: vec3f) -> bool {
+    if (!frustum_overlaps_oriented_box(frustum, box, linear, translation, frustum_all_planes)) {
+        return false;
+    }
+    var corners = frustum_corners(frustum);
+    if (!frustum_corners_overlap_oriented_box(corners, box, linear, translation)) {
+        return false;
+    }
+
+    // Each of the twelve edges joins indices differing in one bit.
+    // Use the columns directly so a short box extent cannot shrink an axis.
+    for (var bit = 1u; bit <= 4u; bit <<= 1u) {
+        for (var i = 0u; i < 8u; i++) {
+            if ((i & bit) == 0u) {
+                let edge = corners[i | bit] - corners[i];
+                for (var j = 0u; j < 3u; j++) {
+                    if (axis_separates(cross(edge, linear[j]), corners, box, linear, translation)) {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    return true;
 }

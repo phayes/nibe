@@ -10,10 +10,12 @@ import nibe_gpu::geom::frustum::{
     frustum_classify_oriented_box,
     frustum_classify_sphere,
     frustum_corners,
+    frustum_corners_overlap_oriented_box,
     frustum_from_matrix,
     frustum_outside,
     frustum_overlaps_box,
     frustum_overlaps_oriented_box,
+    frustum_overlaps_oriented_box_sat,
     frustum_overlaps_sphere,
 };
 import nibe_gpu::geom::plane::{Plane, plane_signed_distance};
@@ -607,5 +609,163 @@ fn test_frustum_oriented_box_empty_and_unused_mask_bits() -> vec4<bool> {
         frustum_classify_oriented_box(frustum, empty, turn_up(), translation, 0u) == frustum_outside,
         frustum_overlaps_oriented_box(frustum, away, turn_up(), translation, 0xffffffc0u),
         frustum_classify_oriented_box(frustum, away, turn_up(), translation, 0xffffffc0u) == 0u,
+    );
+}
+
+// The square at depth d has x and y in [-d, d], for 1 <= d <= 3.
+fn square_frustum() -> Frustum {
+    return Frustum(array<Plane, 6>(
+        Plane(vec3f(1.0, 0.0, -1.0), 0.0),
+        Plane(vec3f(-1.0, 0.0, -1.0), 0.0),
+        Plane(vec3f(0.0, 1.0, -1.0), 0.0),
+        Plane(vec3f(0.0, -1.0, -1.0), 0.0),
+        Plane(vec3f(0.0, 0.0, -1.0), -1.0),
+        Plane(vec3f(0.0, 0.0, 1.0), 3.0),
+    ));
+}
+
+// The reflected shear maps (u,v,w) to (u-v,-u,w). The translated
+// box reaches both side planes separately, but x+y = 8-v is at least
+// 6.5, beyond the far corner. Moving left by 0.5 puts (3,3,-3) on it.
+@expects(vec4<bool>(true, false, false, true))
+fn test_frustum_sheared_box_face_gap() -> vec4<bool> {
+    let f = square_frustum();
+    let box = Box_3d_f32(vec3f(-2.0, 1.0, -1.0), vec3f(2.0, 1.5, 1.0));
+    let linear = mat3x3f(vec3f(1.0, -1.0, 0.0), vec3f(-1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    let t = vec3f(4.0, 4.0, -3.0);
+    return vec4<bool>(
+        frustum_overlaps_oriented_box(f, box, linear, t, frustum_all_planes),
+        frustum_corners_overlap_oriented_box(frustum_corners(f), box, linear, t),
+        frustum_overlaps_oriented_box_sat(f, box, linear, t),
+        frustum_overlaps_oriented_box_sat(f, box, linear, vec3f(3.5, 4.0, -3.0)),
+    );
+}
+
+// The rod spans both side planes and its x+y interval lies within [0,6].
+// Yet x+y+2z <= 0 throughout the frustum and the rod's minimum is
+// 5 - 0.25 - 4.25 = 0.5. This normal is perpendicular to the sloping
+// top-right edge and the rod. At x=y=2.25 the rod touches that edge
+// at (2.125,2.125,-2.125). Reflecting x and y gives the same gap
+// and contact at the bottom-left edge, even with rescaled planes.
+{% for sign in [1, -1] %}
+@expects(vec4<bool>(true, true, false, true))
+fn test_frustum_sloping_edge_gap{{ "_mirrored" if sign < 0 else "" }}() -> vec4<bool> {
+    var f = square_frustum();
+    {% if sign < 0 %}
+    f.planes[0] = Plane(vec3f(8.0, 0.0, -8.0), 0.0);
+    f.planes[2] = Plane(vec3f(0.0, 0.25, -0.25), 0.0);
+    f.planes[5] = Plane(vec3f(0.0, 0.0, 2.0), 6.0);
+    {% endif %}
+    let sign_xy = {{ sign }}.0;
+    let h = vec3f(1.0, 0.125, 0.125);
+    let box = Box_3d_f32(-h, h);
+    let linear = mat3x3f(vec3f(1.0, -1.0, 0.0), vec3f(1.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    let t = vec3f(vec2f(2.5 * sign_xy), -2.0);
+    return vec4<bool>(
+        frustum_overlaps_oriented_box(f, box, linear, t, frustum_all_planes),
+        frustum_corners_overlap_oriented_box(frustum_corners(f), box, linear, t),
+        frustum_overlaps_oriented_box_sat(f, box, linear, t),
+        frustum_overlaps_oriented_box_sat(f, box, linear, vec3f(vec2f(2.25 * sign_xy), -2.0)),
+    );
+}
+
+{% endfor %}
+
+// A rectangle in the plane x+y=7 misses the far corner despite
+// reaching both side planes. At x+y=6 it touches (3,3,-3).
+@expects(vec4<bool>(true, false, false, true))
+fn test_frustum_rank_two_box() -> vec4<bool> {
+    let f = square_frustum();
+    let box = cube(vec3f(0.0), 1.0);
+    let sheet = mat3x3f(vec3f(1.0, -1.0, 0.0), vec3f(0.0, 0.0, 1.0), vec3f(0.0));
+    let t = vec3f(3.5, 3.5, -3.0);
+    return vec4<bool>(
+        frustum_overlaps_oriented_box(f, box, sheet, t, frustum_all_planes),
+        frustum_corners_overlap_oriented_box(frustum_corners(f), box, sheet, t),
+        frustum_overlaps_oriented_box_sat(f, box, sheet, t),
+        frustum_overlaps_oriented_box_sat(f, box, sheet, vec3f(3.0, 3.0, -3.0)),
+    );
+}
+
+// Only the segment's direction survives. Its x+y is constant at 5,
+// missing the depth-2 square. At depth 3 its midpoint is inside.
+@expects(vec4<bool>(true, false, true, false))
+fn test_frustum_collapsed_box() -> vec4<bool> {
+    let f = square_frustum();
+    let box = cube(vec3f(0.0), 1.0);
+    let line = mat3x3f(vec3f(0.0), vec3f(0.0), vec3f(1.0, -1.0, 0.0));
+    let t = vec3f(2.5, 2.5, -2.0);
+    return vec4<bool>(
+        frustum_corners_overlap_oriented_box(frustum_corners(f), box, line, t),
+        frustum_overlaps_oriented_box_sat(f, box, line, t),
+        frustum_overlaps_oriented_box_sat(f, box, line, vec3f(2.5, 2.5, -3.0)),
+        frustum_overlaps_oriented_box_sat(f, box, mat3x3f(), t),
+    );
+}
+
+@expects(vec4<bool>(false, false, true, true))
+fn test_frustum_empty_and_point_box() -> vec4<bool> {
+    let f = box_frustum();
+    let t = vec3f(6.0, 0.0, -1.0);
+    let point = cube(vec3f(0.0), 0.0);
+    let linear = mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    return vec4<bool>(
+        frustum_corners_overlap_oriented_box(frustum_corners(f), box_empty_3d_f32(), linear, t),
+        frustum_overlaps_oriented_box_sat(f, box_empty_3d_f32(), linear, t),
+        frustum_corners_overlap_oriented_box(frustum_corners(f), point, linear, t),
+        frustum_overlaps_oriented_box_sat(f, point, linear, t),
+    );
+}
+
+// Unscaled face axes would give products of magnitude 2^160.
+// The huge box contains the frustum, then starts at z=0 and misses it.
+@expects(vec4<bool>(true, true, false, false))
+fn test_frustum_large_box_projection() -> vec4<bool> {
+    let f = square_frustum();
+    let s = 1099511627776.0f;
+    let linear = mat3x3f(vec3f(s, 0.0, 0.0), vec3f(0.0, s, 0.0), vec3f(0.0, 0.0, s));
+    let box = cube(vec3f(0.0), s);
+    let behind = Box_3d_f32(vec3f(-s, -s, 0.0), vec3f(s));
+    return vec4<bool>(
+        frustum_corners_overlap_oriented_box(frustum_corners(f), box, linear, vec3f(0.0)),
+        frustum_overlaps_oriented_box_sat(f, box, linear, vec3f(0.0)),
+        frustum_corners_overlap_oriented_box(frustum_corners(f), behind, linear, vec3f(0.0)),
+        frustum_overlaps_oriented_box_sat(f, behind, linear, vec3f(0.0)),
+    );
+}
+
+// Both sheets lie at z=0, beyond every corner. Their only candidate
+// normals have z components 2^-141 and 2^-126. Skip the former whether
+// it survives or flushes to zero. The smallest normal must still reject.
+@expects(vec2<bool>(true, false))
+fn test_frustum_face_axis_underflow() -> vec2<bool> {
+    let corners = frustum_corners(square_frustum());
+    let box = cube(vec3f(0.0), 1.0);
+    let s = 8.673617379884035e-19f; // 2^-60
+    let a = vec3f(s, 2.0 * s, 0.0);
+    let tiny = mat3x3f(a, vec3f(3.0 * s, 6.000000476837158 * s, 0.0), vec3f(0.0));
+    let small = mat3x3f(a, vec3f(3.0 * s, 6.015625 * s, 0.0), vec3f(0.0));
+    return vec2<bool>(
+        frustum_corners_overlap_oriented_box(corners, box, tiny, vec3f(0.0)),
+        frustum_corners_overlap_oriented_box(corners, box, small, vec3f(0.0)),
+    );
+}
+
+// In local coordinates the frustum lies near x=1024, between two
+// point boxes. Without axis rescaling the projected x coordinates
+// and both point projections would exceed the finite f32 range.
+@expects(vec4<bool>(false))
+fn test_frustum_large_point_projections() -> vec4<bool> {
+    let f = square_frustum();
+    let s = 1099511627776.0f;
+    let linear = mat3x3f(vec3f(s, 0.0, 0.0), vec3f(0.0, s, 0.0), vec3f(0.0, 0.0, s));
+    let t = vec3f(-1024.0 * s, 0.0, -2.0);
+    let left = cube(vec3f(512.0, 0.0, 0.0), 0.0);
+    let right = cube(vec3f(2048.0, 0.0, 0.0), 0.0);
+    return vec4<bool>(
+        frustum_corners_overlap_oriented_box(frustum_corners(f), left, linear, t),
+        frustum_corners_overlap_oriented_box(frustum_corners(f), right, linear, t),
+        frustum_overlaps_oriented_box_sat(f, left, linear, t),
+        frustum_overlaps_oriented_box_sat(f, right, linear, t),
     );
 }
