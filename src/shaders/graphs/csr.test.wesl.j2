@@ -1,0 +1,159 @@
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import nibe_gpu::device::raw::scan::RawScanStep;
+import nibe_gpu::device::sort::{SortStep, radix_sort_indices};
+import nibe_gpu::device::runs::RunLengthStep;
+import nibe_gpu::device::by_key::{ReduceByKeyStep, reduce_by_key_indexed_u32};
+import nibe_gpu::graphs::csr::{CsrLayout, assemble_csr};
+
+@group(1) @binding(0) var<storage, read> keys: array<u32>;
+@group(1) @binding(1) var<storage, read> weights: array<u32>;
+@group(1) @binding(2) var<storage, read_write> indices: array<u32>;
+@group(1) @binding(3) var<storage, read> order: array<u32>;
+@group(1) @binding(4) var<storage, read_write> workspace: array<u32>;
+@group(1) @binding(5) var<storage, read_write> data: array<u32>;
+@group(1) @binding(6) var<storage, read> reduced: array<u32>;
+@group(1) @binding(7) var<storage, read_write> csr: array<u32>;
+
+// Capacity eight. Word eight of the index binding holds the live count.
+// Sort columns into workspace, then rows into indices.
+{% for key, base, mode in [("column", 8, 24), ("row", 0, 20)] %}
+{% for phase in [1, 2] %}
+
+fn {{ key }}_{{ phase }}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u) {
+    let step = SortStep(RawScanStep(), 8u, 0u, 0u, {{ base }}u, 0u, 3u, {{ mode + phase }}u, 8u);
+    radix_sort_indices(step, &keys, &indices, &workspace, id, grid, ctx);
+}
+{% endfor %}
+{% endfor %}
+
+// Keep both scan levels even when the workgroup could scan in fewer steps.
+// At one lane there are 128 histogram words, 16 block sums and two root inputs.
+{% for phase, record in [
+    ("blocks", "n, 8u, 137u, 0u"), ("totals", "m, 137u, 153u, 4u"),
+    ("root", "(m + tile - 1u) / tile, 153u, 136u, 5u"),
+    ("prefixes", "m, 137u, 153u, 6u"), ("scatter", "n, 8u, 137u, 2u")
+] %}
+
+fn scan_{{ phase }}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u) {
+    let n = 16u * ((7u + WORKGROUP_SIZE) / WORKGROUP_SIZE);
+    let tile = 8u * WORKGROUP_SIZE;
+    let m = (n + tile - 1u) / tile;
+    let scan = RawScanStep({{ record }});
+    let step = SortStep(scan, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+    radix_sort_indices(step, &keys, &indices, &workspace, id, grid, ctx);
+}
+{% endfor %}
+
+fn sum_step() -> ReduceByKeyStep {
+    let runs = RunLengthStep(RawScanStep(), 8u, 2u, 1u, 0u, 10u, 19u, 0u, 0u);
+    return ReduceByKeyStep(runs, 35u, 0u, (7u + WORKGROUP_SIZE) / WORKGROUP_SIZE, 1u);
+}
+
+{% for phase in [1, 0, 2, 3] %}
+
+fn reduce_{{ phase }}(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u,
+    @builtin(num_workgroups) grid: vec3u) {
+    var step = sum_step();
+{% if phase != 3 %}
+    step.aggregate = 0u;
+    step.runs.phase = {{ phase }}u;
+    step.runs.scan = RawScanStep(8u, 1u, 9u, 1u);
+{% endif %}
+    reduce_by_key_indexed_u32(step, order[8], &keys, &order, &weights, &data, id, grid, ctx);
+}
+{% endfor %}
+
+{% for name, rows, count, offsets, columns, sums in [
+    ("duplicates", 8, 8, [0,0,2,2,2,4,4,5,5], [1,4,1,6,4], [13,27,0,100,5]),
+    ("dense", 3, 8, [0,3,5,8], [0,1,2,0,2,0,1,2], [7,20,1,39,5,13,0xffffffff,61]),
+    ("partial", 3, 3, [0,0,1,1], [7], [86]),
+    ("empty", 0, 0, [0], [], []),
+    ("isolated", 5, 0, [0,0,0,0,0,0], [], [])
+] %}
+
+fn finish_{{ name }}(@builtin(global_invocation_id) id: vec3u) {
+    assemble_csr(sum_step(), &reduced, CsrLayout({{ rows }}u, 1u, 11u, 20u), &csr, id.x);
+}
+
+{% if name == "dense" %}
+@buffer(keys, array(2u,0u,1u,2u,2u,1u,0u,0u, 2u,1u,2u,1u,0u,0u,0u,2u))
+{% elif name == "partial" %}
+// Three live copies of (1,7). The tail has earlier keys and more copies.
+@buffer(keys, array(1u,1u,1u,0u,1u,0u,1u,1u, 7u,7u,7u,0u,7u,1u,1u,7u))
+{% else %}
+{% if name == "duplicates" %}
+// (4,1) sums to 2^32. The zero-weight entry must survive.
+{% endif %}
+@buffer(keys, array(4u,1u,6u,4u,1u,4u,1u,4u, 6u,4u,4u,1u,1u,6u,4u,1u))
+{% endif %}
+@buffer(weights, array(61u,20u,5u,0xffffffffu,13u,39u,7u,1u))
+@buffer(indices, 9u, {{ count }}u)
+@buffer_view(order, indices)
+@buffer(workspace, 155u, 99u)
+@buffer(data, 51u, 99u)
+@buffer_view(reduced, data)
+@buffer(csr, 29u, 99u)
+{% for key in ["column", "row"] %}
+@setup({{ key }}_1, 8, 1, 1)
+@setup(scan_blocks, 16, 1, 1)
+@setup(scan_totals, 2, 1, 1)
+@setup(scan_root)
+@setup(scan_prefixes, 2, 1, 1)
+@setup(scan_scatter, 16, 1, 1)
+@setup({{ key }}_2, 8, 1, 1)
+{% endfor %}
+@setup(reduce_1, 8, 1, 1)
+@setup(reduce_0)
+@setup(reduce_2, 8, 1, 1)
+@setup(reduce_3, 8, 1, 1)
+@setup(finish_{{ name }}, 10, 1, 1)
+@expects(array(
+{% if name == "duplicates" %}
+    4u,1u,6u,3u,7u,0u,5u,2u,
+{% elif name == "dense" %}
+    6u,1u,7u,5u,2u,4u,3u,0u,
+{% elif name == "partial" %}
+    0u,1u,2u,
+{% endif %}
+{% for region, size in [(offsets, 9), (columns, 8), (sums, 8)] %}
+    99u,
+    {% for i in range(size) %}
+        {{ region[i] if i < region|length else 99 }}u,
+    {% endfor %}
+{% endfor %}
+    99u))
+fn test_{{ name }}(lane: u32) -> array<u32, {{ 29 + count }}> {
+    var actual: array<u32, {{ 29 + count }}>;
+{% if count %}
+    for (var i = 0u; i < {{ count }}u; i++) {
+        actual[i] = order[i];
+    }
+{% endif %}
+    for (var i = 0u; i < 29u; i++) {
+        actual[{{ count }}u + i] = csr[i];
+    }
+    return actual;
+}
+{% endfor %}
+
+// Only the count is stale. A queued dispatch must stay inside both
+// two-entry regions even if the reduction failed to publish its count.
+fn finish_oversized(@builtin(global_invocation_id) id: vec3u) {
+    let runs = RunLengthStep(RawScanStep(), 2u, 2u, 1u, 0u, 4u, 7u, 0u, 0u);
+    let step = ReduceByKeyStep(runs, 11u, 0u, 1u, 1u);
+    assemble_csr(step, &reduced, CsrLayout(3u, 1u, 6u, 9u), &csr, id.x);
+}
+
+@buffer(reduced, array(3u, 1u,2u,2u, 0u,1u,2u, 0u,2u, 1u,0u, 17u,0u,23u,0u))
+@buffer(csr, 12u, 99u)
+@setup(finish_oversized, 4, 1, 1)
+@expects(array(99u, 0u,1u,1u,2u, 99u, 1u,0u, 99u, 17u,23u, 99u))
+fn test_oversized_count(lane: u32) -> array<u32, 12> {
+    var actual: array<u32, 12>;
+    for (var i = 0u; i < 12u; i++) {
+        actual[i] = csr[i];
+    }
+    return actual;
+}
