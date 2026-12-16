@@ -1,5 +1,6 @@
 //! Matrix operations that WGSL lacks: [inverse](https://en.wikipedia.org/wiki/Invertible_matrix), [cofactor](https://en.wikipedia.org/wiki/Minor_%28linear_algebra%29#Cofactor_expansion_of_the_determinant) and [adjugate](https://en.wikipedia.org/wiki/Adjugate_matrix) matrices,
-//! [outer products](https://en.wikipedia.org/wiki/Outer_product), and the [cross-product matrix](https://en.wikipedia.org/wiki/Cross_product#Conversion_to_matrix_multiplication).
+//! [outer products](https://en.wikipedia.org/wiki/Outer_product), [symmetric eigendecomposition](nibe_gpu::linalg::matrix::symmetric_eigen_2x2), [quadratic forms](nibe_gpu::linalg::matrix::symmetric_quadratic_form_2x2)
+//! and the [cross-product matrix](https://en.wikipedia.org/wiki/Cross_product#Conversion_to_matrix_multiplication).
 //!
 //! WGSL already provides `determinant` and `transpose`. Matrices are
 //! [column-major](https://en.wikipedia.org/wiki/Row-_and_column-major_order): `m[j]` is column `j`, and constructors list columns.
@@ -162,4 +163,73 @@ public fn outer_product_{{ m.name }}(a: {{ m.column.wgsl }}, b: vec{{ m.columns 
 @must_use
 public fn cross_matrix(v: vec3f) -> mat3x3f {
     return mat3x3f(vec3f(0.0, v.z, -v.y), vec3f(-v.z, 0.0, v.x), vec3f(v.y, -v.x, 0.0));
+}
+
+// The distance of either root from the nearer diagonal. Rationalize
+// sqrt(d² + xy²) - d to preserve small shifts for unequal diagonals.
+fn eigen_shift(gap: f32, xy: f32) -> f32 {
+    if xy == 0.0 {
+        return 0.0;
+    }
+    let d = 0.5 * gap;
+    let square = xy * xy;
+    return square / (sqrt(d * d + square) + d);
+}
+
+/// Returns the eigenvalues of a real symmetric 2 × 2 matrix in ascending order.
+/// Pass `(xx, xy, yy)`, with the shared off-diagonal entry in the middle,
+/// as returned by [`central_hessian_2d`](nibe_gpu::diff::stencil::central_hessian_2d).
+/// Use [`symmetric_eigen_2x2`] when you also need directions.
+///
+/// Near a singular matrix, rounding on the scale of the entries can obscure
+/// the sign of the smaller eigenvalue in magnitude.
+@must_use
+public fn symmetric_eigenvalues_2x2(m: vec3f) -> vec2f {
+    let diagonal = vec2f(min(m.x, m.z), max(m.x, m.z));
+    let shift = eigen_shift(diagonal.y - diagonal.x, m.y);
+    return diagonal + vec2f(-shift, shift);
+}
+
+/// Eigenvalues and orthonormal axes of a real symmetric 2 × 2 matrix.
+public struct SymmetricEigen2x2 {
+    /// Eigenvalues in ascending order.
+    values: vec2f,
+
+    /// Unit eigenvectors in matching columns. The second is the first
+    /// rotated counterclockwise by a quarter turn.
+    vectors: mat2x2f,
+}
+
+/// Returns the eigendecomposition of the symmetric matrix `(xx, xy, yy)`.
+/// Column zero points along the minimum of the quadratic form on the unit
+/// circle. For equal diagonals and zero `xy`, the basis is the identity.
+///
+/// Treat directions as unoriented axes. Small perturbations can rotate
+/// them substantially near a repeated eigenvalue. The rounding limits of
+/// [`symmetric_eigenvalues_2x2`] also apply here.
+@must_use
+public fn symmetric_eigen_2x2(m: vec3f) -> SymmetricEigen2x2 {
+    let diagonal = vec2f(min(m.x, m.z), max(m.x, m.z));
+    let gap = diagonal.y - diagonal.x;
+    let shift = eigen_shift(gap, m.y);
+    let values = diagonal + vec2f(-shift, shift);
+    var axis = vec2f(1, 0);
+    if m.y != 0.0 {
+        // Use the longer row of M - lambda_min I. Form its diagonal
+        // from the gap so a common offset cannot erase the shift.
+        axis = normalize(vec2f(gap + shift, -m.y));
+    }
+    if m.x > m.z {
+        axis = axis.yx;
+    }
+    return SymmetricEigen2x2(values, mat2x2f(axis, vec2f(-axis.y, axis.x)));
+}
+
+/// Returns `vᵀ M v` for a symmetric matrix `m = (xx, xy, yy)`.
+/// With a Hessian and a unit vector this gives the second derivative
+/// along that direction. Scaling `v` by a factor scales the result by
+/// its square. Products and sums must stay finite.
+@must_use
+public fn symmetric_quadratic_form_2x2(m: vec3f, v: vec2f) -> f32 {
+    return dot(v, vec2f(dot(m.xy, v), dot(m.yz, v)));
 }

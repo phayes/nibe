@@ -2,6 +2,8 @@
 //! samples that you have already loaded or evaluated.
 //!
 //! - [`central_gradient`] estimates the gradient of a scalar field.
+//! - [`central_hessian`] estimates axial and mixed second derivatives
+//!   from nine samples in 2D or nineteen in 3D.
 //! - [`central_laplacian`] estimates the Laplacian of a scalar field, with the
 //!   5-point stencil in 2D and the 7-point stencil in 3D.
 //! - [`central_divergence`] and [`central_curl`] estimate the divergence and
@@ -12,8 +14,8 @@
 //! Every function takes the field's values at the neighbours of a point `p`,
 //! one step away along each axis. `x_minus` is the sample at `p` minus
 //! `spacing.x` along x, and `x_plus` the sample at `p` plus `spacing.x`; the
-//! `y` and `z` samples follow the same pattern. [`central_laplacian`] also
-//! takes `centre`, the sample at `p` itself.
+//! `y` and `z` samples follow the same pattern. [`central_laplacian`] and
+//! [`central_hessian`] also take the sample at `p` itself.
 //!
 //! `spacing` is the distance between neighbouring samples on each axis, in the
 //! units you want the derivatives in. Use `1` on each axis for derivatives per
@@ -101,6 +103,56 @@ public fn central_gradient_2d(x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f
 @must_use
 public fn central_gradient_3d(x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f32, z_minus: f32, z_plus: f32, spacing: vec3f) -> vec3f {
     return (vec3f(x_plus, y_plus, z_plus) - vec3f(x_minus, y_minus, z_minus)) / (2.0 * spacing);
+}
+
+/// Returns the second derivatives of a scalar field as `(xx, xy, yy)`.
+/// Pass three rows at increasing y, each ordered from minus x to plus x.
+/// The middle component of `centre` is the field value at the query point.
+///
+/// Both components of `spacing` must be positive. Each derivative must fit
+/// in `f32`. Small spacing amplifies sample rounding and can cause overflow.
+/// The stencil is exact for cubic polynomials up to rounding.
+///
+/// Use [`symmetric_eigenvalues_2x2`](nibe_gpu::linalg::matrix::symmetric_eigenvalues_2x2)
+/// to get the minimum and maximum directional second derivatives.
+///
+{{ variant("central_hessian", dim="2d") }}
+@must_use
+public fn central_hessian_2d(y_minus: vec3f, centre: vec3f, y_plus: vec3f, spacing: vec2f) -> vec3f {
+    let minus = vec2f(centre.x, y_minus.y) - centre.y;
+    let plus = vec2f(centre.z, y_plus.y) - centre.y;
+    let axial = (minus + plus) / (spacing * spacing);
+    let mixed = ((y_plus.z - y_plus.x) - (y_minus.z - y_minus.x))
+        / (4.0 * spacing.x * spacing.y);
+    return vec3f(axial.x, mixed, axial.y);
+}
+
+/// Returns the symmetric matrix of second derivatives of a 3D scalar field
+/// from 19 samples. Column zero is `(xx, xy, xz)`, column one is `(xy, yy, yz)`
+/// and column two is `(xz, yz, zz)`.
+///
+/// Pass the value at the query point as `centre`. The three entries of
+/// `minus` sample one step back along x, y and z separately. `plus` samples
+/// one step forward. Each remaining vector holds the four diagonal samples
+/// in the named plane, ordered `(--, +-, -+, ++)` with the first axis
+/// changing fastest. For example, `xz.y` is one step along +x and −z.
+///
+/// Every component of `spacing` must be positive. Each derivative must fit
+/// in `f32`. Small spacing amplifies sample rounding and can cause overflow.
+/// The stencil is exact for cubic polynomials up to rounding.
+///
+{{ variant("central_hessian", dim="3d") }}
+@must_use
+public fn central_hessian_3d(centre: f32, minus: vec3f, plus: vec3f, xy: vec4f, xz: vec4f, yz: vec4f, spacing: vec3f) -> mat3x3f {
+    let axial = ((minus - centre) + (plus - centre)) / (spacing * spacing);
+    let high = vec3f(xy.w - xy.z, xz.w - xz.z, yz.w - yz.z);
+    let low = vec3f(xy.y - xy.x, xz.y - xz.x, yz.y - yz.x);
+    let mixed = (high - low) / (4.0 * spacing.xxy * spacing.yzz);
+    return mat3x3f(
+        vec3f(axial.x, mixed.x, mixed.y),
+        vec3f(mixed.x, axial.y, mixed.z),
+        vec3f(mixed.y, mixed.z, axial.z),
+    );
 }
 
 /// Returns the 5-point Laplacian of a 2D scalar field from the sample at the
