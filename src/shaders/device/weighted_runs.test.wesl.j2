@@ -1,0 +1,117 @@
+import workgroup::context::WORKGROUP_SIZE;
+import nibe_gpu::device::weighted_runs::weighted_runs;
+import nibe_gpu::dispatch::linear_invocation_index;
+
+@group(1) @binding(0) var<storage, read_write> seed: array<u32>;
+@group(1) @binding(1) var<storage, read> weights: array<u32>;
+@group(1) @binding(2) var<storage, read_write> work: array<u32>;
+@group(1) @binding(3) var<storage, read_write> cuts: array<u32>;
+
+fn mixed_weight(i: u32) -> u32 {
+    return ((i * 13u + i / 17u) % 23u);
+}
+
+fn fill_mixed(lane: u32) {
+    for (var i = lane; i < 4099u; i += WORKGROUP_SIZE) {
+        seed[i] = mixed_weight(i);
+    }
+}
+
+fn fill_edges(lane: u32) {
+    if lane == 0u {
+        seed[0] = 7u;
+        seed[256] = 3u;
+        seed[769] = 1u;
+        seed[770] = 9u;
+        seed[1023] = 10u;
+        seed[1024] = 1u;
+    }
+}
+
+fn fill_invalid(lane: u32) {
+    if lane == 0u { seed[512] = 11u; }
+}
+
+// The reverse pass has already summarized the trailing zeros at failure.
+fn fill_zero_cap(lane: u32) {
+    if lane == 0u { seed[127] = 1u; }
+}
+
+fn fill_carry(lane: u32) {
+    if lane == 0u {
+        seed[255] = 0xfffffffeu;
+        seed[256] = 1u;
+        seed[259] = 1u;
+    }
+}
+
+{% for name,n,cap,fill,expected in [
+    ("empty",0,0,1,[0,0]),
+    ("singleton",1,7,7,[1,0,1]),
+    ("full_tile",256,255,1,[2,0,255,256]),
+    ("zero_cap",256,0,0,[0,0]),
+    ("carry",512,4294967295,0,[2,0,259,512]),
+    ("zeros",513,0,0,[1,0,513]),
+    ("invalid",513,10,2,[0,0]),
+    ("edges",1025,10,0,[4,0,769,1023,1024,1025]),
+    ("maximum",513,4294967295,4294967295,[]),
+    ("ties",8,4294967295,0,[3,0,4,6,8]),
+    ("mixed",4099,37,0,[])
+] %}
+{% set tiles = (n+255)//256 %}
+{% set words = 3*n+2*tiles %}
+{% for phase in range(3) %}
+
+fn {{ name }}_{{ phase }}(lane: u32, @builtin(workgroup_id) group: vec3u,
+    @builtin(num_workgroups) grid: vec3u) {
+    let i = linear_invocation_index(group, grid, lane, WORKGROUP_SIZE);
+    weighted_runs({{ n }}u, {{ cap }}u, {{ phase }}u, i, &weights, &work, &cuts);
+}
+{% endfor %}
+
+{% if name == "ties" %}
+@buffer(weights, array(0u, 0xfffffffeu, 1u, 0u, 0xffffffffu, 0u, 1u, 0u))
+{% elif name in ["mixed","edges","invalid","zero_cap","carry"] %}
+@buffer(seed, {{ n }}u, {{ fill }}u)
+@buffer_view(weights, seed)
+@setup(fill_{{ name }})
+{% else %}
+@buffer(weights, {{ n if n else 1 }}u, {{ fill }}u)
+{% endif %}
+@buffer(work, {{ words+1 }}u, 0xdeadbeefu)
+@buffer(cuts, {{ n+3 }}u, 0xdeadbeefu)
+@setup({{ name }}_0, {{ tiles+1 }}, 1, 1)
+@setup({{ name }}_1)
+@setup({{ name }}_2, {{ tiles+1 }}, 1, 1)
+@expects(true)
+fn test_{{ name }}(lane: u32) -> bool {
+    if work[{{ words }}] != 0xdeadbeefu || cuts[{{ n+2 }}] != 0xdeadbeefu { return false; }
+{% if name == "mixed" %}
+    // Independent left-to-right packing, with small sums that cannot wrap.
+    if lane != 0u { return true; }
+    var runs = 1u;
+    var sum = 0u;
+    if cuts[1] != 0u { return false; }
+    for (var i = 0u; i < 4099u; i++) {
+        sum += mixed_weight(i);
+        if sum > 37u {
+            runs++;
+            if cuts[runs] != i { return false; }
+            sum = mixed_weight(i);
+        }
+    }
+    return cuts[0] == runs && cuts[runs+1u] == 4099u;
+{% elif name == "maximum" %}
+    for (var i = lane; i <= 513u; i += WORKGROUP_SIZE) {
+        if cuts[i+1u] != i { return false; }
+    }
+    return cuts[0] == 513u;
+{% else %}
+    let expected = array({% for x in expected %}{{ x }}u, {% endfor %});
+    for (var i = 0u; i < {{ expected|length }}u; i++) {
+        if cuts[i] != expected[i] { return false; }
+    }
+    return true;
+{% endif %}
+}
+{% endfor %}
