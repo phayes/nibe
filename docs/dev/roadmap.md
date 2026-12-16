@@ -58,9 +58,8 @@
   index of dense bricks, with allocation from point sets, in-place
   rebuilds, voxel lookup and trilinear sampling across brick borders.
 - [ ] Add queues and sparse arrays.
-- [ ] Add **bit-packed arrays**: read and write fields of 1 to 32 bits at
-  any bit offset in a word array. Start each block on a word boundary so
-  workgroups can pack blocks without sharing a word.
+- [x] Add [bit-packed arrays](../lib/collections.md#module-collectionsdevicepacked_array)
+  with 1 to 32 bits per field, arbitrary bit offsets and word-aligned blocks.
 - [ ] Pack a block as offsets from its minimum, at a width derived from
   its range. Reduce the minimum and range per block first.
 - [ ] Test ID counter sets under contention across workgroups.
@@ -169,7 +168,8 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [ ] Check neighbouring cells when repeating asymmetric shapes.
 - [ ] Test that exact signed distances have unit gradients where smooth
   and change by at most the distance between sample points.
-- [ ] Add an analytic damped spring solver that stays accurate near critical damping.
+- [x] Add an [analytic damped spring solver](../lib/animation.md#module-animationspring)
+  that stays accurate near critical damping.
 - [ ] Add spline interpolation and skinning.
 - [ ] Add Penner’s elastic easing, back overshoot constants and out-in curves.
 

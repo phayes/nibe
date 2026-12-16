@@ -2,7 +2,7 @@
 
 # collections
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections.wesl.j2" title="View the template src/shaders/collections.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections.wesl" title="View shaders/collections.wesl on GitHub">Source</a></p>
 
 Collections and helpers for storing, finding and allocating items:
 
@@ -25,7 +25,7 @@ Collections and helpers for storing, finding and allocating items:
 
 ## Module `collections/bitset`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/bitset.wesl.j2" title="View the template src/shaders/collections/bitset.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/bitset.wesl" title="View shaders/collections/bitset.wesl on GitHub">Source</a></p>
 
 Store membership flags or track free slots with one bit per item. A bitset
 is an array of words that you allocate and initialize; this module lays out
@@ -372,7 +372,7 @@ public fn bitset_word_index(first_word: u32, bit: u32) -> u32
 
 ## Module `collections/csr`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/csr.wesl.j2" title="View the template src/shaders/collections/csr.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/csr.wesl" title="View shaders/collections/csr.wesl on GitHub">Source</a></p>
 
 Rows of a [compressed sparse row](https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29) (CSR) structure stored in buffers you own.
 
@@ -529,7 +529,7 @@ public fn csr_row_length(row: CsrRow) -> u32
 
 ## Module `collections/device/bitset`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/device/bitset.wesl.j2" title="View the template src/shaders/collections/device/bitset.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/bitset.wesl" title="View shaders/collections/device/bitset.wesl on GitHub">Source</a></p>
 
 Share a bitset in a storage buffer between invocations of any workgroups,
 using atomic operations to set, clear and claim bits. Use it for membership
@@ -886,7 +886,7 @@ public fn bitset_try_set(words: ptr<storage, array<atomic<u32>>, read_write>, fi
 
 ## Module `collections/device/hash_map`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/device/hash_map.wesl.j2" title="View the template src/shaders/collections/device/hash_map.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/hash_map.wesl" title="View shaders/collections/device/hash_map.wesl on GitHub">Source</a></p>
 
 Store `u32` keys and their values in a GPU storage buffer, with concurrent
 insertion and lookup from many workgroups. Use a map to associate each key
@@ -1836,7 +1836,7 @@ public fn hash_map_insert_if_absent_hashed(buffer: ptr<storage, array<atomic<u32
 
 ## Module `collections/device/id_counter`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/device/id_counter.wesl.j2" title="View the template src/shaders/collections/device/id_counter.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl" title="View shaders/collections/device/id_counter.wesl on GitHub">Source</a></p>
 
 Allocate unique IDs for items created by a compute shader, such as particles,
 mesh elements, or records appended to an output buffer. Use this module when
@@ -3017,9 +3017,360 @@ public fn id_counter_take_up_to(buffer: ptr<storage, array<atomic<u32>>, read_wr
 
 </div>
 
+## Module `collections/device/packed_array`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl" title="View shaders/collections/device/packed_array.wesl on GitHub">Source</a></p>
+
+Pack unsigned fields of 1 to 32 bits into word-aligned blocks.
+Bit zero is the least significant bit of the block's first word.
+Each field starts with its least significant bit and continues into
+the low bits of the next word if needed. No value is reserved.
+
+
+<h3 id="collections-device-packed_array-layout-and-ownership">Layout and ownership</h3>
+
+
+Bind a storage `array<u32>` with [WGSL layout](https://www.w3.org/TR/WGSL/#memory-layouts)
+(4-byte alignment and stride). For `n` equal blocks starting at word
+`base`, allocate at least `base + n * stride` words, where `stride` is
+[`packed_block_words`](collections.md#collections-device-packed_array--fn-packed_block_words) for one block. For mixed widths, round the sum
+of each block's field widths up to whole words. Keep each field inside
+its block. All word indices and bit offsets passed in must fit in `u32`.
+Initialize words before use, for example to zero for all-zero fields.
+
+Readers can share words. A writer needs exclusive access to every word
+it touches, even when other fields in the word are disjoint. Writes
+update words in place without atomics. Different workgroups can pack
+separate blocks concurrently. Within a workgroup, use one writer per
+block or partition by whole words. Separate conflicting accesses by
+different lanes with a uniform `storageBarrier()` within a workgroup
+or separate dispatches across workgroups. Reuse storage after the last
+reader or writer finishes.
+
+
+<h3 id="collections-device-packed_array-pack-a-block">Pack a block</h3>
+
+
+One invocation per block stores seven 5-bit values in two words,
+leaving the upper 29 bits of the second word unchanged.
+
+```wesl
+import nibe_gpu::collections::device::packed_array::{
+    packed_block_words, packed_block_start, packed_field_at, packed_write,
+};
+
+@group(0) @binding(0) var<storage, read_write> words: array<u32>;
+
+fn pack(block: u32, values: array<u32, 7>) {
+    let first = packed_block_start(0u, block, packed_block_words(7u, 5u));
+    for (var i = 0u; i < 7u; i++) {
+        packed_write(&words, packed_field_at(first, i, 5u), values[i]);
+    }
+}
+```
+
+The pointer functions need `unrestricted_pointer_parameters`. To do
+your own loads and stores, use [`packed_extract`](collections.md#collections-device-packed_array--fn-packed_extract) and [`packed_insert`](collections.md#collections-device-packed_array--fn-packed_insert)
+with the same [`PackedField`](collections.md#collections-device-packed_array--struct-packedfield). Access the second word only when
+`field.high_bits != 0u`.
+
+<div id="collections-device-packed_array--struct-packedfield"></div>
+
+### PackedField
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L69" title="View the first implementation of PackedField on GitHub">Source</a></p>
+
+Location and split of one field. Construct with [`packed_field`](collections.md#collections-device-packed_array--fn-packed_field) or [`packed_field_at`](collections.md#collections-device-packed_array--fn-packed_field_at).
+
+<div class="nibe-variants" data-family="PackedField" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::PackedField">
+
+#### `nibe_gpu::collections::device::packed_array::PackedField`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L69" title="View PackedField on GitHub">Source</a></p>
+
+```wgsl
+public struct PackedField {
+    word: u32,
+    shift: u32,
+    low_bits: u32,
+    high_bits: u32,
+}
+```
+
+Fields:
+
+- `word: u32`
+
+  Absolute index of the first word.
+
+- `shift: u32`
+
+  Starting bit in that word, from 0 to 31.
+
+- `low_bits: u32`
+
+  Number of low field bits in the first word.
+
+- `high_bits: u32`
+
+  Number of remaining bits in the next word, zero for a single word.
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_array--fn-packed_block_start"></div>
+
+### packed_block_start
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L64" title="View the first implementation of packed_block_start on GitHub">Source</a></p>
+
+Returns the first word index of zero-based block `block` in an array
+starting at word `base`. The stride in words includes any padding.
+Requires `base + block * stride` to fit in `u32`.
+
+<div class="nibe-variants" data-family="packed_block_start" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::packed_block_start">
+
+#### `nibe_gpu::collections::device::packed_array::packed_block_start`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L64" title="View packed_block_start on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn packed_block_start(base: u32, block: u32, stride: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_array--fn-packed_block_words"></div>
+
+### packed_block_words
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L56" title="View the first implementation of packed_block_words on GitHub">Source</a></p>
+
+Returns the word count for `count` fields of `width` bits, rounded up.
+Requires `1 <= width <= 32`. Zero fields take zero words. The bit
+count may exceed $`2^{32} - 1`$.
+
+<div class="nibe-variants" data-family="packed_block_words" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::packed_block_words">
+
+#### `nibe_gpu::collections::device::packed_array::packed_block_words`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L56" title="View packed_block_words on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn packed_block_words(count: u32, width: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_array--fn-packed_extract"></div>
+
+### packed_extract
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L104" title="View the first implementation of packed_extract on GitHub">Source</a></p>
+
+Returns the zero-extended field from `words.x` at `field.word` and
+`words.y` at the next index. The second value is ignored for a
+single-word field.
+
+<div class="nibe-variants" data-family="packed_extract" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::packed_extract">
+
+#### `nibe_gpu::collections::device::packed_array::packed_extract`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L104" title="View packed_extract on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn packed_extract(field: PackedField, words: vec2u) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_array--fn-packed_field"></div>
+
+### packed_field
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L84" title="View the first implementation of packed_field on GitHub">Source</a></p>
+
+Locates a field starting `bit` bits from word index `first_word`.
+Requires `1 <= width <= 32` and both the first and last word indices
+of the field to fit in `u32`. For equal widths, [`packed_field_at`](collections.md#collections-device-packed_array--fn-packed_field_at)
+accepts an element index even when its bit offset exceeds $`2^{32} - 1`$.
+
+<div class="nibe-variants" data-family="packed_field" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::packed_field">
+
+#### `nibe_gpu::collections::device::packed_array::packed_field`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L84" title="View packed_field on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn packed_field(first_word: u32, bit: u32, width: u32) -> PackedField
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_array--fn-packed_field_at"></div>
+
+### packed_field_at
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L95" title="View the first implementation of packed_field_at on GitHub">Source</a></p>
+
+Locates zero-based element `index` in a block of `width`-bit fields
+packed consecutively from the low bit of word `first_word`.
+Requires `1 <= width <= 32` and the last word index
+`first_word + floor((index * width + width - 1) / 32)` to fit in
+`u32`. The bit offset itself need not fit in `u32`.
+
+<div class="nibe-variants" data-family="packed_field_at" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::packed_field_at">
+
+#### `nibe_gpu::collections::device::packed_array::packed_field_at`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L95" title="View packed_field_at on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn packed_field_at(first_word: u32, index: u32, width: u32) -> PackedField
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_array--fn-packed_insert"></div>
+
+### packed_insert
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L115" title="View the first implementation of packed_insert on GitHub">Source</a></p>
+
+Returns the pair of words with the low bits of `value` replacing the
+field. Preserves all other bits, including all of `words.y` for a
+single-word field. Pass the words in [`packed_extract`](collections.md#collections-device-packed_array--fn-packed_extract) order.
+
+<div class="nibe-variants" data-family="packed_insert" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::packed_insert">
+
+#### `nibe_gpu::collections::device::packed_array::packed_insert`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L115" title="View packed_insert on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn packed_insert(field: PackedField, words: vec2u, value: u32) -> vec2u
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_array--fn-packed_read"></div>
+
+### packed_read
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L139" title="View the first implementation of packed_read on GitHub">Source</a></p>
+
+Reads the zero-extended field from a `read_write` storage buffer.
+The one or two words described by `field` must be in bounds,
+initialized and free of concurrent writes.
+Compute and fragment stages only.
+
+<div class="nibe-variants" data-family="packed_read" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::packed_read">
+
+#### `nibe_gpu::collections::device::packed_array::packed_read`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L139" title="View packed_read on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn packed_read(words: ptr<storage, array<u32>, read_write>, field: PackedField) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_array--fn-packed_read_only"></div>
+
+### packed_read_only
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L126" title="View the first implementation of packed_read_only on GitHub">Source</a></p>
+
+Reads the zero-extended field from a `read` storage buffer.
+The one or two words described by `field` must be in bounds,
+initialized and free of concurrent writes.
+
+<div class="nibe-variants" data-family="packed_read_only" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::packed_read_only">
+
+#### `nibe_gpu::collections::device::packed_array::packed_read_only`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L126" title="View packed_read_only on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn packed_read_only(words: ptr<storage, array<u32>, read>, field: PackedField) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-packed_array--fn-packed_write"></div>
+
+### packed_write
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L152" title="View the first implementation of packed_write on GitHub">Source</a></p>
+
+Writes the low bits of `value` into the field in a `read_write` storage
+buffer, preserving adjacent bits and padding. The caller must exclusively
+own the one or two initialized, in-bounds words described by `field`.
+Compute and fragment stages only.
+
+<div class="nibe-variants" data-family="packed_write" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::packed_array::packed_write">
+
+#### `nibe_gpu::collections::device::packed_array::packed_write`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/packed_array.wesl#L152" title="View packed_write on GitHub">Source</a></p>
+
+```wgsl
+public fn packed_write(words: ptr<storage, array<u32>, read_write>, field: PackedField, value: u32)
+```
+
+</div>
+
+</div>
+
 ## Module `collections/hash_probe`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/hash_probe.wesl.j2" title="View the template src/shaders/collections/hash_probe.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/hash_probe.wesl" title="View shaders/collections/hash_probe.wesl on GitHub">Source</a></p>
 
 Probe sequences and entry offsets for [open-addressing](https://en.wikipedia.org/wiki/Open_addressing) [hash tables](https://en.wikipedia.org/wiki/Hash_table) stored in a
 buffer you own.
@@ -3307,7 +3658,7 @@ public fn probe_stride(key: u32) -> u32
 
 ## Module `collections/search`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/search.wesl.j2" title="View the template src/shaders/collections/search.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/search.wesl" title="View shaders/collections/search.wesl on GitHub">Source</a></p>
 
 Find values and insertion positions in sorted data with binary search.
 You supply the keys; the module keeps track of which index to examine next.
@@ -3854,7 +4205,7 @@ public fn sorted_search_upper_step_u32(search: SortedSearch, key: u32, value: u3
 
 ## Module `collections/workgroup/bitset` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/bitset.wesl.j2" title="View the template src/shaders/collections/workgroup/bitset.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/bitset.wesl" title="View shaders/collections/workgroup/bitset.wesl on GitHub">Source</a></p>
 
 Keep a bitset in the shared workgroup scratch memory of
 `workgroup::scratch`, shared by the invocations of one workgroup: create it, set, clear and claim bits from any invocation,
@@ -4206,7 +4557,7 @@ public fn bitset_try_set(flags: WorkgroupBitset, bit: u32) -> bool
 
 ## Module `collections/workgroup/hash_map` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/hash_map.wesl.j2" title="View the template src/shaders/collections/workgroup/hash_map.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/hash_map.wesl" title="View shaders/collections/workgroup/hash_map.wesl on GitHub">Source</a></p>
 
 Map `u32` keys to `u32` values in the shared workgroup scratch memory of
 `workgroup::scratch`, shared by the invocations of one workgroup. Create a
@@ -4590,7 +4941,7 @@ public fn hash_map_remove(map: WorkgroupHashMap, key: u32) -> bool
 
 ## Module `collections/workgroup/id_counter` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/id_counter.wesl.j2" title="View the template src/shaders/collections/workgroup/id_counter.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/id_counter.wesl" title="View shaders/collections/workgroup/id_counter.wesl on GitHub">Source</a></p>
 
 Allocate unique IDs within one workgroup from a counter in the shared
 workgroup scratch memory of `workgroup::scratch`. Create a counter, take IDs from any invocation, then
@@ -5572,7 +5923,7 @@ public fn id_counter_take_up_to(counter: WorkgroupIdCounter, count: u32) -> IdCo
 
 ## Module `collections/workgroup/raw/bitset` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/raw/bitset.wesl.j2" title="View the template src/shaders/collections/workgroup/raw/bitset.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/bitset.wesl" title="View shaders/collections/workgroup/raw/bitset.wesl on GitHub">Source</a></p>
 
 Share a bitset in workgroup memory between the invocations of one
 workgroup, using atomic operations on words you pass in. Use it for flags or
@@ -5853,7 +6204,7 @@ public fn bitset_try_set(words: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH
 
 ## Module `collections/workgroup/raw/hash_map` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/raw/hash_map.wesl.j2" title="View the template src/shaders/collections/workgroup/raw/hash_map.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/hash_map.wesl" title="View shaders/collections/workgroup/raw/hash_map.wesl on GitHub">Source</a></p>
 
 Store `u32` keys and their values in workgroup memory, shared by the
 invocations of one workgroup. Use it to remove duplicates within a
@@ -6571,7 +6922,7 @@ public fn hash_map_value_index(map: RawWorkgroupHashMap, slot: u32, word: u32) -
 
 ## Module `collections/workgroup/raw/id_counter` (unstable)
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/collections/workgroup/raw/id_counter.wesl.j2" title="View the template src/shaders/collections/workgroup/raw/id_counter.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl" title="View shaders/collections/workgroup/raw/id_counter.wesl on GitHub">Source</a></p>
 
 Allocate unique IDs within one workgroup from a counter in workgroup memory.
 Invocations reserve consecutive ranges of `u32` IDs, up to a capacity you

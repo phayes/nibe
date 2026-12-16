@@ -4,7 +4,7 @@
 
 ## Module `animation/easing`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/src/shaders/animation/easing.wesl.j2" title="View the template src/shaders/animation/easing.wesl.j2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/easing.wesl" title="View shaders/animation/easing.wesl on GitHub">Source</a></p>
 
 Easing curves that control animation progress.
 
@@ -2349,6 +2349,213 @@ public fn ease_out_quintic_vec4f(t: vec4f) -> vec4f
 ```
 
 Works on each component separately.
+
+</div>
+
+</div>
+
+## Module `animation/spring`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl" title="View shaders/animation/spring.wesl on GitHub">Source</a></p>
+
+Analytic motion of a damped spring with a fixed goal.
+
+<div id="animation-spring--struct-family-springstate"></div>
+
+### SpringState
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L78" title="View the first implementation of SpringState on GitHub">Source</a></p>
+
+Position and velocity at the same instant.
+
+<div class="nibe-variants" data-family="SpringState" data-axes="type">
+
+<div class="nibe-variant" id="animation-spring--struct-springstate_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::spring::SpringState_f32">
+
+#### `nibe_gpu::animation::spring::SpringState_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L78" title="View SpringState_f32 on GitHub">Source</a></p>
+
+```wgsl
+public struct SpringState_f32 {
+    position: f32,
+    velocity: f32,
+}
+```
+
+Fields:
+
+- `position: f32`
+
+  Position in the same coordinates as the goal.
+
+- `velocity: f32`
+
+  Change in position per second.
+
+</div>
+
+<div class="nibe-variant" id="animation-spring--struct-springstate_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::spring::SpringState_vec2f">
+
+#### `nibe_gpu::animation::spring::SpringState_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L129" title="View SpringState_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public struct SpringState_vec2f {
+    position: vec2f,
+    velocity: vec2f,
+}
+```
+
+Fields:
+
+- `position: vec2f`
+
+  Position in the same coordinates as the goal.
+
+- `velocity: vec2f`
+
+  Change in position per second.
+
+</div>
+
+<div class="nibe-variant" id="animation-spring--struct-springstate_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::spring::SpringState_vec3f">
+
+#### `nibe_gpu::animation::spring::SpringState_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L185" title="View SpringState_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public struct SpringState_vec3f {
+    position: vec3f,
+    velocity: vec3f,
+}
+```
+
+Fields:
+
+- `position: vec3f`
+
+  Position in the same coordinates as the goal.
+
+- `velocity: vec3f`
+
+  Change in position per second.
+
+</div>
+
+<div class="nibe-variant" id="animation-spring--struct-springstate_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::spring::SpringState_vec4f">
+
+#### `nibe_gpu::animation::spring::SpringState_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L241" title="View SpringState_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public struct SpringState_vec4f {
+    position: vec4f,
+    velocity: vec4f,
+}
+```
+
+Fields:
+
+- `position: vec4f`
+
+  Position in the same coordinates as the goal.
+
+- `velocity: vec4f`
+
+  Change in position per second.
+
+</div>
+
+</div>
+
+<div id="animation-spring--fn-family-damped_spring"></div>
+
+### damped_spring
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L107" title="View the first implementation of damped_spring on GitHub">Source</a></p>
+
+Returns the position and velocity after `dt` seconds with a constant `goal`.
+Solves $`x'' + 2\zeta\omega x' + \omega^2(x - \mathrm{goal}) = 0`$
+from the supplied initial `position` and `velocity`.
+
+`omega` is the positive undamped angular frequency in radians per second.
+The nonnegative `damping_ratio` ($`\zeta`$) gives undamped motion at 0,
+underdamping between 0 and 1, critical damping at 1 and overdamping above 1.
+`dt` must be nonnegative. Zero returns the initial state.
+
+For positive steps, `omega * dt` must lie between $`2^{-60}`$ and $`2^{16}`$ inclusive.
+Near critical damping, expect `f32` rounding and the error of `exp`.
+Cancellation near zero crossings can cost relative accuracy. Decays
+below the normal range can vanish before scaling.
+
+For oscillatory phase $`\omega\,dt\sqrt{1-\zeta^2}`$ above 0.5 radians,
+WGSL bounds the absolute error of `sin` and `cos` by $`2^{-11}`$ through π
+and gives no bound beyond π. Phase error grows with elapsed time.
+
+On Metal, fast math can reduce the accuracy of small overdamped
+increments. See [`nibe_gpu::math::float::stable::expm1`](math.md#math-float-stable--fn-family-expm1).
+
+<div class="nibe-variants" data-family="damped_spring" data-axes="type">
+
+<div class="nibe-variant" id="animation-spring--fn-damped_spring_f32" data-type="f32" data-qualified-name="nibe_gpu::animation::spring::damped_spring_f32">
+
+#### `nibe_gpu::animation::spring::damped_spring_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L107" title="View damped_spring_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn damped_spring_f32(position: f32, velocity: f32, goal: f32, omega: f32, damping_ratio: f32, dt: f32) -> SpringState_f32
+```
+
+</div>
+
+<div class="nibe-variant" id="animation-spring--fn-damped_spring_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::animation::spring::damped_spring_vec2f">
+
+#### `nibe_gpu::animation::spring::damped_spring_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L160" title="View damped_spring_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn damped_spring_vec2f(position: vec2f, velocity: vec2f, goal: vec2f, omega: f32, damping_ratio: f32, dt: f32) -> SpringState_vec2f
+```
+
+Vector components evolve independently with the same frequency and damping.
+
+</div>
+
+<div class="nibe-variant" id="animation-spring--fn-damped_spring_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::animation::spring::damped_spring_vec3f">
+
+#### `nibe_gpu::animation::spring::damped_spring_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L216" title="View damped_spring_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn damped_spring_vec3f(position: vec3f, velocity: vec3f, goal: vec3f, omega: f32, damping_ratio: f32, dt: f32) -> SpringState_vec3f
+```
+
+Vector components evolve independently with the same frequency and damping.
+
+</div>
+
+<div class="nibe-variant" id="animation-spring--fn-damped_spring_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::animation::spring::damped_spring_vec4f">
+
+#### `nibe_gpu::animation::spring::damped_spring_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/animation/spring.wesl#L272" title="View damped_spring_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn damped_spring_vec4f(position: vec4f, velocity: vec4f, goal: vec4f, omega: f32, damping_ratio: f32, dt: f32) -> SpringState_vec4f
+```
+
+Vector components evolve independently with the same frequency and damping.
 
 </div>
 
