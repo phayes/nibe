@@ -4270,6 +4270,256 @@ public fn queue_slot(head: u32, distance: u32, capacity: u32) -> u32
 
 </div>
 
+## Module `collections/device/sparse_array`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl" title="View shaders/collections/device/sparse_array.wesl on GitHub">Source</a></p>
+
+Store only the elements of a `u32` array that differ from its default.
+Use this layout for frequent lookups and ordered traversal with occasional
+updates. Lookup takes logarithmic time in the stored count. Insertion and
+removal can move every stored entry. For concurrent insertion see
+[`DeviceHashMap`](collections.md#collections-device-hash_map--struct-devicehashmap).
+
+Bind a storage `array<vec2u>` with 8-byte alignment and stride under
+[WGSL layout](https://www.w3.org/TR/WGSL/#memory-layouts). Each pair holds
+a logical index in `x` and its value in `y`. Reserve `capacity` pairs
+starting at `base`. The sum `base + capacity` must fit in `u32` and be
+at most the binding length in pairs. Require `count <= capacity`.
+The first `count` pairs must have
+strictly increasing indices below `length` and values unequal to
+`default_value`. Unused pairs need no initialization. Start with `count`
+zero for an array filled with its default. Preserve these conditions
+whenever you change the descriptor. Changing `default_value` changes
+every absent element. Remove pairs equal to the new default and update
+`count` before using the new descriptor.
+
+These functions require `unrestricted_pointer_parameters`. Readers may
+share a region. Give one invocation exclusive access during updates.
+Save the updated count alongside the entries for later dispatches.
+Use separate dispatches for conflicting accesses across workgroups.
+
+Without `unrestricted_pointer_parameters`, use the value-level helpers
+in `collections::search`. Start with
+[`sorted_search_begin(0u, a.count)`](collections.md#collections-search--fn-sorted_search_begin).
+Until `sorted_search_done(s)`, load `pairs[a.base + sorted_search_probe(s)].x`
+as `index` and set `s = sorted_search_lower_step_u32(s, index, key)`.
+Take `i = sorted_search_result(s)`. Only if `i < a.count`, load
+`pairs[a.base + i]`. Use its `y` if its `x` equals `key`. In all other
+cases use `a.default_value`.
+
+```wesl
+import nibe_gpu::collections::device::sparse_array::{SparseArray, sparse_set, sparse_entry};
+
+@group(0) @binding(0) var<storage, read_write> pairs: array<vec2u>;
+
+// One invocation owns four pairs.
+fn build_and_sum() -> u32 {
+    var a = SparseArray(0u, 4u, 0u, 1000000u, 0u);
+    if (!sparse_set(&pairs, &a, 999999u, 7u)) {
+        return 0u;
+    }
+    var sum = 0u;
+    for (var i = 0u; i < a.count; i++) {
+        sum += sparse_entry(&pairs, a, i).y;
+    }
+    return sum;
+}
+```
+
+<div id="collections-device-sparse_array--struct-sparsearray"></div>
+
+### SparseArray
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L63" title="View the first implementation of SparseArray on GitHub">Source</a></p>
+
+Describes a region of sorted index and value pairs in caller storage.
+
+<div class="nibe-variants" data-family="SparseArray" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::sparse_array::SparseArray">
+
+#### `nibe_gpu::collections::device::sparse_array::SparseArray`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L63" title="View SparseArray on GitHub">Source</a></p>
+
+```wgsl
+public struct SparseArray {
+    base: u32,
+    capacity: u32,
+    count: u32,
+    length: u32,
+    default_value: u32,
+}
+```
+
+Fields:
+
+- `base: u32`
+
+  First pair in the binding.
+
+- `capacity: u32`
+
+  Number of reserved pairs, possibly zero.
+
+- `count: u32`
+
+  Number of stored pairs, at most `capacity`.
+
+- `length: u32`
+
+  Logical element count, possibly zero.
+
+- `default_value: u32`
+
+  Value at every absent index.
+
+</div>
+
+</div>
+
+<div id="collections-device-sparse_array--fn-sparse_entry"></div>
+
+### sparse_entry
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L109" title="View the first implementation of sparse_entry on GitHub">Source</a></p>
+
+Returns the stored pair at zero-based rank `rank` in increasing index
+order in the [`SparseArray`](collections.md#collections-device-sparse_array--struct-sparsearray) region of the `read_write` storage buffer
+`pairs`. Returns `vec2u(a.length, a.default_value)` for `rank >= a.count`.
+Compute and fragment stages only.
+
+<div class="nibe-variants" data-family="sparse_entry" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::sparse_array::sparse_entry">
+
+#### `nibe_gpu::collections::device::sparse_array::sparse_entry`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L109" title="View sparse_entry on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sparse_entry(pairs: ptr<storage, array<vec2u>, read_write>, a: SparseArray, rank: u32) -> vec2u
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-sparse_array--fn-sparse_entry_read_only"></div>
+
+### sparse_entry_read_only
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L152" title="View the first implementation of sparse_entry_read_only on GitHub">Source</a></p>
+
+Returns the stored pair at zero-based rank `rank` in increasing index
+order in the [`SparseArray`](collections.md#collections-device-sparse_array--struct-sparsearray) region of the `read` storage buffer
+`pairs`. Returns `vec2u(a.length, a.default_value)` for `rank >= a.count`.
+
+<div class="nibe-variants" data-family="sparse_entry_read_only" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::sparse_array::sparse_entry_read_only">
+
+#### `nibe_gpu::collections::device::sparse_array::sparse_entry_read_only`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L152" title="View sparse_entry_read_only on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sparse_entry_read_only(pairs: ptr<storage, array<vec2u>, read>, a: SparseArray, rank: u32) -> vec2u
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-sparse_array--fn-sparse_get"></div>
+
+### sparse_get
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L89" title="View the first implementation of sparse_get on GitHub">Source</a></p>
+
+Returns the value at logical index `key` in the [`SparseArray`](collections.md#collections-device-sparse_array--struct-sparsearray) region
+of the `read_write` storage buffer `pairs`. Returns `a.default_value`
+for absent indices and for `key >= a.length`.
+Compute and fragment stages only.
+
+<div class="nibe-variants" data-family="sparse_get" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::sparse_array::sparse_get">
+
+#### `nibe_gpu::collections::device::sparse_array::sparse_get`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L89" title="View sparse_get on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sparse_get(pairs: ptr<storage, array<vec2u>, read_write>, a: SparseArray, key: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-sparse_array--fn-sparse_get_read_only"></div>
+
+### sparse_get_read_only
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L133" title="View the first implementation of sparse_get_read_only on GitHub">Source</a></p>
+
+Returns the value at logical index `key` in the [`SparseArray`](collections.md#collections-device-sparse_array--struct-sparsearray) region
+of the `read` storage buffer `pairs`. Returns `a.default_value`
+for absent indices and for `key >= a.length`.
+
+<div class="nibe-variants" data-family="sparse_get_read_only" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::sparse_array::sparse_get_read_only">
+
+#### `nibe_gpu::collections::device::sparse_array::sparse_get_read_only`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L133" title="View sparse_get_read_only on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sparse_get_read_only(pairs: ptr<storage, array<vec2u>, read>, a: SparseArray, key: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collections-device-sparse_array--fn-sparse_set"></div>
+
+### sparse_set
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L172" title="View the first implementation of sparse_set on GitHub">Source</a></p>
+
+Sets logical index `key` to `value` and updates the stored count in `a`.
+Requires exclusive access to the [`SparseArray`](collections.md#collections-device-sparse_array--struct-sparsearray) region of the `read_write`
+storage buffer `pairs`. Compute and fragment stages only.
+Inserting or removing a pair changes later ranks.
+
+Returns `false` without changes if `key >= a.length` or a new pair would
+exceed capacity. Otherwise returns `true`. Setting the default removes
+the pair if present and succeeds even when absent or full.
+
+<div class="nibe-variants" data-family="sparse_set" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collections::device::sparse_array::sparse_set">
+
+#### `nibe_gpu::collections::device::sparse_array::sparse_set`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/sparse_array.wesl#L172" title="View sparse_set on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sparse_set(pairs: ptr<storage, array<vec2u>, read_write>, a: ptr<function, SparseArray>, key: u32, value: u32) -> bool
+```
+
+</div>
+
+</div>
+
 ## Module `collections/hash_probe`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/hash_probe.wesl" title="View shaders/collections/hash_probe.wesl on GitHub">Source</a></p>

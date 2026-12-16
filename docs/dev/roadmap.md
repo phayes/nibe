@@ -61,7 +61,8 @@
 - [ ] Add a **sparse brick grid** for 3D fields: a hashed or two-level
   index of dense bricks, with allocation from point sets, in-place
   rebuilds, voxel lookup and trilinear sampling across brick borders.
-- [ ] Add queues and sparse arrays.
+- [x] Add [bounded queues](../lib/collections.md#module-collectionsdevicequeue)
+  and [sparse arrays](../lib/collections.md#module-collectionsdevicesparse_array).
 - [x] Add [bit-packed arrays](../lib/collections.md#module-collectionsdevicepacked_array)
   with 1 to 32 bits per field, arbitrary bit offsets and word-aligned blocks.
 - [x] [Pack a block as offsets](../lib/collections.md#module-collectionsdevicepacked_offsets)
@@ -99,8 +100,9 @@ can later move to a package of their own.
 
 - [ ] Use symbolic perturbation to count a shared edge crossing exactly
   once in grid segment–triangle tests.
-- [ ] Prepare a segment once for repeated triangle tests and a ray once
-  for repeated box tests. Preserve the conservative ray interval.
+- [x] Prepare a [segment](../lib/geom.md#geom-triangle--fn-prepare_triangle_segment)
+  once for repeated triangle tests and a [ray](../lib/geom.md#geom-box--fn-family-prepare_box_ray)
+  once for repeated box tests. Preserve the conservative ray interval.
 - [ ] Handle ray–triangle edge values that round to zero and bound the
   error in the hit distance.
 - [ ] Test oriented boxes against frustum corners and add an exact
