@@ -6,7 +6,7 @@
 | [Bits](bits.md) | Bit manipulation, masks, packing, alignment, and interleaving. |
 | [Collections](collections.md) | Bitsets, bit-packed and sparse arrays, brick grids, queues, hash maps and sets, ID counters, sorted searches and CSR structures. |
 | [Collectives](collectives.md) | Workgroup reductions, scans, votes, broadcasts, sorting, histograms, and compaction. |
-| [Colour](colour.md) | sRGB transfer curves, luminance, HSL and HSV, hue rotation and blending, tone mapping, and colour palettes. |
+| [Colour](colour.md) | sRGB transfer curves, luminance, HSL, HSV, Oklab and OKLCh, hue rotation, blend modes, tone mapping, and colour palettes. |
 | [Device](device.md) | Scans, reductions, sorting, histograms, compaction and weight-capped runs across workgroups. |
 | [Curve](curve.md) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. |
 | [Diff](diff.md) | Finite differences on regular grids, including gradients, Jacobians, Hessians and derivatives at grid edges. |
@@ -16,7 +16,7 @@
 | [Geom](geom.md) | Geometric primitives, bounding volumes, barycentric coordinates, distances, and intersections. |
 | [Graphs](graphs.md) | Compressed sparse row assembly from weighted node pairs, connected components and weight-capped label propagation. |
 | [Hash](hash.md) | Integer, floating-point, and vector hash functions. |
-| [Light](light.md) | Fresnel reflectance and light distance attenuation. |
+| [Light](light.md) | Diffuse and specular BRDF terms, Fresnel reflectance and light distance attenuation. |
 | [Linalg](linalg.md) | Dense and sparse matrix operations, decompositions, linear systems, and eigenvalues. |
 | [Math](math.md) | Arithmetic, complex numbers, interpolation, smooth ramps, numerical functions, and vector operations. |
 | [Memory](memory.md) | Multidimensional indexing, strides, alignment, and buffer layout utilities. |

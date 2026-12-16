@@ -1316,6 +1316,14 @@ Functions that rotate or convert expect unit quaternions, accurate to a few
 [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place). Products and interpolations of unit quaternions drift from unit length
 as rounding accumulates; [`quat_normalize`](transforms.md#transforms-quaternion--fn-quat_normalize) restores it.
 
+A [rotation vector](https://en.wikipedia.org/wiki/Axis%E2%80%93angle_representation#Rotation_vector) describes a turn with one `vec3f`.
+Its direction gives the axis and its length gives the angle in radians.
+For example, `vec3f(0.0, 0.0, 0.1)` turns by 0.1 radians about +z.
+[`quat_from_rotation_vector`](transforms.md#transforms-quaternion--fn-quat_from_rotation_vector) and [`quat_to_rotation_vector`](transforms.md#transforms-quaternion--fn-quat_to_rotation_vector) convert
+between rotation vectors and quaternions even for very small turns.
+These conversions are also called the exponential and logarithm maps.
+Use [`quat_apply_rotation_vector`](transforms.md#transforms-quaternion--fn-quat_apply_rotation_vector) to update an orientation.
+
 ```wesl
 import nibe_gpu::transforms::quaternion::{quat_from_axis_angle, quat_mul, quat_rotate};
 
@@ -1347,7 +1355,7 @@ The identity rotation, `vec4f(0.0, 0.0, 0.0, 1.0)`.
 
 ### AxisAngle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L40" title="View the first implementation of AxisAngle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L49" title="View the first implementation of AxisAngle on GitHub">Source</a></p>
 
 A rotation given as a unit axis and an angle in radians.
 
@@ -1357,7 +1365,7 @@ A rotation given as a unit axis and an angle in radians.
 
 #### `nibe_gpu::transforms::quaternion::AxisAngle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L40" title="View AxisAngle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L49" title="View AxisAngle on GitHub">Source</a></p>
 
 ```wgsl
 public struct AxisAngle {
@@ -1380,11 +1388,57 @@ Fields:
 
 </div>
 
+<div id="transforms-quaternion--fn-quat_apply_rotation_vector"></div>
+
+### quat_apply_rotation_vector
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L234" title="View the first implementation of quat_apply_rotation_vector on GitHub">Source</a></p>
+
+Returns the unit quaternion that applies `q` first, then turns about
+the direction of `rotation_vector` by its length in radians.
+
+Express `rotation_vector` in the coordinate system that `q` rotates into.
+For example, if `q` maps local coordinates to world coordinates, use
+a world-space axis. To advance one time step, multiply angular velocity
+in radians per second by the time step in seconds.
+
+The result is
+[`quat_mul(quat_from_rotation_vector(rotation_vector), q)`](transforms.md#transforms-quaternion--fn-quat_mul),
+normalized with [`quat_normalize`](transforms.md#transforms-quaternion--fn-quat_normalize) to keep the length from drifting
+over repeated updates.
+
+If the axis is in the starting coordinate system (local coordinates
+in the example), put `q` first and normalize the product. Use
+[`quat_normalize(quat_mul(q, quat_from_rotation_vector(rotation_vector)))`](transforms.md#transforms-quaternion--fn-quat_mul).
+
+`q` need not be exactly unit length, since the result is normalized. The
+requirements of [`quat_normalize`](transforms.md#transforms-quaternion--fn-quat_normalize) apply to `q`.
+
+Requires a `rotation_vector` no longer than 2π. The requirements and
+accuracy of [`quat_from_rotation_vector`](transforms.md#transforms-quaternion--fn-quat_from_rotation_vector) apply to the turn.
+
+<div class="nibe-variants" data-family="quat_apply_rotation_vector" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::transforms::quaternion::quat_apply_rotation_vector">
+
+#### `nibe_gpu::transforms::quaternion::quat_apply_rotation_vector`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L234" title="View quat_apply_rotation_vector on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn quat_apply_rotation_vector(q: vec4f, rotation_vector: vec3f) -> vec4f
+```
+
+</div>
+
+</div>
+
 <div id="transforms-quaternion--fn-quat_conjugate"></div>
 
 ### quat_conjugate
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L95" title="View the first implementation of quat_conjugate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L250" title="View the first implementation of quat_conjugate on GitHub">Source</a></p>
 
 Returns the conjugate of `q`, `vec4f(-q.xyz, q.w)`.
 
@@ -1396,7 +1450,7 @@ For a unit `q` this is the inverse rotation.
 
 #### `nibe_gpu::transforms::quaternion::quat_conjugate`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L95" title="View quat_conjugate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L250" title="View quat_conjugate on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1411,7 +1465,7 @@ public fn quat_conjugate(q: vec4f) -> vec4f
 
 ### quat_from_axis_angle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L55" title="View the first implementation of quat_from_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L64" title="View the first implementation of quat_from_axis_angle on GitHub">Source</a></p>
 
 Returns the unit quaternion that rotates by `angle` radians about the unit
 vector `axis`.
@@ -1427,7 +1481,7 @@ bound for `sin` and `cos`.
 
 #### `nibe_gpu::transforms::quaternion::quat_from_axis_angle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L55" title="View quat_from_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L64" title="View quat_from_axis_angle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1442,7 +1496,7 @@ public fn quat_from_axis_angle(axis: vec3f, angle: f32) -> vec4f
 
 ### quat_from_mat3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L169" title="View the first implementation of quat_from_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L324" title="View the first implementation of quat_from_mat3 on GitHub">Source</a></p>
 
 Returns the unit quaternion of the rotation matrix `m`, with `w` at least 0.
 
@@ -1460,7 +1514,7 @@ value.
 
 #### `nibe_gpu::transforms::quaternion::quat_from_mat3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L169" title="View quat_from_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L324" title="View quat_from_mat3 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1471,11 +1525,59 @@ public fn quat_from_mat3(m: mat3x3f) -> vec4f
 
 </div>
 
+<div id="transforms-quaternion--fn-quat_from_rotation_vector"></div>
+
+### quat_from_rotation_vector
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L116" title="View the first implementation of quat_from_rotation_vector on GitHub">Source</a></p>
+
+Returns the unit quaternion for the rotation described by `rotation_vector`.
+
+The vector points along the rotation axis. Its length gives the angle
+in radians and must be at most 2π. The function treats any longer vector
+as a full turn, including one whose length rounds just above 2π.
+
+A zero vector gives exactly [`quat_identity`](transforms.md#transforms-quaternion--const-quat_identity). For tiny turns, this stays
+accurate without the separate unit axis that [`quat_from_axis_angle`](transforms.md#transforms-quaternion--fn-quat_from_axis_angle) needs.
+
+For turns smaller than π radians, `w` is positive. For larger turns,
+`w` is negative. Within about $`2^{-10}`$ radians of π, `w` is close enough
+to zero that rounding in `cos` can give it either sign.
+
+The result is within a few ULP of unit length. Component accuracy
+depends on the computed squared length of `rotation_vector`.
+
+- At 1 or below, the error in each component of `xyz` is at most a few
+  ULP of the exact length of `xyz`. The error in `w` is at most a few
+  ULP of 1.
+- Above 1, WGSL's bounds for `sin` and `cos` allow an error of about
+  $`2^{-10}`$ per component. The angle can be off by up to about $`1.4 \times 10^{-3}`$
+  radians. `xyz` stays on the line through `rotation_vector` to within
+  a few ULP. Within about $`2^{-10}`$ radians of 2π, where the exact `xyz` is
+  shorter than the error in `sin`, it may point the opposite way.
+
+<div class="nibe-variants" data-family="quat_from_rotation_vector" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::transforms::quaternion::quat_from_rotation_vector">
+
+#### `nibe_gpu::transforms::quaternion::quat_from_rotation_vector`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L116" title="View quat_from_rotation_vector on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn quat_from_rotation_vector(rotation_vector: vec3f) -> vec4f
+```
+
+</div>
+
+</div>
+
 <div id="transforms-quaternion--fn-quat_from_to"></div>
 
 ### quat_from_to
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L289" title="View the first implementation of quat_from_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L444" title="View the first implementation of quat_from_to on GitHub">Source</a></p>
 
 Returns the unit quaternion of the shortest rotation that takes the unit
 vector `from_dir` to the unit vector `to_dir`.
@@ -1502,7 +1604,7 @@ every angle between them.
 
 #### `nibe_gpu::transforms::quaternion::quat_from_to`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L289" title="View quat_from_to on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L444" title="View quat_from_to on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1517,7 +1619,7 @@ public fn quat_from_to(from_dir: vec3f, to_dir: vec3f) -> vec4f
 
 ### quat_inverse
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L107" title="View the first implementation of quat_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L262" title="View the first implementation of quat_inverse on GitHub">Source</a></p>
 
 Returns the inverse of `q`, its conjugate divided by its squared length, so
 that
@@ -1534,7 +1636,7 @@ Requires a nonzero `q`. The result is within a few ULP of the exact inverse.
 
 #### `nibe_gpu::transforms::quaternion::quat_inverse`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L107" title="View quat_inverse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L262" title="View quat_inverse on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1549,7 +1651,7 @@ public fn quat_inverse(q: vec4f) -> vec4f
 
 ### quat_mul
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L88" title="View the first implementation of quat_mul on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L243" title="View the first implementation of quat_mul on GitHub">Source</a></p>
 
 Returns the Hamilton product `a * b`: the rotation by `b` followed by the
 rotation by `a`.
@@ -1563,7 +1665,7 @@ length to within a few ULP.
 
 #### `nibe_gpu::transforms::quaternion::quat_mul`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L88" title="View quat_mul on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L243" title="View quat_mul on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1578,7 +1680,7 @@ public fn quat_mul(a: vec4f, b: vec4f) -> vec4f
 
 ### quat_nlerp
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L233" title="View the first implementation of quat_nlerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L388" title="View the first implementation of quat_nlerp on GitHub">Source</a></p>
 
 Returns the normalized linear interpolation from `a` (at `t` = 0) to `b`
 (at `t` = 1).
@@ -1597,7 +1699,7 @@ The result is unit length, as for [`quat_normalize`](transforms.md#transforms-qu
 
 #### `nibe_gpu::transforms::quaternion::quat_nlerp`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L233" title="View quat_nlerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L388" title="View quat_nlerp on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1612,7 +1714,7 @@ public fn quat_nlerp(a: vec4f, b: vec4f, t: f32) -> vec4f
 
 ### quat_normalize
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L117" title="View the first implementation of quat_normalize on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L272" title="View the first implementation of quat_normalize on GitHub">Source</a></p>
 
 Returns `q` scaled to unit length, or the identity when `q` is too short to
 normalize reliably.
@@ -1627,7 +1729,7 @@ $`2^{-102}`$, as in [`normalize_or`](math.md#math-vector--fn-family-normalize_or
 
 #### `nibe_gpu::transforms::quaternion::quat_normalize`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L117" title="View quat_normalize on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L272" title="View quat_normalize on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1642,7 +1744,7 @@ public fn quat_normalize(q: vec4f) -> vec4f
 
 ### quat_rotate
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L128" title="View the first implementation of quat_rotate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L283" title="View the first implementation of quat_rotate on GitHub">Source</a></p>
 
 Returns `v` rotated by the unit quaternion `q`.
 
@@ -1658,7 +1760,7 @@ component is a few ULP of the length of `v`.
 
 #### `nibe_gpu::transforms::quaternion::quat_rotate`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L128" title="View quat_rotate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L283" title="View quat_rotate on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1673,7 +1775,7 @@ public fn quat_rotate(q: vec4f, v: vec3f) -> vec3f
 
 ### quat_slerp
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L258" title="View the first implementation of quat_slerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L413" title="View the first implementation of quat_slerp on GitHub">Source</a></p>
 
 Returns the [spherical linear interpolation](https://en.wikipedia.org/wiki/Spherical_linear_interpolation) from `a` (at `t` = 0) to `b`
 (at `t` = 1): the rotation a fraction `t` of the way along the shortest
@@ -1698,7 +1800,7 @@ more predictable error.
 
 #### `nibe_gpu::transforms::quaternion::quat_slerp`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L258" title="View quat_slerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L413" title="View quat_slerp on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1713,7 +1815,7 @@ public fn quat_slerp(a: vec4f, b: vec4f, t: f32) -> vec4f
 
 ### quat_to_axis_angle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L75" title="View the first implementation of quat_to_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L84" title="View the first implementation of quat_to_axis_angle on GitHub">Source</a></p>
 
 Returns the axis and angle of the rotation `q`, with the angle from 0 to π.
 
@@ -1737,7 +1839,7 @@ radians by WGSL's `atan` bound.
 
 #### `nibe_gpu::transforms::quaternion::quat_to_axis_angle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L75" title="View quat_to_axis_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L84" title="View quat_to_axis_angle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1752,7 +1854,7 @@ public fn quat_to_axis_angle(q: vec4f) -> AxisAngle
 
 ### quat_to_mat3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L140" title="View the first implementation of quat_to_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L295" title="View the first implementation of quat_to_mat3 on GitHub">Source</a></p>
 
 Returns the rotation matrix of the unit quaternion `q`.
 
@@ -1768,11 +1870,67 @@ few ULP of 1 of the exact rotation.
 
 #### `nibe_gpu::transforms::quaternion::quat_to_mat3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L140" title="View quat_to_mat3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L295" title="View quat_to_mat3 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn quat_to_mat3(q: vec4f) -> mat3x3f
+```
+
+</div>
+
+</div>
+
+<div id="transforms-quaternion--fn-quat_to_rotation_vector"></div>
+
+### quat_to_rotation_vector
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L180" title="View the first implementation of quat_to_rotation_vector on GitHub">Source</a></p>
+
+Returns the shortest rotation vector for `q`. Its direction gives the
+axis and its length gives the angle in radians, from 0 to π.
+
+Requires a nonzero `q`. Its length does not affect the rotation, so
+you can use a quaternion that has drifted from unit length.
+
+- When `q.xyz` is zero, including for the identity, the result is
+  exactly the zero vector.
+- For a half turn (`q.w` = 0), either direction along the axis is valid.
+  `q` and `-q` give opposite vectors.
+- For all other turns, `q` and `-q` give the same vector.
+
+After [`quat_from_rotation_vector`](transforms.md#transforms-quaternion--fn-quat_from_rotation_vector), a vector shorter than π comes back
+within the conversion error. A vector longer than π comes back as
+the shorter turn about the opposite axis.
+
+Within about $`2^{-10}`$ radians of π, rounding can give `w` either sign.
+You may get back either vector. Both describe the same rotation
+within the accuracy of [`quat_from_rotation_vector`](transforms.md#transforms-quaternion--fn-quat_from_rotation_vector).
+
+If the original angle is within about $`2^{-10}`$ radians of a full turn
+(2π), the shortest turn is nearly zero. Rounding can make the returned
+vector point either way along the original axis.
+
+Small turns stay accurate without having to recover a separate axis
+as in [`quat_to_axis_angle`](transforms.md#transforms-quaternion--fn-quat_to_axis_angle).
+
+- When the computed length of `q.xyz` is at most a quarter of `abs(q.w)`
+  (angles up to about 0.49 radians), the error in each component is
+  at most a few ULP of the exact vector's length.
+- Otherwise the direction is accurate to a few ULP. The length is
+  within about $`5 \times 10^{-4}`$ radians of the exact angle by WGSL's `atan` bound.
+
+<div class="nibe-variants" data-family="quat_to_rotation_vector" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::transforms::quaternion::quat_to_rotation_vector">
+
+#### `nibe_gpu::transforms::quaternion::quat_to_rotation_vector`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/transforms/quaternion.wesl#L180" title="View quat_to_rotation_vector on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn quat_to_rotation_vector(q: vec4f) -> vec3f
 ```
 
 </div>

@@ -196,6 +196,724 @@ public fn tint_preserve_luminance(rgb: vec3f, tint: vec3f, amount: f32) -> vec3f
 
 </div>
 
+## Module `colour/blend`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl" title="View shaders/colour/blend.wesl on GitHub">Source</a></p>
+
+Combine two layers with a blend mode or draw one over the other using
+alpha. Pass the top layer as `source` and the layer beneath as `backdrop`,
+in that order.
+
+
+<h3 id="colour-blend-blend-modes">Blend modes</h3>
+
+
+Use `blend_*` for two opaque colours. Pass values from `0` (black) to
+`1` (white) without multiplying them by alpha. Use `f32` for a single
+channel or mask and `vec3f` to blend red, green, and blue independently.
+
+[`blend_multiply`](colour.md#colour-blend--fn-family-blend_multiply) and [`blend_darken`](colour.md#colour-blend--fn-family-blend_darken) can only darken the backdrop or
+leave it unchanged. [`blend_screen`](colour.md#colour-blend--fn-family-blend_screen) and [`blend_lighten`](colour.md#colour-blend--fn-family-blend_lighten) lighten the
+backdrop or leave it unchanged. Rounding in [`blend_screen`](colour.md#colour-blend--fn-family-blend_screen) can make
+the result slightly darker.
+
+[`blend_overlay`](colour.md#colour-blend--fn-family-blend_overlay) uses the backdrop to choose between multiply and
+screen. [`blend_hard_light`](colour.md#colour-blend--fn-family-blend_hard_light) uses the source instead. For a gentler
+change in contrast, use [`blend_soft_light`](colour.md#colour-blend--fn-family-blend_soft_light).
+
+[`blend_colour_dodge`](colour.md#colour-blend--fn-family-blend_colour_dodge) can brighten a colour all the way to white.
+[`blend_colour_burn`](colour.md#colour-blend--fn-family-blend_colour_burn) can darken it all the way to black.
+
+Use [`blend_difference`](colour.md#colour-blend--fn-family-blend_difference) to see where two images differ. Matching
+colours turn black. [`blend_exclusion`](colour.md#colour-blend--fn-family-blend_exclusion) gives a lower-contrast effect
+that keeps mid-grey areas grey.
+
+The modes blend the values you pass without converting them. To match
+CSS or a design tool that blends in sRGB, pass sRGB-encoded colours.
+Linear-light colours give a different look.
+
+For partial opacity over an opaque backdrop, blend first, then use
+`mix(backdrop, blended, opacity)`. An opacity of `0` keeps the backdrop
+and `1` gives the full blend.
+
+
+<h3 id="colour-blend-compositing">Compositing</h3>
+
+
+Use [`source_over`](colour.md#colour-blend--fn-source_over) when alpha controls how much of the backdrop shows
+through. Premultiply both colours first by multiplying their RGB channels
+by their own alpha. Use linear-light colours for physically correct
+compositing.
+
+This example uses overlay to add detail to an opaque base, then draws
+a label on top. Pass `label` premultiplied by its alpha.
+
+```wesl
+import nibe_gpu::colour::blend::{blend_overlay_vec3f, source_over};
+
+fn layered_colour(base: vec3f, detail: vec3f, label: vec4f) -> vec4f {
+    let blended = blend_overlay_vec3f(detail, base);
+    return source_over(label, vec4f(blended, 1.0));
+}
+```
+
+<div id="colour-blend--fn-family-blend_colour_burn"></div>
+
+### blend_colour_burn
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L512" title="View the first implementation of blend_colour_burn on GitHub">Source</a></p>
+
+Returns `backdrop` darkened towards black as `source` gets darker.
+
+Let $`s`$ be `source` and $`b`$ be `backdrop`. The result is
+
+```math
+1 - \min\left(1,\ \frac{1 - b}{s}\right)
+```
+
+With a white source (`1`), the result matches the backdrop within the
+error bound below. A white backdrop stays white even under a black
+source (`0`). Any other backdrop turns exactly black under a black
+source, and black within the error bound wherever $`s \le 1 - b`$.
+
+Requires each component of `source` and `backdrop` in [0, 1]. The result
+is clamped to [0, 1].
+
+If rounding puts an input just below `0`, the result matches that for
+`0` within the error bound below. The same applies to inputs just
+above `1`, which give the result for `1` within that bound.
+
+Each result has an absolute error of at most `5e-7`.
+
+<div class="nibe-variants" data-family="blend_colour_burn" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_colour_burn_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_colour_burn_f32">
+
+#### `nibe_gpu::colour::blend::blend_colour_burn_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L512" title="View blend_colour_burn_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_colour_burn_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_colour_burn_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_colour_burn_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_colour_burn_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L544" title="View blend_colour_burn_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_colour_burn_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Blends each RGB channel independently.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_colour_dodge"></div>
+
+### blend_colour_dodge
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L450" title="View the first implementation of blend_colour_dodge on GitHub">Source</a></p>
+
+Returns `backdrop` brightened towards white as `source` gets lighter.
+
+Let $`s`$ be `source` and $`b`$ be `backdrop`. The result is
+
+```math
+\min\left(1,\ \frac{b}{1 - s}\right)
+```
+
+With a black source (`0`), the result matches the backdrop within the
+error bound below. A black backdrop stays black even under a white
+source (`1`). Any other backdrop turns exactly white under a white
+source, and white within the error bound wherever $`s \ge 1 - b`$.
+
+Requires each component of `source` and `backdrop` in [0, 1]. The result
+is clamped to [0, 1].
+
+If rounding puts an input just below `0`, the result matches that for
+`0` within the error bound below. The same applies to inputs just
+above `1`, which give the result for `1` within that bound.
+
+Each result has an absolute error of at most `5e-7`.
+
+<div class="nibe-variants" data-family="blend_colour_dodge" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_colour_dodge_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_colour_dodge_f32">
+
+#### `nibe_gpu::colour::blend::blend_colour_dodge_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L450" title="View blend_colour_dodge_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_colour_dodge_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_colour_dodge_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_colour_dodge_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_colour_dodge_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L482" title="View blend_colour_dodge_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_colour_dodge_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Blends each RGB channel independently.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_darken"></div>
+
+### blend_darken
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L171" title="View the first implementation of blend_darken on GitHub">Source</a></p>
+
+Returns the darker of `source` and `backdrop`.
+
+`min(source, backdrop)` picks the darker value exactly, even when
+one or both values fall outside [0, 1].
+
+<div class="nibe-variants" data-family="blend_darken" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_darken_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_darken_f32">
+
+#### `nibe_gpu::colour::blend::blend_darken_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L171" title="View blend_darken_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_darken_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_darken_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_darken_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_darken_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L184" title="View blend_darken_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_darken_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Each RGB channel can take its value from a different layer.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_difference"></div>
+
+### blend_difference
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L564" title="View the first implementation of blend_difference on GitHub">Source</a></p>
+
+Returns the magnitude of the difference between `source` and `backdrop`.
+
+The absolute difference is $`|s - b|`$, where $`s`$ is `source` and $`b`$
+is `backdrop`. Swapping the inputs gives the same result. Equal values
+give black, so differences stand out when comparing two images.
+
+For values in [0, 1], a black source (`0`) leaves the backdrop unchanged
+and a white source (`1`) inverts it. The same formula applies outside
+[0, 1].
+
+Each result has a relative error of at most `1.2e-7`.
+
+<div class="nibe-variants" data-family="blend_difference" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_difference_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_difference_f32">
+
+#### `nibe_gpu::colour::blend::blend_difference_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L564" title="View blend_difference_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_difference_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_difference_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_difference_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_difference_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L584" title="View blend_difference_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_difference_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Blends each RGB channel independently.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_exclusion"></div>
+
+### blend_exclusion
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L610" title="View the first implementation of blend_exclusion on GitHub">Source</a></p>
+
+Returns a lower-contrast version of [`blend_difference`](colour.md#colour-blend--fn-family-blend_difference).
+
+Let $`s`$ be `source` and $`b`$ be `backdrop`. The result is
+
+```math
+s + b - 2 s \cdot b
+```
+
+A black source (`0`) returns the backdrop exactly. A white source (`1`)
+inverts it. Swapping the inputs gives the same result.
+
+Mid-grey (`0.5`) in either layer gives `0.5` within the error bound
+below, whatever the other layer contains. With two mid-grey layers,
+exclusion gives mid-grey and [`blend_difference`](colour.md#colour-blend--fn-family-blend_difference) gives black.
+
+Requires each component of `source` and `backdrop` in [0, 1]. The result
+is not clamped, so rounding can leave it slightly above `1`.
+
+Each result has an absolute error of at most `3e-7`.
+
+<div class="nibe-variants" data-family="blend_exclusion" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_exclusion_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_exclusion_f32">
+
+#### `nibe_gpu::colour::blend::blend_exclusion_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L610" title="View blend_exclusion_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_exclusion_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_exclusion_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_exclusion_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_exclusion_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L640" title="View blend_exclusion_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_exclusion_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Blends each RGB channel independently.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_hard_light"></div>
+
+### blend_hard_light
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L232" title="View the first implementation of blend_hard_light on GitHub">Source</a></p>
+
+Returns `backdrop` blended using multiply when `source` is dark and
+screen when `source` is light.
+
+Let $`s`$ be `source` and $`b`$ be `backdrop`. The result is
+
+- $`2 s \cdot b`$ where $`s \le 0.5`$, using multiply.
+- $`b + t - b \cdot t`$ with $`t = 2 s - 1`$ where $`s > 0.5`$, using
+  screen.
+
+A source of `0.5` returns the backdrop exactly. A source of `0` gives
+black and `1` gives white within the error below. Use [`blend_overlay`](colour.md#colour-blend--fn-family-blend_overlay)
+to swap the roles of the two layers.
+
+Requires each component of `source` and `backdrop` in [0, 1]. The result
+is not clamped, so rounding can leave it slightly above `1`.
+
+Each result has an absolute error of at most `3e-7`.
+
+<div class="nibe-variants" data-family="blend_hard_light" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_hard_light_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_hard_light_f32">
+
+#### `nibe_gpu::colour::blend::blend_hard_light_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L232" title="View blend_hard_light_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_hard_light_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_hard_light_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_hard_light_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_hard_light_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L262" title="View blend_hard_light_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_hard_light_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Each RGB channel chooses between multiply and screen independently.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_lighten"></div>
+
+### blend_lighten
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L195" title="View the first implementation of blend_lighten on GitHub">Source</a></p>
+
+Returns the lighter of `source` and `backdrop`.
+
+`max(source, backdrop)` picks the lighter value exactly, even when
+one or both values fall outside [0, 1].
+
+<div class="nibe-variants" data-family="blend_lighten" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_lighten_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_lighten_f32">
+
+#### `nibe_gpu::colour::blend::blend_lighten_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L195" title="View blend_lighten_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_lighten_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_lighten_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_lighten_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_lighten_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L208" title="View blend_lighten_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_lighten_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Each RGB channel can take its value from a different layer.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_multiply"></div>
+
+### blend_multiply
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L76" title="View the first implementation of blend_multiply on GitHub">Source</a></p>
+
+Returns the product of `source` and `backdrop`.
+
+The result is $`s \cdot b`$, with $`s`$ for `source` and $`b`$ for `backdrop`.
+The order of the inputs makes no difference.
+
+For inputs in [0, 1], the result is no brighter than either input.
+A white source (`1`) leaves the backdrop unchanged. A black source (`0`)
+gives black. Values outside [0, 1] are also multiplied without clamping.
+
+Each result whose magnitude is at least $`2^{-126}`$ (a normal `f32`) has a
+relative error of at most `1.2e-7`.
+
+<div class="nibe-variants" data-family="blend_multiply" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_multiply_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_multiply_f32">
+
+#### `nibe_gpu::colour::blend::blend_multiply_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L76" title="View blend_multiply_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_multiply_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_multiply_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_multiply_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_multiply_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L96" title="View blend_multiply_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_multiply_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Blends each RGB channel independently.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_overlay"></div>
+
+### blend_overlay
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L295" title="View the first implementation of blend_overlay on GitHub">Source</a></p>
+
+Returns `source` blended with `backdrop` using multiply in the shadows
+of the backdrop and screen in its highlights.
+
+Let $`s`$ be `source` and $`b`$ be `backdrop`. The result is
+
+- $`2 s \cdot b`$ where $`b \le 0.5`$, using multiply.
+- $`s + t - s \cdot t`$ with $`t = 2 b - 1`$ where $`b > 0.5`$, using
+  screen.
+
+With a mid-grey backdrop (`0.5`), the result is exactly the source.
+With a black backdrop (`0`), the result is exactly black.
+
+A white backdrop (`1`) stays white within the error bound below.
+With a mid-grey source (`0.5`), the result matches the backdrop
+within the same bound.
+
+Use [`blend_hard_light`](colour.md#colour-blend--fn-family-blend_hard_light) to swap the roles of the layers.
+
+Requires each component of `source` and `backdrop` in [0, 1]. The result
+is not clamped, so rounding can leave it slightly above `1`.
+
+Each result has an absolute error of at most `3e-7`.
+
+<div class="nibe-variants" data-family="blend_overlay" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_overlay_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_overlay_f32">
+
+#### `nibe_gpu::colour::blend::blend_overlay_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L295" title="View blend_overlay_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_overlay_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_overlay_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_overlay_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_overlay_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L326" title="View blend_overlay_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_overlay_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Each RGB channel chooses between multiply and screen independently.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_screen"></div>
+
+### blend_screen
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L125" title="View the first implementation of blend_screen on GitHub">Source</a></p>
+
+Returns a screen blend of `source` and `backdrop` that is at least as
+light as either input, apart from rounding.
+
+Let $`s`$ be `source` and $`b`$ be `backdrop`. The result is
+
+```math
+s + b - s \cdot b
+```
+
+Screen works like projecting two images onto the same screen. It inverts
+both colours, multiplies them, then inverts the product. Swapping the
+inputs gives the same result.
+
+A black source (`0`) returns the backdrop exactly. A white source (`1`)
+gives white within the error below.
+
+Requires each component of `source` and `backdrop` in [0, 1]. The result
+is not clamped. Rounding can make it slightly greater than `1` or
+slightly darker than one of the inputs. For example, a white source over
+a backdrop of `0.3` can give `0.99999994`.
+
+Each result has an absolute error of at most `3e-7`.
+
+<div class="nibe-variants" data-family="blend_screen" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_screen_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_screen_f32">
+
+#### `nibe_gpu::colour::blend::blend_screen_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L125" title="View blend_screen_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_screen_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_screen_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_screen_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_screen_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L158" title="View blend_screen_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_screen_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Blends each RGB channel independently.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-family-blend_soft_light"></div>
+
+### blend_soft_light
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L360" title="View the first implementation of blend_soft_light on GitHub">Source</a></p>
+
+Returns a soft light blend that gently darkens `backdrop` when `source`
+is below `0.5` and lightens it when `source` is above `0.5`, though
+rounding can erase or reverse a small change.
+
+This function uses the soft light curve from W3C Compositing and
+Blending. Some tools use a different curve for soft light.
+
+Let $`s`$ be `source` and $`b`$ be `backdrop`. The result is
+
+- $`2 s \cdot b + b^2 \cdot (1 - 2 s)`$ where $`s \le 0.5`$.
+- $`d \cdot (2 s - 1) + 2 b \cdot (1 - s)`$ where $`s > 0.5`$.
+
+For $`b \le 0.25`$, $`d = ((16 b - 12) \cdot b + 4) \cdot b`$.
+For $`b > 0.25`$, $`d = \sqrt{b}`$.
+
+A mid-grey source (`0.5`) returns the backdrop exactly.
+A black source (`0`) returns the rounded product $`b \cdot b`$.
+A white source (`1`) returns $`d`$.
+
+A black backdrop (`0`) stays exactly black. A white backdrop (`1`)
+stays white within the error bound below.
+
+Requires each component of `source` and `backdrop` in [0, 1]. The result
+is not clamped, so rounding can leave it slightly above `1`.
+
+Each result whose magnitude is at least $`2^{-126}`$ (a normal `f32`) has a
+relative error of at most `1e-6`.
+
+<div class="nibe-variants" data-family="blend_soft_light" data-axes="type">
+
+<div class="nibe-variant" id="colour-blend--fn-blend_soft_light_f32" data-type="f32" data-qualified-name="nibe_gpu::colour::blend::blend_soft_light_f32">
+
+#### `nibe_gpu::colour::blend::blend_soft_light_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L360" title="View blend_soft_light_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_soft_light_f32(source: f32, backdrop: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-blend--fn-blend_soft_light_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::blend::blend_soft_light_vec3f">
+
+#### `nibe_gpu::colour::blend::blend_soft_light_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L409" title="View blend_soft_light_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_soft_light_vec3f(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+Blends each RGB channel independently.
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-source_over"></div>
+
+### source_over
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L671" title="View the first implementation of source_over on GitHub">Source</a></p>
+
+Returns the premultiplied colour of `source` drawn over `backdrop`.
+
+Use Porter-Duff source-over to let the backdrop show through transparent
+areas of the source. For each input, put alpha in the fourth component
+and multiply red, green, and blue by that alpha. To fade the source,
+multiply all four premultiplied components by the desired opacity.
+
+With $`s`$ for `source`, $`b`$ for `backdrop`, and $`s_a`$ for `source.a`,
+the result is
+
+```math
+s + b \cdot (1 - s_a)
+```
+
+The formula applies to all four components. The resulting alpha gives
+the combined coverage of both layers. An opaque source (alpha `1`)
+returns `source` exactly. A fully transparent source (all zeros)
+returns `backdrop` exactly. If the source has alpha `0` and a nonzero
+RGB colour, it adds that colour to the backdrop without hiding any of it.
+
+Requires `source.a` in [0, 1]. Red, green, and blue may exceed `1`, as
+they do for HDR colours. The result is not clamped.
+
+For components in [0, 1], each component of the result has an absolute
+error of at most `3e-7`.
+
+<div class="nibe-variants" data-family="source_over" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::source_over">
+
+#### `nibe_gpu::colour::blend::source_over`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L671" title="View source_over on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn source_over(source: vec4f, backdrop: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
 ## Module `colour/hsl_hsv`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl" title="View shaders/colour/hsl_hsv.wesl on GitHub">Source</a></p>
@@ -749,6 +1467,308 @@ public fn luminance(rgb: vec3f) -> f32
 
 </div>
 
+## Module `colour/oklab`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl" title="View shaders/colour/oklab.wesl on GitHub">Source</a></p>
+
+Convert between linear-light sRGB and Oklab to blend and compare colours,
+or use OKLCh to adjust lightness, chroma, and hue separately.
+
+Equal steps in Oklab look about equally different. Blending along a
+straight line in Oklab gives more even changes in perceived lightness
+and helps avoid the shifts in hue you can get when blending in RGB.
+
+An Oklab colour is a `vec3f` holding `L`, `a`, and `b`, in that order.
+
+- `L` is perceived lightness, from 0 for black to 1 for white.
+- Negative `a` points towards green and positive `a` towards red.
+- Negative `b` points towards blue and positive `b` towards yellow.
+
+Greys have `a` and `b` of 0. Among the colours sRGB can display (its
+gamut), `a` ranges from about -0.23 to 0.28 and `b` from about -0.31
+to 0.20. Use `distance` on two Oklab `vec3f` values to estimate
+how different the colours look.
+
+OKLCh describes the same colour as a `vec3f` holding lightness, chroma,
+and hue, in that order.
+
+- Lightness is the same `L` as in Oklab.
+- Chroma is the length of `(a, b)`, the colour's distance from grey.
+  It runs from 0 for greys to about 0.32 in the sRGB gamut.
+- Hue is the direction of `(a, b)`, measured in turns as in
+  `colour::hsl_hsv`. Hue 0 points along positive `a` and 0.25 along
+  positive `b`. In sRGB, red has hue about 0.08, green 0.40, and blue
+  0.73. Multiply by 360 to get the angle in degrees used in CSS.
+
+Use linear-light RGB with the sRGB (Rec. 709) primaries and D65 white.
+For sRGB-encoded colours, call
+[`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode) before converting
+to Oklab and [`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode)
+after converting back to linear light.
+
+The `vec4f` variants pass alpha, the fourth component, through unchanged.
+
+This example blends two linear-light sRGB colours in Oklab. A `t` of
+0.5 gives the colour halfway between them in Oklab.
+
+```wesl
+import nibe_gpu::colour::oklab::{
+    linear_srgb_to_oklab_vec3f,
+    oklab_to_linear_srgb_vec3f,
+};
+
+fn mix_oklab(first: vec3f, second: vec3f, t: f32) -> vec3f {
+    let start = linear_srgb_to_oklab_vec3f(first);
+    let end = linear_srgb_to_oklab_vec3f(second);
+    return oklab_to_linear_srgb_vec3f(mix(start, end, t));
+}
+```
+
+To follow the shorter arc around the colour wheel, convert to OKLCh
+and blend the hues with [`mix_hue`](colour.md#colour-hsl_hsv--fn-mix_hue).
+
+<div id="colour-oklab--fn-family-linear_srgb_to_oklab"></div>
+
+### linear_srgb_to_oklab
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L113" title="View the first implementation of linear_srgb_to_oklab on GitHub">Source</a></p>
+
+Returns the Oklab components `L`, `a`, and `b` of the linear-light sRGB
+colour `rgb`.
+
+If `rgb` is sRGB-encoded, convert it to linear light first with
+[`srgb_decode`](colour.md#colour-transfer--fn-family-srgb_decode).
+
+Black gives exactly zero. For greys (equal red, green, and blue), `a`
+and `b` are exactly 0. For white, `vec3f(1.0)`, `L` is 1 only within the
+error bound below. Greys brighter than white have an exact `L` above 1.
+For a grey barely brighter than white, `L` can round to 1 or just below.
+
+Let `c` be the cube root of the largest absolute RGB component. For
+nonnegative RGB components, each Oklab component is within `5e-5 * c`
+of its exact value. This allows for the error WGSL permits in `pow`.
+The bound scales with the colour, so dark colours keep their relative
+accuracy.
+
+Colours outside the sRGB gamut can have negative RGB components. The
+same conversion applies, with each cube root keeping its input's sign.
+Each Oklab component is then within `0.03 * c` of its exact value.
+The error can approach this bound when a cube root's input is near
+zero, where a small change in the input makes a large change in the
+root. Elsewhere the error stays close to the bound for nonnegative RGB.
+
+Use [`oklab_to_linear_srgb`](colour.md#colour-oklab--fn-family-oklab_to_linear_srgb) to convert back to linear light.
+
+<div class="nibe-variants" data-family="linear_srgb_to_oklab" data-axes="type">
+
+<div class="nibe-variant" id="colour-oklab--fn-linear_srgb_to_oklab_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::oklab::linear_srgb_to_oklab_vec3f">
+
+#### `nibe_gpu::colour::oklab::linear_srgb_to_oklab_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L113" title="View linear_srgb_to_oklab_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn linear_srgb_to_oklab_vec3f(rgb: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-oklab--fn-linear_srgb_to_oklab_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::oklab::linear_srgb_to_oklab_vec4f">
+
+#### `nibe_gpu::colour::oklab::linear_srgb_to_oklab_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L269" title="View linear_srgb_to_oklab_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn linear_srgb_to_oklab_vec4f(rgb: vec4f) -> vec4f
+```
+
+The fourth component, alpha, passes through unchanged whatever its value.
+Only the first three components are subject to the requirements and
+error bounds below.
+
+Pass red, green, and blue without premultiplying them by alpha.
+Premultiplication can change the lightness and chroma.
+
+</div>
+
+</div>
+
+<div id="colour-oklab--fn-family-oklab_to_linear_srgb"></div>
+
+### oklab_to_linear_srgb
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L155" title="View the first implementation of oklab_to_linear_srgb on GitHub">Source</a></p>
+
+Returns the linear-light sRGB colour of `lab`, given in Oklab order
+`L`, `a`, `b`.
+
+Requires each of `L`, `a`, and `b` to have magnitude at most $`2^{39}`$ to
+avoid overflow.
+
+A grey (`a` and `b` both 0) gives exactly equal red, green, and blue.
+Colours outside the sRGB gamut give components below 0 or above 1.
+The conversion leaves these values unclamped.
+
+To store or display the result as sRGB, encode it with
+[`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode).
+
+Let `m` be the largest absolute component of the exact RGB colour.
+Each RGB component is within `1e-5 * m + 2^-123` of its exact value.
+The extra $`2^{-123}`$ (about $`9.4 \times 10^{-38}`$) allows for tiny intermediate values
+that may become zero. It matters only when `m` is below about $`2^{-106}`$,
+far darker than any colour a display can show.
+
+<div class="nibe-variants" data-family="oklab_to_linear_srgb" data-axes="type">
+
+<div class="nibe-variant" id="colour-oklab--fn-oklab_to_linear_srgb_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::oklab::oklab_to_linear_srgb_vec3f">
+
+#### `nibe_gpu::colour::oklab::oklab_to_linear_srgb_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L155" title="View oklab_to_linear_srgb_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn oklab_to_linear_srgb_vec3f(lab: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-oklab--fn-oklab_to_linear_srgb_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::oklab::oklab_to_linear_srgb_vec4f">
+
+#### `nibe_gpu::colour::oklab::oklab_to_linear_srgb_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L300" title="View oklab_to_linear_srgb_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn oklab_to_linear_srgb_vec4f(lab: vec4f) -> vec4f
+```
+
+The fourth component, alpha, passes through unchanged whatever its value.
+Only the first three components are subject to the requirements and
+error bounds below.
+
+The result gives red, green, and blue without premultiplying by alpha.
+
+</div>
+
+</div>
+
+<div id="colour-oklab--fn-family-oklab_to_oklch"></div>
+
+### oklab_to_oklch
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L195" title="View the first implementation of oklab_to_oklch on GitHub">Source</a></p>
+
+Returns the lightness, chroma, and hue of the Oklab colour `lab`.
+
+Lightness is `L`, unchanged. Chroma is the length of `(a, b)`, and hue
+is its direction in turns in [0, 1). Hue 0 points along positive `a`
+and 0.25 along positive `b`. A grey (`a` and `b` both 0) gives chroma
+and hue of 0.
+
+Ignore hue when chroma is small. Near grey, an error of `e` in `a` or
+`b` can shift the hue by up to about `e / (6 * chroma)` turns. When
+chroma is $`4 \times 10^{-6}`$ or less, CSS treats hue as missing and chroma as 0.
+This function returns both hue and chroma as computed.
+
+Chroma has a relative error of at most $`1 \times 10^{-6}`$. Hue is within $`4 \times 10^{-5}`$ turns
+of the exact hue for `lab` as passed, which allows for the error WGSL
+permits in `atan`. This error is measured around the colour wheel, so a
+hue just below 1 may come back as 0.
+
+<div class="nibe-variants" data-family="oklab_to_oklch" data-axes="type">
+
+<div class="nibe-variant" id="colour-oklab--fn-oklab_to_oklch_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::oklab::oklab_to_oklch_vec3f">
+
+#### `nibe_gpu::colour::oklab::oklab_to_oklch_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L195" title="View oklab_to_oklch_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn oklab_to_oklch_vec3f(lab: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-oklab--fn-oklab_to_oklch_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::oklab::oklab_to_oklch_vec4f">
+
+#### `nibe_gpu::colour::oklab::oklab_to_oklch_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L325" title="View oklab_to_oklch_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn oklab_to_oklch_vec4f(lab: vec4f) -> vec4f
+```
+
+The fourth component, alpha, passes through unchanged whatever its value.
+
+</div>
+
+</div>
+
+<div id="colour-oklab--fn-family-oklch_to_oklab"></div>
+
+### oklch_to_oklab
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L225" title="View the first implementation of oklch_to_oklab on GitHub">Source</a></p>
+
+Returns the Oklab components `L`, `a`, and `b` of `lch`, given as
+lightness, chroma, and hue.
+
+Lightness passes through unchanged as `L`. Hue is in turns and may be
+any value. Adding whole turns gives the same colour.
+
+Zero chroma gives a grey with `a` and `b` both 0 whatever the hue.
+Negative chroma gives the same colour as positive chroma of the same
+magnitude with the hue shifted by half a turn. CSS clamps negative
+chroma to 0. This function does not clamp chroma.
+
+For chroma `C`, `a` and `b` are each within `5e-4 * |C|` of their exact
+values for the hue as passed. This allows for the error WGSL permits in
+`sin` and `cos`.
+
+Keep hues small for smooth changes. A hue $`h`$ has about
+$`23 - \log_2 |h|`$ bits for the fraction of a turn. From a magnitude
+of $`2^{23}`$, every hue is a whole number of turns and gives hue 0.
+
+<div class="nibe-variants" data-family="oklch_to_oklab" data-axes="type">
+
+<div class="nibe-variant" id="colour-oklab--fn-oklch_to_oklab_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::oklab::oklch_to_oklab_vec3f">
+
+#### `nibe_gpu::colour::oklab::oklch_to_oklab_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L225" title="View oklch_to_oklab_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn oklch_to_oklab_vec3f(lch: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-oklab--fn-oklch_to_oklab_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::oklab::oklch_to_oklab_vec4f">
+
+#### `nibe_gpu::colour::oklab::oklch_to_oklab_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L352" title="View oklch_to_oklab_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn oklch_to_oklab_vec4f(lch: vec4f) -> vec4f
+```
+
+The fourth component, alpha, passes through unchanged whatever its value.
+
+</div>
+
+</div>
+
 ## Module `colour/palette`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl" title="View shaders/colour/palette.wesl on GitHub">Source</a></p>
@@ -759,7 +1779,7 @@ Generate smoothly cycling RGB colours from a position or time value.
 
 ### cosine_palette
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L40" title="View the first implementation of cosine_palette on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L41" title="View the first implementation of cosine_palette on GitHub">Source</a></p>
 
 Returns an RGB colour at position `t` in Inigo Quilez's cosine palette,
 which smoothly varies each colour channel using:
@@ -802,11 +1822,80 @@ when each component of `c` is a whole number.
 
 #### `nibe_gpu::colour::palette::cosine_palette`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L40" title="View cosine_palette on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L41" title="View cosine_palette on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn cosine_palette(t: f32, a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="colour-palette--fn-cosine_palette_filtered"></div>
+
+### cosine_palette_filtered
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L94" title="View the first implementation of cosine_palette_filtered on GitHub">Source</a></p>
+
+Returns the average RGB colour of [`cosine_palette`](colour.md#colour-palette--fn-cosine_palette) over an interval
+centred on `t`. Averaging helps reduce noise and moiré patterns when `t`
+changes quickly between pixels or samples.
+
+Pass the full length of the interval as `width`, in the same units as `t`.
+Only its magnitude matters. For example, a width of 0.5 averages colours
+from $`t - 0.25`$ to $`t + 0.25`$. A width of 0 returns the colour of
+[`cosine_palette`](colour.md#colour-palette--fn-cosine_palette) at `t`.
+
+Use the change in `t` from one sample to the next as `width`. In a fragment
+shader, `fwidth(t)` estimates how much `t` varies across a pixel. Compute
+it before wrapping `t` with `fract` so the jump at each wrap doesn't
+inflate the estimate.
+
+`fwidth` adds the absolute change of `t` across one pixel horizontally
+and one vertically. For a steady change in `t`, the interval covers
+about one pixel's worth of change along either axis and up to about
+1.4 pixels' worth when `t` changes diagonally.
+
+As in [`cosine_palette`](colour.md#colour-palette--fn-cosine_palette), `a` sets each channel's centre, `b` its swing,
+`c` its cycles per unit of `t`, and `d` its starting phase in cycles.
+Averaging scales the swing by a weight $`w`$. For each channel, let
+$`x = c \cdot \text{width}`$, so $`|x|`$ counts the cycles in the interval.
+
+```math
+a + b \, w \cos\left(2\pi (c t + d)\right),
+\qquad w = \frac{\sin(\pi x)}{\pi x}
+```
+
+- At $`x = 0`$, the weight is 1. A channel with zero frequency keeps
+  its colour at any width.
+- Over the first cycle the weight falls to about 0.64 at half a cycle
+  and to 0 at one cycle. Every positive whole number of cycles averages
+  the channel to its centre `a`.
+- Beyond one cycle, the weight stays within $`1 / (\pi |x|)`$ of zero.
+  It is negative between each odd cycle count and the next even one,
+  reaching about -0.22 near 1.43 cycles. A negative weight reverses
+  the swing around `a`. For example, if the channel is above `a` at
+  `t`, its average is below `a`.
+
+The weight is within about $`2^{-21}`$ of its exact value. For the rounded
+phase `c * t + d`, each channel is within about
+$`|b| \cdot (|w| \cdot 2^{-11} + 2^{-21})`$ of the exact average, plus
+rounding error. This includes the error WGSL allows in `cos`. The same
+limits on large phases apply as in [`cosine_palette`](colour.md#colour-palette--fn-cosine_palette).
+
+<div class="nibe-variants" data-family="cosine_palette_filtered" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::palette::cosine_palette_filtered">
+
+#### `nibe_gpu::colour::palette::cosine_palette_filtered`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L94" title="View cosine_palette_filtered on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn cosine_palette_filtered(t: f32, a: vec3f, b: vec3f, c: vec3f, d: vec3f, width: f32) -> vec3f
 ```
 
 </div>

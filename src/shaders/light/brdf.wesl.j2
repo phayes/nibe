@@ -84,9 +84,7 @@
 //! }
 //! ```
 
-import nibe_gpu::math::consts::pi;
-
-const inv_pi = 1.0 / pi;
+import nibe_gpu::math::consts::frac_1_pi;
 {% for t in [named_types.f32, named_types.vec3f] %}
 
 /// Returns the Lambertian diffuse BRDF, $`\mathrm{albedo} / \pi`$.
@@ -107,7 +105,7 @@ const inv_pi = 1.0 / pi;
 {{ variant("diffuse_lambert", type=t) }}
 @must_use
 public fn diffuse_lambert_{{ t.name }}(albedo: {{ t.wgsl }}) -> {{ t.wgsl }} {
-    return albedo * inv_pi;
+    return albedo * frac_1_pi;
 }
 {% endfor %}
 
@@ -141,7 +139,7 @@ public fn distribution_ggx(n_dot_h: f32, alpha: f32) -> f32 {
     // Divide first so that squaring a very small `width` cannot round the
     // denominator to zero.
     let ratio = alpha / width;
-    return ratio * ratio * inv_pi;
+    return ratio * ratio * frac_1_pi;
 }
 
 // The Smith terms share the factor $`\sqrt{\cos^2\theta + \alpha^2 \sin^2\theta}`$.

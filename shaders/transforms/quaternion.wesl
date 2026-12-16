@@ -165,6 +165,10 @@ public struct AxisAngle {
 /// You may get back either vector. Both describe the same rotation
 /// within the accuracy of [`quat_from_rotation_vector`].
 ///
+/// If the original angle is within about 2^-10 radians of a full turn
+/// (2π), the shortest turn is nearly zero. Rounding can make the returned
+/// vector point either way along the original axis.
+///
 /// Small turns stay accurate without having to recover a separate axis
 /// as in [`quat_to_axis_angle`].
 ///

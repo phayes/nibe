@@ -225,7 +225,8 @@ public fn blend_overlay_{{ t.name }}(source: {{ t.wgsl }}, backdrop: {{ t.wgsl }
 {% for t in channel_types %}
 
 /// Returns a soft light blend that gently darkens `backdrop` when `source`
-/// is below `0.5` and lightens it when `source` is above `0.5`.
+/// is below `0.5` and lightens it when `source` is above `0.5`, though
+/// rounding can erase or reverse a small change.
 {%- if t.lanes > 1 %}
 ///
 /// Blends each RGB channel independently.

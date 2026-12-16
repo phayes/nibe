@@ -32,7 +32,8 @@ fn test_blend_soft_light_black_source_squares_backdrop_f32() -> vec2<bool> {
     // 1 - 2^-30 in `f32` would round to 1 and lose the small difference.
     return vec2(
             blend_soft_light_f32(0.0, 0.75) == 0.5625,
-            blend_soft_light_f32(0.0, 9.313225746154785e-10) == 8.673617379884035e-19,
+            blend_soft_light_f32(0.0, 9.31322574615478515625e-10)
+            == 8.67361737988403547205962240695953369140625e-19,
         );
 }
 

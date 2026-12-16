@@ -85,9 +85,7 @@
 //! }
 //! ```
 
-import nibe_gpu::math::consts::pi;
-
-const inv_pi = 1.0 / pi;
+import nibe_gpu::math::consts::frac_1_pi;
 
 /// Returns the Lambertian diffuse BRDF, $`\mathrm{albedo} / \pi`$.
 ///
@@ -102,7 +100,7 @@ const inv_pi = 1.0 / pi;
 /// @family diffuse_lambert
 /// @variant type=f32
 @must_use public fn diffuse_lambert_f32(albedo: f32) -> f32 {
-    return albedo * inv_pi;
+    return albedo * frac_1_pi;
 }
 
 /// Returns the Lambertian diffuse BRDF, $`\mathrm{albedo} / \pi`$.
@@ -121,7 +119,7 @@ const inv_pi = 1.0 / pi;
 /// @family diffuse_lambert
 /// @variant type=vec3f
 @must_use public fn diffuse_lambert_vec3f(albedo: vec3f) -> vec3f {
-    return albedo * inv_pi;
+    return albedo * frac_1_pi;
 }
 
 /// Returns the GGX (Trowbridge–Reitz) density of microfacet normals
@@ -153,7 +151,7 @@ const inv_pi = 1.0 / pi;
     // Divide first so that squaring a very small `width` cannot round the
     // denominator to zero.
     let ratio = alpha / width;
-    return ratio * ratio * inv_pi;
+    return ratio * ratio * frac_1_pi;
 }
 
 // The Smith terms share the factor $`\sqrt{\cos^2\theta + \alpha^2 \sin^2\theta}`$.

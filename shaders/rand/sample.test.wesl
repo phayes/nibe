@@ -545,8 +545,9 @@ fn test_cosine_hemisphere_direction_pdf() -> vec4<bool> {
 }
 
 // The density should keep increasing when the cosine exceeds 1. The input is
-// 1 + 2^-20, about 1.00000095. Dividing by π gives about 0.31831019. The rounded reference (`0x3ea2f98e`) is 11 `f32` steps above
-// the reference for a cosine of 1.
+// 1 + 2^-20, about 1.00000095. Dividing by π gives about 0.31831019. The
+// rounded reference (`0x3ea2f98e`) is 11 `f32` steps above the reference for
+// a cosine of 1.
 @expects(true)
 fn test_cosine_hemisphere_direction_pdf_cosine_above_one() -> bool {
     return bits_within(

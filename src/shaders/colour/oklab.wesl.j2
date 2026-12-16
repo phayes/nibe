@@ -55,7 +55,7 @@
 //! and blend the hues with [`mix_hue`](nibe_gpu::colour::hsl_hsv::mix_hue).
 
 import nibe_gpu::math::complex::complex_arg;
-import nibe_gpu::math::consts::{below_pi_f32, tau};
+import nibe_gpu::math::consts::{below_pi_f32, frac_1_tau};
 
 // The coefficients come from Björn Ottosson's published Oklab matrices.
 // The RGB matrix rows sum to 1 and the Oklab rows to 1, 0, and 0, within
@@ -227,7 +227,7 @@ public fn oklab_to_oklch_{{ t.name }}(lab: {{ t.wgsl }}) -> {{ t.wgsl }} {
     // `complex_arg` gives an angle from -π to π, or zero for a grey.
     // Wrap negative angles into the second half of the turn. If the sum
     // rounds up to 1, return the equivalent hue 0.
-    let turns = complex_arg(lab.yz) * (1.0 / tau);
+    let turns = complex_arg(lab.yz) * frac_1_tau;
     let hue = turns + select(0.0, 1.0, turns < 0.0);
     return vec3f(lab.x, length(lab.yz), select(hue, 0.0, hue >= 1.0));
 {%- endif %}

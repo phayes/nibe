@@ -78,15 +78,10 @@
 //! ```
 
 import nibe_gpu::geom::barycentric::{barycentric_interpolate_vec2f, barycentric_interpolate_vec3f};
-import nibe_gpu::math::consts::{below_pi_f32, pi, tau};
+import nibe_gpu::math::consts::{below_pi_f32, frac_1_pi, frac_1_tau, pi};
 
 // The largest `f32` below one.
 const below_one: f32 = 0.99999994;
-
-// The densities use 1/π for cosine weighting and 1/(2π) for uniform hemispheres
-// and cones.
-const inv_pi: f32 = 1.0 / pi;
-const inv_tau: f32 = 1.0 / tau;
 
 // Returns the unit vector in the xy plane at the angle set by `u` in [0, 1]:
 // one turn, from just above -π to just below π. The angle is zero (`+x`) at
@@ -244,7 +239,7 @@ fn around_z(u: f32) -> vec2f {
 /// If rounding in `dot(axis, direction)` puts `cos_theta` slightly above 1,
 /// you get the same density as for `cos_theta = 1`.
 @must_use public fn hemisphere_direction_pdf(cos_theta: f32) -> f32 {
-    return select(0.0, inv_tau, cos_theta >= 0.0);
+    return select(0.0, frac_1_tau, cos_theta >= 0.0);
 }
 
 /// Returns a direction on the hemisphere around `+z`. With uniform samples of
@@ -282,7 +277,7 @@ fn around_z(u: f32) -> vec2f {
 /// Rounding in `dot(axis, direction)` can put `cos_theta` slightly above 1.
 /// The function does not clamp it to 1, so the density slightly exceeds `1 / pi`.
 @must_use public fn cosine_hemisphere_direction_pdf(cos_theta: f32) -> f32 {
-    return max(cos_theta, 0.0) * inv_pi;
+    return max(cos_theta, 0.0) * frac_1_pi;
 }
 
 /// Returns a direction in a cone around `+z`. Uniform samples of `u` spread
@@ -342,7 +337,7 @@ fn around_z(u: f32) -> vec2f {
 /// If rounding in `dot(axis, direction)` puts `cos_theta` slightly above 1,
 /// you get the same density as for `cos_theta = 1`.
 @must_use public fn cone_direction_pdf(cos_theta: f32, cos_theta_max: f32) -> f32 {
-    return select(0.0, inv_tau / (1.0 - cos_theta_max), cos_theta >= cos_theta_max);
+    return select(0.0, frac_1_tau / (1.0 - cos_theta_max), cos_theta >= cos_theta_max);
 }
 
 /// Returns `(index + u) / count`: a value in slice `index` of [0, 1) cut into

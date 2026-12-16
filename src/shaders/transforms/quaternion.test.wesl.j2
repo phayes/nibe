@@ -465,13 +465,17 @@ fn test_quat_to_rotation_vector_half_turn() -> vec3<bool> {
 
 @expects(vec2<bool>(true))
 fn test_quat_to_rotation_vector_near_half_turn() -> vec2<bool> {
-    // Changing only the sign of `w` should switch the axis from +y to -y.
-    // Both turns fall 2e-4 radians short of π. Neither input has exactly
-    // unit length. With the half-angle this close to π/2, the angle error
-    // is only a few multiples of 2^-24 radians, below `tol` of 1e-6.
+    // Both quaternions are slightly longer than unit length. Changing
+    // `w` from positive to negative should flip the axis from +y to -y
+    // while keeping the angle about 2e-4 radians short of π.
+    //
+    // The half-angle is so close to π/2 that the angle error is only a
+    // few multiples of 2^-24 radians. Rounding when scaling the axis to
+    // that angle can add about 2e-6, so the test allows 4e-6 per component.
+    let near_half_turn_tol = 0.000004;
     return vec2(
-        approx_eq_abs_vec3f(quat_to_rotation_vector(vec4f(0.0, 1.0, 0.0, 0.0001)), vec3f(0.0, 3.1413926535904597, 0.0), tol),
-        approx_eq_abs_vec3f(quat_to_rotation_vector(vec4f(0.0, 1.0, 0.0, -0.0001)), vec3f(0.0, -3.1413926535904597, 0.0), tol),
+        approx_eq_abs_vec3f(quat_to_rotation_vector(vec4f(0.0, 1.0, 0.0, 0.0001)), vec3f(0.0, 3.1413926535904597, 0.0), near_half_turn_tol),
+        approx_eq_abs_vec3f(quat_to_rotation_vector(vec4f(0.0, 1.0, 0.0, -0.0001)), vec3f(0.0, -3.1413926535904597, 0.0), near_half_turn_tol),
     );
 }
 

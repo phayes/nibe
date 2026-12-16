@@ -1255,6 +1255,40 @@ Directions use `+z` as the polar axis, so they drop straight into a frame from
 [`orthonormal_basis`](transforms.md#transforms-frame--fn-orthonormal_basis) in
 `nibe_gpu::transforms::frame`, which puts its normal on `+z`.
 
+Choose a sampler according to which directions you want to draw most often.
+
+- [`hemisphere_direction`](rand.md#rand-sample--fn-hemisphere_direction) samples all directions above the horizon equally.
+- [`cosine_hemisphere_direction`](rand.md#rand-sample--fn-cosine_hemisphere_direction) favours directions near `+z`. Use it for
+  a matte surface, where light arriving head-on contributes more than light
+  arriving at a shallow angle.
+- [`cone_direction`](rand.md#rand-sample--fn-cone_direction) samples evenly within a cone around `+z`, for example
+  to aim rays at a spherical light.
+
+Each sampler has a matching `_pdf` function. It returns the probability
+density per unit solid angle (per steradian). Solid angle measures the area
+a set of directions covers on the unit sphere.
+
+To estimate an integral by importance sampling, choose a sampler that
+covers every direction that contributes. Divide each sample's contribution
+by its density and average the results. Skip samples with zero density.
+
+You can also evaluate the density of a direction drawn another way. Pass
+the cosine of its angle to the sampling axis. In this example, `local.z`
+already gives that cosine because the rotation takes `+z` to the surface
+normal.
+
+```wesl
+import nibe_gpu::rand::sample::{cosine_hemisphere_direction, cosine_hemisphere_direction_pdf};
+import nibe_gpu::transforms::frame::orthonormal_basis;
+
+// Pass a unit surface normal. The result holds the sampled direction in
+// `xyz` and its density per steradian in `w`.
+fn diffuse_direction(u: vec2f, normal: vec3f) -> vec4f {
+    let local = cosine_hemisphere_direction(u);
+    return vec4f(orthonormal_basis(normal) * local, cosine_hemisphere_direction_pdf(local.z));
+}
+```
+
 To choose among categories:
 
 - Use [`categorical`](rand.md#rand-sample--fn-family-categorical) when you know each category's relative weight. It needs one
@@ -1289,7 +1323,7 @@ fn scatter(index: u32, seed: u32, a: vec3f, b: vec3f, c: vec3f) -> vec3f {
 
 ### categorical
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L207" title="View the first implementation of categorical on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L380" title="View the first implementation of categorical on GitHub">Source</a></p>
 
 Returns a category chosen by `u` with chance proportional to its weight:
 category `k` with chance `weights[k] / sum(weights)`.
@@ -1314,7 +1348,7 @@ To choose with one draw per category, use [`categorical_conditional`](rand.md#ra
 
 #### `nibe_gpu::rand::sample::categorical_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L207" title="View categorical_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L380" title="View categorical_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1327,7 +1361,7 @@ public fn categorical_vec2f(u: f32, weights: vec2f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L262" title="View categorical_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L435" title="View categorical_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1340,7 +1374,7 @@ public fn categorical_vec3f(u: f32, weights: vec3f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L327" title="View categorical_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L500" title="View categorical_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1355,7 +1389,7 @@ public fn categorical_vec4f(u: f32, weights: vec4f) -> u32
 
 ### categorical_conditional
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L400" title="View the first implementation of categorical_conditional on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L573" title="View the first implementation of categorical_conditional on GitHub">Source</a></p>
 
 Returns the first category `k` with `u[k] < conditional[k]`, or the number of
 categories (the vector's length) if none qualifies.
@@ -1378,7 +1412,7 @@ per category.
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L400" title="View categorical_conditional_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L573" title="View categorical_conditional_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1391,7 +1425,7 @@ public fn categorical_conditional_vec2f(u: vec2f, conditional: vec2f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L431" title="View categorical_conditional_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L604" title="View categorical_conditional_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1404,7 +1438,7 @@ public fn categorical_conditional_vec3f(u: vec3f, conditional: vec3f) -> u32
 
 #### `nibe_gpu::rand::sample::categorical_conditional_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L466" title="View categorical_conditional_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L639" title="View categorical_conditional_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1415,11 +1449,182 @@ public fn categorical_conditional_vec4f(u: vec4f, conditional: vec4f) -> u32
 
 </div>
 
+<div id="rand-sample--fn-cone_direction"></div>
+
+### cone_direction
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L309" title="View the first implementation of cone_direction on GitHub">Source</a></p>
+
+Returns a direction in a cone around `+z`. Uniform samples of `u` spread
+directions evenly over the part of the unit sphere inside the cone.
+
+Pass the cosine of the angle from the axis to the edge as `cos_theta_max`.
+The range is `-1 <= cos_theta_max <= 1`.
+
+- `-1` covers the whole sphere.
+- `0` covers the upper hemisphere, as in [`hemisphere_direction`](rand.md#rand-sample--fn-hemisphere_direction).
+- `1` returns only `(0, 0, 1)`.
+
+Pass both components of `u` in [0, 1].
+
+- `u.x` sets the height `z = 1 - u.x * (1 - cos_theta_max)`, from the pole
+  `(0, 0, 1)` at `u.x = 0` to the edge at `u.x = 1`. Rounding can put the
+  height slightly above `cos_theta_max` at the edge. The returned `z` is
+  always at least `cos_theta_max`.
+- `u.y` sets the angle around `z`, measured from `+x` toward `+y`. It runs
+  from about -π to π as `u.y` goes from 0 to 1, with `+x` at `u.y = 0.5`.
+
+The direction's length is within 0.001 of 1. For `cos_theta_max < 1`, pass
+`z` and the same `cos_theta_max` to [`cone_direction_pdf`](rand.md#rand-sample--fn-cone_direction_pdf) for the density.
+
+For narrow cones, rounding `cos_theta_max` can noticeably change the area
+covered on the unit sphere. Just below 1, one `f32` step is $`2^{-24}`$. That
+changes the solid angle by about 0.04% for an edge 1° from the axis and
+0.6% for 0.25°. The sampler and its density use the same rounded value.
+
+<div class="nibe-variants" data-family="cone_direction" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::cone_direction">
+
+#### `nibe_gpu::rand::sample::cone_direction`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L309" title="View cone_direction on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn cone_direction(u: vec2f, cos_theta_max: f32) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="rand-sample--fn-cone_direction_pdf"></div>
+
+### cone_direction_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L339" title="View the first implementation of cone_direction_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian for [`cone_direction`](rand.md#rand-sample--fn-cone_direction).
+
+Pass the cosine of the angle between the direction and the axis as
+`cos_theta`. Use the sample's `z` component for the `+z` axis. For another
+axis, use `dot(axis, direction)` with both vectors of unit length.
+
+Use the same `cos_theta_max` as for [`cone_direction`](rand.md#rand-sample--fn-cone_direction), the cosine of the
+angle from the axis to the edge. The density requires `-1 <= cos_theta_max < 1`.
+At 1 the cone covers zero solid angle.
+
+Inside the cone and on its edge (`cos_theta >= cos_theta_max`), the density
+is the reciprocal of the cone's solid angle, `1 / (2 * pi * (1 - cos_theta_max))`.
+The relative error is at most $`2^{-20}`$. Outside the cone the density is zero.
+
+Passing the sample's `z` directly as `cos_theta` gives a positive density
+even at the edge.
+
+If rounding in `dot(axis, direction)` puts `cos_theta` slightly above 1,
+you get the same density as for `cos_theta = 1`.
+
+<div class="nibe-variants" data-family="cone_direction_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::cone_direction_pdf">
+
+#### `nibe_gpu::rand::sample::cone_direction_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L339" title="View cone_direction_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn cone_direction_pdf(cos_theta: f32, cos_theta_max: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="rand-sample--fn-cosine_hemisphere_direction"></div>
+
+### cosine_hemisphere_direction
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L262" title="View the first implementation of cosine_hemisphere_direction on GitHub">Source</a></p>
+
+Returns a direction on the hemisphere around `+z`. With uniform samples of
+`u`, the density is proportional to the cosine of the angle to `+z`. This
+matches how a matte surface weights incoming light.
+
+Pass both components of `u` in [0, 1].
+
+- `u.x` sets the height `z = sqrt(1 - u.x)`. At `u.x = 0` the direction
+  points to the pole `(0, 0, 1)`. At `u.x = 1` it lies on the horizon (`z = 0`).
+- `u.y` sets the angle around `z`, measured from `+x` toward `+y`. It runs
+  from about -π to π as `u.y` goes from 0 to 1, with `+x` at `u.y = 0.5`.
+
+The direction never falls below the horizon. Its length is within 0.001 of 1.
+The `x` and `y` components together sample the unit disk uniformly.
+
+Pass `z` to [`cosine_hemisphere_direction_pdf`](rand.md#rand-sample--fn-cosine_hemisphere_direction_pdf) for the density. For `u.x < 1`,
+`z` is at least 0.00024 and the density is positive. At `u.x = 1` the density
+is zero. Skip that sample to avoid dividing by zero.
+
+<div class="nibe-variants" data-family="cosine_hemisphere_direction" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::cosine_hemisphere_direction">
+
+#### `nibe_gpu::rand::sample::cosine_hemisphere_direction`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L262" title="View cosine_hemisphere_direction on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn cosine_hemisphere_direction(u: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="rand-sample--fn-cosine_hemisphere_direction_pdf"></div>
+
+### cosine_hemisphere_direction_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L279" title="View the first implementation of cosine_hemisphere_direction_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian for [`cosine_hemisphere_direction`](rand.md#rand-sample--fn-cosine_hemisphere_direction).
+
+Pass the cosine of the angle between the direction and the axis as
+`cos_theta`. Use the sample's `z` component for the `+z` axis. For another
+axis, use `dot(axis, direction)` with both vectors of unit length.
+
+Above the horizon (`cos_theta > 0`), the density is `cos_theta / pi`.
+It peaks at about 0.318310 along the axis and falls to zero at the horizon.
+Below the horizon it stays zero. The relative error is at most $`2^{-22}`$ for
+positive densities.
+
+Rounding in `dot(axis, direction)` can put `cos_theta` slightly above 1.
+The function does not clamp it to 1, so the density slightly exceeds `1 / pi`.
+
+<div class="nibe-variants" data-family="cosine_hemisphere_direction_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::cosine_hemisphere_direction_pdf">
+
+#### `nibe_gpu::rand::sample::cosine_hemisphere_direction_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L279" title="View cosine_hemisphere_direction_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn cosine_hemisphere_direction_pdf(cos_theta: f32) -> f32
+```
+
+</div>
+
+</div>
+
 <div id="rand-sample--fn-disk_point"></div>
 
 ### disk_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L129" title="View the first implementation of disk_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L171" title="View the first implementation of disk_point on GitHub">Source</a></p>
 
 Returns a point spread evenly over the unit disk, chosen by `u`.
 
@@ -1439,7 +1644,7 @@ spread or stratified inputs, such as
 
 #### `nibe_gpu::rand::sample::disk_point`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L129" title="View disk_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L171" title="View disk_point on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1450,11 +1655,82 @@ public fn disk_point(u: vec2f) -> vec2f
 
 </div>
 
+<div id="rand-sample--fn-hemisphere_direction"></div>
+
+### hemisphere_direction
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L223" title="View the first implementation of hemisphere_direction on GitHub">Source</a></p>
+
+Returns a direction on the hemisphere around `+z`. Uniform samples of `u`
+give equal probability to patches of equal area on the hemisphere.
+
+Pass both components of `u` in [0, 1].
+
+- `u.x` sets the height `z = 1 - u.x`. At `u.x = 0` the direction
+  points to the pole `(0, 0, 1)`. At `u.x = 1` it lies on the horizon (`z = 0`).
+- `u.y` sets the angle around `z`, measured from `+x` toward `+y`. It runs
+  from about -π to π as `u.y` goes from 0 to 1, with `+x` at `u.y = 0.5`.
+
+The direction never falls below the horizon. Its length is within 0.001 of 1.
+Pass its `z` component to [`hemisphere_direction_pdf`](rand.md#rand-sample--fn-hemisphere_direction_pdf) for the density.
+
+<div class="nibe-variants" data-family="hemisphere_direction" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::hemisphere_direction">
+
+#### `nibe_gpu::rand::sample::hemisphere_direction`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L223" title="View hemisphere_direction on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn hemisphere_direction(u: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="rand-sample--fn-hemisphere_direction_pdf"></div>
+
+### hemisphere_direction_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L241" title="View the first implementation of hemisphere_direction_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian for [`hemisphere_direction`](rand.md#rand-sample--fn-hemisphere_direction).
+
+Pass the cosine of the angle between the direction and the axis as
+`cos_theta`. Use the sample's `z` component for the `+z` axis. For another
+axis, use `dot(axis, direction)` with both vectors of unit length.
+
+On or above the horizon (`cos_theta >= 0`), the density is constant at
+`1 / (2 * pi)`, about 0.159155. Below the horizon it is zero.
+
+If rounding in `dot(axis, direction)` puts `cos_theta` slightly above 1,
+you get the same density as for `cos_theta = 1`.
+
+<div class="nibe-variants" data-family="hemisphere_direction_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::sample::hemisphere_direction_pdf">
+
+#### `nibe_gpu::rand::sample::hemisphere_direction_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L241" title="View hemisphere_direction_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn hemisphere_direction_pdf(cos_theta: f32) -> f32
+```
+
+</div>
+
+</div>
+
 <div id="rand-sample--fn-sphere_direction"></div>
 
 ### sphere_direction
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L161" title="View the first implementation of sphere_direction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L203" title="View the first implementation of sphere_direction on GitHub">Source</a></p>
 
 Returns a direction spread evenly over the unit sphere, chosen by `u`.
 
@@ -1474,7 +1750,7 @@ Pass `u` with both components in [0, 1].
 
 #### `nibe_gpu::rand::sample::sphere_direction`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L161" title="View sphere_direction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L203" title="View sphere_direction on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1489,7 +1765,7 @@ public fn sphere_direction(u: vec2f) -> vec3f
 
 ### stratified
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L184" title="View the first implementation of stratified on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L357" title="View the first implementation of stratified on GitHub">Source</a></p>
 
 Returns `(index + u) / count`: a value in slice `index` of [0, 1) cut into
 `count` equal slices, placed within the slice by `u`.
@@ -1512,7 +1788,7 @@ To rotate the whole set, add an offset in turns and take `fract`.
 
 #### `nibe_gpu::rand::sample::stratified`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L184" title="View stratified on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L357" title="View stratified on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1527,7 +1803,7 @@ public fn stratified(index: u32, count: u32, u: f32) -> f32
 
 ### triangle_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L101" title="View the first implementation of triangle_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L143" title="View the first implementation of triangle_point on GitHub">Source</a></p>
 
 Returns a point spread evenly over the triangle with corners `a`, `b` and `c`,
 chosen by `u`.
@@ -1542,7 +1818,7 @@ point lies in the triangle up to rounding.
 
 #### `nibe_gpu::rand::sample::triangle_point_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L101" title="View triangle_point_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L143" title="View triangle_point_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1555,7 +1831,7 @@ public fn triangle_point_2d(u: vec2f, a: vec2f, b: vec2f, c: vec2f) -> vec2f
 
 #### `nibe_gpu::rand::sample::triangle_point_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L114" title="View triangle_point_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L156" title="View triangle_point_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1570,7 +1846,7 @@ public fn triangle_point_3d(u: vec2f, a: vec3f, b: vec3f, c: vec3f) -> vec3f
 
 ### triangle_weights
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L76" title="View the first implementation of triangle_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L118" title="View the first implementation of triangle_weights on GitHub">Source</a></p>
 
 Returns barycentric weights `(wa, wb, wc)` of a point spread evenly over a
 triangle, chosen by `u`.
@@ -1603,7 +1879,7 @@ To get a point, pass the weights to
 
 #### `nibe_gpu::rand::sample::triangle_weights`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L76" title="View triangle_weights on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/sample.wesl#L118" title="View triangle_weights on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

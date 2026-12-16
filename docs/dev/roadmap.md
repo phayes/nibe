@@ -165,9 +165,19 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 
 ## Graphics and animation
 
-- [ ] Add importance sampling, BRDFs and physically based shading.
-- [ ] Extend colour spaces and blending. Add Hill’s ACES fit and AgX.
-- [ ] Benchmark faster sRGB conversions and add band-limited cosine palettes.
+- [x] Add [Lambert, GGX and Smith BRDF terms](../lib/light.md#module-lightbrdf)
+  and [hemisphere and cone direction sampling](../lib/rand.md#module-randsample)
+  with densities.
+- [ ] Add GGX importance sampling and complete physically based shading models.
+- [x] Add [Oklab and OKLCh conversions](../lib/colour.md#module-colouroklab)
+  and [separable blend modes with source-over compositing](../lib/colour.md#module-colourblend).
+- [ ] Blend translucent layers and add the remaining compositing operators.
+  Add Hill’s ACES fit and AgX.
+- [x] Add [cosine palettes averaged over an interval](../lib/colour.md#colour-palette--fn-cosine_palette_filtered)
+  to reduce aliasing. Past one cycle, a small residual can remain.
+- [ ] Evaluate a cosine palette that fades fully to its centre colour past
+  one cycle per sample.
+- [ ] Benchmark faster sRGB conversions.
 - [ ] Add exact signed distances for ellipses and spheroids.
 - [x] Add an exact signed distance function for a regular
   [tetrahedron](../lib/sdf.md#sdf-polyhedra--fn-sdf_tetrahedron).

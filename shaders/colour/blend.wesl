@@ -328,7 +328,8 @@ const min_blend_divisor = 1e-30;
 }
 
 /// Returns a soft light blend that gently darkens `backdrop` when `source`
-/// is below `0.5` and lightens it when `source` is above `0.5`.
+/// is below `0.5` and lightens it when `source` is above `0.5`, though
+/// rounding can erase or reverse a small change.
 ///
 /// This function uses the soft light curve from W3C Compositing and
 /// Blending. Some tools use a different curve for soft light.
@@ -374,7 +375,8 @@ const min_blend_divisor = 1e-30;
 }
 
 /// Returns a soft light blend that gently darkens `backdrop` when `source`
-/// is below `0.5` and lightens it when `source` is above `0.5`.
+/// is below `0.5` and lightens it when `source` is above `0.5`, though
+/// rounding can erase or reverse a small change.
 ///
 /// Blends each RGB channel independently.
 ///

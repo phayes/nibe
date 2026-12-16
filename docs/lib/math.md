@@ -870,6 +870,28 @@ The full circle constant (τ)
 
 Equal to 2π.
 
+<div id="math-consts--const-frac_1_pi"></div>
+
+#### `frac_1_pi`
+
+```wgsl
+public const frac_1_pi = 0.318309886183790671537767526745028724;
+```
+
+The reciprocal of π ($`1 / \pi`$). Multiply an angle in radians by
+this value to express it in half turns.
+
+<div id="math-consts--const-frac_1_tau"></div>
+
+#### `frac_1_tau`
+
+```wgsl
+public const frac_1_tau = 0.159154943091895335768883763372514362;
+```
+
+The reciprocal of τ ($`1 / \tau = 1 / (2\pi)`$). Multiply an angle in
+radians by this value to express it in full turns.
+
 <div id="math-consts--const-golden_ratio"></div>
 
 #### `golden_ratio`
