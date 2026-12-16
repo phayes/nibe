@@ -14,6 +14,8 @@
 //! [`triangle_segment_crossing_grid`] decides exactly, on integer grid
 //! coordinates, whether a segment crosses a triangle, only touches it, or
 //! misses it, so triangles that share an edge or corner always agree.
+//! Use [`triangle_segment_crossing_perturbed_grid`] to count crossings
+//! through a tessellated surface.
 //!
 //! [`triangle_ray_intersection`] finds ray hits; [`triangle_closest_point`]
 //! finds nearest points. For a hit or nearest point, they return [barycentric coordinates](https://en.wikipedia.org/wiki/Barycentric_coordinate_system):
@@ -60,6 +62,7 @@ import nibe_gpu::math::vector::{
 };
 import nibe_gpu::math::float::reciprocal::div_or_f32;
 import nibe_gpu::math::consts::sqrt_3;
+import nibe_gpu::math::integer::wide::{mul_wide_i32, sign_i64, sub_i64};
 import nibe_gpu::geom::segment::{
     segment_closest_parameter_2d,
     segment_closest_parameter_3d,
@@ -793,6 +796,88 @@ public fn triangle_segment_crossing_grid(
     // plane and the point strictly inside every edge.
     let crosses = side0 * side1 < 0i && all(edges != vec3i(0i));
     return select(0i, 1i, crosses);
+}
+
+// Sign of dot(cross(u, v), (e, e², e³)) for sufficiently small positive e.
+// The first nonzero coefficient decides. Each product is below 2^62 in
+// magnitude, so the difference fits in signed 64 bits. Calling orient2d_grid
+// with (0, u, v) could exceed its span limit when u and v have opposite signs.
+fn perturbed_normal_sign(u: vec3i, v: vec3i) -> i32 {
+    let x = sign_i64(sub_i64(mul_wide_i32(u.y, v.z), mul_wide_i32(u.z, v.y)));
+    if x != 0i {
+        return x;
+    }
+    let y = sign_i64(sub_i64(mul_wide_i32(u.z, v.x), mul_wide_i32(u.x, v.z)));
+    if y != 0i {
+        return y;
+    }
+    return sign_i64(sub_i64(mul_wide_i32(u.x, v.y), mul_wide_i32(u.y, v.x)));
+}
+
+fn perturbed_edge_sign(p0: vec3i, p1: vec3i, a: vec3i, b: vec3i) -> i32 {
+    let side = orient3d_grid(p0, p1, a, b);
+    if side != 0i {
+        return side;
+    }
+    // Translating both endpoints by t leaves d = p1 - p0 fixed. Expanding
+    // det(d, a - p0 - t, b - a) adds dot(cross(d, b - a), t).
+    return perturbed_normal_sign(p1 - p0, b - a);
+}
+
+/// Returns whether the segment from `p0` to `p1` crosses the interior of
+/// triangle `a`, `b`, `c` after translating both endpoints by
+/// $`(\epsilon, \epsilon^2, \epsilon^3)`$ for all sufficiently small positive
+/// $`\epsilon`$. The test is exact and symbolic. Reversing the segment or
+/// permuting the corners leaves the answer unchanged. Axis order matters.
+///
+/// Count a crossing strictly between the translated endpoints. An endpoint
+/// on the original plane moves to the side given by the first nonzero
+/// component of `cross(b - a, c - a)` in x, y, z order. Coplanar segments,
+/// zero-length segments and triangles with zero area always give `false`.
+/// Use [`triangle_segment_crossing_grid`] to classify unshifted contacts.
+///
+/// A crossing strictly between the original endpoints at a shared edge or
+/// vertex counts exactly once if the incident triangles project along the
+/// segment onto a tiling of a neighborhood of the hit without overlap.
+/// The translation moves the projected hit off every edge line, since each
+/// line lifts to a plane with a nonzero normal and the first nonzero normal
+/// component determines the shift across it. The hit stays in that
+/// neighborhood, so exactly one projected interior contains it. Its plane
+/// intersection stays between the endpoints by continuity.
+///
+/// At an open boundary the shift can leave the surface. At a tangent fold
+/// the projections can overlap, so both faces or neither can count.
+///
+/// Requires a coordinate span of at most 2^31 - 1 on each axis across all
+/// five input points.
+///
+@must_use
+public fn triangle_segment_crossing_perturbed_grid(
+    a: vec3i,
+    b: vec3i,
+    c: vec3i,
+    p0: vec3i,
+    p1: vec3i,
+) -> bool {
+    let side0 = orient3d_grid(a, b, c, p0);
+    let side1 = orient3d_grid(a, b, c, p1);
+    // Equal sides remain equal, including two zeros. For a single zero,
+    // translating the endpoint adds the normal dotted with the shift.
+    if side0 == side1 {
+        return false;
+    }
+    if side0 == 0i || side1 == 0i {
+        if perturbed_normal_sign(b - a, c - a) == side0 + side1 {
+            return false;
+        }
+    }
+
+    let edges = vec3i(
+            perturbed_edge_sign(p0, p1, a, b),
+            perturbed_edge_sign(p0, p1, b, c),
+            perturbed_edge_sign(p0, p1, c, a),
+        );
+    return all(edges > vec3i(0i)) || all(edges < vec3i(0i));
 }
 
 // Returns `numerator / denominator` limited to `[0, 1]`.
