@@ -43,6 +43,20 @@ tool) for workers. In the Claude desktop app, that is
 short `name` taken from the assignment. If no tool for starting sessions is
 available, stop and tell the user.
 
+Choose each worker's model from the complexity and difficulty of its
+assignment, and always pass it as `model`. A worker started without one
+inherits your model, which can be far more expensive than the work needs.
+
+- **Opus** for fairly straightforward work: known formulas, small value-level
+  functions, additions that follow an existing pattern in the module.
+- **Fable** for more difficult work: new algorithms, collectives and
+  device-wide passes, exact predicates, subtle numerical or synchronization
+  contracts.
+
+A worker cannot use a more capable model than yours. If an assignment calls
+for Fable and you are running on a lesser model, tell the user before
+starting it. Tell the user which model each worker runs on.
+
 The user may steer a worker themself. Treat a worker's latest commit and
 report as the truth, even where they differ from the assignment you gave.
 
