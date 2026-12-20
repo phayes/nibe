@@ -54,22 +54,26 @@ the hardware query.
 - **Ray queries only.** `bvh_overlap` and `bvh_nearest` have no hardware
   counterpart.
 
-## Support check
+## Choosing the query
 
-Add a host-side function that returns a `bool`, for example
-`hardware_ray_query_supported(adapter)`. Callers use it to choose a query
-before compiling shaders. It must live on the host: WGSL can't test for a
-feature at run time, and a shader with `enable wgpu_ray_query` fails to
-compile where the feature is missing.
+WGSL can't test for a feature at run time, and a shader with
+`enable wgpu_ray_query` fails to compile where the feature is missing. So
+the choice has to happen before the shader reaches the device.
 
-Return `true` only when the adapter offers
+Make it with WESL conditional translation. Put the hardware query in the
+same module as `bvh_ray`, behind `@if` on a ray query capability, so only
+the code the device supports reaches the final shader. Today `@if` tests
+only flags the host passes to the linker, so the host would still need its
+own check of the adapter. Wait until WESL conditions can test device
+capabilities, and then Nibe needs no host-side check.
+
+The capability must hold only when the adapter offers
 `Features::EXPERIMENTAL_RAY_QUERY` and its backend can build and intersect
-box geometry. That is `false` on Metal and on the web today. A
-triangle-only variant may need its own check, since triangles work on more
-backends.
+box geometry. That excludes Metal and the web today. A triangle-only variant
+may need its own condition, since triangles work on more backends.
 
 Don't fall back to `bvh_ray` silently. A caller who benchmarks the hardware
-query should know which query ran.
+query should be able to tell which query was linked.
 
 ## Testing
 
@@ -109,5 +113,7 @@ hit, allowing for the documented differences in endpoints and ties.
   geometry in `wgpu-core`.
 - [gfx-rs/wgpu#1040](https://github.com/gfx-rs/wgpu/issues/1040): wgpu's
   ray tracing tracking issue.
+- [WESL conditional translation](https://wesl-lang.dev/spec/ConditionalTranslation):
+  how `@if` conditions are set when a shader is linked.
 - [BVH tutorial](../../tutorial/bvh.md) and the
   [`spatial::bvh` reference](../../lib/spatial.md#module-spatialbvh).

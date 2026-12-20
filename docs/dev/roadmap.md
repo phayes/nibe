@@ -122,13 +122,14 @@ can later move to a package of their own.
 ## Hardware ray queries
 
 See the [plan for hardware ray queries](ideas/hardware-ray-queries.md).
+Wait until WESL `@if` conditions can test device capabilities, so Nibe
+can choose the query when the shader is linked without a host-side check.
 
 - [ ] Add an opt-in ray query that runs on ray tracing hardware through
-  wgpu's experimental ray queries over procedural boxes. Keep
-  [`bvh_ray`](../lib/spatial.md#spatial-bvh--fn-bvh_ray) as the exact
-  query, and document what the hardware query gives up.
-- [ ] Add a host-side check that returns whether the adapter supports
-  hardware ray queries over boxes. Never fall back to `bvh_ray` silently.
+  wgpu's experimental ray queries over procedural boxes. Select it with
+  `@if` on the ray query capability, beside
+  [`bvh_ray`](../lib/spatial.md#spatial-bvh--fn-bvh_ray). Keep `bvh_ray`
+  as the exact query, and document what the hardware query gives up.
 - [ ] Build the acceleration structure from the same leaf boxes as a
   `BvhNode` tree. Test that both queries agree on the closest hit, allowing
   for the documented differences.
