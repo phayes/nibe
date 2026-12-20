@@ -931,3 +931,286 @@ Converts each component separately.
 
 </div>
 
+## Module `light/sggx`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl" title="View shaders/light/sggx.wesl on GitHub">Source</a></p>
+
+Model how the orientation of small, two-sided flakes affects visibility
+and scattering in a volume. Examples include leaves, fibres and cloth.
+
+[Symmetric GGX](https://research.nvidia.com/publication/2015-08_sggx-microflake-distribution)
+(SGGX) describes the flakes with a symmetric 3 × 3 matrix `s`. Its
+eigenvectors give the principal directions and its eigenvalues give
+the squared projected areas along them. Opposite normals describe
+the same flake. Supply all directions as unit vectors in the same
+coordinate system as `s`.
+
+- Use [`sggx_surface`](light.md#light-sggx--fn-sggx_surface) for normals clustered around an axis and
+  [`sggx_fiber`](light.md#light-sggx--fn-sggx_fiber) for normals concentrated perpendicular to it.
+- Multiply [`sggx_projected_area`](light.md#light-sggx--fn-sggx_projected_area) by the flake density to get the
+  extinction coefficient along a ray. Keep the density separate
+  when changing the flake orientation.
+- For a ray that hits a flake, [`sggx_sample_visible_normal`](light.md#light-sggx--fn-sggx_sample_visible_normal) draws
+  a normal weighted by the area the ray sees. Reflect the ray about
+  that normal to sample [`sggx_phase_specular`](light.md#light-sggx--fn-sggx_phase_specular).
+
+```wesl
+import nibe_gpu::light::sggx::{sggx_fiber, sggx_sample_visible_normal};
+
+// The ray travels towards the flake. The sampler takes the direction
+// back towards the ray origin.
+fn scatter(tangent: vec3f, ray: vec3f, u: vec2f) -> vec3f {
+    let s = sggx_fiber(tangent, 0.25);
+    let normal = sggx_sample_visible_normal(s, -ray, u);
+    return reflect(ray, normal);
+}
+```
+
+
+<h3 id="light-sggx-interpolation-and-precision">Interpolation and precision</h3>
+
+
+A convenient storage order is `(xx, yy, zz)` and `(xy, xz, yz)`. You
+can interpolate the six matrix entries with the same convex weights.
+This preserves positive definiteness in exact arithmetic and blends
+**squared** projected areas. It approximates a mixture by a single
+distribution. Decode nonlinear encodings such as the one in §4.4 of
+the paper before interpolating.
+
+Scaling `s` by $`k^2`$ for positive `k` multiplies the projected area
+and normal distribution by `k`. The visible normal PDF and specular
+phase function stay the same.
+
+For densities and sampling, use positive definite matrices with
+eigenvalues between $`2^{-60}`$ and $`2^{60}`$ and a ratio of largest to smallest
+at most $`2^{16}`$. Widths of 1/128 or more in either constructor leave room
+for rounding. Check this condition again after quantization. Errors grow
+with the eigenvalue ratio as rounding obscures the smaller projected
+areas. [`sggx_projected_area`](light.md#light-sggx--fn-sggx_projected_area) also handles zero widths.
+
+<div id="light-sggx--fn-sggx_distribution"></div>
+
+### sggx_distribution
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L126" title="View the first implementation of sggx_distribution on GitHub">Source</a></p>
+
+Returns the SGGX density of flake normals along the unit vector `normal`.
+Its cosine-weighted integral over a hemisphere gives the projected area
+along the hemisphere axis. For a probability density per steradian, use
+[`sggx_visible_normal_pdf`](light.md#light-sggx--fn-sggx_visible_normal_pdf).
+
+```math
+D(m) = \frac{1}{\pi\sqrt{\det S}\,(m^T S^{-1}m)^2}
+```
+
+Requires a symmetric positive definite `s` with eigenvalues in
+[$`2^{-60}`$, $`2^{60}`$] and largest-to-smallest eigenvalue ratio at most $`2^{16}`$.
+The relative error grows with this ratio, especially at narrow peaks.
+
+<div class="nibe-variants" data-family="sggx_distribution" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_distribution">
+
+#### `nibe_gpu::light::sggx::sggx_distribution`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L126" title="View sggx_distribution on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_distribution(s: mat3x3f, normal: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_fiber"></div>
+
+### sggx_fiber
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L82" title="View the first implementation of sggx_fiber on GitHub">Source</a></p>
+
+Returns a fibre-like SGGX matrix with projected area `width` along the
+unit vector `tangent` and 1 in every direction perpendicular to it.
+
+Pass `width` in [0, 1]. At 1 the distribution is isotropic. At 0 the
+flake normals lie in the plane perpendicular to `tangent` and only
+[`sggx_projected_area`](light.md#light-sggx--fn-sggx_projected_area) applies. For densities and sampling, see the
+matrix limits in [`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution).
+
+<div class="nibe-variants" data-family="sggx_fiber" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_fiber">
+
+#### `nibe_gpu::light::sggx::sggx_fiber`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L82" title="View sggx_fiber on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_fiber(tangent: vec3f, width: f32) -> mat3x3f
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_phase_specular"></div>
+
+### sggx_phase_specular
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L181" title="View the first implementation of sggx_phase_specular on GitHub">Source</a></p>
+
+Returns the probability density per steradian of scattering towards
+`outgoing` after mirror reflection by an SGGX flake.
+
+Both unit vectors point away from the scattering point. `incident`
+points towards the light source. Use the matrix limits of
+[`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution). This phase function assumes perfect reflection.
+Apply the scattering albedo separately.
+
+At exactly opposite directions the half vector is undefined and the
+function returns zero. Close to this case, small changes in the input
+directions can turn the half vector by a large angle.
+
+<div class="nibe-variants" data-family="sggx_phase_specular" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_phase_specular">
+
+#### `nibe_gpu::light::sggx::sggx_phase_specular`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L181" title="View sggx_phase_specular on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_phase_specular(s: mat3x3f, incident: vec3f, outgoing: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_projected_area"></div>
+
+### sggx_projected_area
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L94" title="View the first implementation of sggx_projected_area on GitHub">Source</a></p>
+
+Returns the projected area $`\sqrt{w^T S w}`$ of the flakes seen from
+the unit direction `w`. Reversing `w` gives the same area.
+
+Pass a symmetric positive semidefinite matrix `s`. Near zero, rounding
+in the quadratic form can produce an area on the order of the largest
+projected area times the square root of machine epsilon. Negative
+squared areas from rounding give zero.
+
+<div class="nibe-variants" data-family="sggx_projected_area" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_projected_area">
+
+#### `nibe_gpu::light::sggx::sggx_projected_area`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L94" title="View sggx_projected_area on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_projected_area(s: mat3x3f, w: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_sample_visible_normal"></div>
+
+### sggx_sample_visible_normal
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L159" title="View the first implementation of sggx_sample_visible_normal on GitHub">Source</a></p>
+
+Returns a unit flake normal visible from the unit direction `view`,
+which points back towards the ray origin.
+
+Use the matrix limits of [`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution). Two independent uniform
+components of `u` in [0, 1) give [`sggx_visible_normal_pdf`](light.md#light-sggx--fn-sggx_visible_normal_pdf). At `u.x = 0`
+the normal points along `s * view`. At `u.x = 1` the normal lies on
+the horizon and rounding can move it to either side. Skip samples with
+zero density when dividing by the PDF.
+
+<div class="nibe-variants" data-family="sggx_sample_visible_normal" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_sample_visible_normal">
+
+#### `nibe_gpu::light::sggx::sggx_sample_visible_normal`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L159" title="View sggx_sample_visible_normal on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_sample_visible_normal(s: mat3x3f, view: vec3f, u: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_surface"></div>
+
+### sggx_surface
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L70" title="View the first implementation of sggx_surface on GitHub">Source</a></p>
+
+Returns a surface-like SGGX matrix with projected area 1 along the
+unit vector `normal` and `width` in every direction perpendicular to it.
+
+Pass `width` in [0, 1]. At 1 the distribution is isotropic. At 0 the
+flakes are parallel and only [`sggx_projected_area`](light.md#light-sggx--fn-sggx_projected_area) applies. For
+densities and sampling, see the matrix limits in [`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution).
+
+<div class="nibe-variants" data-family="sggx_surface" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_surface">
+
+#### `nibe_gpu::light::sggx::sggx_surface`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L70" title="View sggx_surface on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_surface(normal: vec3f, width: f32) -> mat3x3f
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_visible_normal_pdf"></div>
+
+### sggx_visible_normal_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L145" title="View the first implementation of sggx_visible_normal_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian of [`sggx_sample_visible_normal`](light.md#light-sggx--fn-sggx_sample_visible_normal).
+
+Pass unit vectors `view` pointing towards the observer and `normal`
+pointing out of the flake. Use the matrix limits of [`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution).
+The density is proportional to the flake's projected area and is zero
+for normals perpendicular to or facing away from `view`. At grazing
+angles, rounding in the dot product can change which side is visible.
+
+<div class="nibe-variants" data-family="sggx_visible_normal_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_visible_normal_pdf">
+
+#### `nibe_gpu::light::sggx::sggx_visible_normal_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L145" title="View sggx_visible_normal_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_visible_normal_pdf(s: mat3x3f, view: vec3f, normal: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
