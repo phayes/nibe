@@ -119,6 +119,21 @@ can later move to a package of their own.
 - [ ] Compare frustum corner accuracy from plane intersections and the
   inverse clip matrix at narrow fields of view.
 
+## Hardware ray queries
+
+See the [plan for hardware ray queries](ideas/hardware-ray-queries.md).
+
+- [ ] Add an opt-in ray query that runs on ray tracing hardware through
+  wgpu's experimental ray queries over procedural boxes. Keep
+  [`bvh_ray`](../lib/spatial.md#spatial-bvh--fn-bvh_ray) as the exact
+  query, and document what the hardware query gives up.
+- [ ] Add a host-side check that returns whether the adapter supports
+  hardware ray queries over boxes. Never fall back to `bvh_ray` silently.
+- [ ] Build the acceleration structure from the same leaf boxes as a
+  `BvhNode` tree. Test that both queries agree on the closest hit, allowing
+  for the documented differences.
+- [ ] Evaluate a triangle-only variant that needs no caller test.
+
 ## Textures and grids
 
 See the [implementation plan for grid windows and convolution](ideas/grid-windows-and-convolution.md).
