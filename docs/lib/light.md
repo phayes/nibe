@@ -931,6 +931,159 @@ Converts each component separately.
 
 </div>
 
+## Module `light/medium`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl" title="View shaders/light/medium.wesl on GitHub">Source</a></p>
+
+Compute how much light crosses a medium without being absorbed or
+scattered. The optical depth along a ray is the integral of its extinction
+coefficient over distance. Optical depths add across adjacent segments.
+
+For constant extinction, multiply the coefficient in inverse metres by
+the distance in metres. In this example, `background` is the radiance
+arriving from the far end. `on_hit` is the expected radiance given an
+interaction in the segment.
+
+```wesl
+import nibe_gpu::light::medium::beer_lambert;
+
+fn segment_radiance(extinction: f32, distance: f32, background: vec3f, on_hit: vec3f) -> vec3f {
+    let weights = beer_lambert(extinction * distance);
+    return weights.transmittance * background + weights.opacity * on_hit;
+}
+```
+
+For constant emission per metre and constant extinction, the radiance
+from the segment is the emission per metre times
+`distance * (weights.opacity / optical_depth)`. At zero optical depth
+the emission travels unattenuated, so multiply by `distance` directly.
+
+For total transmittance, add the optical depths before calling
+[`beer_lambert`](light.md#light-medium--fn-beer_lambert). Multiplying the transmittances of many thin segments
+can give 1 if each one rounds to 1.
+
+To sample the first interaction, pass one uniform draw in [0, 1) to
+[`optical_depth_from_opacity`](light.md#light-medium--fn-optical_depth_from_opacity). Walk the segments in order, skipping
+vacuum. If the remaining depth is less than a segment's optical depth,
+divide the remainder by that segment's constant extinction coefficient
+to get the distance from its start. Otherwise subtract the segment's
+optical depth and continue. Reaching the end means the ray escaped.
+
+<div id="light-medium--struct-mediumweights"></div>
+
+### MediumWeights
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L41" title="View the first implementation of MediumWeights on GitHub">Source</a></p>
+
+Probabilities for a ray entering a segment of a medium. Use each field
+directly. Rounding can erase the smaller probability when subtracting
+the larger one from 1.
+
+<div class="nibe-variants" data-family="MediumWeights" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::medium::MediumWeights">
+
+#### `nibe_gpu::light::medium::MediumWeights`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L41" title="View MediumWeights on GitHub">Source</a></p>
+
+```wgsl
+public struct MediumWeights {
+    transmittance: f32,
+    opacity: f32,
+}
+```
+
+Fields:
+
+- `transmittance: f32`
+
+  Probability of reaching the far end without an interaction.
+
+- `opacity: f32`
+
+  Probability of absorption or scattering within the segment.
+
+</div>
+
+</div>
+
+<div id="light-medium--fn-beer_lambert"></div>
+
+### beer_lambert
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L61" title="View the first implementation of beer_lambert on GitHub">Source</a></p>
+
+Returns transmittance $`e^{-\tau}`$ and opacity $`1 - e^{-\tau}`$
+for a nonnegative, dimensionless optical depth `optical_depth` ($`\tau`$).
+At zero depth the result is exactly (1, 0).
+
+Both probabilities are in [0, 1]. When evaluated in source order,
+opacity has relative error at most $`2^{-19}`$, even for thin segments.
+Transmittance has relative error at most $`2^{-20}`$ through depth 0.5
+and the accuracy of WGSL's `exp` above it. It can underflow beyond
+about 87.34 and is zero at depths of 88 and above.
+
+A [known issue with fast math on Metal](../known_issues.md#fast-math-on-metal)
+can combine [`nibe_gpu::math::float::stable::expm1`](math.md#math-float-stable--fn-family-expm1) with later arithmetic
+and lose precision in small opacities.
+
+<div class="nibe-variants" data-family="beer_lambert" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::medium::beer_lambert">
+
+#### `nibe_gpu::light::medium::beer_lambert`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L61" title="View beer_lambert on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn beer_lambert(optical_depth: f32) -> MediumWeights
+```
+
+</div>
+
+</div>
+
+<div id="light-medium--fn-optical_depth_from_opacity"></div>
+
+### optical_depth_from_opacity
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L90" title="View the first implementation of optical_depth_from_opacity on GitHub">Source</a></p>
+
+Returns the dimensionless optical depth $`-\ln(1 - a)`$ for opacity
+`opacity` ($`a`$) in [0, 1). Zero gives zero. Full opacity would require
+infinite depth and is outside the domain. Keep the original depth if
+you need it later. [`beer_lambert`](light.md#light-medium--fn-beer_lambert) can round a finite depth's opacity to 1.
+
+A uniform variate in [0, 1) gives an exponential sample with unit rate.
+The largest `f32` below 1 gives about 16.64. With 32 random bits,
+[`exponential`](rand.md#rand-distribution--fn-family-exponential) at rate 1
+samples depths up to about 22.87.
+
+The relative error is at most $`2^{-20}`$ when evaluated in source order.
+
+A [known issue with fast math on Metal](../known_issues.md#fast-math-on-metal)
+can combine [`nibe_gpu::math::float::stable::log1p`](math.md#math-float-stable--fn-family-log1p) with later arithmetic
+and lose precision near zero.
+
+<div class="nibe-variants" data-family="optical_depth_from_opacity" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::medium::optical_depth_from_opacity">
+
+#### `nibe_gpu::light::medium::optical_depth_from_opacity`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L90" title="View optical_depth_from_opacity on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn optical_depth_from_opacity(opacity: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ## Module `light/sggx`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl" title="View shaders/light/sggx.wesl on GitHub">Source</a></p>
