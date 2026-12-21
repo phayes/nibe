@@ -1,0 +1,71 @@
+import nibe_gpu::bits::rank::{mask_rank_u32, mask_rank_u64};
+import nibe_gpu::math::integer::wide::U64;
+
+{# Low word has bits 0, 3 and 31. High word adds bits 32, 37 and 63. #}
+{% for bit, rank, present in [(0,0,1), (1,1,0), (3,1,1), (4,2,0), (30,2,0),
+                             (31,2,1), (32,3,0), (33,3,0), (4294967295,3,0)] %}
+
+@expects(vec2u({{ rank }}u, {{ present }}u))
+fn test_rank_u32_at_{{ bit }}() -> vec2u {
+    let item = mask_rank_u32(0x80000009u, {{ bit }}u);
+    return vec2u(item.rank, u32(item.present));
+}
+{% endfor %}
+{% for bit, rank, present in [(0,0,1), (2,1,0), (3,1,1), (31,2,1), (32,3,1),
+                             (33,4,0), (37,4,1), (62,5,0), (63,5,1),
+                             (64,6,0), (65,6,0), (4294967295,6,0)] %}
+
+@expects(vec2u({{ rank }}u, {{ present }}u))
+fn test_rank_u64_at_{{ bit }}() -> vec2u {
+    let item = mask_rank_u64(U64(vec2u(0x80000009u, 0x80000021u)), {{ bit }}u);
+    return vec2u(item.rank, u32(item.present));
+}
+{% endfor %}
+
+@expects(vec4u(0u, 0u, 0u, 0u))
+fn test_empty_masks() -> vec4u {
+    let a = mask_rank_u32(0u, 0u);
+    let b = mask_rank_u64(U64(vec2u(0u)), 63u);
+    return vec4u(a.rank, u32(a.present), b.rank, u32(b.present));
+}
+
+@expects(vec4u(31u, 1u, 32u, 0u))
+fn test_full_word() -> vec4u {
+    let a = mask_rank_u32(0xFFFFFFFFu, 31u);
+    let b = mask_rank_u32(0xFFFFFFFFu, 32u);
+    return vec4u(a.rank, u32(a.present), b.rank, u32(b.present));
+}
+
+@expects(vec4u(63u, 1u, 64u, 0u))
+fn test_full_pair() -> vec4u {
+    let a = mask_rank_u64(U64(vec2u(0xFFFFFFFFu)), 63u);
+    let b = mask_rank_u64(U64(vec2u(0xFFFFFFFFu)), 64u);
+    return vec4u(a.rank, u32(a.present), b.rank, u32(b.present));
+}
+
+// The words have 22 and 18 set bits. Bit 50 would be inserted just before 51.
+// Expected values from bitvec 1.1.1 using Lsb0 and bits[..bit].count_ones().
+@expects(vec4u(33u, 0u, 33u, 1u))
+fn test_insertion_rank_across_words() -> vec4u {
+    let mask = U64(vec2u(0x76F3BE5Du, 0x53C97D36u));
+    let a = mask_rank_u64(mask, 50u);
+    let b = mask_rank_u64(mask, 51u);
+    return vec4u(a.rank, u32(a.present), b.rank, u32(b.present));
+}
+
+// Every possible one-bit mask, queried before, at and after the set bit.
+// Expected values use only the two bit positions.
+@expects(true)
+fn test_single_bit_ranks() -> bool {
+    for (var set_bit = 0u; set_bit < 64u; set_bit++) {
+        var words = vec2u(0u);
+        words[set_bit / 32u] = 1u << (set_bit % 32u);
+        for (var bit = 0u; bit <= 64u; bit++) {
+            let item = mask_rank_u64(U64(words), bit);
+            if item.rank != u32(set_bit < bit) || item.present != (set_bit == bit) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
