@@ -74,7 +74,8 @@ impl Tint {
 
     /// Compiles every shader `nibe emit-wgsl` writes for repository `root`,
     /// and prints Tint's diagnostics. Files exported with the `subgroups`
-    /// feature get `enable subgroups;` added first.
+    /// feature get `enable subgroups;` added first. Also prints the shaders the
+    /// export leaves out because Tint does not support their extensions.
     ///
     /// Returns an error if exporting fails, if Tint cannot be run, or if Tint
     /// rejects any exported shader. Warnings on accepted shaders are printed
@@ -83,7 +84,7 @@ impl Tint {
         // Export the shaders, adding the subgroups directive where Tint needs it.
         let work = tempfile::tempdir()?;
         let out = work.path().join("wgsl");
-        emit::run(root, &out)?;
+        emit::run(root, &out)?.print_skipped();
         let files: Vec<_> = generate::files(&out)?
             .into_iter()
             .filter(|path| path.extension().is_some_and(|ext| ext == "wgsl"))

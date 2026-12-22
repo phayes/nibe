@@ -33,6 +33,8 @@ struct Found {
     front: bool,
     ids: [u32; 4],
     near_ties: u32,
+    /// Whether `trace_any` found a hit for the same ray.
+    blocked: bool,
 }
 
 struct Instance {
@@ -244,6 +246,7 @@ impl Gpu {
                 front: w[5] == 1,
                 ids: [w[8], w[9], w[10], w[11]],
                 near_ties: w[12],
+                blocked: w[13] == 1,
             })
             .collect()
     }
@@ -371,6 +374,7 @@ fn closest_hits_match_a_search_of_every_triangle() {
             continue;
         }
         assert_eq!(got.hit, want.hit, "ray {index}: {got:?} {want:?}");
+        assert_eq!(got.blocked, want.hit, "ray {index}: {got:?} {want:?}");
         if !want.hit {
             assert_eq!(
                 *got,
@@ -430,6 +434,7 @@ fn hand_computed_hits_and_invalid_rays() {
         front,
         ids: [0, 5, 0, primitive],
         near_ties: 0,
+        blocked: true,
     };
     let miss = Found {
         weights: [0.0; 3],
@@ -438,6 +443,7 @@ fn hand_computed_hits_and_invalid_rays() {
         front: false,
         ids: [0; 4],
         near_ties: 0,
+        blocked: false,
     };
     let cases = [
         // The nearer triangle, then a longer direction, then from behind.

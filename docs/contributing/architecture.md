@@ -160,7 +160,9 @@ shader with Tint to catch these. It performs compilation checks only.
 - `nibe emit-wgsl <dir>` ([`src/emit.rs`](../../src/emit.rs)) writes linked
   WGSL for every library module and consumer fixture. It writes each once
   without the `subgroups` feature, under `plain/`, and once with it, under
-  `subgroups/`.
+  `subgroups/`. Shaders that use one of wgpu's own extensions, such as ray
+  queries, are not valid WGSL for other compilers. It leaves them out and
+  prints a `SKIP` line for each.
 - `niffer export-wgsl <dir>` writes every shader test module the same way,
   under `plain/` and `subgroups/`, with workgroup sizes left as `override`
   declarations without values.

@@ -3,8 +3,9 @@
 //!
 //! The application puts its triangle meshes in an *acceleration structure*, a
 //! search tree that the graphics driver builds and stores in its own format.
-//! [`trace_closest`] then finds the first triangle a ray meets. GPUs with ray
-//! tracing hardware speed up the search.
+//! [`trace_closest`] then finds the first triangle a ray meets, and
+//! [`trace_any`] only tells whether there is one. GPUs with ray tracing
+//! hardware speed up the search.
 //!
 //! To search a tree that your own shaders can build and read, on any GPU, use
 //! [`spatial::bvh`](spatial.md#module-spatialbvh) instead.
@@ -35,6 +36,7 @@ enable wgpu_ray_query;
 
 // Values for `RayDesc.flags` and `RayDesc.cull_mask`.
 const FORCE_OPAQUE = 1u;
+const STOP_AT_FIRST_HIT = 4u;
 const EVERY_INSTANCE = 0xffu;
 
 /// The closest hit found by [`trace_closest`]. Every field is zero or `false`
@@ -73,6 +75,50 @@ fn is_finite_vec3f(v: vec3f) -> bool {
     return all((bitcast<vec3u>(v) & vec3u(0x7f800000u)) != vec3u(0x7f800000u));
 }
 
+// Whether a query gives the same result for this ray on every GPU, apart from
+// rounding. Ray queries leave the result undefined for other rays.
+fn is_traceable(origin: vec3f, direction: vec3f, t_min: f32, t_max: f32) -> bool {
+    let finite = is_finite_vec3f(origin) && is_finite_vec3f(direction)
+        && is_finite_vec3f(vec3f(t_min, t_max, 0.0));
+    return finite && dot(direction, direction) != 0.0 && t_min >= 0.0 && t_max >= t_min;
+}
+
+/// Returns whether a ray meets any triangle in `scene`. Use it when it doesn't
+/// matter which triangle is hit, for example to test whether something blocks
+/// the light at a point. It can be faster than [`trace_closest`] because the
+/// search stops at the first hit it finds.
+///
+/// Hits count between `t_min` and `t_max`, measured in multiples of
+/// `direction`. To test the segment between two points, pass one as `origin`,
+/// the other minus `origin` as `direction`, and a `t_max` of 1. If either end
+/// lies on a triangle, move `t_min` slightly above 0 or `t_max` slightly below
+/// 1, or the ray can hit that triangle.
+///
+/// The limits on `direction`, the rays that never hit, and the triangles that
+/// count are the same as for [`trace_closest`].
+@must_use
+public fn trace_any(
+    scene: acceleration_structure,
+    origin: vec3f,
+    direction: vec3f,
+    t_min: f32,
+    t_max: f32,
+) -> bool {
+    if !is_traceable(origin, direction, t_min, t_max) {
+        return false;
+    }
+
+    var query: ray_query;
+    let flags = FORCE_OPAQUE | STOP_AT_FIRST_HIT;
+    rayQueryInitialize(
+        &query,
+        scene,
+        RayDesc(flags, EVERY_INSTANCE, t_min, t_max, origin, direction),
+    );
+    while rayQueryProceed(&query) {}
+    return rayQueryGetCommittedIntersection(&query).kind == RAY_QUERY_INTERSECTION_TRIANGLE;
+}
+
 /// Finds the closest triangle in `scene` that a ray meets. A hit lies at
 /// `origin + t * direction`, with `t` between `t_min` and `t_max`.
 ///
@@ -101,10 +147,7 @@ public fn trace_closest(
     t_min: f32,
     t_max: f32,
 ) -> SceneRayHit {
-    // Handle rays for which a query's result would depend on the GPU.
-    let finite = is_finite_vec3f(origin) && is_finite_vec3f(direction)
-        && is_finite_vec3f(vec3f(t_min, t_max, 0.0));
-    if !finite || dot(direction, direction) == 0.0 || t_min < 0.0 || t_max < t_min {
+    if !is_traceable(origin, direction, t_min, t_max) {
         return SceneRayHit();
     }
 

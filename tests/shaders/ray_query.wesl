@@ -1,5 +1,5 @@
 import nibe_gpu::geom::triangle::triangle_ray_intersection;
-import nibe_gpu::spatial::ray_query::trace_closest;
+import nibe_gpu::spatial::ray_query::{trace_any, trace_closest};
 
 struct Ray {
     origin: vec3f,
@@ -18,6 +18,8 @@ struct Found {
     ids: vec4u,
     // Hits within 0.001 of the closest `t`, counted only by that search.
     near_ties: u32,
+    // Result of `trace_any`, or a copy of `hit` in that search.
+    blocked: u32,
 }
 
 @group(0) @binding(0) var scene: acceleration_structure;
@@ -33,7 +35,8 @@ fn trace(@builtin(global_invocation_id) id: vec3u) {
     let ray = rays[id.x];
     let found = trace_closest(scene, ray.origin, ray.direction, ray.t_min, ray.t_max);
     let ids = vec4u(found.instance, found.instance_data, found.geometry, found.primitive);
-    traced[id.x] = Found(found.weights, found.t, u32(found.hit), u32(found.front), ids, 0u);
+    let blocked = trace_any(scene, ray.origin, ray.direction, ray.t_min, ray.t_max);
+    traced[id.x] = Found(found.weights, found.t, u32(found.hit), u32(found.front), ids, 0u, u32(blocked));
 }
 
 @compute @workgroup_size(64)
@@ -48,7 +51,7 @@ fn search(@builtin(global_invocation_id) id: vec3u) {
             ray.origin, ray.direction, ray.t_min, best.t,
         );
         if found.hit {
-            best = Found(found.weights, found.t, 1u, u32(found.front), vec4u(i, 0u, 0u, 0u), 0u);
+            best = Found(found.weights, found.t, 1u, u32(found.front), vec4u(i, 0u, 0u, 0u), 0u, 1u);
         }
     }
     if best.hit == 1u {

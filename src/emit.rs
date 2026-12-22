@@ -24,12 +24,26 @@ pub const SUBGROUPS_DIR: &str = "subgroups";
 const MODES: &[(&str, &[(&str, bool)])] =
     &[("plain", &[]), (SUBGROUPS_DIR, &[("subgroups", true)])];
 
+// How a directive that turns on one of wgpu's own shader extensions starts.
+const WGPU_EXTENSION: &str = "enable wgpu_";
+
+/// The files an export wrote and left out.
+pub struct Exported {
+    /// Number of files written.
+    pub written: usize,
+
+    /// Shaders left out because they use a wgpu extension, such as ray
+    /// queries, that other WGSL compilers reject. Each path is where the file
+    /// would have been, relative to the output directory.
+    pub skipped: Vec<PathBuf>,
+}
+
 /// Writes the shaders from repository `root` into `out` as WGSL with imports
 /// resolved.
 ///
-/// Returns the number of files written. `out` is created if needed. Existing
-/// files with the same names are overwritten; other files are left alone, so
-/// pass an empty or new directory.
+/// Leaves out shaders that use wgpu's own extensions and lists them in the
+/// result. `out` is created if needed. Existing files with the same names are
+/// overwritten; other files are left alone, so pass an empty or new directory.
 ///
 /// Output has two directories: `plain` disables the WESL `subgroups` feature;
 /// `subgroups` enables it. Subgroups let smaller groups of shader invocations
@@ -50,40 +64,73 @@ const MODES: &[(&str, &[(&str, bool)])] =
 /// a detected link returns an error without writing output. Also returns an
 /// error if template rendering, import resolution, or file access fails. Files written before a later failure remain
 /// in `out`.
-pub fn run(root: &Path, out: &Path) -> Result<usize> {
+pub fn run(root: &Path, out: &Path) -> Result<Exported> {
     // Check for existing symbolic links before writing: they could redirect
     // output outside `out`. Use the same check as `generate` uses for `shaders/`.
     generate::files(out).with_context(|| format!("cannot write into {}", out.display()))?;
     let library = generate::render(root, Templates::Library)?;
     let fixtures = root.join("tests/shaders");
-    let mut written = 0;
+    let mut exported = Exported {
+        written: 0,
+        skipped: Vec::new(),
+    };
     for &(mode, features) in MODES {
-        let mode_dir = out.join(mode);
+        let mode_dir = Path::new(mode);
 
         // Keep public library functions even when no fixture or test calls them.
         let linker = Linker::for_library(library.path(), features)?;
         for path in wesl_files(library.path())? {
             let target = mode_dir.join("library").join(path.with_extension("wgsl"));
-            write(&target, &linker.link(&path)?)?;
-            written += 1;
+            exported.add(out, target, &linker.link(&path)?)?;
         }
 
         // Resolve fixture imports as for an application using Nibe.
         let linker = Linker::with_features(library.path(), &fixtures, features)?;
         for path in wesl_files(&fixtures)? {
             let target = mode_dir.join("fixtures").join(path.with_extension("wgsl"));
-            write(&target, &linker.link(&path)?)?;
-            written += 1;
+            exported.add(out, target, &linker.link(&path)?)?;
         }
     }
-    Ok(written)
+    Ok(exported)
 }
 
-/// Writes WGSL from repository `root` into `out` and prints the file count.
-/// Uses [`run`]'s output layout and returns its errors.
+impl Exported {
+    // Write `wgsl` to `target` in `out`, or list it as skipped if it turns on a
+    // wgpu extension.
+    fn add(&mut self, out: &Path, target: PathBuf, wgsl: &str) -> Result<()> {
+        if wgsl
+            .lines()
+            .any(|line| line.trim_start().starts_with(WGPU_EXTENSION))
+        {
+            self.skipped.push(target);
+        } else {
+            write(&out.join(target), wgsl)?;
+            self.written += 1;
+        }
+        Ok(())
+    }
+
+    /// Prints the shaders that were left out, if any.
+    pub fn print_skipped(&self) {
+        for path in &self.skipped {
+            println!(
+                "SKIP {}: uses a wgpu extension that is not standard WGSL",
+                path.display()
+            );
+        }
+    }
+}
+
+/// Writes WGSL from repository `root` into `out`, then prints the file count
+/// and any shaders left out. Uses [`run`]'s output layout and returns its errors.
 pub fn command(root: &Path, out: &Path) -> Result<()> {
-    let written = run(root, out)?;
-    println!("Wrote {written} WGSL file(s) to {}.", out.display());
+    let exported = run(root, out)?;
+    exported.print_skipped();
+    println!(
+        "Wrote {} WGSL file(s) to {}.",
+        exported.written,
+        out.display()
+    );
     Ok(())
 }
 
