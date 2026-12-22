@@ -350,6 +350,36 @@ import nibe_gpu::transforms::rotation::rotate_2d;
     return abs(distance) - half_thickness;
 }
 
+/// Returns the signed distance to a solid made by giving a 2D shape
+/// a uniform thickness. A circle becomes a cylinder, for example.
+///
+/// Use the same length units for all three arguments. For `distance`,
+/// project the point onto the shape's plane and measure its signed distance
+/// to the outline there, negative inside. `height` is the point's signed
+/// distance from the plane.
+///
+/// The solid extends `half_height` on each side of the plane, with flat
+/// ends. `half_height` must be nonnegative. Zero gives a flat shape, so
+/// the result is never negative.
+///
+/// This cylinder extends from y = 0 to y = 3. Subtracting 1.5 from
+/// `point.y` measures height from the middle of the cylinder.
+///
+/// ```wesl
+/// let circle = sdf_circle(point.xz, 1.0);
+/// let cylinder = sdf_extrude(circle, point.y - 1.5, 1.5);
+/// ```
+///
+/// An exact 2D distance gives an exact 3D distance both inside and
+/// outside the solid. A 2D distance bound gives a 3D distance bound.
+///
+@must_use public fn sdf_extrude(distance: f32, height: f32, half_height: f32) -> f32 {
+    // Outside, combine the gaps beyond the side and the nearest end.
+    // Inside, use the signed distance to the closer surface.
+    let gap = vec2f(distance, abs(height) - half_height);
+    return length(max(gap, vec2f(0.0))) + min(max(gap.x, gap.y), 0.0);
+}
+
 /// The result from [`sdf_repeat`], [`sdf_repeat_limited`],
 /// [`sdf_repeat_mirrored`] or [`sdf_repeat_limited_mirrored`], identifying the
 /// selected grid cell and locating the point relative to its centre.

@@ -56,6 +56,7 @@ import nibe_gpu::geom::segment::{
     segment_distance_squared_2d
 };
 import nibe_gpu::math::consts::{below_pi_f32, sqrt_3, tau};
+import nibe_gpu::sdf::operators::sdf_extrude;
 
 /// Returns the signed distance from `point` to a circle with the given
 /// `radius`, centred on the origin.
@@ -314,14 +315,6 @@ public fn sdf_round_cone_3d(point: vec3f, a: vec3f, b: vec3f, radius_a: f32, rad
     return along * sine + across * cosine - radius_a;
 }
 
-// Returns the signed distance to a prism along y with the given half-height,
-// given the exact signed distance `section` from the point to its
-// cross-section in the xz plane.
-fn extrude_distance(section: f32, y: f32, half_height: f32) -> f32 {
-    let gap = vec2f(section, abs(y) - half_height);
-    return length(max(gap, vec2f(0.0))) + min(max(gap.x, gap.y), 0.0);
-}
-
 /// Returns the signed distance from `point` to a torus (a ring-shaped tube)
 /// centred on the origin, with its axis of symmetry along y.
 ///
@@ -538,7 +531,7 @@ public fn sdf_capped_cone(
 /// - Zero `half_height` gives a flat hexagon, with no negative results.
 ///
 @must_use public fn sdf_hexagonal_prism(point: vec3f, apothem: f32, half_height: f32) -> f32 {
-    return extrude_distance(sdf_hexagon(point.xz, apothem), point.y, half_height);
+    return sdf_extrude(sdf_hexagon(point.xz, apothem), point.y, half_height);
 }
 
 /// Returns the signed distance from `point` to a prism with an equilateral
@@ -560,7 +553,7 @@ public fn sdf_capped_cone(
 /// - Zero `half_height` gives a flat triangle, with no negative results.
 ///
 @must_use public fn sdf_triangular_prism(point: vec3f, apothem: f32, half_height: f32) -> f32 {
-    return extrude_distance(sdf_equilateral_triangle(point.xz, apothem), point.y, half_height);
+    return sdf_extrude(sdf_equilateral_triangle(point.xz, apothem), point.y, half_height);
 }
 
 /// Returns the signed distance from `point` to a pyramid with a square base.
