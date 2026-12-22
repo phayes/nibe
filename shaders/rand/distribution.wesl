@@ -1254,3 +1254,100 @@ fn unit_exponential_vec4f(bits: vec4u) -> vec4f {
     // Rounding can put the ratio just above one when `x` is near `limit`.
     return min(below / inside, vec4f(1.0));
 }
+
+// At a mean of 2^-33, the chance of at least one event is just below
+// 2^-33. Even the largest value of `bits` therefore gives zero events.
+const poisson_min_mean: f32 = 1.1641532182693481e-10;
+
+// Capping the mean limits how many counts the search needs to visit.
+const poisson_max_mean: f32 = 64.0;
+
+// At a mean of 64, the probability of exactly 141 events falls below 2^-54
+// on the way down from the peak. Both upward searches finish by then for
+// all supported means. Allow extra steps for rounding and stop even if a
+// sum stalls. The downward search can take at most as many steps back.
+const poisson_max_steps: u32 = 160u;
+
+/// Returns a random count of independent events from a Poisson distribution.
+/// Pass the average number of events you expect in one step as `mean`.
+///
+/// For example, if a fire produces 90 sparks per second on average, pass
+/// `90.0 * dt`, where `dt` is the step length in seconds. At 60 steps per
+/// second the mean is 1.5. A single step can produce zero, one or several
+/// sparks. For the waiting time until the next spark, use [`exponential`].
+///
+/// Use fresh, independent, uniformly random `bits` for each step and each
+/// object. Reusing the same bits can make objects emit sparks in unison.
+/// At a fixed rate, independent Poisson counts over the same total time
+/// have the same statistics at any step length, subject to the limits below.
+///
+/// - A zero or negative `mean` returns exactly `0`.
+/// - A mean of 2^-33 or less returns exactly `0`. At such small positive
+///   means, even one event is too rare to draw with 32 random bits.
+/// - Means above 64 are treated as 64. For a larger mean, split it into
+///   parts of at most 64 that add up to the desired mean. Draw each part
+///   independently and add the counts.
+/// - The largest result from one call is `121`, at a mean of 64.
+///
+/// For a fixed mean, larger `bits` give an equal or larger exact count.
+/// The exact count is the smallest number of events for which the chance
+/// of seeing that many or fewer is at least $`(bits + 0.5) / 2^{32}`$.
+///
+/// Only the exact count is guaranteed never to decrease as `bits` increases.
+/// Near a value of `bits` where the exact count changes, the returned count
+/// can differ from it. For example, the result can drop by one when `bits`
+/// increases from `0x7fffffff` to `0x80000000`.
+///
+/// For any positive count `k`, the relative error in the probability of at
+/// least `k` events is at most 2^-16 for means up to 1 and 2^-13 for means
+/// above 1 through 64. The probability then rounds to a multiple of 2^-32
+/// because `bits` has 2^32 possible values. The rounding matters only for very
+/// rare events: it changes a one-in-a-million chance by about 0.01% at most.
+@must_use public fn poisson(bits: u32, mean: f32) -> u32 {
+    // Return early to avoid dividing by a zero or extremely small mean.
+    if mean <= poisson_min_mean {
+        return 0u;
+    }
+    let capped_mean = min(mean, poisson_max_mean);
+
+    // Start with the chance of zero events. Each step updates the chance
+    // of exactly `count` events from the previous count's probability.
+    var count = 0u;
+    var probability = exp(-capped_mean);
+
+    // For the lower half of the inputs, start at zero and stop when the
+    // chance of at most `count` events reaches the chosen probability `p`.
+    if bits < 0x80000000u {
+        let p = (f32(bits) + 0.5) * 2.3283064365386963e-10;
+        var at_most_count = probability;
+        while at_most_count < p && count < poisson_max_steps {
+            count++;
+            probability *= capped_mean / f32(count);
+            at_most_count += probability;
+        }
+        return count;
+    }
+
+    // For the upper half, compute `1 - p` from the inverted bits. Subtracting
+    // a rounded `p` from one could erase the chance of a rare event.
+    // Pass the peak first, then stop at a count with probability at most
+    // 2^-54. Counts beyond this point are omitted from the sum. Together they
+    // are far less likely than the smallest `1 - p`, 2^-33.
+    let complement = (f32(~bits) + 0.5) * 2.3283064365386963e-10;
+    while (f32(count) < capped_mean || probability > 5.551115123125783e-17)
+        && count < poisson_max_steps {
+        count++;
+        probability *= capped_mean / f32(count);
+    }
+
+    // Add the smallest probabilities in the tail first so they don't round
+    // away in a larger sum. Step down until the chance of at least `count`
+    // events exceeds `1 - p`.
+    var at_least_count = probability;
+    while at_least_count <= complement && count > 0u {
+        probability *= f32(count) / capped_mean;
+        count--;
+        at_least_count += probability;
+    }
+    return count;
+}
