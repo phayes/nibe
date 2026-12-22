@@ -1957,11 +1957,52 @@ fn advance(phase: f32, rate: f32, dt: f32, period: f32) -> f32 {
 }
 ```
 
+
+<h3 id="math-float-periodic-choosing-a-period">Choosing a period</h3>
+
+
+Every function in this module uses the period stored in an `f32`.
+An `f32` rounds 2π radians slightly. Over 1,000 turns, that error
+adds up to about 0.00017 radians. To avoid this drift, use a period
+that an `f32` stores exactly, such as 360 degrees or 1 turn.
+
+
+<h3 id="math-float-periodic-differences-and-movements">Differences and movements</h3>
+
+
+To find the shortest way to turn, subtract the starting angle from the
+target angle and pass the difference to [`wrap_to_period_centred`](math.md#math-float-periodic--fn-family-wrap_to_period_centred). For
+example, going from 350 degrees to 10 degrees gives a difference of -340
+degrees. With a period of 360 degrees, that becomes a turn of +20 degrees.
+
+Keep both angles or positions wrapped with [`wrap_to_period`](math.md#math-float-periodic--fn-family-wrap_to_period).
+Subtracting large values can lose precision because the difference
+is rounded before it reaches [`wrap_to_period_centred`](math.md#math-float-periodic--fn-family-wrap_to_period_centred).
+
+For a repeating position, remove whole cycles from the movement before
+adding it to the position. Use [`wrap_to_period_centred`](math.md#math-float-periodic--fn-family-wrap_to_period_centred) for the movement
+so small negative steps keep their precision. Using [`wrap_to_period`](math.md#math-float-periodic--fn-family-wrap_to_period)
+on a small negative step would turn it into almost a full cycle, where
+an `f32` can lose the last digits of the step.
+
+```wesl
+import nibe_gpu::math::float::periodic::{
+    wrap_to_period_centred_f32,
+    wrap_to_period_f32,
+};
+
+// Shorten the step, then wrap the new position.
+fn move_position(position: f32, movement: f32, period: f32) -> f32 {
+    let step = wrap_to_period_centred_f32(movement, period);
+    return wrap_to_period_f32(position + step, period);
+}
+```
+
 <div id="math-float-periodic--fn-family-wrap_to_period"></div>
 
 ### wrap_to_period
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L107" title="View the first implementation of wrap_to_period on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L145" title="View the first implementation of wrap_to_period on GitHub">Source</a></p>
 
 Returns the position of `value` within a repeating cycle of length `period`.
 For a period of 10, 23 wraps to 3 and -1 wraps to 9.
@@ -1974,7 +2015,8 @@ a small rounding error can put the result at the other end of the range.
 
 A tiny negative `value` stays at the end of the cycle. If adding
 `period` would round up to `period`, the result is the largest `f32`
-below `period` instead of zero.
+below `period` instead of zero. Use [`wrap_to_period_centred`](math.md#math-float-periodic--fn-family-wrap_to_period_centred) to shorten a
+movement while preserving small steps in either direction.
 
 Within $`2^{20}`$ periods of zero, these guarantees hold in every evaluation
 order.
@@ -1996,7 +2038,7 @@ result may be anywhere in the range.
 
 #### `nibe_gpu::math::float::periodic::wrap_to_period_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L107" title="View wrap_to_period_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L145" title="View wrap_to_period_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2009,7 +2051,7 @@ public fn wrap_to_period_f32(value: f32, period: f32) -> f32
 
 #### `nibe_gpu::math::float::periodic::wrap_to_period_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L158" title="View wrap_to_period_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L197" title="View wrap_to_period_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2024,7 +2066,7 @@ Wraps each component using the matching component of `period`.
 
 #### `nibe_gpu::math::float::periodic::wrap_to_period_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L209" title="View wrap_to_period_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L249" title="View wrap_to_period_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2039,7 +2081,7 @@ Wraps each component using the matching component of `period`.
 
 #### `nibe_gpu::math::float::periodic::wrap_to_period_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L260" title="View wrap_to_period_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L301" title="View wrap_to_period_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2047,6 +2089,105 @@ public fn wrap_to_period_vec4f(value: vec4f, period: vec4f) -> vec4f
 ```
 
 Wraps each component using the matching component of `period`.
+
+</div>
+
+</div>
+
+<div id="math-float-periodic--fn-family-wrap_to_period_centred"></div>
+
+### wrap_to_period_centred
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L389" title="View the first implementation of wrap_to_period_centred on GitHub">Source</a></p>
+
+Returns the signed distance from the nearest multiple of `period` to
+`value`, subject to rounding near halfway. With a period of 10, 23 is
+3 past 20 and 27 is 3 short of 30, so the results are 3 and -3.
+
+To find the shortest signed step between two positions on a cycle,
+pass the target minus the starting position as `value`. To wrap a
+position into the range from zero up to but excluding `period`, use
+[`wrap_to_period`](math.md#math-float-periodic--fn-family-wrap_to_period).
+
+`period` must be positive. Keep `value` within $`2^{20}`$ periods of zero.
+Beyond that limit the result can be many periods from zero.
+
+The following guarantees hold in every evaluation order.
+
+The result is at most half a period from zero in either direction,
+apart from a possible overshoot of up to
+$`5 \cdot 2^{-23} (|\mathrm{value}| + \mathrm{period})`$. At 1,000 periods
+from zero, this allowance is about 0.0006 periods. If `value` is halfway
+between two multiples of `period` or within that allowance of halfway,
+either direction is possible. The result can be near either end of the
+range.
+
+- Steps up to 0.4999 periods from zero stay unchanged in both directions.
+- Exact multiples of `period` return zero.
+- If both inputs are integers and
+  $`|\mathrm{value}| + \mathrm{period} \le 2^{24}`$, the result differs
+  from `value` by exactly a whole number of periods.
+- Otherwise, the result is within
+  $`2^{-23} (|\mathrm{value}| + 3 \cdot \mathrm{period})`$ of `value`
+  shifted by a whole number of periods.
+
+<div class="nibe-variants" data-family="wrap_to_period_centred" data-axes="type">
+
+<div class="nibe-variant" id="math-float-periodic--fn-wrap_to_period_centred_f32" data-type="f32" data-qualified-name="nibe_gpu::math::float::periodic::wrap_to_period_centred_f32">
+
+#### `nibe_gpu::math::float::periodic::wrap_to_period_centred_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L389" title="View wrap_to_period_centred_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn wrap_to_period_centred_f32(value: f32, period: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="math-float-periodic--fn-wrap_to_period_centred_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::math::float::periodic::wrap_to_period_centred_vec2f">
+
+#### `nibe_gpu::math::float::periodic::wrap_to_period_centred_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L431" title="View wrap_to_period_centred_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn wrap_to_period_centred_vec2f(value: vec2f, period: vec2f) -> vec2f
+```
+
+Each component of `value` uses the corresponding component of `period`.
+
+</div>
+
+<div class="nibe-variant" id="math-float-periodic--fn-wrap_to_period_centred_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::math::float::periodic::wrap_to_period_centred_vec3f">
+
+#### `nibe_gpu::math::float::periodic::wrap_to_period_centred_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L473" title="View wrap_to_period_centred_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn wrap_to_period_centred_vec3f(value: vec3f, period: vec3f) -> vec3f
+```
+
+Each component of `value` uses the corresponding component of `period`.
+
+</div>
+
+<div class="nibe-variant" id="math-float-periodic--fn-wrap_to_period_centred_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::math::float::periodic::wrap_to_period_centred_vec4f">
+
+#### `nibe_gpu::math::float::periodic::wrap_to_period_centred_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/periodic.wesl#L515" title="View wrap_to_period_centred_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn wrap_to_period_centred_vec4f(value: vec4f, period: vec4f) -> vec4f
+```
+
+Each component of `value` uses the corresponding component of `period`.
 
 </div>
 
