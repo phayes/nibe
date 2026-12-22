@@ -14,30 +14,31 @@ import nibe_gpu::math::float::comparison::{
     approx_eq_f32
 };
 
-// Expected densities use the closed forms
+// Compute reference densities directly from these equations.
 //
 // - $`D(m) = \alpha^2 / (\pi (\alpha^2 m_z^2 + m_x^2 + m_y^2)^2)`$.
 // - $`\Lambda = (\sqrt{1+\alpha^2\tan^2\theta}-1)/2`$, $`G_1 = 1/(1+\Lambda_v)`$
 //   and $`G_2 = 1/(1+\Lambda_l+\Lambda_v)`$.
 //
-// Expected averages integrate these over directions, with 1500
-// Gauss-Legendre nodes in the polar angle and 1600 equally spaced azimuths.
-// NumPy 2.4.4 evaluated both in double precision, without using the sampler.
+// NumPy 2.4.4 evaluated densities and averages in double precision
+// independently of the sampler. The averages integrate over directions using
+// 1500 Gauss-Legendre nodes in polar angle and 1600 equally spaced azimuths.
 //
-// The relative tolerance of 1e-5 allows for rounding, including less precise
-// division under fast math.
+// Allow 1e-5 relative error for rounding, including reduced division precision
+// under fast math.
 
 const ex = vec3f(1.0, 0.0, 0.0);
 const ez = vec3f(0.0, 0.0, 1.0);
 
-// A view with cosine 0.6 and a different size and sign along x and y.
+// Use a view cosine of 0.6 with distinct x and y magnitudes and opposite signs.
 // At width 0.4, $`\alpha\tan\theta = 8/15`$ gives $`G_1 = 15/16`$.
 const oblique = vec3f(0.48, -0.64, 0.6);
 
-// A shallow view with cosine 0.1, along (0.6, -0.8) in the xy plane.
+// View the surface at a shallow angle with cosine 0.1 and xy direction (0.6,
+// -0.8).
 const shallow = vec3f(0.59699246, -0.79598995, 0.1);
 
-// Sample `i` of 2048 at the centres of a 32 by 64 grid.
+// Place sample `i` at one of 2048 cell centres in a 32 by 64 grid.
 fn grid_sample(i: u32) -> vec2f {
     return (vec2f(f32(i / 64u), f32(i % 64u)) + 0.5) / vec2f(32.0, 64.0);
 }
@@ -45,12 +46,12 @@ fn grid_sample(i: u32) -> vec2f {
 @expects(vec4<bool>(true))
 fn test_ggx_visible_normal_pdf_values() -> vec4<bool> {
     let pdf = vec4f(
-            // Along the surface normal the density is
+            // Looking along the surface normal gives density
             // $`G_1/(\pi\alpha^2) = (15/16)/(0.16\pi)`$.
             ggx_visible_normal_pdf(oblique, ez, 0.4),
             ggx_visible_normal_pdf(oblique, vec3f(0.6, 0.0, 0.8), 0.4),
             ggx_visible_normal_pdf(oblique, vec3f(0.0, -0.6, 0.8), 0.4),
-            // At width 2.5 and cosine 0.8, $`G_1 = 16/25`$.
+            // Width 2.5 and cosine 0.8 give $`G_1 = 16/25`$.
             ggx_visible_normal_pdf(vec3f(0.6, 0.0, 0.8), ez, 2.5),
         );
     return approx_eq_each_vec4f(pdf, vec4f(1.865097, 0.2858352, 0.3215646, 0.032594932), 0.0, 1e-5);
@@ -59,9 +60,9 @@ fn test_ggx_visible_normal_pdf_values() -> vec4<bool> {
 @expects(vec3<bool>(true))
 fn test_ggx_visible_normal_pdf_zero_outside_support() -> vec3<bool> {
     return vec3(
-            // This normal is above the surface but faces away from the view.
+            // This upward normal points away from the viewer.
             ggx_visible_normal_pdf(vec3f(0.96, 0.0, 0.28), vec3f(-0.8, 0.0, 0.6), 0.4) == 0.0,
-            // These face the view but do not point out of the surface.
+            // These normals face the viewer but have no positive outward component.
             ggx_visible_normal_pdf(oblique, ex, 0.4) == 0.0,
             ggx_visible_normal_pdf(oblique, vec3f(0.8, 0.0, -0.6), 0.4) == 0.0,
         );
@@ -70,12 +71,13 @@ fn test_ggx_visible_normal_pdf_zero_outside_support() -> vec3<bool> {
 @expects(vec4<bool>(true))
 fn test_ggx_reflection_pdf_values() -> vec4<bool> {
     let pdf = vec4f(
-            // The mirror direction has its half vector along the surface normal,
-            // giving $`(15/16)/(0.16\pi \cdot 4 \cdot 0.6)`$.
+            // For mirror reflection the half vector coincides with the surface
+            // normal, so the density is $`(15/16)/(0.16\pi \cdot 4 \cdot 0.6)`$.
             ggx_reflection_pdf(oblique, vec3f(-0.48, 0.64, 0.6), 0.4),
             ggx_reflection_pdf(oblique, ez, 0.4),
             ggx_reflection_pdf(oblique, vec3f(0.64, 0.48, 0.6), 0.4),
-            // Below the surface, with the half vector above it.
+            // The reflected ray points below the surface while its half vector
+            // points above.
             ggx_reflection_pdf(oblique, vec3f(0.96, 0.0, -0.28), 0.4),
         );
     return approx_eq_each_vec4f(
@@ -88,8 +90,9 @@ fn test_ggx_reflection_pdf_values() -> vec4<bool> {
 
 @expects(vec2<bool>(true))
 fn test_ggx_pdfs_at_grazing_view() -> vec2<bool> {
-    // As the view cosine falls to 0, $`G_1/(n \cdot v)`$ tends to
-    // $`2/\alpha = 5`$. The half vector of +x and +z has $`h_z^2 = 1/2`$.
+    // At the grazing limit as the view cosine approaches 0, $`G_1/(n \cdot v)`$
+    // tends to $`2/\alpha = 5`$. The half vector of +x and +z has
+    // $`h_z^2 = 1/2`$.
     return vec2(
             approx_eq_f32(
                 ggx_visible_normal_pdf(ex, vec3f(0.6, 0.0, 0.8), 0.4),
@@ -103,8 +106,9 @@ fn test_ggx_pdfs_at_grazing_view() -> vec2<bool> {
 
 @expects(vec3<bool>(true))
 fn test_ggx_reflection_pdf_opposite_directions() -> vec3<bool> {
-    // The nearly opposite pair sums to (0, 0, 2e-21), whose square
-    // underflows. Its half vector is +z, giving $`5/(4 \cdot 0.16\pi)`$.
+    // Adding these almost opposite directions gives (0, 0, 2e-21). Squaring
+    // that length underflows. Its half vector is +z, giving
+    // $`5/(4 \cdot 0.16\pi)`$.
     let near = ggx_reflection_pdf(vec3f(1.0, 0.0, 1e-21), vec3f(-1.0, 0.0, 1e-21), 0.4);
     return vec3(
             ggx_reflection_pdf(oblique, -oblique, 0.4) == 0.0,
@@ -115,24 +119,24 @@ fn test_ggx_reflection_pdf_opposite_directions() -> vec3<bool> {
 
 @expects(vec3<bool>(true))
 fn test_ggx_pdfs_of_narrow_lobes() -> vec3<bool> {
-    // The tangent of the normal's tilt is 1.1 times the width of 2^-11. Its
-    // cosine differs from 1 by 2.42 steps of `f32`, which rounds to 2. A
-    // density computed from the rounded cosine would be 22% too large.
+    // The tilt tangent is 1.1 times the width 2^-11. The cosine falls 2.42
+    // `f32` steps below 1 but rounds to just 2 steps below. Using that cosine
+    // alone overestimates density by 22%.
     let normal = vec3f(0.0005371092975, 0.0, 0.9999998558);
     let to_light = vec3f(0.00107421844, 0.0, 0.999999423);
     return vec3(
             approx_eq_f32(ggx_visible_normal_pdf(ez, normal, 0.00048828125), 273354.15, 0.0, 1e-5),
             approx_eq_f32(ggx_reflection_pdf(ez, to_light, 0.00048828125), 68338.547, 0.0, 1e-5),
-            // The smallest width gives a peak of $`2^{40}/(4\pi)`$.
+            // At minimum width the peak density reaches $`2^{40}/(4\pi)`$.
             approx_eq_f32(ggx_reflection_pdf(ez, ez, 9.5367431640625e-7), 8.7496355e10, 0.0, 1e-5),
         );
 }
 
 @expects(vec3<bool>(true))
 fn test_ggx_pdfs_integrate_to_one() -> vec3<bool> {
-    // Midpoint rule over 128 heights and 64 azimuths on the whole sphere.
-    // In double precision the three sums are 0.9974, 0.9994 and 0.8681. The
-    // lobe's edges cause the error. Allow 0.004.
+    // Integrate the whole sphere at the midpoints of 128 heights and 64
+    // azimuths. Double precision gives 0.9974, 0.9994 and 0.8681. Allow 0.004
+    // for sampling error along the highlight edges.
     var normals = 0.0;
     var reflections = 0.0;
     var above = 0.0;
@@ -146,25 +150,25 @@ fn test_ggx_pdfs_integrate_to_one() -> vec3<bool> {
         above += select(0.0, density, z > 0.0);
     }
     let totals = vec3f(normals, reflections, above) * (tau / 4096.0);
-    // The rest of the reflected directions, about 13%, fall below the surface.
+    // About 13% of reflected directions point below the surface.
     return approx_eq_each_vec3f(totals, vec3f(1.0, 1.0, 0.86803718), 0.004, 0.0);
 }
 
 @expects(vec4<bool>(true))
 fn test_ggx_sample_visible_normal_points() -> vec4<bool> {
-    // The sine and cosine may each be off by 2^-11, so allow 0.001.
+    // Allow 0.001 because sine and cosine can each err by 2^-11.
     return vec4(
-            // Stretching by 0.5625 turns the view (0, -0.8, 0.6) into
-            // (0, -0.6, 0.8). Its half vector with +z is (0, -0.6, 1.8), which
-            // unstretches to (0, -0.3375, 1.8) before normalizing.
+            // Stretch the view (0, -0.8, 0.6) by 0.5625 to get (0, -0.6, 0.8).
+            // Adding +z gives (0, -0.6, 1.8). Undoing the stretch gives (0,
+            // -0.3375, 1.8) before normalization.
             approx_eq_abs_vec3f(
                 ggx_sample_visible_normal(vec3f(0.0, -0.8, 0.6), 0.5625, vec2f(0.0, 0.3)),
                 vec3f(0.0, -0.18428854, 0.98287219),
                 1e-6,
             ),
-            // From straight above, the hemisphere is cosine-weighted. At
-            // $`u_x = 3/4`$ it gives a radius of $`\sqrt{3}/2`$ and height 1/2,
-            // and the radius then scales by the width.
+            // Looking straight down gives a cosine-weighted hemisphere. At
+            // $`u_x = 3/4`$ it gives a radius of $`\sqrt{3}/2`$ and height 1/2, and
+            // the radius then scales by the width.
             approx_eq_abs_vec3f(
                 ggx_sample_visible_normal(ez, 0.5, vec2f(0.75, 0.5)),
                 vec3f(0.65465367, 0.0, 0.75592895),
@@ -175,8 +179,7 @@ fn test_ggx_sample_visible_normal_points() -> vec4<bool> {
                 vec3f(0.0, 0.96076892, 0.2773501),
                 0.001,
             ),
-            // Reflecting +z about the first of these two normals gives
-            // $`(2 m_x m_z, 0, 2 m_z^2 - 1)`$.
+            // The first normal reflects +z into $`(2 m_x m_z, 0, 2 m_z^2 - 1)`$.
             approx_eq_abs_vec3f(
                 ggx_sample_reflection(ez, 0.5, vec2f(0.75, 0.5)),
                 vec3f(0.98974332, 0.0, 0.14285714),
@@ -187,12 +190,12 @@ fn test_ggx_sample_visible_normal_points() -> vec4<bool> {
 
 @expects(vec2<bool>(true))
 fn test_ggx_sample_visible_normal_extreme_inputs() -> vec2<bool> {
-    // At $`u_x = 1`$ and a view along the normal, the half vector shrinks to
-    // almost nothing. The normal should lie within 0.001 of the horizon.
+    // At $`u_x = 1`$ and a view along the normal, the half vector nearly
+    // vanishes. The normal should lie within 0.001 of the horizon.
     let rim = ggx_sample_visible_normal(ez, 1.0, vec2f(1.0, 0.5));
 
-    // At the smallest width, a radius equal to the height tilts the normal by
-    // the width itself.
+    // At minimum width, equal radius and height give a tilt whose tangent
+    // equals the width.
     let narrow = ggx_sample_visible_normal(ez, 9.5367431640625e-7, vec2f(0.5, 0.5));
     return vec2(
             approx_eq_abs_vec3f(rim, ex, 0.001),
@@ -202,7 +205,7 @@ fn test_ggx_sample_visible_normal_extreme_inputs() -> vec2<bool> {
 
 @expects(vec2<bool>(true))
 fn test_ggx_sample_visible_normal_rim_at_smallest_width() -> vec2<bool> {
-    // The largest `f32` below 1 is $`1 - 2^{-24}`$. From straight above it
+    // The largest `f32` below 1 is $`1 - 2^{-24}`$. For a head-on view this
     // leaves a height of 2^-23 and a radius of 2^-11. Scaling the radius by the
     // width of 2^-20 gives a tangent of 2^-8. The cosine at angle 0 may be off
     // by 2^-11, so allow a relative error of 0.001 in x.
@@ -215,24 +218,25 @@ fn test_ggx_sample_visible_normal_rim_at_smallest_width() -> vec2<bool> {
 
 @expects(vec4<bool>(true))
 fn test_ggx_largest_width() -> vec4<bool> {
-    // From the grazing view -x, a sample with azimuth +x lies opposite the
-    // view on the cap. For height h, the unnormalized half vector is
+    // Choose opposite grazing directions, -x for the view and +x for the sample
+    // azimuth. For height h, the unnormalized half vector is
     // $`(-(1 - \sqrt{1-h^2}), 0, h)`$, whose x component loses digits as h
     // shrinks. The width of 4 then multiplies the error in x.
     let half_way = ggx_sample_visible_normal(-ex, 4.0, vec2f(0.5, 0.5));
     let near_rim = ggx_sample_visible_normal(-ex, 4.0, vec2f(0.9921875, 0.5));
 
-    // At a grazing view, $`G_1/(n \cdot v)`$ tends to $`2/\alpha = 1/2`$ and
-    // every direction above the surface has a weight of 1.
+    // As the viewing angle approaches grazing, $`G_1/(n \cdot v)`$ tends to
+    // $`2/\alpha = 1/2`$ and every direction above the surface has a weight of
+    // 1.
     let to_light = ggx_sample_reflection(-ex, 4.0, vec2f(0.5, 0.5));
     let densities =
         approx_eq_f32(ggx_visible_normal_pdf(ex, vec3f(0.6, 0.0, 0.8), 4.0), 0.013598144, 0.0, 1e-5)
         && approx_eq_f32(ggx_reflection_pdf(ex, ez, 4.0), 0.0088113463, 0.0, 1e-5);
     return vec4(
-            // The cosine may be off by 2^-11, which the width multiplies by 4.
+            // Width 4 amplifies the possible cosine error of 2^-11 fourfold.
             approx_eq_abs_vec3f(half_way, vec3f(-0.7311722, 0.0, 0.68219295), 0.003),
-            // Here h is 2^-7. An angle of 0 has an exact cosine on the tested
-            // devices. Allow 1e-4 for the error of about 3e-5 from rounding.
+            // At h = 2^-7 the tested devices give the exact cosine at angle 0.
+            // Allow 1e-4 for roughly 3e-5 of rounding error.
             approx_eq_abs_vec3f(near_rim, vec3f(-0.01562333, 0.0, 0.99987795), 1e-4),
             approx_eq_f32(ggx_reflection_weight(to_light.z, 0.0, 4.0), 1.0, 0.0, 1e-5),
             densities,
@@ -241,9 +245,9 @@ fn test_ggx_largest_width() -> vec4<bool> {
 
 @expects(vec2<bool>(true))
 fn test_ggx_samples_are_valid_at_edges() -> vec2<bool> {
-    // Combine the edges of `u` with grazing, shallow, oblique and head-on
-    // views, and widths across the supported range. At $`u_x = 1`$
-    // with the azimuth opposite the view, the half vector nearly cancels.
+    // Test the endpoints of `u` for grazing, shallow, oblique and head-on
+    // views, and widths across the supported range. At $`u_x = 1`$ with the
+    // azimuth opposite the view, the half vector nearly cancels.
     var views = array(ex, shallow, oblique, ez);
     var widths = array(9.5367431640625e-7, 0.001953125, 0.4, 4.0);
     var upward = true;
@@ -261,10 +265,9 @@ fn test_ggx_samples_are_valid_at_edges() -> vec2<bool> {
     return vec2(upward, unit_length);
 }
 
-// Compares the fraction of the sample grid's normals in 12 cells with
-// `expected`. `edges` splits the heights into three bands, listed from the
-// top down. Within each band the cells are the xy quadrants (+x, +y),
-// (-x, +y), (+x, -y) and (-x, -y).
+// Compare observed normal fractions with `expected` in 12 cells. Use `edges` to
+// split heights into three bands from top to bottom. Within each band, order xy
+// quadrants as (+x, +y), (-x, +y), (+x, -y) and (-x, -y).
 fn normals_match_cells(view: vec3f, alpha: f32, edges: vec2f, expected: array<f32, 12>) -> bool {
     var counts = array<u32, 12>();
     for(var i = 0u; i < 2048u; i++) {
@@ -274,8 +277,8 @@ fn normals_match_cells(view: vec3f, alpha: f32, edges: vec2f, expected: array<f3
         counts[4u * band + quadrant]++;
     }
 
-    // The grid differs from the integrals by less than 0.002 in double
-    // precision. Allow 0.005 for samples that rounding moves between cells.
+    // In double precision the grid agrees with the integrals to within 0.002.
+    // Allow 0.005 because rounding can move samples across cell boundaries.
     var cells = expected;
     var matches = true;
     for(var i = 0u; i < 12u; i++) {
@@ -284,8 +287,8 @@ fn normals_match_cells(view: vec3f, alpha: f32, edges: vec2f, expected: array<f3
     return matches;
 }
 
-// The expected fractions below integrate the density of visible normals over
-// each cell, with 400 Gauss-Legendre nodes per band and 1600 azimuths.
+// Integrate the visible normal density in each cell using 400 Gauss-Legendre
+// nodes per band and 1600 azimuths to get the expected fractions.
 
 @expects(true)
 fn test_ggx_visible_normal_cells_narrow_shallow() -> bool {
@@ -335,9 +338,9 @@ fn test_ggx_visible_normal_cells_wide_oblique() -> bool {
 
 @expects(vec3<bool>(true))
 fn test_ggx_visible_normal_mean_oblique() -> vec3<bool> {
-    // The integral of m times the density. In double precision the sample
-    // grid differs from it by less than 0.0006. Allow 0.002 including
-    // rounding and trigonometric error.
+    // Compare the mean normal with the integral of m times its density. The
+    // double-precision grid error is below 0.0006. Allow 0.002 for rounding and
+    // trigonometric errors as well.
     var sum = vec3f(0.0);
     for(var i = 0u; i < 2048u; i++) {
         sum += ggx_sample_visible_normal(oblique, 0.4, grid_sample(i));
@@ -352,8 +355,8 @@ fn test_ggx_visible_normal_mean_oblique() -> vec3<bool> {
 
 @expects(vec3<bool>(true))
 fn test_ggx_visible_normal_mean_shallow() -> vec3<bool> {
-    // A rough surface at a shallow view, where the visible normals are most
-    // lopsided. The sample grid differs by less than 0.0003.
+    // A shallow view of a rough surface gives the most asymmetric visible
+    // normals. The grid error stays below 0.0003.
     var sum = vec3f(0.0);
     for(var i = 0u; i < 2048u; i++) {
         sum += ggx_sample_visible_normal(shallow, 0.8, grid_sample(i));
@@ -368,8 +371,8 @@ fn test_ggx_visible_normal_mean_shallow() -> vec3<bool> {
 
 @expects(vec3<bool>(true))
 fn test_ggx_reflection_mean() -> vec3<bool> {
-    // The integral of the reflected direction times its density over the whole
-    // sphere. The sample grid differs by less than 0.0004.
+    // Integrate direction times reflection density over the full sphere. The
+    // grid average differs by less than 0.0004.
     var sum = vec3f(0.0);
     for(var i = 0u; i < 2048u; i++) {
         sum += ggx_sample_reflection(oblique, 0.4, grid_sample(i));
@@ -384,15 +387,16 @@ fn test_ggx_reflection_mean() -> vec3<bool> {
 
 @expects(vec4<bool>(true))
 fn test_ggx_reflection_weight_values() -> vec4<bool> {
-    // The weight is $`G_2/G_1(v) = (1+\Lambda_v)/(1+\Lambda_l+\Lambda_v)`$.
+    // Compute the expected weight as
+    // $`G_2/G_1(v) = (1+\Lambda_v)/(1+\Lambda_l+\Lambda_v)`$.
     let weight = vec4f(
             // At width 0.4 the cosines 0.6 and $`8/17`$ give $`\Lambda`$ of
-            // $`1/15`$ and $`1/8`$. The two orders differ.
+            // $`1/15`$ and $`1/8`$. Swapping light and view changes the weight.
             ggx_reflection_weight(0.6, 0.47058823529411764, 0.4),
             ggx_reflection_weight(0.47058823529411764, 0.6, 0.4),
-            // Unit width gives $`\Lambda = (1/c - 1)/2`$.
+            // At width 1 the expression simplifies to $`\Lambda = (1/c - 1)/2`$.
             ggx_reflection_weight(0.5, 0.25, 1.0),
-            // The limit for a grazing view.
+            // Check the limiting weight as the view becomes tangent to the surface.
             ggx_reflection_weight(0.3, 0.0, 0.4),
         );
     return approx_eq_each_vec4f(weight, vec4f(0.94405594, 0.8951049, 0.83333333, 1.0), 0.0, 1e-5);
@@ -408,8 +412,8 @@ fn test_ggx_reflection_weight_zero_at_and_below_horizon() -> vec4f {
         );
 }
 
-// Averages (weight * direction, weight) over the sample grid. This estimates
-// the integral of (direction, 1) * BRDF * n·l over light directions.
+// Average (weight * direction, weight) across the grid to estimate the integral
+// of (direction, 1) * BRDF * n·l over light directions.
 fn estimate_reflected(view: vec3f, alpha: f32) -> vec4f {
     var sum = vec4f(0.0);
     for(var i = 0u; i < 2048u; i++) {
@@ -421,15 +425,15 @@ fn estimate_reflected(view: vec3f, alpha: f32) -> vec4f {
 
 @expects(vec4<bool>(true))
 fn test_ggx_weighted_samples_estimate_specular_integral_oblique() -> vec4<bool> {
-    // The sample grid differs from the integral by less than 0.0003 in double
-    // precision. Allow 0.002 including rounding and trigonometric error.
+    // Double-precision grid error stays below 0.0003. Allow 0.002 to include
+    // rounding and trigonometric errors.
     let expected = vec4f(-0.1847644, 0.24635254, 0.48690454, 0.75735318);
     return approx_eq_each_vec4f(estimate_reflected(oblique, 0.4), expected, 0.002, 0.0);
 }
 
 @expects(vec4<bool>(true))
 fn test_ggx_weighted_samples_estimate_specular_integral_shallow() -> vec4<bool> {
-    // The sample grid differs from the integral by less than 0.0001.
+    // The grid average agrees with the integral to within 0.0001.
     let expected = vec4f(-0.04393484, 0.05857979, 0.46671405, 0.80049526);
     return approx_eq_each_vec4f(estimate_reflected(shallow, 0.8), expected, 0.002, 0.0);
 }

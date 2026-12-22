@@ -9,20 +9,21 @@ import nibe_gpu::sampling::load::{
 @group(0) @binding(0) var image: texture_2d<f32>;
 @group(0) @binding(1) var volume: texture_3d<f32>;
 
-// Texel coordinate in `xyz`, mip level in `w`.
+// Each probe packs texel coordinates into `xyz` and the mip level into `w`.
 @group(0) @binding(2) var<storage, read> probes: array<vec4f>;
 
-// Five results per probe: clamped, wrapped, mirrored, reflected, border.
+// Store five values per probe in clamped, wrapped, mirrored, reflected and
+// border order.
 @group(0) @binding(3) var<storage, read_write> results: array<vec4f>;
 
-// Linear samplers with the address modes that match the first three results.
+// Match the first three boundary rules with hardware linear samplers.
 @group(0) @binding(4) var clamp_sampler: sampler;
 @group(0) @binding(5) var repeat_sampler: sampler;
 @group(0) @binding(6) var mirror_sampler: sampler;
 
 const border = vec4f(1000.0, -3.0, 17.0, 0.5);
 
-// Stores the hardware's clamped, wrapped and mirrored results for each probe.
+// Record hardware results for clamping, wrapping and mirroring at each probe.
 @compute @workgroup_size(64)
 fn sample_2d(@builtin(global_invocation_id) id: vec3u) {
     if id.x >= arrayLength(&probes) { return; }

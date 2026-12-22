@@ -1,31 +1,30 @@
 // Generated from src/shaders/math/bilinear_grad.test.wesl.j2. Do not edit.
-// Corners 1, 2, 4 and 8 have the closed form `(1 + x)(1 + 3y)`, so the slopes
-// per cell are `1 + 3y` along x and `3(1 + x)` along y. Expected values are
-// evaluated by hand.
+// For corners 1, 2, 4 and 8, evaluate `(1 + x)(1 + 3y)` by hand.
+// Differentiating gives slopes per cell of `1 + 3y` along x and `3(1 + x)`
+// along y.
 
 import nibe_gpu::math::interpolation::bilinear_grad;
 import nibe_gpu::math::float::comparison::approx_eq_rel_vec3f;
 
-// Every blend here is exact, so the only error is the division by the spacing:
-// 2.5 ULP, at most 3e-7 relative.
+// All blends are exact here. Dividing by spacing can cost 2.5 ULP, at most 3e-7
+// relative error.
 const division_tol = 0.0000004;
 
-// The slopes per cell are 3.25 and 3.75.
+// Before dividing by spacing, expect slopes of 3.25 and 3.75.
 @expects(true)
 fn test_bilinear_grad_unequal_spacing() -> bool {
     let actual = bilinear_grad(1.0, 2.0, 4.0, 8.0, vec2f(0.25, 0.75), vec2f(0.5, 4.0));
     return approx_eq_rel_vec3f(actual, vec3f(4.0625, 6.5, 0.9375), division_tol);
 }
 
-// A negative spacing flips its own derivative and nothing else.
+// Reversing one axis changes only the sign of its slope.
 @expects(true)
 fn test_bilinear_grad_negative_spacing() -> bool {
     let actual = bilinear_grad(1.0, 2.0, 4.0, 8.0, vec2f(0.25, 0.75), vec2f(0.5, -4.0));
     return approx_eq_rel_vec3f(actual, vec3f(4.0625, 6.5, -0.9375), division_tol);
 }
 
-// Both edges on each axis. The slope along an axis doesn't depend on the
-// position along it.
+// Check both ends of each axis. Its slope should stay constant along that axis.
 @expects(vec4<bool>(true))
 fn test_bilinear_grad_edges() -> vec4<bool> {
     let spacing = vec2f(0.5, 4.0);
@@ -53,10 +52,10 @@ fn test_bilinear_grad_edges() -> vec4<bool> {
         );
 }
 
-// Two cells share the edge with samples 1 and 3; the samples before it are 0 and
-// those after it are 5. A quarter of the way along the edge the value is 1.5
-// from both sides and the slope along it is 2 per cell, while the slope across
-// it is 1.5 per cell below and 3.5 above.
+// Neighbouring cells share edge values 1 and 3, with 0 before the edge and 5
+// after it. A quarter of the way along, both cells give 1.5 and a slope of 2
+// per cell along the edge. Across it the slope jumps from 1.5 per cell below to
+// 3.5 above.
 @expects(vec2<bool>(true))
 fn test_bilinear_grad_jumps_between_cells() -> vec2<bool> {
     let spacing = vec2f(0.5, 4.0);
@@ -68,7 +67,7 @@ fn test_bilinear_grad_jumps_between_cells() -> vec2<bool> {
         );
 }
 
-// At `t = (2, -1)` the factors are 3 and -2.
+// Extrapolating to `t = (2, -1)` gives factors 3 and -2.
 @expects(true)
 fn test_bilinear_grad_extrapolates() -> bool {
     let actual = bilinear_grad(1.0, 2.0, 4.0, 8.0, vec2f(2.0, -1.0), vec2f(1.0));

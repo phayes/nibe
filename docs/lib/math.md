@@ -6360,8 +6360,11 @@ Interpolation and range mapping that complement WGSL's `mix`.
   `inverse_lerp` on the input range and `mix` on the output range.
 - [`bilinear`](math.md#math-interpolation--fn-family-bilinear) blends four corner values over a unit square.
 - [`trilinear`](math.md#math-interpolation--fn-family-trilinear) blends eight corner values over a unit cube.
+- [`bilinear_grad`](math.md#math-interpolation--fn-bilinear_grad) and [`trilinear_grad`](math.md#math-interpolation--fn-trilinear_grad) return both the blended scalar
+  value and its slope along each axis. These slopes give the direction of a
+  surface normal in a distance grid.
 
-All four accept values outside their ranges and extrapolate linearly.
+Outside the given ranges, each function continues the blend linearly.
 [`inverse_lerp`](math.md#math-interpolation--fn-family-inverse_lerp) and [`remap`](math.md#math-interpolation--fn-family-remap) accept reversed ranges, where the first
 endpoint is the larger. Vector variants blend or map each component separately.
 
@@ -6369,7 +6372,7 @@ endpoint is the larger. Vector variants blend or map each component separately.
 
 ### bilinear
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L200" title="View the first implementation of bilinear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L203" title="View the first implementation of bilinear on GitHub">Source</a></p>
 
 Returns the [bilinear](https://en.wikipedia.org/wiki/Bilinear_interpolation) blend of four corner values at `t` in the unit square.
 
@@ -6393,7 +6396,7 @@ greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 #### `nibe_gpu::math::interpolation::bilinear_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L200" title="View bilinear_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L203" title="View bilinear_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6406,7 +6409,7 @@ public fn bilinear_f32(c00: f32, c10: f32, c01: f32, c11: f32, t: vec2f) -> f32
 
 #### `nibe_gpu::math::interpolation::bilinear_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L225" title="View bilinear_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L228" title="View bilinear_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6422,7 +6425,7 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::bilinear_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L251" title="View bilinear_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L254" title="View bilinear_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6438,7 +6441,7 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::bilinear_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L277" title="View bilinear_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L280" title="View bilinear_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6452,11 +6455,69 @@ Each component blends the matching components of the corners, with the same
 
 </div>
 
+<div id="math-interpolation--fn-bilinear_grad"></div>
+
+### bilinear_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L492" title="View the first implementation of bilinear_grad on GitHub">Source</a></p>
+
+Returns `(value, d/dx, d/dy)` at `t` in the unit square. The value is the
+bilinear blend of four scalar corners and the last two components give its
+slopes.
+
+Use the corner order and coordinates `t` from [`bilinear`](math.md#math-interpolation--fn-family-bilinear).
+
+`spacing` gives the distance between neighbouring corners on each axis.
+Slopes measure change per unit of that distance. For change per cell, pass
+`vec2f(1.0)`. Each component must be nonzero. A negative
+component means coordinates decrease from the first corner to the second. It
+reverses that slope's sign without changing the value.
+
+Neighbouring cells agree on the value at their shared edge. The slope
+across it usually jumps. A `t` component of `1` gives the slope from the
+cell below the edge, while `0` in the next cell gives the slope from
+above. The derivative along the edge matches, up to rounding.
+
+Outside [0, 1], `t` extends the blend linearly along each axis. The gradient
+describes this extrapolated value.
+
+All corners, corner differences and results must be finite. Even a corner
+with zero weight can produce NaN anywhere in the cell if its value is
+infinite.
+
+Keep all intermediate results finite for both ways WGSL can evaluate `mix`,
+namely `a * (1 - s) + b * s` and `a + (b - a) * s`. This applies both to
+blending corner values and to blending corner differences before dividing by
+`spacing` for slopes. It limits extrapolation even when the exact result is
+small.
+
+Expect the same value as [`bilinear_f32`](math.md#math-interpolation--fn-bilinear_f32) up to rounding. Avoid testing
+for exact equality because a compiler can round the two differently.
+Blending differences keeps gradient error small when all corners share a
+large offset.
+
+<div class="nibe-variants" data-family="bilinear_grad" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::interpolation::bilinear_grad">
+
+#### `nibe_gpu::math::interpolation::bilinear_grad`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L492" title="View bilinear_grad on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilinear_grad(c00: f32, c10: f32, c01: f32, c11: f32, t: vec2f, spacing: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
 <div id="math-interpolation--fn-family-inverse_lerp"></div>
 
 ### inverse_lerp
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L25" title="View the first implementation of inverse_lerp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L28" title="View the first implementation of inverse_lerp on GitHub">Source</a></p>
 
 Returns `(value - a) / (b - a)`: `0` at `a`, `1` at `b`, and a proportional
 value elsewhere, including outside the range from `a` to `b`.
@@ -6472,7 +6533,7 @@ division is within 2.5 ULP. The results at `a` and `b` approximate `0` and `1`.
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L25" title="View inverse_lerp_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L28" title="View inverse_lerp_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6485,7 +6546,7 @@ public fn inverse_lerp_f32(a: f32, b: f32, value: f32) -> f32
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L41" title="View inverse_lerp_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L44" title="View inverse_lerp_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6500,7 +6561,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L57" title="View inverse_lerp_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L60" title="View inverse_lerp_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6515,7 +6576,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::inverse_lerp_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L73" title="View inverse_lerp_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L76" title="View inverse_lerp_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6532,7 +6593,7 @@ Works on each component separately.
 
 ### remap
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L97" title="View the first implementation of remap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L100" title="View the first implementation of remap on GitHub">Source</a></p>
 
 Maps `value` from the range `in_a` to `in_b` onto the range `out_a` to `out_b`,
 so `in_a` maps to `out_a` and `in_b` maps to `out_b`.
@@ -6558,7 +6619,7 @@ have a large relative error. The results at `in_a` and `in_b` approximate
 
 #### `nibe_gpu::math::interpolation::remap_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L97" title="View remap_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L100" title="View remap_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6571,7 +6632,7 @@ public fn remap_f32(value: f32, in_a: f32, in_b: f32, out_a: f32, out_b: f32) ->
 
 #### `nibe_gpu::math::interpolation::remap_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L123" title="View remap_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L126" title="View remap_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6586,7 +6647,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::remap_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L150" title="View remap_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L153" title="View remap_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6601,7 +6662,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::interpolation::remap_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L177" title="View remap_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L180" title="View remap_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6618,7 +6679,7 @@ Works on each component separately.
 
 ### trilinear
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L306" title="View the first implementation of trilinear on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L309" title="View the first implementation of trilinear on GitHub">Source</a></p>
 
 Returns the [trilinear](https://en.wikipedia.org/wiki/Trilinear_interpolation) blend of eight corner values at `t` in the unit cube.
 
@@ -6648,7 +6709,7 @@ greatly in magnitude, `a + (b - a) * s` can lose the smaller one.
 
 #### `nibe_gpu::math::interpolation::trilinear_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L306" title="View trilinear_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L309" title="View trilinear_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6661,7 +6722,7 @@ public fn trilinear_f32(c000: f32, c100: f32, c010: f32, c110: f32, c001: f32, c
 
 #### `nibe_gpu::math::interpolation::trilinear_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L350" title="View trilinear_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L353" title="View trilinear_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6677,7 +6738,7 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::trilinear_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L394" title="View trilinear_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L397" title="View trilinear_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6693,7 +6754,7 @@ Each component blends the matching components of the corners, with the same
 
 #### `nibe_gpu::math::interpolation::trilinear_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L438" title="View trilinear_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L441" title="View trilinear_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6702,6 +6763,77 @@ public fn trilinear_vec4f(c000: vec4f, c100: vec4f, c010: vec4f, c110: vec4f, c0
 
 Each component blends the matching components of the corners, with the same
 `t` for every component.
+
+</div>
+
+</div>
+
+<div id="math-interpolation--fn-trilinear_grad"></div>
+
+### trilinear_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L547" title="View the first implementation of trilinear_grad on GitHub">Source</a></p>
+
+Returns `(value, d/dx, d/dy, d/dz)` at `t` in the unit cube. The value is
+the trilinear blend of eight scalar corners and the last three components
+give its slopes.
+
+Use the corner order and coordinates `t` from [`trilinear`](math.md#math-interpolation--fn-family-trilinear). On a sampled
+grid, use the `fraction` from
+[`filter_taps_3d`](sampling.md#sampling-filter_weights--fn-filter_taps_3d) as
+`t`.
+
+The slopes follow the grid axes. Rotate the gradient with the grid. On a
+distance grid its length is only approximately 1, so normalize it for a
+surface normal.
+
+For a continuous gradient across cells, use
+[`cubic_bspline_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_weights)
+and
+[`cubic_bspline_derivative_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_derivative_weights).
+This also smooths the value.
+
+`spacing` gives the distance between neighbouring corners on each axis.
+Slopes measure change per unit of that distance. For change per cell, pass
+`vec3f(1.0)`. Each component must be nonzero. A negative
+component means coordinates decrease from the first corner to the second. It
+reverses that slope's sign without changing the value.
+
+Neighbouring cells agree on the value at their shared face. The slope
+across it usually jumps. A `t` component of `1` gives the slope from the
+cell below the face, while `0` in the next cell gives the slope from
+above. The derivatives along the face match, up to rounding.
+
+Outside [0, 1], `t` extends the blend linearly along each axis. The gradient
+describes this extrapolated value.
+
+All corners, corner differences and results must be finite. Even a corner
+with zero weight can produce NaN anywhere in the cell if its value is
+infinite.
+
+Keep all intermediate results finite for both ways WGSL can evaluate `mix`,
+namely `a * (1 - s) + b * s` and `a + (b - a) * s`. This applies both to
+blending corner values and to blending corner differences before dividing by
+`spacing` for slopes. It limits extrapolation even when the exact result is
+small.
+
+Expect the same value as [`trilinear_f32`](math.md#math-interpolation--fn-trilinear_f32) up to rounding. Avoid testing
+for exact equality because a compiler can round the two differently.
+Blending differences keeps gradient error small when all corners share a
+large offset.
+
+<div class="nibe-variants" data-family="trilinear_grad" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::interpolation::trilinear_grad">
+
+#### `nibe_gpu::math::interpolation::trilinear_grad`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/interpolation.wesl#L547" title="View trilinear_grad on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn trilinear_grad(c000: f32, c100: f32, c010: f32, c110: f32, c001: f32, c101: f32, c011: f32, c111: f32, t: vec3f, spacing: vec3f) -> vec4f
+```
 
 </div>
 

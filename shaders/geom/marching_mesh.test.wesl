@@ -1,8 +1,8 @@
 // Generated from src/shaders/geom/marching_mesh.test.wesl.j2. Do not edit.
-// Whole contours and surfaces. Connections are checked exactly, through the
-// integer vertex ids of the module guide. Positions are checked separately,
-// with tolerances. One invocation visits the cells in order, so a running total
-// stands in for the device scan.
+// Check whole contours and surfaces. Integer vertex IDs from the module guide
+// let us check connections exactly, while positions allow for rounding. A
+// single invocation visits cells in order, so a running count gives the offsets
+// a device scan would produce.
 
 import nibe_gpu::hash::integer::lowbias32;
 import nibe_gpu::memory::index::{flatten_2d, flatten_3d};
@@ -21,31 +21,31 @@ import nibe_gpu::geom::marching::{
     marching_vertex_3d
 };
 
-// Samples per axis, and their number in 3D.
+// Grid width and total 3D sample count.
 const side = 11u;
 const cube = 1331u;
 
-// Two evaluations of one vertex may differ by this much. Coordinates are below
-// 16, where one ULP is 9.5e-7. Each evaluation rounds the sum by up to one ULP
-// and the crossing by up to 3.5 ULP of a value below 1, or 2.1e-7.
+// Allow for two independent evaluations of a shared vertex. Below 16, adding
+// the crossing costs at most one ULP (9.5e-7). The crossing itself can cost
+// another 3.5 ULP below 1 (2.1e-7) per evaluation.
 const same_point = 2.4e-6;
 
-// Vertex id of each primitive corner, in output order.
+// Store one vertex ID per segment or triangle corner in output order.
 @group(1) @binding(0)
 var<storage, read_write> ids: array<u32>;
 
-// Position bits of each vertex id, three words each. Filled with all ones.
+// Reserve three words per ID for position bits. All ones mark unused entries.
 @group(1) @binding(1)
 var<storage, read_write> positions: array<u32>;
 
-// Bits of the field at each grid point, evaluated once.
+// Evaluate the field once per grid point and store its bits.
 @group(1) @binding(2)
 var<storage, read_write> samples: array<u32>;
 
 struct Mesh {
-    // Number of primitive corners written.
+    // Count all emitted corners, including repeated IDs.
     corners: u32,
-    // Corners placed away from an earlier use of the same id.
+    // Count positions that disagree with an earlier use of the same ID.
     moved: u32,
 }
 
@@ -57,7 +57,7 @@ fn sample_at(p: vec3u) -> f32 {
     return bitcast<f32>(samples[flatten_3d(p, vec3u(side))]);
 }
 
-// Every field is outside on the outermost samples.
+// Keep the outer layer outside so every surface closes within the grid.
 fn fill_sphere() {
     for(var index = 0u; index < cube; index++) {
         let distance = length(vec3f(grid_point(index)) - vec3f(5.1, 4.9, 5.05)) - 4.3;
@@ -65,7 +65,7 @@ fn fill_sphere() {
     }
 }
 
-// Integers, so that samples on the sphere of radius 3 are exactly zero.
+// Integer arithmetic gives exact zeros on the sphere of radius 3.
 fn fill_tied_sphere() {
     for(var index = 0u; index < cube; index++) {
         let d = vec3f(grid_point(index)) - vec3f(5.0);
@@ -73,7 +73,8 @@ fn fill_tied_sphere() {
     }
 }
 
-// Unrelated values on 5 by 5 by 5 samples. A larger `offset` puts more inside.
+// Vary the field independently across 5 by 5 by 5 samples. Raising `offset`
+// puts more samples inside.
 fn fill_scrambled(seed: u32, offset: f32) {
     for(var index = 0u; index < cube; index++) {
         let p = grid_point(index);
@@ -89,8 +90,7 @@ fn position(id: u32) -> vec3f {
         );
 }
 
-// Stores the first position of each id. Returns true if a later one is away
-// from it.
+// Record each ID's first position and flag later positions that stray too far.
 fn place(id: u32, point: vec3f) -> bool {
     if positions[3u * id] != 0xffffffffu {
         return any(abs(position(id) - point) > vec3f(same_point));
@@ -137,7 +137,7 @@ fn next_corner(i: u32) -> u32 {
     return select(i + 1u, i - 2u, i % 3u == 2u);
 }
 
-// Counts triangle sides that are not used once in each direction.
+// Count sides missing exactly one use in each direction.
 fn unpaired_sides(corners: u32) -> u32 {
     var bad = 0u;
     for(var i = 0u; i < corners; i++) {
@@ -156,15 +156,15 @@ fn unpaired_sides(corners: u32) -> u32 {
     return bad;
 }
 
-// The helpers below use the signs of the samples alone, not the module.
+// Derive expected connections independently from sample signs.
 
-// Points past the grid are outside.
+// Treat all points beyond the grid as outside.
 fn inside(p: vec3u) -> bool {
     let nearest = sample_at(min(p, vec3u(side - 1u)));
     return all(p < vec3u(side)) && nearest < 0.0;
 }
 
-// Grid edges between an inside and an outside sample: the mesh's vertices.
+// Count one vertex per grid edge whose endpoints have opposite inside flags.
 fn crossed_grid_edges() -> u32 {
     var count = 0u;
     for(var index = 0u; index < cube; index++) {
@@ -177,14 +177,14 @@ fn crossed_grid_edges() -> u32 {
     return count;
 }
 
-// Number of groups of inside corners joined along the edges of a cell.
+// Count connected groups of inside corners using only cell edges.
 fn corner_groups(corners: u32) -> i32 {
     var groups = 0i;
     var left = corners;
     for(var i = 0u; i < 4u && left != 0u; i++) {
         var group = left & (~left + 1u);
 
-        // No two corners of a cell are more than seven edges apart.
+        // Seven edge steps suffice to reach any connected corner among eight.
         for(var step = 0u; step < 7u; step++) {
             let along_x = ((group & 0x55u) << 1u) | ((group & 0xaau) >> 1u);
             let along_y = ((group & 0x33u) << 2u) | ((group & 0xccu) >> 2u);
@@ -197,11 +197,10 @@ fn corner_groups(corners: u32) -> i32 {
     return groups;
 }
 
-// Euler characteristic of the inside region when it is joined along grid edges
-// only: inside samples, minus edges, plus squares with every corner inside,
-// plus a term per cell. Each group of inside corners is one solid piece of its
-// cell, with a characteristic of 1. The term is what those pieces add to the
-// corners, edges and squares on the cell's surface.
+// Compute the Euler characteristic of the region connected along grid edges.
+// Count inside samples, subtract inside edges and add fully inside squares.
+// Then correct each cell's boundary count so each connected group of inside
+// corners contributes 1 for its solid piece.
 fn inside_characteristic() -> i32 {
     var total = 0i;
     for(var index = 0u; index < cube; index++) {
@@ -211,14 +210,14 @@ fn inside_characteristic() -> i32 {
             corners |= u32(inside(p + vec3u(c & 1u, (c >> 1u) & 1u, c >> 2u))) << c;
         }
 
-        // Samples, edges and squares that start at `p`.
+        // Count only samples, edges and squares starting at `p`.
         total += i32(corners & 1u);
         total -= i32((corners & 3u) == 3u) + i32((corners & 5u) == 5u)
             + i32((corners & 17u) == 17u);
         total += i32((corners & 15u) == 15u) + i32((corners & 51u) == 51u)
             + i32((corners & 85u) == 85u);
 
-        // All edges and squares of the cell.
+        // Include every edge and square on this cell's boundary.
         let edges =
             countOneBits(corners & (corners >> 1u) & 0x55u)
             + countOneBits(corners & (corners >> 2u) & 0x33u)
@@ -232,8 +231,8 @@ fn inside_characteristic() -> i32 {
     return total;
 }
 
-// Unpaired sides, moved vertices, and the Euler characteristic of a closed
-// triangle mesh, V - F / 2, which is 2 for one sphere.
+// Report unpaired sides, inconsistent positions and the closed mesh's Euler
+// characteristic. For triangles this is V - F / 2, equal to 2 for one sphere.
 
 @buffer(ids, 20000u, 0u)
 @buffer(positions, 11979u, 0xffffffffu)
@@ -263,10 +262,10 @@ fn test_marching_tied_sphere_is_closed() -> vec3u {
         );
 }
 
-// Random signs reach the ambiguous faces that a sphere never does, at several
-// densities. The surface around a region has twice its Euler characteristic, so
-// a closed mesh that joins the wrong parts gives a nonzero third component. The
-// last component is 1 when there are triangles.
+// Random signs at several densities create diagonal ambiguities absent on a
+// sphere. A closed boundary has twice the Euler characteristic of its interior.
+// A discrepancy in the third component detects incorrect connections. The last
+// component is 1 for a nonempty mesh.
 
 @buffer(ids, 20000u, 0u)
 @buffer(positions, 11979u, 0xffffffffu)
@@ -370,11 +369,11 @@ fn test_marching_scrambled_field_10900_has_expected_topology() -> vec4i {
         );
 }
 
-// The field is a convex distance, so linear crossings lie inside the sphere, by
-// at most 1 / (8 * 3.3) = 0.038. A point of a triangle with vertices at radius
-// at least r and sides of at most sqrt(3) is at radius at least sqrt(r^2 - 1).
-// So the volume is between that of a sphere of radius 4.143, 0.894 of the
-// exact volume, and the exact volume. Inward triangles would make it negative.
+// Convexity puts linear crossings at most 1 / (8 * 3.3) = 0.038 inside the
+// sphere. Vertex radii of at least r and sides no longer than sqrt(3) keep the
+// entire triangle at radius sqrt(r^2 - 1) or greater. Thus volume ranges from
+// that of a sphere of radius 4.143 (0.894 of the exact volume) to the exact
+// volume. Inward winding gives negative volume.
 @buffer(ids, 20000u, 0u)
 @buffer(positions, 11979u, 0xffffffffu)
 @buffer(samples, 1331u, 0u)
@@ -393,10 +392,9 @@ fn test_marching_sphere_volume() -> vec2<bool> {
     return vec2<bool>(volume > 0.89 * exact, volume < exact);
 }
 
-// (8, 5, 5) and (7, 7, 6) are on the sphere of radius 3 around (5, 5, 5), so
-// every vertex on their crossed edges is exactly there. Reports the number of
-// such vertices and how many are elsewhere: (8, 5, 5) has one inside
-// neighbour and (7, 7, 6) has three.
+// On the sphere of radius 3 centred at (5, 5, 5), (8, 5, 5) has one inside
+// neighbour and (7, 7, 6) has three. Count crossings on those edges and how
+// many miss the exact sample position.
 @buffer(ids, 20000u, 0u)
 @buffer(positions, 11979u, 0xffffffffu)
 @buffer(samples, 1331u, 0u)
@@ -422,11 +420,11 @@ fn test_marching_equal_samples_hold_their_vertices() -> vec4u {
     return result;
 }
 
-// Contour of a disc: segments that are not followed by exactly one other,
-// moved vertices, and whether the enclosed area is as expected. Crossings lie
-// at most 0.038 inside the circle and chords of at most sqrt(2) at most 0.06
-// further in, so the area is between 0.955 of the exact area and all of it.
-// Clockwise contours would make it negative.
+// For a disc, count segments without exactly one successor and vertices with
+// inconsistent positions. Check signed area too. Crossings fall at most 0.038
+// inside the circle. Chords of length at most sqrt(2) reach at most 0.06
+// farther in. Expect 0.955 to 1 times the exact area. Clockwise winding gives
+// negative area.
 @buffer(ids, 1000u, 0u)
 @buffer(positions, 1000u, 0xffffffffu)
 @buffer(samples, 121u, 0u)

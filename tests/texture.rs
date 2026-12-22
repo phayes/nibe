@@ -1,45 +1,7 @@
 mod common;
 
-use common::{link_fixture, open_device, read_words};
+use common::{dispatch, link_fixture, mip_size, open_device, read_words};
 use wgpu::{BindingResource, Extent3d, TextureDimension, TextureFormat, TextureUsages};
-
-fn dispatch(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    shader: &wgpu::ShaderModule,
-    entry: &str,
-    bindings: &[(u32, BindingResource<'_>)],
-    groups: [u32; 2],
-) {
-    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-        label: Some(entry),
-        layout: None,
-        module: shader,
-        entry_point: Some(entry),
-        compilation_options: Default::default(),
-        cache: None,
-    });
-    let entries: Vec<_> = bindings
-        .iter()
-        .map(|(binding, resource)| wgpu::BindGroupEntry {
-            binding: *binding,
-            resource: resource.clone(),
-        })
-        .collect();
-    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: None,
-        layout: &pipeline.get_bind_group_layout(0),
-        entries: &entries,
-    });
-    let mut encoder = device.create_command_encoder(&Default::default());
-    {
-        let mut pass = encoder.begin_compute_pass(&Default::default());
-        pass.set_pipeline(&pipeline);
-        pass.set_bind_group(0, &group, &[]);
-        pass.dispatch_workgroups(groups[0], groups[1], 1);
-    }
-    queue.submit([encoder.finish()]);
-}
 
 fn output(device: &wgpu::Device, words: u64) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
@@ -320,7 +282,8 @@ fn texture_boundaries_and_volume_axes() {
     }
 }
 
-/// The boundary rules, in the order `texture_load_linear.wesl` stores them.
+/// Match the order of boundary rules in the output of
+/// `texture_load_linear.wesl`.
 #[derive(Clone, Copy, Debug)]
 enum Boundary {
     Clamped,
@@ -338,11 +301,11 @@ const BOUNDARIES: [Boundary; 5] = [
     Boundary::Border,
 ];
 
-/// The border value in `texture_load_linear.wesl`.
+/// Use the same border colour as `texture_load_linear.wesl`.
 const BORDER: [f64; 4] = [1000.0, -3.0, 17.0, 0.5];
 
-/// The texel that index `k` reads on an axis of `n` texels, or `None` for the
-/// border.
+/// Maps index `k` to a texel on an axis of length `n`. Returns `None` when the
+/// border supplies the value.
 fn boundary_index(boundary: Boundary, k: i64, n: i64) -> Option<i64> {
     match boundary {
         Boundary::Clamped => Some(k.clamp(0, n - 1)),
@@ -360,25 +323,20 @@ fn boundary_index(boundary: Boundary, k: i64, n: i64) -> Option<i64> {
     }
 }
 
-/// The size of mip level `level` of a texture of `dims` texels.
-fn level_dims(dims: [u32; 3], level: u32) -> [u32; 3] {
-    dims.map(|n| (n >> level).max(1))
-}
-
-/// The test texel in channel `c` at `p`: a whole number below 1021, different
-/// at every position of a level.
+/// Assigns channel `c` at `p` an integer below 1021 that distinguishes
+/// positions within a level.
 fn texel_value(dims: [u32; 3], level: u32, p: [i64; 3], c: usize) -> f64 {
     let [width, height, _] = dims.map(i64::from);
     let index = p[0] + width * (p[1] + height * p[2]);
     ((387 * (index + 1) + 97 * i64::from(level) + 211 * c as i64) % 1021) as f64
 }
 
-/// The four channels of every texel of the first `level_count` levels of a
-/// texture of `dims` texels, from [`texel_value`].
+/// Fills four channels per texel with [`texel_value`] for the first
+/// `level_count` levels, starting at size `dims`.
 fn test_levels(dims: [u32; 3], level_count: u32) -> Vec<Vec<f32>> {
     (0..level_count)
         .map(|level| {
-            let size = level_dims(dims, level);
+            let size = mip_size(dims, level);
             let [width, height, depth] = size.map(i64::from);
             let mut texels = Vec::new();
             for z in 0..depth {
@@ -394,9 +352,10 @@ fn test_levels(dims: [u32; 3], level_count: u32) -> Vec<Vec<f32>> {
         .collect()
 }
 
-/// The filtered value at `texel` in a level of size `dims`: every texel within
-/// one of `texel` on each of the first `axes` axes, weighted by one minus its
-/// distance along each axis.
+/// Computes the reference blend at `texel` for a level of size `dims`. Along
+/// each of the first `axes` axes, include neighbours within one texel and
+/// weight them by one minus their distance. Multiply the axis weights for each
+/// neighbour.
 fn linear_reference(
     dims: [u32; 3],
     level: u32,
@@ -404,7 +363,7 @@ fn linear_reference(
     texel: [f32; 3],
     boundary: Boundary,
 ) -> [f64; 4] {
-    // The index and weight of each texel in reach, one list per axis.
+    // Group neighbouring indices and weights by axis.
     let taps: Vec<Vec<(i64, f64)>> = (0..3)
         .map(|axis| {
             if axis >= axes {
@@ -438,9 +397,8 @@ fn linear_reference(
     sum
 }
 
-/// Runs an entry point of `texture_load_linear.wesl` on the texture `view`,
-/// bound at `binding`, and returns the five results of each probe. `samplers`
-/// are bound from binding 4 onwards.
+/// Runs a `texture_load_linear.wesl` entry point and returns five values per
+/// probe. Bind `view` at `binding` and `samplers` starting at binding 4.
 fn linear_loads(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -482,8 +440,8 @@ fn linear_loads(
         .collect()
 }
 
-/// Creates a sampled texture of `dims` texels, three-dimensional if `volume`,
-/// and fills each level with the matching entry of `levels`.
+/// Creates a sampled texture of size `dims` and fills each mip from the
+/// corresponding entry in `levels`. Set `volume` for a 3D texture.
 fn sampled_texture(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -513,7 +471,7 @@ fn sampled_texture(
         texture_binding_view_dimension: None,
     });
     for (level, texels) in (0..).zip(levels) {
-        let size = level_dims(dims, level);
+        let size = mip_size(dims, level);
         let bytes: Vec<_> = match format {
             TextureFormat::Rgba8Unorm => texels.iter().map(|v| *v as u8).collect(),
             _ => texels.iter().flat_map(|v| v.to_le_bytes()).collect(),
@@ -545,8 +503,8 @@ fn linear_loads_match_reference_across_every_edge() {
         source: wgpu::ShaderSource::Wgsl(link_fixture("texture_load_linear", false).into()),
     });
 
-    // Sizes that aren't powers of two, a second mip level with its own size and
-    // texels, and each axis in turn reduced to a single texel.
+    // Exercise non-power-of-two dimensions, a second mip with distinct size and
+    // data, and each axis reduced in turn to one texel.
     let cases = [
         (2, [10, 6, 1], 2),
         (2, [1, 5, 1], 1),
@@ -564,9 +522,9 @@ fn linear_loads_match_reference_across_every_edge() {
 
         let mut probes = Vec::new();
         for level in 0..level_count {
-            // Positions on both sides of each edge and up to two sizes beyond
-            // it, including texel centres. Every one is a multiple of 1/8.
-            let positions = level_dims(dims, level).map(|n| {
+            // Probe both sides of each edge up to two axis lengths beyond it.
+            // Use multiples of 1/8 including texel centres.
+            let positions = mip_size(dims, level).map(|n| {
                 let n = n as f32;
                 [
                     -2.0 * n - 0.375,
@@ -594,8 +552,8 @@ fn linear_loads_match_reference_across_every_edge() {
                 }
             }
 
-            // The ends of the documented range, on one axis at a time, and the
-            // largest coordinates with a quarter-texel fraction.
+            // Try both range limits one axis at a time, then the largest
+            // coordinates that retain a quarter-texel fraction.
             let quarter = 4194303.0 + 0.25;
             for far in [
                 -8388607.5, -8388607.0, -quarter, quarter, 8388607.0, 8388607.5,
@@ -608,8 +566,8 @@ fn linear_loads_match_reference_across_every_edge() {
             }
         }
 
-        // Whole texels and steps of 1/8 keep every product and sum exact in
-        // `f32`, whichever form of `mix` the GPU uses, so compare exactly.
+        // Integer texel values and 1/8 steps make every sum and product exact
+        // in `f32` for either form of `mix`. Require exact agreement.
         let target = if volume {
             ("load_3d", 1)
         } else {
@@ -619,7 +577,7 @@ fn linear_loads_match_reference_across_every_edge() {
         assert_eq!(results.len(), probes.len());
         for ([x, y, z, level], actual) in probes.into_iter().zip(results) {
             let level = level as u32;
-            let size = level_dims(dims, level);
+            let size = mip_size(dims, level);
             for (boundary, actual) in BOUNDARIES.into_iter().zip(actual) {
                 let expected = linear_reference(size, level, axes, [x, y, z], boundary);
                 assert_eq!(
@@ -641,9 +599,9 @@ fn linear_loads_match_hand_computed_blends() {
     });
     let format = TextureFormat::R32Float;
 
-    // A row of texels 8, 16, 32. At -0.75, texel -2 has weight 1/4 and texel -1
-    // has weight 3/4. A border blends every channel; elsewhere the view's
-    // missing channels are 0, 0 and 1.
+    // Use the row 8, 16, 32. At -0.75, indices -2 and -1 contribute 1/4 and 3/4
+    // respectively. The border blends all channels. The view fills missing
+    // channels with 0, 0 and 1.
     let row = [vec![8.0, 16.0, 32.0]];
     let view = sampled_texture(&device, &queue, false, [3, 1, 1], format, &row);
     let probes = [[-0.75, 0.5, 0.0, 0.0], [0.25, 0.5, 0.0, 0.0]];
@@ -653,16 +611,16 @@ fn linear_loads_match_hand_computed_blends() {
         results[0],
         [
             [8.0, 0.0, 0.0, 1.0],
-            // Texels 1 and 2: 16 / 4 + 32 * 3 / 4.
+            // Combining texels 1 and 2 gives 16 / 4 + 32 * 3 / 4.
             [28.0, 0.0, 0.0, 1.0],
-            // Texels 1 and 0: 16 / 4 + 8 * 3 / 4.
+            // Combining texels 1 and 0 gives 16 / 4 + 8 * 3 / 4.
             [10.0, 0.0, 0.0, 1.0],
-            // Texels 2 and 1: 32 / 4 + 16 * 3 / 4.
+            // Combining texels 2 and 1 gives 32 / 4 + 16 * 3 / 4.
             [20.0, 0.0, 0.0, 1.0],
             [1000.0, -3.0, 17.0, 0.5],
         ]
     );
-    // At 0.25, texel -1 has weight 1/4 and texel 0 has weight 3/4.
+    // At 0.25 the same weights of 1/4 and 3/4 apply to texels -1 and 0.
     assert_eq!(
         results[1],
         [
@@ -674,8 +632,8 @@ fn linear_loads_match_hand_computed_blends() {
         ]
     );
 
-    // Texels 100x + 10y + z. A quarter of the way along x, half along y and
-    // three quarters along z gives 25 + 5 + 0.75 under every rule.
+    // Store 100x + 10y + z. Moving a quarter step along x, half along y and
+    // three quarters along z gives 25 + 5 + 0.75 for every boundary rule.
     let cube = [vec![0.0, 100.0, 10.0, 110.0, 1.0, 101.0, 11.0, 111.0]];
     let view = sampled_texture(&device, &queue, true, [2, 2, 2], format, &cube);
     let probes = [[0.75, 1.0, 1.25, 0.0]];
@@ -684,13 +642,13 @@ fn linear_loads_match_hand_computed_blends() {
     assert_eq!(results[0], [[30.75, 0.0, 0.0, 1.0]; 5]);
 }
 
-/// Probes of mip level `level` whose fractions aren't exact in `f32`, from
-/// beyond the low edge to beyond the high edge of each axis of `size`.
+/// Probes `level` with fractions that round in `f32`. Each axis spans both
+/// edges of `size` and extends past them.
 fn uneven_probes(size: [u32; 3], volume: bool, level: u32) -> Vec<[f32; 4]> {
     let steps = 400;
     (0..steps)
         .map(|i| {
-            // Each axis sweeps its range at its own rate, so the fractions differ.
+            // Sweep axes at different rates to give each a distinct fraction.
             let position = |axis: usize, stride: u32| {
                 let along = (i * stride % steps) as f32 / steps as f32;
                 let n = size[axis] as f32;
@@ -715,15 +673,16 @@ fn linear_loads_match_reference_at_uneven_fractions() {
         let levels = test_levels(dims, 1);
         let view = sampled_texture(&device, &queue, volume, dims, format, &levels);
 
-        // Just below the centre of texel 0, the fraction past texel -1 rounds
-        // up to 1.
+        // Just before texel 0's centre, the fraction from texel -1 rounds up to
+        // 1.
         let mut probes = uneven_probes(dims, volume, 0);
         let below_centre = 0.5f32.next_down();
         assert_eq!(below_centre - 0.5 + 1.0, 1.0);
         probes.push([below_centre, below_centre, below_centre, 0.0]);
 
-        // Values reach about 1000, where one rounding is at most 2^-14. The
-        // tolerance allows 32 of them, far less than any misplaced texel.
+        // Near the maximum value of 1000, each rounding costs at most 2^-14.
+        // Allow 32 such errors, still far below the effect of selecting a wrong
+        // texel.
         let tolerance = 32.0 / 16384.0;
         let axes = if volume { 3 } else { 2 };
         let results = linear_loads(&device, &queue, &shader, target, &view, &[], &probes);
@@ -776,11 +735,11 @@ fn linear_loads_match_hardware_samplers() {
             .collect();
         let view = sampled_texture(&device, &queue, volume, dims, format, &levels);
         let probes: Vec<_> = (0..2)
-            .flat_map(|level| uneven_probes(level_dims(dims, level), volume, level))
+            .flat_map(|level| uneven_probes(mip_size(dims, level), volume, level))
             .collect();
 
-        // A sampler may round positions to 1/16 of a texel, so by 1/32 on each
-        // axis, and blend in 8 bits. Texel values run from 0 to 1.
+        // Allow hardware to round positions to 1/16 texel (up to 1/32 per axis)
+        // and blend with 8 bits of precision. Values range from 0 to 1.
         let axes = if volume { 3.0 } else { 2.0 };
         let tolerance = axes / 32.0 + 1.0 / 255.0;
         let loaded = linear_loads(

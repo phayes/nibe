@@ -7,11 +7,11 @@
 //!   `inverse_lerp` on the input range and `mix` on the output range.
 //! - [`bilinear`] blends four corner values over a unit square.
 //! - [`trilinear`] blends eight corner values over a unit cube.
-//! - [`bilinear_grad`] and [`trilinear_grad`] blend scalar corners and also
-//!   return the slope along each axis, such as for the surface normal of a
-//!   distance grid.
+//! - [`bilinear_grad`] and [`trilinear_grad`] return both the blended scalar
+//!   value and its slope along each axis. These slopes give the direction of a
+//!   surface normal in a distance grid.
 //!
-//! All of them accept values outside their ranges and extrapolate linearly.
+//! Outside the given ranges, each function continues the blend linearly.
 //! [`inverse_lerp`] and [`remap`] accept reversed ranges, where the first
 //! endpoint is the larger. Vector variants blend or map each component separately.
 
@@ -455,95 +455,95 @@ public fn trilinear_vec4f(
     return mix(near, far, t.z);
 }
 
-/// Returns the bilinear blend of four scalar corners at `t` in the unit square,
-/// with its gradient: `(value, d/dx, d/dy)`.
+/// Returns `(value, d/dx, d/dy)` at `t` in the unit square. The value is the
+/// bilinear blend of four scalar corners and the last two components give its
+/// slopes.
 ///
-/// The corners and `t` are as in [`bilinear`].
+/// Use the corner order and coordinates `t` from [`bilinear`].
 ///
-/// `spacing` is the distance between neighbouring corners along each axis, and
-/// the derivatives are per unit of that distance. Pass `vec2f(1.0)` for
-/// derivatives per cell. Every component must be nonzero. A negative component
-/// means that the axis's coordinate falls from the first corner to the second;
-/// it flips the sign of that derivative and leaves the value unchanged.
+/// `spacing` gives the distance between neighbouring corners on each axis.
+/// Slopes measure change per unit of that distance. For change per cell, pass
+/// `vec2f(1.0)`. Each component must be nonzero. A negative
+/// component means coordinates decrease from the first corner to the second. It
+/// reverses that slope's sign without changing the value.
 ///
-/// Across a grid of cells the value is continuous, but the gradient is not. On
-/// the edge shared by two cells, the derivative along the axis that crosses it
-/// usually differs between them. Each call uses its own cell: a component of `t` of `1`
-/// gives the slope below the edge, and `0` in the next cell gives the slope
-/// above it. The derivative along the edge matches, up to rounding.
+/// Neighbouring cells agree on the value at their shared edge. The slope
+/// across it usually jumps. A `t` component of `1` gives the slope from the
+/// cell below the edge, while `0` in the next cell gives the slope from
+/// above. The derivative along the edge matches, up to rounding.
 ///
-/// `t` outside [0, 1] extrapolates the value linearly along each axis, and the
-/// gradient is that of the extrapolated value.
+/// Outside [0, 1], `t` extends the blend linearly along each axis. The gradient
+/// describes this extrapolated value.
 ///
-/// The corners, the differences between them, and every result must be finite.
-/// This includes corners with zero weight: an infinite corner can make the
-/// result NaN anywhere in the cell.
+/// All corners, corner differences and results must be finite. Even a corner
+/// with zero weight can produce NaN anywhere in the cell if its value is
+/// infinite.
 ///
-/// WGSL implementations may evaluate `mix` as
-/// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
-/// forms must be finite, for the value, which blends the corners, and for the
-/// slopes, which blend differences between corners before the division by
-/// `spacing`. This limits how far `t` may extrapolate, even where the exact
-/// result is small.
+/// Keep all intermediate results finite for both ways WGSL can evaluate `mix`,
+/// namely `a * (1 - s) + b * s` and `a + (b - a) * s`. This applies both to
+/// blending corner values and to blending corner differences before dividing by
+/// `spacing` for slopes. It limits extrapolation even when the exact result is
+/// small.
 ///
-/// The value is the same as [`bilinear_f32`] gives, up to rounding: a compiler may
-/// round the two differently, so don't rely on them being equal. The gradient
-/// blends differences between corners, so an offset shared by every corner adds
-/// little error to it.
+/// Expect the same value as [`bilinear_f32`] up to rounding. Avoid testing
+/// for exact equality because a compiler can round the two differently.
+/// Blending differences keeps gradient error small when all corners share a
+/// large offset.
 @must_use
 public fn bilinear_grad(c00: f32, c10: f32, c01: f32, c11: f32, t: vec2f, spacing: vec2f) -> vec3f {
-    // The slope along an axis is the difference across the cell on that axis,
-    // blended over the other one.
+    // For each slope, blend the two parallel edge differences along the other
+    // axis.
     let slope = vec2f(mix(c10 - c00, c11 - c01, t.y), mix(c01 - c00, c11 - c10, t.x));
     return vec3f(bilinear_f32(c00, c10, c01, c11, t), slope / spacing);
 }
 
-/// Returns the trilinear blend of eight scalar corners at `t` in the unit cube,
-/// with its gradient: `(value, d/dx, d/dy, d/dz)`.
+/// Returns `(value, d/dx, d/dy, d/dz)` at `t` in the unit cube. The value is
+/// the trilinear blend of eight scalar corners and the last three components
+/// give its slopes.
 ///
-/// The corners and `t` are as in [`trilinear`]. For a grid of samples, `t` is
-/// the `fraction` from
-/// [`filter_taps_3d`](nibe_gpu::sampling::filter_weights::filter_taps_3d).
+/// Use the corner order and coordinates `t` from [`trilinear`]. On a sampled
+/// grid, use the `fraction` from
+/// [`filter_taps_3d`](nibe_gpu::sampling::filter_weights::filter_taps_3d) as
+/// `t`.
 ///
-/// The derivatives are along the grid's own axes, so rotate the gradient if the
-/// grid is rotated. In a distance grid the gradient's length is only roughly 1:
-/// normalize it to get a surface normal. For a gradient that is continuous
-/// across cells, filter with
+/// The slopes follow the grid axes. Rotate the gradient with the grid. On a
+/// distance grid its length is only approximately 1, so normalize it for a
+/// surface normal.
+///
+/// For a continuous gradient across cells, use
 /// [`cubic_bspline_weights`](nibe_gpu::sampling::filter_weights::cubic_bspline_weights)
 /// and
-/// [`cubic_bspline_derivative_weights`](nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_weights)
-/// instead, which also smooths the value.
+/// [`cubic_bspline_derivative_weights`](nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_weights).
+/// This also smooths the value.
 ///
-/// `spacing` is the distance between neighbouring corners along each axis, and
-/// the derivatives are per unit of that distance. Pass `vec3f(1.0)` for
-/// derivatives per cell. Every component must be nonzero. A negative component
-/// means that the axis's coordinate falls from the first corner to the second;
-/// it flips the sign of that derivative and leaves the value unchanged.
+/// `spacing` gives the distance between neighbouring corners on each axis.
+/// Slopes measure change per unit of that distance. For change per cell, pass
+/// `vec3f(1.0)`. Each component must be nonzero. A negative
+/// component means coordinates decrease from the first corner to the second. It
+/// reverses that slope's sign without changing the value.
 ///
-/// Across a grid of cells the value is continuous, but the gradient is not. On
-/// the face shared by two cells, the derivative along the axis that crosses it
-/// usually differs between them. Each call uses its own cell: a component of `t` of `1`
-/// gives the slope below the face, and `0` in the next cell gives the slope
-/// above it. The derivatives along the face match, up to rounding.
+/// Neighbouring cells agree on the value at their shared face. The slope
+/// across it usually jumps. A `t` component of `1` gives the slope from the
+/// cell below the face, while `0` in the next cell gives the slope from
+/// above. The derivatives along the face match, up to rounding.
 ///
-/// `t` outside [0, 1] extrapolates the value linearly along each axis, and the
-/// gradient is that of the extrapolated value.
+/// Outside [0, 1], `t` extends the blend linearly along each axis. The gradient
+/// describes this extrapolated value.
 ///
-/// The corners, the differences between them, and every result must be finite.
-/// This includes corners with zero weight: an infinite corner can make the
-/// result NaN anywhere in the cell.
+/// All corners, corner differences and results must be finite. Even a corner
+/// with zero weight can produce NaN anywhere in the cell if its value is
+/// infinite.
 ///
-/// WGSL implementations may evaluate `mix` as
-/// `a * (1 - s) + b * s` or as `a + (b - a) * s`, so every intermediate of both
-/// forms must be finite, for the value, which blends the corners, and for the
-/// slopes, which blend differences between corners before the division by
-/// `spacing`. This limits how far `t` may extrapolate, even where the exact
-/// result is small.
+/// Keep all intermediate results finite for both ways WGSL can evaluate `mix`,
+/// namely `a * (1 - s) + b * s` and `a + (b - a) * s`. This applies both to
+/// blending corner values and to blending corner differences before dividing by
+/// `spacing` for slopes. It limits extrapolation even when the exact result is
+/// small.
 ///
-/// The value is the same as [`trilinear_f32`] gives, up to rounding: a compiler may
-/// round the two differently, so don't rely on them being equal. The gradient
-/// blends differences between corners, so an offset shared by every corner adds
-/// little error to it.
+/// Expect the same value as [`trilinear_f32`] up to rounding. Avoid testing
+/// for exact equality because a compiler can round the two differently.
+/// Blending differences keeps gradient error small when all corners share a
+/// large offset.
 @must_use
 public fn trilinear_grad(
     c000: f32,
@@ -557,8 +557,8 @@ public fn trilinear_grad(
     t: vec3f,
     spacing: vec3f,
 ) -> vec4f {
-    // The slope along an axis is the difference across the cell on that axis,
-    // blended over the other two.
+    // For each slope, blend the four parallel edge differences over the other
+    // two axes.
     let slope = vec3f(
             bilinear_f32(c100 - c000, c110 - c010, c101 - c001, c111 - c011, t.yz),
             bilinear_f32(c010 - c000, c110 - c100, c011 - c001, c111 - c101, t.xz),

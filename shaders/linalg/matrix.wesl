@@ -175,8 +175,8 @@ fn cofactor_parts_mat4x4f(m: mat4x4f) -> CofactorParts4 {
 ///
 /// For a rotation, `transpose` gives the inverse more cheaply.
 ///
-/// To solve a system with a symmetric positive definite matrix, use
-/// [`positive_definite_solve_3x3`], which is more accurate.
+/// For a symmetric positive definite 3 × 3 system, solve directly with
+/// [`positive_definite_solve_3x3`] for better accuracy.
 ///
 /// @family inverse
 /// @variant type=mat3x3f
@@ -405,26 +405,28 @@ public struct SymmetricEigen2x2 {
     return dot(v, vec2f(dot(m.xy, v), dot(m.yz, v)));
 }
 
-/// Solves `m * x = b` for `x`, where `m` is a symmetric
-/// [positive definite](https://en.wikipedia.org/wiki/Definite_matrix) 3 × 3 matrix.
+/// Returns the solution `x` of `m * x = b` for a symmetric [positive
+/// definite](https://en.wikipedia.org/wiki/Definite_matrix) 3 × 3 matrix `m`.
 ///
-/// Use this instead of [`inverse`] for a step of Newton's method or a least-squares fit.
-/// It stays accurate when `m` is much stiffer in one direction than in another, where
-/// the inverse can lose every digit.
+/// Use this for a Newton step or a least-squares fit. When `m` stretches some
+/// directions much more than others, [`inverse`] can lose every digit. Solving
+/// directly improves accuracy.
 ///
-/// Only the diagonal and the entries below it are read: `m[0]`, `m[1].yz` and `m[2].z`.
+/// Only the diagonal and lower triangle matter. Supply `m[0]`, `m[1].yz` and
+/// `m[2].z`.
 ///
-/// The length of the error, relative to the length of `x`, is about 1e-7 times the ratio
-/// of the largest to the smallest eigenvalue of `m`, and often much less. This holds for
-/// ratios up to about 1e6, while the eigenvalues and the length of `b` are from 2^-30 to
-/// 2^30. A zero `b` gives zero.
+/// Divide the largest eigenvalue of `m` by the smallest to estimate sensitivity
+/// to rounding. The error length divided by the length of `x` is about 1e-7
+/// times this ratio, often much less. This estimate applies for ratios up to
+/// about 1e6 when the eigenvalues and the length of `b` lie between 2^-30 and
+/// 2^30. A zero `b` returns zero.
 ///
-/// `m` must be positive definite. For any other matrix the result is unspecified: it can
-/// be wrong, very large, or not finite.
+/// Positive definiteness requires every eigenvalue to be positive. Otherwise
+/// the result is unspecified and can be wrong, extremely large or nonfinite.
 @must_use public fn positive_definite_solve_3x3(m: mat3x3f, b: vec3f) -> vec3f {
-    // Factor `m` as L D Lᵀ, with ones on the diagonal of the lower triangle L. Rounding
-    // can make a pivot in D zero or negative, so keep each above the rounding error of
-    // its diagonal entry.
+    // Factor `m` as L D Lᵀ with a lower triangular L whose diagonal entries are
+    // 1. Keep each pivot in D above its diagonal entry's rounding error so
+    // rounding cannot make it zero or negative.
     let smallest = vec3f(m[0].x, m[1].y, m[2].z) * 1.1920929e-7;
     let l10 = m[0].y / m[0].x;
     let l20 = m[0].z / m[0].x;
@@ -433,7 +435,7 @@ public struct SymmetricEigen2x2 {
     let l21 = rest / d1;
     let d2 = max(m[2].z - l20 * m[0].z - l21 * rest, smallest.z);
 
-    // Solve L y = b from the top, then D Lᵀ x = y from the bottom.
+    // Solve L y = b from top to bottom, then D Lᵀ x = y from bottom to top.
     let y1 = b.y - l10 * b.x;
     let y2 = b.z - l20 * b.x - l21 * y1;
     let x2 = y2 / d2;

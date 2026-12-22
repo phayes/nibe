@@ -1,7 +1,8 @@
 import nibe_gpu::geom::box::{Box_2d_f32, Box_2d_u32};
 import nibe_gpu::sampling::depth_pyramid::{depth_pyramid_footprint, depth_pyramid_source_texels};
 
-// Returns a footprint as (level, low x, high x, low y, high y, on screen).
+// Pack the result in order as level, low x, high x, low y, high y and on-screen
+// flag.
 fn footprint_words(uv_box: Box_2d_f32, dims: vec2u) -> array<u32, 6> {
     let f = depth_pyramid_footprint(uv_box, dims);
     return array<u32, 6>(
@@ -14,10 +15,10 @@ fn footprint_words(uv_box: Box_2d_f32, dims: vec2u) -> array<u32, 6> {
     );
 }
 {#
-  Each case: [name, low, high, dims, expected words]. Coordinates are in
-  full-resolution texels. The template divides them by `dims`, so the shader
-  gets UV literals and never divides. Every edge on a line between texels has a
-  power-of-two size, which makes its UV exact.
+  Each case gives [name, low, high, dims, expected words]. Divide the
+  full-resolution texel coordinates by `dims` here so the shader receives UV
+  literals. For edges on texel boundaries, power-of-two dimensions make
+  those UVs exact.
 #}
 {% for name, low, high, dims, expected in [
     ("inside_one_texel", [2.25, 3.25], [2.75, 3.75], [8, 8], "0u, 2u, 2u, 3u, 3u, 1u"),
@@ -63,9 +64,9 @@ fn test_depth_pyramid_footprint_{{ name }}() -> array<u32, 6> {
 }
 {% endfor %}
 
-// The `f32` nearest 5/6 is just below it, so this rectangle starts inside texel
-// 4 of 6. Its product with 6 rounds up to exactly 5, which alone would skip
-// texel 4.
+// The nearest `f32` to 5/6 lies just below it, inside texel 4 of 6.
+// Multiplication by 6 rounds up to exactly 5. Using that product alone would
+// miss texel 4.
 @expects(vec3u(0u, 4u, 5u))
 fn test_depth_pyramid_footprint_product_rounds_past_edge() -> vec3u {
     let uv_box = Box_2d_f32(vec2f(0.8333333134651184, 0.0), vec2f(1.0));
@@ -73,8 +74,8 @@ fn test_depth_pyramid_footprint_product_rounds_past_edge() -> vec3u {
     return vec3u(f.level, f.texels.low.x, f.texels.high.x);
 }
 
-// The high edge is one ULP below 0.5, inside texel 511 of 1024. Its product is
-// exact, so texel 512 is not counted.
+// One ULP below 0.5, the high edge lies inside texel 511 of 1024.
+// Multiplication is exact, so exclude texel 512.
 @expects(vec3u(7u, 2u, 3u))
 fn test_depth_pyramid_footprint_high_edge_is_not_widened() -> vec3u {
     let uv_box = Box_2d_f32(vec2f(0.2509765625, 0.0), vec2f(0.4999999701976776, 1.0));
@@ -84,9 +85,9 @@ fn test_depth_pyramid_footprint_high_edge_is_not_widened() -> vec3u {
 
 @group(1) @binding(0) var<storage, read_write> line_uvs: array<u32>;
 
-// Stores the bits of a UV within rounding of `line / size`, for sizes below 256.
-// A separate dispatch keeps the compiler from merging this division with the
-// arithmetic under test.
+// For sizes below 256, save the rounded bits of `line / size` in a separate
+// dispatch. This prevents the compiler from combining the division with the
+// calculation under test.
 fn store_line_uvs() {
     for (var size = 2u; size < 256u; size++) {
         for (var line = 1u; line < size; line++) {
@@ -95,11 +96,10 @@ fn store_line_uvs() {
     }
 }
 
-// Uses each stored UV and its two neighbouring `f32` values as a low and as a
-// high edge. Compares the texels with the ones found from the UV's bits in
-// integers. Returns how many low edges miss a texel they touch, how many high
-// edges differ from the last texel they touch or the one after, and how many
-// UVs it checks.
+// Try each saved UV and both adjacent `f32` values as low and high edges.
+// Derive exact texels from the UV bits using integers. Count low edges missing
+// a touched texel, high edges returning neither the last touched texel nor its
+// successor, and total UVs checked.
 @buffer(line_uvs, 65536u, 0u)
 @setup(store_line_uvs)
 @expects(vec3u(0u, 0u, 97155u))
@@ -114,14 +114,14 @@ fn test_depth_pyramid_footprint_uvs_next_to_texel_lines() -> vec3u {
             let bits = line_uvs[i] + step - 1u;
             let uv = bitcast<f32>(bits);
 
-            // `uv * size` is exactly `product / 2^shift`.
+            // Represent `uv * size` exactly as `product / 2^shift`.
             let product = ((bits & 0x7fffffu) | 0x800000u) * size;
             let shift = 150u - (bits >> 23u);
             let whole = product >> shift;
             let on_line = (product & ((1u << shift) - 1u)) == 0u;
             let first = whole - select(0u, 1u, on_line);
 
-            // Give both edges the same UV, so level 0 always fits.
+            // Coincident edges always fit at level 0.
             let f = depth_pyramid_footprint(Box_2d_f32(vec2f(uv, 0.5), vec2f(uv, 0.5)), vec2u(size, 1u));
             low_wrong += u32(f.level != 0u || f.texels.low.x > first);
             high_wrong += u32(f.texels.high.x < whole || f.texels.high.x > whole + 1u);
@@ -131,8 +131,8 @@ fn test_depth_pyramid_footprint_uvs_next_to_texel_lines() -> vec3u {
     return vec3u(low_wrong, high_wrong, checked);
 }
 
-// Odd axes give their last texel three source texels, even axes give two, and
-// an axis of one texel gives one.
+// The last group takes three texels for odd lengths above one, two for even
+// lengths and one for length one.
 fn source_words(texel: vec2u, dims: vec2u) -> vec4u {
     let box = depth_pyramid_source_texels(texel, dims);
     return vec4u(box.low, box.high);
@@ -152,25 +152,22 @@ fn test_depth_pyramid_source_texels_{{ name }}() -> vec4u {
 }
 {% endfor %}
 
-// Returns the first texel that a rectangle touches when its low edge is at
-// `edge / 2^bits` texels. An edge on the line between two texels touches both.
+// Find the first texel touching a low edge at `edge / 2^bits` texels. At a
+// shared boundary include both neighbours.
 fn first_touched(edge: vec2u, bits: u32) -> vec2u {
     let rounded_up = (edge + (1u << bits) - 1u) >> vec2u(bits);
     return max(rounded_up, vec2u(1u)) - 1u;
 }
 
-// Returns the last texel that a rectangle touches when its high edge is at
-// `edge / 2^bits` texels.
+// Find the last texel touching a high edge at `edge / 2^bits` texels.
 fn last_touched(edge: vec2u, bits: u32, dims: vec2u) -> vec2u {
     return min(edge >> vec2u(bits), dims - 1u);
 }
 
-// Checks rectangles with every pair of corners on a grid of sixteenths of the
-// screen, from one step outside it to one step outside the far side. These UVs
-// are exact, so integers give the texels each rectangle overlaps or touches.
-// Returns how many read too many texels, how many read outside the chain, how
-// many miss a texel they overlap or touch, and the most texels any of them
-// reads.
+// Try every pair of corners spaced in sixteenths of the screen, extending one
+// step past each boundary. Exact UVs allow integer checks of all touched
+// texels. Count excessive reads, reads outside the chain and missed texels by
+// rectangle. Also report the largest number of texels read.
 fn check_all_rectangles(dims: vec2u) -> vec4u {
     var too_many = 0u;
     var outside = 0u;
@@ -214,18 +211,18 @@ fn scramble(i: u32) -> u32 {
     return (bits ^ (bits >> 15u)) * 2246822519u;
 }
 
-// Checks 4096 scattered rectangles, from a few texels wide to the whole screen.
-// Corners are whole multiples of 2^-16, so UVs are exact and integers give the
-// texels touched. Returns how many:
-// - read too many texels or read outside the chain;
-// - miss a texel they overlap or touch;
-// - use a level coarser than their size calls for.
+// Try 4096 scattered rectangles from a few texels wide to full screen.
+// Multiples of 2^-16 give exact UVs, so integer arithmetic identifies all
+// touched texels. Count rectangles in three groups.
+// - Too many reads or a read outside the chain.
+// - At least one missed texel, including boundary contact.
+// - A coarser level than the rectangle needs.
 fn check_scattered_rectangles(dims: vec2u) -> vec3u {
     var invalid = 0u;
     var missed = 0u;
     var too_coarse = 0u;
     for (var i = 0u; i < 4096u; i++) {
-        // Vary the largest width from 2^7 to 2^16 steps, about 4 to 2000 texels.
+        // Sweep maximum width from 2^7 to 2^16 steps (about 4 to 2000 texels).
         let start = scramble(2u * i);
         let extent = scramble(2u * i + 1u) >> (9u - i % 10u);
         let low = vec2u(start & 0xffffu, start >> 16u);
@@ -242,9 +239,9 @@ fn check_scattered_rectangles(dims: vec2u) -> vec3u {
         let need_high = min(final_texel >> vec2u(f.level), last);
         missed += u32(any(f.texels.low > need_low) || any(f.texels.high < need_high));
 
-        // `2^level` texels always span the rectangle once it is at least as long
-        // as the distance from its first texel to its last. Rounding can add one
-        // texel at each end.
+        // A span of `2^level` texels suffices once it reaches the distance
+        // between the first and last texels. Allow one extra texel at each end
+        // for rounding.
         let reach = max(final_texel.x - first.x, final_texel.y - first.y) + 2u;
         too_coarse += u32(f.level > 0u && (1u << (f.level - 1u)) >= reach);
     }

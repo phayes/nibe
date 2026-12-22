@@ -1,14 +1,13 @@
-// Hand calculations use a sampled distance and offset whose squares sum to a
-// perfect square: the root is the distance, and the gradient is the offset, plus
-// the sampled distance times the sampled gradient on each axis that wasn't
-// clamped, divided by that root. Results are at most 25, where one `f32` step is
-// 1.9e-6, so an absolute tolerance of 8e-6 allows four.
+// Choose sampled distances and offsets whose squared lengths sum to a perfect
+// square. Its root gives the distance. For the gradient, add the sampled
+// distance times each unclamped slope to the offset, then divide by that root.
+// Results reach 25, where an `f32` step is 1.9e-6. An absolute tolerance of
+// 8e-6 allows four steps.
 //
-// Central differences use a step of 1/64. Their truncation error is about
-// step^2 / 6 times the third derivative of the distance, which is at most about
-// 10 at the points chosen, giving an error below 5e-4. Rounding adds less than
-// 1e-4. A tolerance of 1e-3 covers both. Every point is further than the step
-// from where the set of clamped axes changes.
+// Central differences use a step of 1/64. The truncation error is about step^2
+// / 6 times the third derivative, at most about 10 here, giving error below
+// 5e-4. Rounding adds less than 1e-4. Allow 1e-3 for both. Every point is more
+// than one step from a change in clamped axes.
 import nibe_gpu::math::float::comparison::{approx_eq_abs_vec2f, approx_eq_abs_vec3f, approx_eq_abs_vec4f};
 import nibe_gpu::math::interpolation::trilinear_grad;
 import nibe_gpu::sdf::gradient::{sdf_circle_grad, sdf_extend_grad_2d, sdf_extend_grad_3d, sdf_sphere_grad};
@@ -17,8 +16,8 @@ import nibe_gpu::sdf::gradient::{sdf_circle_grad, sdf_extend_grad_2d, sdf_extend
 const tolerance = 0.000008;
 const difference_tolerance = 0.001;
 
-// Outside one, two and three faces. The sampled gradient differs on every axis,
-// so keeping a clamped axis or dropping a free one changes the result.
+// Test points beyond one, two and three faces. Distinct slopes expose any
+// clamped axis kept or free axis dropped.
 @expects(vec3<bool>(true))
 fn test_sdf_extend_grad_regions_3d() -> vec3<bool> {
     let gradient = vec3f(0.5, 0.25, -0.75);
@@ -38,8 +37,7 @@ fn test_sdf_extend_grad_regions_2d() -> vec2<bool> {
     );
 }
 
-// Inside the box, the sample comes back exactly, even when it is negative or
-// zero.
+// Expect the exact input inside the box, including zero and negative distances.
 
 @expects(vec4f(-0.7, 0.1, 0.2, 0.3))
 fn test_sdf_extend_grad_inside_shape_3d() -> vec4f {
@@ -56,8 +54,8 @@ fn test_sdf_extend_grad_inside_shape_2d() -> vec3f {
     return sdf_extend_grad_2d(vec3f(-0.7, 0.1, 0.2), vec2f(0.0));
 }
 
-// Where the shape reaches the box's surface, only the offset counts, and the
-// sampled gradient has no effect on any axis.
+// When the shape reaches the box boundary, only the offset matters. All sampled
+// slopes should drop out.
 @expects(vec3<bool>(true))
 fn test_sdf_extend_grad_shape_at_face() -> vec3<bool> {
     return vec3(
@@ -67,8 +65,7 @@ fn test_sdf_extend_grad_shape_at_face() -> vec3<bool> {
     );
 }
 
-// An offset of 1e-30 is nonzero, but its square underflows, so no direction can
-// be found for it.
+// Squaring the nonzero offset 1e-30 underflows. Expect no direction.
 
 @expects(true)
 fn test_sdf_extend_grad_underflow_3d() -> bool {
@@ -82,16 +79,16 @@ fn test_sdf_extend_grad_underflow_2d() -> bool {
     return all(actual.yz == vec2f(0.0)) && abs(actual.x) <= 1e-29;
 }
 
-// 1/1024 outside a face, where the sampled distance is 0.5, the distance has
-// grown by less than 1e-6. The slope along the face carries over and the slope
-// across it has dropped from 0.8 to 1/512.
+// Move 1/1024 beyond a face with sampled distance 0.5. Distance grows by less
+// than 1e-6. The slope along the face stays unchanged while the slope across it
+// drops from 0.8 to 1/512.
 @expects(true)
 fn test_sdf_extend_grad_just_outside_face() -> bool {
     let actual = sdf_extend_grad_3d(vec4f(0.5, 0.8, 0.6, 0.0), vec3f(0.0009765625, 0.0, 0.0));
     return approx_eq_abs_vec4f(actual, vec4f(0.5, 0.001953125, 0.6, 0.0), 0.000003);
 }
 
-// A ball sampled exactly in a box with unequal sides.
+// Use exact distances to a ball inside a box with unequal side lengths.
 
 const box_low = vec3f(-1.0, -2.0, -0.75);
 const box_high = vec3f(1.5, 1.0, 0.5);
@@ -140,10 +137,9 @@ fn test_sdf_extend_grad_matches_differences_2d() -> vec2<bool> {
     );
 }
 
-// With exact samples, the distance is from 1 / sqrt(2) of the true distance up
-// to the true distance. Check 9 points per axis from beyond one side of the box
-// to beyond the other. Of the 729 points, 3 * 5 * 3 = 45 are inside it, which
-// leaves 684 to count.
+// Exact samples bound the estimate between 1 / sqrt(2) times the true distance
+// and the true distance. Sweep 9 points per axis beyond both sides of the box.
+// Of 729 points, 3 * 5 * 3 = 45 lie inside, leaving 684 outside.
 @expects(684u)
 fn test_sdf_extend_grad_bounds_true_distance() -> u32 {
     var bounded = 0u;
@@ -159,9 +155,9 @@ fn test_sdf_extend_grad_bounds_true_distance() -> u32 {
     return bounded;
 }
 
-// The true distance is reached when the nearest part of the shape is on the box's
-// surface, level with the clamped point. Here the shape is the single point
-// (1.5, -1, 0) on the high x face, 1.5 away along x and 2 along y.
+// Expect exact distance when the nearest point lies on the box surface level
+// with the clamped point. Use the single point (1.5, -1, 0) on the high x face,
+// displaced by 1.5 along x and 2 along y.
 @expects(true)
 fn test_sdf_extend_grad_reaches_true_distance() -> bool {
     let shape = vec3f(1.5, -1.0, 0.0);
@@ -171,8 +167,8 @@ fn test_sdf_extend_grad_reaches_true_distance() -> bool {
     return approx_eq_abs_vec4f(actual, vec4f(2.5, 0.6, 0.8, 0.0), tolerance);
 }
 
-// One grid cell with a different spacing on each axis, whose far x face is on the
-// box's surface.
+// Give each axis different spacing and align the cell's far x face with the box
+// boundary.
 fn cell(point: vec3f) -> vec4f {
     let spacing = vec3f(0.5, 2.0, 0.25);
     let clamped = clamp(point, vec3f(0.0), spacing);
@@ -184,25 +180,25 @@ fn cell(point: vec3f) -> vec4f {
 cell(p + {{ e }}).x
 {%- endcall %}
 
-// In the middle of that face the sample is 2.8875, with slopes of 0.725 along y
-// and 0.5 along z.
+// At the face centre expect distance 2.8875 and slopes 0.725 along y and 0.5
+// along z.
 @expects(vec2<bool>(true))
 fn test_sdf_extend_grad_unequal_spacing() -> vec2<bool> {
     let point = vec3f(2.0, 1.0, 0.125);
     let actual = cell(point);
-    // sqrt(2.8875^2 + 1.5^2) = 3.2538679, and each component is
-    // (1.5, 2.8875 * 0.725, 2.8875 * 0.5) over it.
+    // Divide (1.5, 2.8875 * 0.725, 2.8875 * 0.5) by the distance sqrt(2.8875^2
+    // + 1.5^2) = 3.2538679.
     return vec2(
         approx_eq_abs_vec4f(actual, vec4f(3.2538679, 0.4609898, 0.6433689, 0.4437027), tolerance),
         approx_eq_abs_vec3f(actual.yzw, cell_differences(point), difference_tolerance),
     );
 }
 
-// A ball of radius 0.5 centred 1 behind the face `x = 0`, on a grid with samples
-// 1 apart. Opposite the centre, the four samples on the face are all
-// `sqrt(1.5) - 0.5`, so interpolation reads 0.7247449 where the distance is 0.5.
-// The extended distance starts from that value. It is above the true distance
-// of 0.75 a quarter of the way out, and below the true 1.5 one unit out.
+// Centre a ball of radius 0.5 one unit behind `x = 0` with samples 1 apart. The
+// four face samples opposite the centre equal `sqrt(1.5) - 0.5`. Interpolation
+// gives 0.7247449 where the true distance is 0.5. Starting there, the extension
+// exceeds the true 0.75 a quarter unit out but falls below the true 1.5 one
+// unit out.
 @expects(vec3<bool>(true))
 fn test_sdf_extend_grad_interpolated_ball() -> vec3<bool> {
     let face = sqrt(1.5) - 0.5;

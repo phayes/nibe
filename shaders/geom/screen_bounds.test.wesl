@@ -1,7 +1,7 @@
 // Generated from src/shaders/geom/screen_bounds.test.wesl.j2. Do not edit.
-// Checks screen bounds of boxes and spheres against points sampled across each
-// shape, projected without using the bounds' matrix. Also checks the near plane
-// and camera limits, empty boxes, and inputs whose clip coordinates cancel.
+// Project sample points independently of the matrix used for box and sphere
+// bounds. Check coverage, near-plane and camera limits, empty boxes and
+// cancellation in clip coordinates.
 import nibe_gpu::geom::box::{
     Box_2d_f32,
     Box_3d_f32,
@@ -37,9 +37,8 @@ const orthographic = 4u;
 
 const orthographic_reversed = 5u;
 
-// Every projection has its near plane at 0.5 and any far plane at 16.5. These
-// planes, the scales below and the shapes' transforms make every matrix entry
-// exact, so the matrix describes the same camera as `project`.
+// A near plane at 0.5 and finite far plane at 16.5 keep the matrix entries
+// exact with these scales and transforms. This matches the camera in `project`.
 const near = 0.5;
 const far = 16.5;
 
@@ -52,7 +51,7 @@ fn is_orthographic(kind: u32) -> bool {
     return kind == orthographic || kind == orthographic_reversed;
 }
 
-// Returns the depth of a point at distance `d` in front of the camera.
+// Convert positive distance `d` in front of the camera to depth.
 fn depth_at(kind: u32, d: f32) -> f32 {
     switch kind {
         case perspective { return far * (d - near) / (d * (far - near)); }
@@ -64,7 +63,8 @@ fn depth_at(kind: u32, d: f32) -> f32 {
     }
 }
 
-// Returns the UV and depth of a view-space point from similar triangles.
+// Compute UV and depth directly from view coordinates using similar triangles
+// for perspective.
 fn project(kind: u32, view: vec3f) -> vec3f {
     let d = -view.z;
     if is_orthographic(kind) {
@@ -73,9 +73,9 @@ fn project(kind: u32, view: vec3f) -> vec3f {
     return vec3f(0.5 + 0.375 * view.x / d, 0.5 - 0.625 * view.y / d, depth_at(kind, d));
 }
 
-// Returns the clip matrix for the same camera as `project`.
+// Build the clip matrix corresponding to `project`.
 fn clip_from_view(kind: u32) -> mat4x4f {
-    // The depth row holds (a, b), for clip z of `a * z + b`.
+    // Store coefficients (a, b) for clip z = `a * z + b`.
     var row = vec2f(0.0, 0.5);
     switch kind {
         case perspective { row = vec2f(-1.03125, -0.515625); }
@@ -101,7 +101,7 @@ fn clip_from_view(kind: u32) -> mat4x4f {
         );
 }
 
-// A shape's placement in view space, and its extents in local space.
+// Describe the pose in view space and dimensions in local space.
 struct Placement {
     linear: mat3x3f,
     translation: vec3f,
@@ -110,14 +110,16 @@ struct Placement {
     radius: f32,
 }
 
-// Returns one of four placements in front of the near plane:
+// Choose one of four placements beyond the near plane.
 //
-// 0. Tilted, near the middle of the view.
-// 1. Tilted and far from its own origin, crossing the far plane.
-// 2. Axis-aligned, with its front about 0.002 beyond the near plane.
-// 3. Tilted, mirrored and scaled unevenly.
+// 0. Tilt the shape near the centre of the view.
+// 1. Tilt it far from its local origin across the far plane.
+// 2. Align it with the axes about 0.002 beyond the near plane at its closest
+//    point.
+// 3. Tilt, mirror and scale it differently on each axis.
 fn placement(index: u32) -> Placement {
-    // A rotation about a diagonal axis, scaled by 0.75 to keep it exact.
+    // Scaling by 0.75 makes this rotation about a diagonal axis exactly
+    // representable.
     let tilt = mat3x3f(
             0.5, 0.5, -0.25,
             -0.25, 0.5, 0.5,
@@ -177,18 +179,18 @@ fn sphere_bounds(kind: u32, clip_from_local: mat4x4f, centre: vec3f, radius: f32
     return sphere_screen_bounds(clip_from_local, centre, radius);
 }
 
-// Problems found when comparing bounds with sampled points.
+// Flags for discrepancies between projected samples and bounds.
 const not_bounded = 1u;
 const point_outside_rect = 2u;
 const point_nearer_than_depth = 4u;
 const rect_too_large = 8u;
 const depth_too_near = 16u;
 
-// Set once all points are checked. A run that the GPU abandons leaves zeros, so
-// tests expect this flag alone rather than 0.
+// Require this flag alone after all samples pass. An abandoned GPU run leaves
+// zeros and must fail.
 const completed = 32u;
 
-// Returns the problems that a point with this UV and depth shows.
+// Flag any bound that excludes the projected point at this UV and depth.
 fn point_problems(kind: u32, bounds: ScreenBounds, point: vec3f) -> u32 {
     let nearer = select(
             (point.z < bounds.nearest_depth),
@@ -199,8 +201,8 @@ fn point_problems(kind: u32, bounds: ScreenBounds, point: vec3f) -> u32 {
         | select(0u, point_nearer_than_depth, nearer);
 }
 
-// Samples a box on a 17 × 17 × 17 grid that includes its corners, and returns
-// every problem found.
+// Check a 17 × 17 × 17 grid including all box corners and collect every failure
+// flag.
 fn box_problems(kind: u32, index: u32) -> u32 {
     let at = placement(index);
     let bounds = box_bounds(kind, clip_from_placement(kind, at), at.box);
@@ -216,9 +218,8 @@ fn box_problems(kind: u32, index: u32) -> u32 {
         nearest = select(min(nearest, point.z), max(nearest, point.z), is_reversed(kind));
     }
 
-    // The samples include the corners, so they reach the true bounds. The
-    // margin here is at most a few times 2^-19 relative to coordinates of up to
-    // about 10 clip units; allow 2^-14.
+    // Including corners reaches the true extrema. Allow 2^-14 for a margin of a
+    // few times 2^-19 relative to coordinates up to about 10 clip units.
     let tight = approx_eq_abs_vec4f(
             vec4f(bounds.rect.low, bounds.rect.high),
             vec4f(covered.low, covered.high),
@@ -233,8 +234,8 @@ fn box_problems(kind: u32, index: u32) -> u32 {
     return problems | completed;
 }
 
-// Samples a sphere's surface about every 1.4 degrees, and returns every problem
-// found, with `completed`.
+// Sample the sphere about every 1.4 degrees. Combine the failure flags with
+// `completed`.
 fn sphere_problems(kind: u32, index: u32) -> u32 {
     let at = placement(index);
     let bounds = sphere_bounds(kind, clip_from_placement(kind, at), at.centre, at.radius);
@@ -251,19 +252,18 @@ fn sphere_problems(kind: u32, index: u32) -> u32 {
         covered = box_expand_2d_f32(covered, point.xy);
     }
 
-    // Find the centre's distance `d`, and how far the sphere reaches towards the
-    // camera.
+    // Compute centre distance `d` and the sphere's reach towards the eye.
     let row = vec3f(at.linear[0].z, at.linear[1].z, at.linear[2].z);
     let d = -(dot(row, at.centre) + at.translation.z);
     let reach = at.radius * length(row);
 
-    // The documented excess, plus 0.2% for the gaps between samples.
+    // Add 0.2% to the documented allowance for gaps between samples.
     let excess = select(sqrt((d + reach) / (d - reach)), 1.0, is_orthographic(kind));
     let size = bounds.rect.high - bounds.rect.low;
     let tight = all(size <= 1.002 * excess * (covered.high - covered.low));
     problems |= select(rect_too_large, 0u, tight);
 
-    // The nearest depth is that of the sphere's nearest point.
+    // Compare with the depth at the closest point on the sphere.
     let nearest = depth_at(kind, d - reach);
     problems |= select(
             depth_too_near,
@@ -273,7 +273,7 @@ fn sphere_problems(kind: u32, index: u32) -> u32 {
     return problems | completed;
 }
 
-// Each component holds the flags for one placement; see `placement`.
+// Each component reports flags for one case from `placement`.
 @expects(vec4u(32u))
 fn test_sphere_screen_bounds_perspective() -> vec4u {
     return vec4u(
@@ -284,7 +284,7 @@ fn test_sphere_screen_bounds_perspective() -> vec4u {
         );
 }
 
-// Each component holds the flags for one placement; see `placement`.
+// Each component reports flags for one case from `placement`.
 @expects(vec4u(32u))
 fn test_sphere_screen_bounds_perspective_infinite() -> vec4u {
     return vec4u(
@@ -295,7 +295,7 @@ fn test_sphere_screen_bounds_perspective_infinite() -> vec4u {
         );
 }
 
-// Each component holds the flags for one placement; see `placement`.
+// Each component reports flags for one case from `placement`.
 @expects(vec4u(32u))
 fn test_sphere_screen_bounds_perspective_reversed() -> vec4u {
     return vec4u(
@@ -306,7 +306,7 @@ fn test_sphere_screen_bounds_perspective_reversed() -> vec4u {
         );
 }
 
-// Each component holds the flags for one placement; see `placement`.
+// Each component reports flags for one case from `placement`.
 @expects(vec4u(32u))
 fn test_sphere_screen_bounds_perspective_infinite_reversed() -> vec4u {
     return vec4u(
@@ -317,7 +317,7 @@ fn test_sphere_screen_bounds_perspective_infinite_reversed() -> vec4u {
         );
 }
 
-// Each component holds the flags for one placement; see `placement`.
+// Each component reports flags for one case from `placement`.
 @expects(vec4u(32u))
 fn test_sphere_screen_bounds_orthographic() -> vec4u {
     return vec4u(
@@ -328,7 +328,7 @@ fn test_sphere_screen_bounds_orthographic() -> vec4u {
         );
 }
 
-// Each component holds the flags for one placement; see `placement`.
+// Each component reports flags for one case from `placement`.
 @expects(vec4u(32u))
 fn test_sphere_screen_bounds_orthographic_reversed() -> vec4u {
     return vec4u(
@@ -339,9 +339,8 @@ fn test_sphere_screen_bounds_orthographic_reversed() -> vec4u {
         );
 }
 
-// Each box test checks one placement. Checking all four in one test returned
-// impossible values on an Apple M1 Max; see
-// `docs/dev/issues/metal-repeated-loop-calls`.
+// Test box placements separately. Combining all four gave impossible results on
+// an Apple M1 Max. See `docs/dev/issues/metal-repeated-loop-calls`.
 
 @expects(32u)
 fn test_box_screen_bounds_perspective_placement_0() -> u32 {
@@ -467,9 +466,9 @@ fn rect_vec4(bounds: ScreenBounds) -> vec4f {
     return vec4f(bounds.rect.low, bounds.rect.high);
 }
 
-// With near 0.5 and scales (0.75, 1.25), the front face at distance 2 decides
-// every edge except the top: x / d is ±0.5, and y / d is -0.5 at the bottom.
-// The top is at y = 3, d = 2, so v = 0.5 - 0.625 * 1.5. Depth is 0.5 / 2.
+// Use near 0.5 and scales (0.75, 1.25). At front distance 2, x / d reaches ±0.5
+// and y / d reaches -0.5 at the bottom. At the top, y = 3 and d = 2 give v =
+// 0.5 - 0.625 * 1.5. The nearest depth is 0.5 / 2.
 @expects(vec3<bool>(true))
 fn test_box_screen_bounds_literal() -> vec3<bool> {
     let box = Box_3d_f32(vec3f(-1.0, -1.0, -4.0), vec3f(1.0, 3.0, -2.0));
@@ -481,8 +480,8 @@ fn test_box_screen_bounds_literal() -> vec3<bool> {
         );
 }
 
-// Sets bit `kind` for each projection that gives bounds for a box whose nearest
-// face is at `front` and farthest at `back`, in view z.
+// Set bit `kind` when that projection bounds the box between view z coordinates
+// `front` and `back`.
 fn bounded_boxes(back: f32, front: f32) -> u32 {
     var result = 0u;
     for(var kind = 0u; kind < 6u; kind++) {
@@ -492,8 +491,8 @@ fn bounded_boxes(back: f32, front: f32) -> u32 {
     return result;
 }
 
-// Sets bit `kind` for each projection that gives bounds for a sphere of radius
-// 1 whose nearest point is at `front`, in view z.
+// Set bit `kind` when that projection bounds a radius 1 sphere whose nearest
+// point has view z coordinate `front`.
 fn bounded_spheres(front: f32) -> u32 {
     var result = 0u;
     for(var kind = 0u; kind < 6u; kind++) {
@@ -503,8 +502,8 @@ fn bounded_spheres(front: f32) -> u32 {
     return result;
 }
 
-// The boxes stop just beyond the near plane, touch it, cross it, cross the
-// camera, and lie wholly behind the camera. Only the first has bounds.
+// Only the box just beyond the near plane has bounds. The others touch or cross
+// that plane, cross the camera or lie entirely behind it.
 @expects(array<u32, 5>(0x3fu, 0u, 0u, 0u, 0u))
 fn test_box_screen_bounds_near_plane() -> array<u32, 5> {
     return array<u32, 5>(
@@ -516,10 +515,9 @@ fn test_box_screen_bounds_near_plane() -> array<u32, 5> {
         );
 }
 
-// The spheres stop just beyond the near plane, touch it, cross it, cross the
-// camera, and lie wholly behind the camera. Only the first has bounds.
-// The orthographic margin is about 0.00016 in distance here, so the first sphere
-// stops 0.0005 beyond the plane.
+// Only the first sphere clears the near plane. Its gap of 0.0005 exceeds the
+// orthographic margin of about 0.00016 in distance. The others touch or cross
+// the plane, cross the camera or lie wholly behind it.
 @expects(array<u32, 5>(0x3fu, 0u, 0u, 0u, 0u))
 fn test_sphere_screen_bounds_near_plane() -> array<u32, 5> {
     return array<u32, 5>(
@@ -531,8 +529,8 @@ fn test_sphere_screen_bounds_near_plane() -> array<u32, 5> {
         );
 }
 
-// A matrix whose depth is 0.25 everywhere, so that only the sign of `w` can
-// tell which points are in front of the camera.
+// Fix depth at 0.25 everywhere so only the sign of `w` distinguishes points in
+// front of the camera.
 fn constant_depth() -> mat4x4f {
     return mat4x4f(
             vec4f(1.0, 0.0, 0.0, 0.0),
@@ -542,7 +540,7 @@ fn constant_depth() -> mat4x4f {
         );
 }
 
-// The shapes lie in front of the camera, across it, and behind it.
+// Test shapes in front of, straddling and behind the camera.
 @expects(vec3<bool>(true, false, false))
 fn test_box_screen_bounds_camera_plane() -> vec3<bool> {
     let m = constant_depth();
@@ -568,8 +566,8 @@ fn test_sphere_screen_bounds_camera_plane() -> vec3<bool> {
         );
 }
 
-// Without bounds, the other fields describe the whole viewport at the near
-// plane. The last component is the depth, standard then reversed.
+// Expect the full viewport at near-plane depth when bounds are unavailable. The
+// last component gives depth, first standard and then reversed.
 @expects(mat2x4f(vec4f(0.0, 0.0, 1.0, 1.0), vec4f(0.0, 1.0, 0.0, 0.0)))
 fn test_screen_bounds_unbounded_fields() -> mat2x4f {
     let box = Box_3d_f32(vec3f(-1.0, -1.0, -3.0), vec3f(1.0, 1.0, 1.0));
@@ -582,8 +580,8 @@ fn test_screen_bounds_unbounded_fields() -> mat2x4f {
         );
 }
 
-// Empty boxes have an empty rectangle and a depth beyond every real one, even
-// when their corners would lie behind the camera.
+// Even with corners behind the camera, empty boxes must return an empty
+// rectangle and a depth farther than all real depths.
 @expects(vec4<bool>(true))
 fn test_box_screen_bounds_empty() -> vec4<bool> {
     let inverted = Box_3d_f32(vec3f(-1.0, 2.0, 1.0), vec3f(1.0, 1.0, 3.0));
@@ -599,10 +597,10 @@ fn test_box_screen_bounds_empty() -> vec4<bool> {
         );
 }
 
-// The clip x of the point (p, p, 0) is `2 * p * p - (2 + 2^-21)` with
-// `p = 1 + 2^-23`, which is exactly 2^-45. In `f32`, rounding the products
-// loses all or half of it. Clip w is also 2^-45, so the exact UV is (1, 0.5) but
-// a direct calculation gives an x of 0.5 or 0.75.
+// At (p, p, 0) with `p = 1 + 2^-23`, clip x is exactly
+// `2 * p * p - (2 + 2^-21)` or 2^-45. Clip w is also 2^-45, giving UV (1, 0.5).
+// Rounding the products in `f32` loses half or all of x and gives a direct u of
+// 0.75 or 0.5.
 const p = 1.00000011920928955078125;
 
 fn cancelling_matrix() -> mat4x4f {
@@ -627,8 +625,8 @@ fn test_sphere_screen_bounds_cancelling() -> vec2<bool> {
     return vec2<bool>(bounds.bounded, box_contains_point_2d_f32(bounds.rect, vec2f(1.0, 0.5)));
 }
 
-// Places local coordinates near (5000, 3000, -7000) a few units in front of a
-// camera, so that the translation cancels most of each clip coordinate.
+// Translate points near (5000, 3000, -7000) to just a few units in front of the
+// camera. Most of each clip coordinate cancels.
 fn far_from_origin(projection: mat4x4f) -> mat4x4f {
     let view_from_local = mat4x4f(
             vec4f(0.8, 0.0, -0.6, 0.0),
@@ -639,8 +637,8 @@ fn far_from_origin(projection: mat4x4f) -> mat4x4f {
     return projection * view_from_local;
 }
 
-// Counts the samples, out of 4913, that the bounds contain when they are projected
-// as a renderer would, with the same matrix. Bit 31 is set if there are no bounds.
+// Use the same matrix as a renderer to project 4913 samples and count those
+// inside the bounds. Bit 31 signals missing bounds.
 fn contained(clip_from_local: mat4x4f, reversed: bool, sphere: bool) -> u32 {
     let centre = vec3f(5000.3, 3000.7, -7000.1);
     let box = Box_3d_f32(centre - 1.5, centre + 1.5);
@@ -673,7 +671,7 @@ fn contained(clip_from_local: mat4x4f, reversed: bool, sphere: bool) -> u32 {
     return count;
 }
 
-// The order is box then sphere with standard depth, then the same with reversed
+// Check the box and sphere with standard depth first, then repeat with reversed
 // depth.
 @expects(vec4u(4913u))
 fn test_screen_bounds_far_from_origin() -> vec4u {
@@ -687,8 +685,8 @@ fn test_screen_bounds_far_from_origin() -> vec4u {
         );
 }
 
-// The view is centred off the camera's axis, as for one eye of a headset, so x and
-// y also depend on the distance. The order is box then sphere.
+// Shift the view off axis like one eye of a headset. Both x and y now depend on
+// distance. Check the box before the sphere.
 @expects(vec2u(4913u))
 fn test_screen_bounds_off_centre_projection() -> vec2u {
     var projection = perspective_matrix_infinite_reversed(1.0, 1.5, 0.1);
@@ -698,11 +696,10 @@ fn test_screen_bounds_off_centre_projection() -> vec2u {
     return vec2u(contained(clip_from_local, true, false), contained(clip_from_local, true, true));
 }
 
-// With near 2^-40, distance 2^30 and radius 2^29, the nearest depth is 2^-69.
-// Squaring depths this small underflows, which would lose the radius. The camera
-// looks along (0.6, 0, 0.8), so that no single axis holds the whole length. The
-// near distance comes from a buffer, so that the compiler can't work out the
-// result in advance with more precision or range than the GPU has.
+// A near plane at 2^-40, distance 2^30 and radius 2^29 give nearest depth
+// 2^-69. Squaring it underflows and would lose the radius. Aim along (0.6, 0,
+// 0.8) to split the length across axes. Read the near distance from a buffer to
+// prevent compile-time evaluation with greater range or precision.
 @group(1) @binding(0)
 var<storage, read_write> near_bits: array<u32>;
 
@@ -720,11 +717,10 @@ fn test_sphere_screen_bounds_tiny_depth() -> vec2<bool> {
     return vec2<bool>(depth >= 1.69406e-21, depth <= 1.6942e-21);
 }
 
-// With near 2^-60 and a scale of 2^10, both shapes have a depth of 2^-127 at view
-// distance 2^67, which a device may replace with zero. The sphere reaches forward
-// to 2^65, where the depth is 2^-125. The box starts at 2^67. Its limit here is
-// 2^-126, the smallest value that is safe to compare. The upper limits only check
-// that the depths stay tiny.
+// With near 2^-60 and scale 2^10, view distance 2^67 gives both shapes a depth
+// of 2^-127 that may flush to zero. The sphere extends to 2^65 at depth 2^-125.
+// The box starts at 2^67, so compare against 2^-126, the smallest safe value.
+// Upper limits only verify that depths remain tiny.
 @buffer(near_bits, array(0x21800000u))
 @expects(vec4<bool>(true))
 fn test_screen_bounds_flushed_depth() -> vec4<bool> {
@@ -748,16 +744,16 @@ fn test_screen_bounds_flushed_depth() -> vec4<bool> {
         );
 }
 
-// Returns whether the result has no bounds and the values that go with that.
+// Check both the missing-bounds flag and the accompanying fallback values.
 fn is_unbounded_reversed(bounds: ScreenBounds) -> bool {
     return !bounds.bounded && all(rect_vec4(bounds) == vec4f(0.0, 0.0, 1.0, 1.0))
         && bounds.nearest_depth == 1.0;
 }
 
-// Clip x is 2^100. For the sphere, `w` is 1 at the centre and changes by 2^40 per
-// unit, so correcting x for that change would overflow. For the box, `w` is 2^-30,
-// so x / w itself overflows. The scale of x, 2^50, comes from the buffer. Neither
-// shape reaches the near plane.
+// Neither shape reaches the near plane, but clip x is 2^100. For the sphere,
+// `w` starts at 1 at the centre and varies by 2^40 per unit, overflowing the x
+// correction. For the box, `w` is 2^-30 and x / w overflows directly. Load the
+// x scale of 2^50 from the buffer.
 @buffer(near_bits, array(0x58800000u))
 @expects(vec2<bool>(true))
 fn test_screen_bounds_overflow_is_unbounded() -> vec2<bool> {
@@ -785,8 +781,8 @@ fn test_screen_bounds_overflow_is_unbounded() -> vec2<bool> {
         );
 }
 
-// Bounds far off screen, but well within range, are still computed. Here x / w
-// is 2^40, so u is just above 2^39.
+// Expect valid bounds even far off screen. Here x / w = 2^40 puts u just above
+// 2^39, still within range.
 @expects(vec2<bool>(true))
 fn test_screen_bounds_far_off_screen() -> vec2<bool> {
     let m = mat4x4f(
@@ -804,21 +800,22 @@ fn test_screen_bounds_far_off_screen() -> vec2<bool> {
         );
 }
 
-// The bounds without rounding, for each projection and each `placement`, computed
-// in double precision by `misc/tools/references/geom/screen_bounds.py`. Box values
-// come from the eight projected corners. Sphere values come from the distance each
-// ratio can move from the centre's, `radius * |a - t * b| / w_low`, as in the
-// library. Rectangles are low x, low y, high x, high y, and do not depend on the
-// depth convention. Depths are for the box, then the sphere.
+// `misc/tools/references/geom/screen_bounds.py` computes bounds before padding
+// in double precision for each projection and `placement`. It projects all
+// eight box corners. For spheres it uses the library's maximum change from the
+// centre ratio, `radius * |a - t * b| / w_low`. Rectangles store low x, low y,
+// high x and high y for either depth convention. Depths list the box first and
+// sphere second.
 
-// The inputs and expected results of one case. A setup step writes them, so the
-// compiler can't know them when it compiles the test.
+// Write inputs and expectations in a setup pass so the compiler cannot evaluate
+// the test in advance.
 //
-// - Rows 0 to 3: the columns of `clip_from_local`.
-// - Rows 4 and 5: the box's `low` and `high`.
-// - Row 6: the sphere's centre and radius.
-// - Rows 7 and 8: the box's and sphere's expected rectangles.
-// - Row 9: the box's and sphere's expected depths, then 1 for reversed depth.
+// - Rows 0 to 3 store columns of `clip_from_local`.
+// - Rows 4 and 5 store box corners `low` and `high`.
+// - Row 6 stores sphere centre and radius.
+// - Rows 7 and 8 store expected rectangles for box and sphere.
+// - Row 9 stores expected depths in the same order, followed by 1 for reversed
+//   depth.
 const case_rows = 10u;
 const case_count = 24u;
 @group(1) @binding(1)
@@ -1042,8 +1039,8 @@ fn load_row(index: u32, row: u32) -> vec4f {
     return bitcast<vec4f>(cases[index * case_rows + row]);
 }
 
-// Returns whether each side reaches its expected value, and passes it by no more
-// than 2^-14. For these cases, the documented margin is at most 5.3e-5.
+// Each edge must reach its expected position without overshooting by more than
+// 2^-14. The documented margin here is at most 5.3e-5.
 fn bounds_match(bounds: ScreenBounds, rect: vec4f, depth: f32, reversed: bool) -> bool {
     let depth_excess = select(depth - bounds.nearest_depth, bounds.nearest_depth - depth, reversed);
     let excess = vec4f(rect.xy - bounds.rect.low, bounds.rect.high - rect.zw);
@@ -1051,8 +1048,7 @@ fn bounds_match(bounds: ScreenBounds, rect: vec4f, depth: f32, reversed: bool) -
         && depth_excess >= 0.0 && depth_excess <= 0.00006103515625;
 }
 
-// Checks one case. Bit 0 is set if the box's bounds are right, and bit 1 if the
-// sphere's are.
+// Set bit 0 for correct box bounds and bit 1 for correct sphere bounds.
 fn case_matches(index: u32) -> u32 {
     let clip_from_local = mat4x4f(
             load_row(index, 0u),
@@ -1077,10 +1073,9 @@ fn case_matches(index: u32) -> u32 {
     return select(0u, 1u, box_ok) | select(0u, 2u, sphere_ok);
 }
 
-// Each lane checks all 24 cases, starting from a different one. Component `i`
-// counts the right bounds among the six cases that call site `i` checked: a box
-// and a sphere each. Counting right answers makes a run that the GPU abandons,
-// which leaves zeros, fail.
+// Start each lane at a different case and visit all 24. Component `i` counts
+// correct box and sphere bounds across the six cases at call site `i`. Counting
+// successes catches abandoned GPU runs that leave zeros.
 @buffer(cases, 960u, 0u)
 @expects(vec4u(12u))
 @setup(store_cases)
@@ -1100,11 +1095,10 @@ fn test_screen_bounds_runtime_inputs(lane: u32) -> vec4u {
     return right;
 }
 
-// These shapes reach from 2^-28 left of the screen centre to 2^-26 right of it,
-// both less than half an `f32` step from 0.5. Without the final padding, adding
-// 0.5 rounds both edges to exactly 0.5 and cuts off the shape. Each component
-// checks that the edges are on either side of 0.5. The comparisons use bits, so
-// that the compiler can't cancel the 0.5 from both sides.
+// The shapes extend 2^-28 left and 2^-26 right of centre. Both offsets are
+// below half an `f32` step from 0.5. Without padding, adding 0.5 rounds both
+// edges to the centre and clips the shape. Check that each pair straddles 0.5
+// using bits so the compiler cannot cancel the common offset.
 const half_bits = 0x3f000000u;
 
 fn straddles_centre(bounds: ScreenBounds) -> vec2<bool> {

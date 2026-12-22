@@ -1,56 +1,55 @@
-//! Choose reflected ray directions for a glossy surface, favouring those
-//! that contribute most to its highlight.
+//! Sample reflected rays on glossy surfaces. Directions that contribute more to
+//! the highlight are more likely to be chosen.
 //!
-//! These functions sample the GGX highlight evaluated by
-//! [`specular_ggx`](nibe_gpu::light::brdf::specular_ggx). Use them in a path
-//! tracer, or anywhere else you average light over random directions.
+//! Use these functions in a path tracer to estimate the GGX highlight described
+//! by [`specular_ggx`](nibe_gpu::light::brdf::specular_ggx). Each random
+//! direction gives one sample of the incoming light.
 //!
-//! - [`ggx_sample_reflection`] picks a direction to trace. Multiply the light
-//!   it finds by [`ggx_reflection_weight`] and a Fresnel term.
-//! - [`ggx_reflection_pdf`] gives the probability density of that direction.
-//!   Use it to combine this sampler with another, such as one that aims at
-//!   lights.
-//! - [`ggx_sample_visible_normal`] and [`ggx_visible_normal_pdf`] work with
-//!   the microfacet normal instead. Microfacets are the tiny mirrors that
-//!   make up the surface.
+//! - Pick a ray with [`ggx_sample_reflection`]. Multiply the light it finds by
+//!   [`ggx_reflection_weight`] and the Fresnel term, which describes how
+//!   reflectance varies with angle.
+//! - Use the probability density from [`ggx_reflection_pdf`] to combine these
+//!   samples with others, such as rays aimed directly at lights.
+//! - GGX models a rough surface as tiny mirrors called microfacets. To sample
+//!   their orientations directly, use [`ggx_sample_visible_normal`] and
+//!   [`ggx_visible_normal_pdf`].
 //!
-//! Only microfacets visible from the view direction are sampled. This wastes
-//! fewer samples at shallow angles than sampling every microfacet. The method
-//! is Dupuy and Benyoub's
-//! [spherical cap sampling](https://arxiv.org/abs/2306.05044) (2023).
+//! Sampling only microfacets visible to the viewer wastes fewer rays at shallow
+//! angles. This uses Dupuy and Benyoub's [spherical cap
+//! sampling](https://arxiv.org/abs/2306.05044) (2023).
 //!
 //! ### Directions
 //!
-//! All vectors are unit length and point away from the surface, in a local
-//! frame with the surface normal along `+z`. Build the frame with
+//! Use unit direction vectors pointing away from the surface. In local
+//! coordinates the surface normal points along `+z`. Build this frame with
 //! [`orthonormal_basis`](nibe_gpu::transforms::frame::orthonormal_basis).
-//! Multiply by the transposed frame to enter it and by the frame to leave.
+//! Multiply by its transpose to convert to local coordinates and by the frame
+//! to convert back.
 //!
-//! `view` points towards the viewer, or back along the incoming ray. Its `z`
-//! component is `n_dot_v` and must lie in [0, 1]. An interpolated or
-//! normal-mapped surface normal can tilt away from the viewer. Correct the
-//! normal or skip the surface in that case.
+//! Point `view` towards the viewer, back along the incoming ray. Its `z`
+//! component (`n_dot_v`) must be in [0, 1]. If interpolation or normal mapping
+//! tilts the surface normal away from the viewer, correct it or skip the
+//! surface.
 //!
 //! ### Roughness
 //!
-//! `alpha` is the width of the highlight, the same value that
-//! [`specular_ggx`](nibe_gpu::light::brdf::specular_ggx) takes. Every function
-//! here requires it to lie in [2^-20, 4]. Most materials stay at or below 1.
+//! Set `alpha` to the highlight width used by
+//! [`specular_ggx`](nibe_gpu::light::brdf::specular_ggx). All functions require
+//! [2^-20, 4]. Most materials use 1 or less.
 //!
-//! Below about 0.001 a surface looks like a perfect mirror, and rounding
-//! makes [`ggx_reflection_pdf`] less accurate. Consider reflecting the ray
-//! directly there instead of sampling.
+//! For `alpha` below about 0.001, consider reflecting the ray directly. The
+//! surface looks almost mirror-like and rounding reduces the accuracy of
+//! [`ggx_reflection_pdf`].
 //!
 //! ### Estimating reflected light
 //!
-//! Average `fresnel * weight * radiance` over many samples, where `radiance`
-//! is the light arriving along the sampled direction. The weight already
-//! contains the BRDF, the light's cosine and the density, so do not divide
-//! by the density again.
+//! Average `fresnel * weight * radiance` over many rays. Here `radiance` is the
+//! light arriving along each sampled direction. The weight accounts for the
+//! surface response (BRDF), the light's cosine and the sampling density.
+//! Dividing by the density again would give the wrong brightness.
 //!
-//! Some samples point below the surface. Their weight is 0. Count them in
-//! the average as black instead of drawing again, which would make the
-//! result too bright.
+//! Count rays below the surface as black samples with weight 0. Replacing them
+//! with new samples makes the average too bright.
 //!
 //! ```wesl
 //! import nibe_gpu::light::fresnel::fresnel_schlick_vec3f;
@@ -84,99 +83,101 @@
 import nibe_gpu::light::brdf::visibility_smith_ggx;
 import nibe_gpu::math::consts::{below_pi_f32, frac_1_pi};
 
-// The largest `f32` below one.
+// Use the largest `f32` below one to keep samples inside the cap.
 const below_one: f32 = 0.99999994;
 
-// Returns the GGX density of normals along `m`, which need not be unit length
-// but must have a squared length that neither underflows nor overflows.
+// Evaluates the GGX normal density along `m`. Its length can differ from 1,
+// provided squaring the length neither underflows nor overflows.
 //
-// This matches `light::brdf::distribution_ggx`. Taking the squared sine from
-// `m.xy` resolves narrow lobes that a cosine rounded near 1 cannot.
+// Use `m.xy` for the squared sine to resolve narrow highlights even when the
+// cosine rounds to 1. The density matches `light::brdf::distribution_ggx`.
 fn distribution_along(m: vec3f, alpha: f32) -> f32 {
     let width = alpha * alpha * m.z * m.z + dot(m.xy, m.xy);
     let ratio = alpha * dot(m, m) / width;
     return ratio * ratio * frac_1_pi;
 }
 
-// Returns G1 / (4 n·v), the view-dependent part of both densities. With one
-// cosine at 1, Smith visibility reduces to this and stays finite at n·v = 0.
+// Both densities use G1 / (4 n·v). Setting one cosine to 1 in Smith visibility
+// gives this factor even at n·v = 0, where it stays finite.
 fn view_factor(n_dot_v: f32, alpha: f32) -> f32 {
     return visibility_smith_ggx(1.0, n_dot_v, alpha);
 }
 
-/// Returns a random microfacet normal visible from `view`, chosen by `u`.
+/// Returns a random unit normal for a tiny mirror on the surface visible from
+/// `view`.
 ///
-/// - `view` is the unit direction towards the viewer in the local frame,
-///   with `view.z` in [0, 1].
-/// - `alpha` is the width of the GGX distribution. It must lie in [2^-20, 4].
-/// - `u` holds two independent uniform random numbers in [0, 1].
+/// - Pass a unit `view` pointing towards the viewer in the local frame, with
+///   `view.z` in [0, 1].
+/// - Set the GGX width `alpha` to a value in [2^-20, 4].
+/// - Supply two independent, uniformly distributed random numbers in [0, 1] as
+///   `u`.
 ///
-/// The result has unit length and a positive `z`. Its density per steradian
-/// is [`ggx_visible_normal_pdf`]. Rounding can occasionally make a normal at
-/// the edge of visibility face away from `view`, where the density is 0.
-/// Skip such a sample when dividing by the density.
+/// The normal has positive `z`. [`ggx_visible_normal_pdf`] gives its
+/// probability density per steradian (unit of solid angle). Near the visibility
+/// boundary, rounding can turn the normal away from `view`. Its density is then
+/// 0, so skip the sample before dividing by its density.
 ///
-/// - At `u.x = 0` the normal is the one halfway between `+z` and `view`
-///   on a surface of width 1. Smaller widths move it towards `+z`.
-/// - At `u.x = 1` the function uses the largest `f32` below 1. For most widths
-///   the normal is then usually close to the horizon. For very small widths it can
-///   stay close to `+z`. With `alpha` equal to 2^-20 and `view` equal to `+z`,
-///   it is about 0.22° from `+z`.
-/// - `u.y` sets the angle around `z` before the view direction shifts the
-///   normal. It runs from about -π to π, measured from `+x` toward `+y`.
+/// - At `u.x = 0` and width 1, the normal lies halfway between `+z` and `view`.
+///   Smaller widths bring it closer to `+z`.
+/// - At `u.x = 1`, sampling uses the largest `f32` below 1. This usually gives
+///   a normal near the horizon, but very small widths can keep it near `+z`.
+///   With `alpha` equal to 2^-20 and `view` equal to `+z`, the angle from `+z`
+///   is about 0.22°.
+/// - `u.y` selects the angle around `z` before adjustment for the view. It runs
+///   from about -π to π, measured from `+x` towards `+y`.
 ///
-/// One small region of `u` is very sensitive at grazing views: `u.x` near 1
-/// with `u.y` setting the azimuth opposite to `view`. There, rounding or a tiny
-/// change in `u` can turn the normal by a large angle, except on narrow lobes.
-/// The result is still a unit vector with a positive `z`.
+/// At a grazing angle, watch for `u.x` near 1 and `u.y` pointing opposite
+/// `view` around the z axis. Except for narrow highlights, rounding or tiny
+/// changes in `u` can then turn the normal through a large angle. It still has
+/// unit length and positive `z`.
 ///
-/// To sample every microfacet regardless of the viewer, pass `+z` as `view`.
-/// The density is then
-/// [`distribution_ggx`](nibe_gpu::light::brdf::distribution_ggx) times the
-/// normal's `z`.
+/// To sample all microfacets regardless of visibility, use `+z` for `view`.
+/// Multiply [`distribution_ggx`](nibe_gpu::light::brdf::distribution_ggx) by
+/// the normal's `z` to get the density in this case.
 @must_use
 public fn ggx_sample_visible_normal(view: vec3f, alpha: f32, u: vec2f) -> vec3f {
-    // Stretch the surface so that its microfacets form a unit hemisphere.
-    // Seen from the stretched view, the hemisphere's mirror reflections cover
-    // the spherical cap above z = -stretched.z with uniform density.
+    // Stretch the surface until the microfacets form a unit hemisphere. In this
+    // frame, reflected directions uniformly cover the spherical cap above z =
+    // -stretched.z.
     let stretched = normalize(vec3f(alpha * view.xy, view.z));
 
-    // Draw a point on the cap. `height` is its distance above the cap's rim,
-    // which is also the z component of the unnormalized half vector. Keeping
-    // it positive avoids a zero half vector at the rim.
+    // Sample the cap at `height` above its rim. This is also the unnormalized
+    // half vector's z component. A positive height prevents a zero vector at
+    // the rim.
     let ux = min(u.x, below_one);
     let cap_height = 1.0 + stretched.z;
     let height = (1.0 - ux) * cap_height;
 
-    // The ring radius is sqrt((1 - z) * (1 + z)). Forming each factor
-    // from the height avoids cancellation at both poles.
+    // Compute both factors in sqrt((1 - z) * (1 + z)) from the height to keep
+    // the ring radius accurate near either pole.
     let ring = sqrt(ux * cap_height * (max(1.0 - stretched.z, 0.0) + height));
     let angle = below_pi_f32 * (2.0 * u.y - 1.0);
     let ring_point = ring * vec2f(cos(angle), sin(angle));
 
-    // The half vector of the view and the cap point is the hemisphere's
-    // normal. Undo the stretch.
+    // Halfway between the stretched view and the sampled direction lies the
+    // hemisphere normal. Transform it back to the original surface.
     return normalize(vec3f(alpha * (stretched.xy + ring_point), height));
 }
 
-/// Returns the probability density per steradian of
-/// [`ggx_sample_visible_normal`].
+/// Returns the probability density per steradian for
+/// [`ggx_sample_visible_normal`] to sample `normal`.
 ///
-/// - `view` is the unit direction towards the viewer in the local frame,
-///   with `view.z` in [0, 1].
-/// - `normal` is the unit microfacet normal in the same frame.
-/// - `alpha` is the width of the GGX distribution. It must lie in [2^-20, 4].
+/// - Pass a unit `view` pointing towards the viewer in the local frame, with
+///   `view.z` in [0, 1].
+/// - Give `normal` as a unit microfacet normal in the same frame.
+/// - Set the GGX width `alpha` to a value in [2^-20, 4].
 ///
-/// For $`D`$ from [`distribution_ggx`](nibe_gpu::light::brdf::distribution_ggx)
-/// and $`G_1`$ from [`masking_smith_ggx`](nibe_gpu::light::brdf::masking_smith_ggx),
-/// the density of a normal $`m`$ seen from $`v`$ is
+/// The density of a microfacet normal $`m`$ seen from $`v`$ uses $`D`$ from
+/// [`distribution_ggx`](nibe_gpu::light::brdf::distribution_ggx) and $`G_1`$
+/// from [`masking_smith_ggx`](nibe_gpu::light::brdf::masking_smith_ggx). It
+/// equals
 ///
 /// ```math
 /// \frac{G_1(v) \, \max(v \cdot m,\ 0) \, D(m)}{n \cdot v}
 /// ```
 ///
-/// It stays finite at grazing views (`view.z` equal to 0). It is 0 for normals
-/// that face away from `view` or have a `z` of 0 or less.
+/// The density remains finite even at `view.z = 0` (a grazing view). It
+/// vanishes if the normal faces away from `view` or has `z` at or below 0.
 @must_use
 public fn ggx_visible_normal_pdf(view: vec3f, normal: vec3f, alpha: f32) -> f32 {
     if normal.z <= 0.0 {
@@ -186,55 +187,56 @@ public fn ggx_visible_normal_pdf(view: vec3f, normal: vec3f, alpha: f32) -> f32 
     return 4.0 * v_dot_m * distribution_along(normal, alpha) * view_factor(view.z, alpha);
 }
 
-/// Returns a random direction for light that reflects towards `view`,
-/// chosen by `u`.
+/// Returns a random unit direction to trace for light reflected towards `view`.
 ///
-/// Mirrors `view` about a normal from [`ggx_sample_visible_normal`].
+/// The direction is the mirror image of `view` about a normal drawn with
+/// [`ggx_sample_visible_normal`].
 ///
-/// - `view` is the unit direction towards the viewer in the local frame,
-///   with `view.z` in [0, 1].
-/// - `alpha` is the width of the GGX distribution. It must lie in [2^-20, 4].
-/// - `u` holds two independent uniform random numbers in [0, 1].
+/// - Pass a unit `view` pointing towards the viewer in the local frame, with
+///   `view.z` in [0, 1].
+/// - Set the GGX width `alpha` to a value in [2^-20, 4].
+/// - Supply two independent, uniformly distributed random numbers in [0, 1] as
+///   `u`.
 ///
-/// The result is a unit vector pointing away from the surface. Its density
-/// per steradian is [`ggx_reflection_pdf`].
+/// The vector points away from the surface. Use [`ggx_reflection_pdf`] for its
+/// density per steradian.
 ///
-/// The direction can fall below the surface, with a `z` of 0 or less. This
-/// happens more often on rough surfaces. [`ggx_reflection_weight`] is 0
-/// there, so you can skip tracing the ray, but still count the sample.
+/// Rough surfaces more often give directions at or below the surface (`z` of 0
+/// or less). [`ggx_reflection_weight`] then returns 0. Count the sample even if
+/// you skip tracing the ray.
 @must_use
 public fn ggx_sample_reflection(view: vec3f, alpha: f32, u: vec2f) -> vec3f {
     return reflect(-view, ggx_sample_visible_normal(view, alpha, u));
 }
 
-/// Returns the probability density per steradian of
-/// [`ggx_sample_reflection`].
+/// Returns the probability density per steradian for [`ggx_sample_reflection`]
+/// to choose `to_light`.
 ///
-/// - `view` is the unit direction towards the viewer in the local frame,
-///   with `view.z` in [0, 1].
-/// - `to_light` is the unit direction towards the light in the same frame.
-///   It can come from any sampler.
-/// - `alpha` is the width of the GGX distribution. It must lie in [2^-20, 4].
+/// - Pass a unit `view` pointing towards the viewer in the local frame, with
+///   `view.z` in [0, 1].
+/// - Give `to_light` as a unit direction towards the light in the same frame.
+///   Any sampler can supply it.
+/// - Set the GGX width `alpha` to a value in [2^-20, 4].
 ///
-/// With the half vector $`h`$ midway between the two directions, the density is
+/// Let $`h`$ be the unit vector halfway between the two directions. The density
+/// is
 ///
 /// ```math
 /// \frac{G_1(v) \, D(h)}{4 (n \cdot v)}
 /// ```
 ///
-/// It stays finite at grazing views (`view.z` equal to 0). It is 0 when the
-/// half vector has a `z` of 0 or less, which includes exactly opposite
-/// directions.
+/// Even at `view.z = 0` the density stays finite. It vanishes when the half
+/// vector has `z` at or below 0 or the directions are exactly opposite.
 ///
-/// The density includes directions below the surface, which the sampler can
-/// return. It integrates to 1 over the whole sphere, and to less than 1 over
-/// the directions above the surface.
+/// The sampler can choose rays below the surface. The density therefore
+/// integrates to 1 over the full sphere and to less than 1 above the surface
+/// alone.
 ///
-/// The relative error is typically about 10 ULP or less. For narrow highlights, with
-/// `alpha` below about 0.1, rounding in the two directions raises it to about
-/// `2^-20 / alpha`. It grows further when the directions are nearly opposite,
-/// as they are for a mirror reflection at a grazing view.
-/// [`ggx_reflection_weight`] does not have this error.
+/// Typical relative error is about 10 ULP (steps between adjacent
+/// floating-point values) or less. Below about `alpha = 0.1`, rounding in the
+/// directions raises it to about `2^-20 / alpha`. Nearly opposite directions
+/// increase it further, as in mirror reflection at grazing angles.
+/// [`ggx_reflection_weight`] avoids this error.
 @must_use
 public fn ggx_reflection_pdf(view: vec3f, to_light: vec3f, alpha: f32) -> f32 {
     let sum = view + to_light;
@@ -242,53 +244,53 @@ public fn ggx_reflection_pdf(view: vec3f, to_light: vec3f, alpha: f32) -> f32 {
         return 0.0;
     }
 
-    // The density of the half vector depends only on its direction. Scale the
-    // largest component to 1 so that the squares of a short sum, from nearly
-    // opposite directions, cannot underflow.
+    // Nearly opposite directions can sum to a tiny vector. Only its direction
+    // matters, so rescale its largest component magnitude to 1 before squaring
+    // to prevent underflow.
     let size = abs(sum);
     let half_vector = sum / max(size.x, max(size.y, size.z));
 
-    // Reflection spreads each solid angle of normals by 4 (v·h), which
-    // cancels the projected area in the density of visible normals.
+    // Reflection expands a solid angle of normals by 4 (v·h). This cancels the
+    // projected area factor in the visible normal density.
     return distribution_along(half_vector, alpha) * view_factor(view.z, alpha);
 }
 
-/// Returns the factor that multiplies the light found along a direction from
-/// [`ggx_sample_reflection`], before Fresnel weighting.
+/// Returns the weight to apply to light from [`ggx_sample_reflection`] before
+/// multiplying by Fresnel reflectance.
 ///
-/// - `n_dot_l` is the `z` component of the sampled direction, in [-1, 1].
-/// - `n_dot_v` is `view.z`, in [0, 1].
-/// - `alpha` is the width used to draw the sample, in [2^-20, 4].
+/// - Pass the sampled direction's `z` component in [-1, 1] as `n_dot_l`.
+/// - Use `view.z` in [0, 1] for `n_dot_v`.
+/// - Use the same `alpha` in [2^-20, 4] that generated the sample.
 ///
-/// This is the specular BRDF times `n_dot_l`, divided by
-/// [`ggx_reflection_pdf`]. The distribution of normals cancels, leaving
+/// The weight equals the specular BRDF times `n_dot_l` divided by
+/// [`ggx_reflection_pdf`]. Cancelling the normal distribution gives
 ///
 /// ```math
 /// \frac{G_2(l, v)}{G_1(v)}
 /// ```
 ///
-/// where $`G_2`$ is [`masking_shadowing_smith_ggx`](nibe_gpu::light::brdf::masking_shadowing_smith_ggx)
-/// and $`G_1`$ is [`masking_smith_ggx`](nibe_gpu::light::brdf::masking_smith_ggx)
-/// for the viewer. The result lies in [0, 1] up to rounding, so a sample never
-/// brightens the light it carries.
+/// where $`G_2`$ is
+/// [`masking_shadowing_smith_ggx`](nibe_gpu::light::brdf::masking_shadowing_smith_ggx)
+/// and $`G_1`$ is the viewer's
+/// [`masking_smith_ggx`](nibe_gpu::light::brdf::masking_smith_ggx). Up to
+/// rounding, the weight stays in [0, 1] and cannot amplify the incoming light.
 ///
-/// - When `n_dot_l` is 0 or less, the light is below the surface and the
-///   result is 0.
-/// - When `n_dot_v` is 0 and `n_dot_l` is positive, the result is its limit, 1.
+/// - For `n_dot_l` at or below 0, the sample contributes no light and the
+///   weight is 0.
+/// - For `n_dot_v` equal to 0 and positive `n_dot_l`, the weight takes its
+///   limiting value of 1.
 ///
-/// To include Fresnel, multiply by the reflectance at the angle between the
-/// view direction and the half vector. For example, pass
-/// `saturate(dot(view, half_vector))` to
+/// Multiply by Fresnel reflectance at the angle between `view` and the half
+/// vector. For example, use `saturate(dot(view, half_vector))` with
 /// [`fresnel_schlick`](nibe_gpu::light::fresnel::fresnel_schlick).
 ///
-/// Use this only for directions drawn by [`ggx_sample_reflection`]. For a
-/// direction from another sampler, multiply
-/// [`specular_ggx`](nibe_gpu::light::brdf::specular_ggx) by `n_dot_l` and
-/// divide by that sampler's density.
+/// This weight applies only to rays from [`ggx_sample_reflection`]. For other
+/// samplers, multiply [`specular_ggx`](nibe_gpu::light::brdf::specular_ggx) by
+/// `n_dot_l` and divide by the density of the sampler you used.
 @must_use
 public fn ggx_reflection_weight(n_dot_l: f32, n_dot_v: f32, alpha: f32) -> f32 {
-    // G2 / (4 (n·l)(n·v)) over G1 / (4 n·v), times n·l. Both visibilities
-    // are finite at grazing views, where G2 / G1 would be 0/0.
+    // Divide G2 / (4 (n·l)(n·v)) by G1 / (4 n·v), then multiply by n·l. Both
+    // visibility terms stay finite at grazing views where G2 / G1 gives 0/0.
     let cos_l = max(n_dot_l, 0.0);
     return cos_l * visibility_smith_ggx(cos_l, n_dot_v, alpha) / view_factor(n_dot_v, alpha);
 }

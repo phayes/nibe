@@ -20,7 +20,7 @@ fn is_crossed(cell_case: u32, edge: u32) -> bool {
     return is_inside(cell_case, along.low) != is_inside(cell_case, along.high);
 }
 
-// The inside corner of a crossed edge.
+// Select the endpoint on the inside of the crossing.
 fn inside_corner(cell_case: u32, edge: u32) -> u32 {
     let along = marching_edge_3d(edge);
     return select(along.high, along.low, is_inside(cell_case, along.low));
@@ -31,7 +31,7 @@ fn midpoint(edge: u32) -> vec3f {
     return 0.5 * vec3f(marching_corner_3d(along.low) + marching_corner_3d(along.high));
 }
 
-// True if the edge lies in the face at `side` (0 or 1) of `axis`.
+// Does the edge lie on side 0 or 1 specified by `side` along `axis`?
 fn on_face(edge: u32, axis: u32, side: u32) -> bool {
     let along = marching_edge_3d(edge);
     return ((along.low >> axis) & 1u) == side && ((along.high >> axis) & 1u) == side;
@@ -46,8 +46,7 @@ fn share_a_face(a: u32, b: u32) -> bool {
     return false;
 }
 
-// Position of the edge among the four edges of a face, the same for both cells
-// that share the face.
+// Number the four face edges identically in both neighbouring cells.
 fn face_slot(edge: u32, axis: u32, side: u32) -> u32 {
     var slot = 0u;
     for(var other = 0u; other < edge; other++) {
@@ -56,8 +55,8 @@ fn face_slot(edge: u32, axis: u32, side: u32) -> u32 {
     return slot;
 }
 
-// Bit `4 * from + to` is set for each triangle side in the face that runs from
-// slot `from` to slot `to`. Bit 31 is set if a side is repeated.
+// Encode a directed side between face slots in bit `4 * from + to`. Bit 31
+// flags a duplicate.
 fn face_sides(cell_case: u32, axis: u32, side: u32) -> u32 {
     var sides = 0u;
     for(var i = 0u; i < marching_triangle_count(cell_case); i++) {
@@ -85,7 +84,7 @@ fn reverse_sides(sides: u32) -> u32 {
     return reversed;
 }
 
-// Times that a triangle of the case has a side from `a` to `b`.
+// Count triangles that use the directed side from `a` to `b`.
 fn count_side(cell_case: u32, a: u32, b: u32) -> u32 {
     var count = 0u;
     for(var i = 0u; i < marching_triangle_count(cell_case); i++) {
@@ -116,7 +115,7 @@ fn test_marching_case_3d_equal_is_outside() -> vec2u {
         );
 }
 
-// Each corner as decimal digits: x, y, z.
+// Read the decimal digits as x, y and z in order.
 @expects(array<u32, 8>(0u, 100u, 10u, 110u, 1u, 101u, 11u, 111u))
 fn test_marching_corner_3d() -> array<u32, 8> {
     var digits = array<u32, 8>();
@@ -126,7 +125,7 @@ fn test_marching_corner_3d() -> array<u32, 8> {
     return digits;
 }
 
-// Each edge as decimal digits: axis, low corner, high corner.
+// Read the decimal digits as axis, low corner and high corner.
 @expects(array<u32, 12>(1u, 23u, 45u, 67u, 102u, 113u, 146u, 157u, 204u, 215u, 226u, 237u))
 fn test_marching_edge_3d() -> array<u32, 12> {
     var digits = array<u32, 12>();
@@ -147,7 +146,7 @@ fn test_marching_triangle_count_simple_cases() -> vec4u {
         );
 }
 
-// Only corner 0 is inside, so the triangle faces (1, 1, 1).
+// The triangle must face (1, 1, 1), away from the only inside corner, 0.
 @expects(vec3f(0.25))
 fn test_marching_single_corner_faces_outward() -> vec3f {
     let edges = marching_triangle_edges(1u, 0u);
@@ -155,8 +154,8 @@ fn test_marching_single_corner_faces_outward() -> vec3f {
     return cross(midpoint(edges.y) - a, midpoint(edges.z) - a);
 }
 
-// Bit `e` of a mask is set for each edge used or crossed. Reports the first
-// case where they differ, or 256.
+// Compare crossed edges with edges used by triangles, one bit per edge `e`.
+// Return the first mismatch or 256 if all cases agree.
 @expects(256u)
 fn test_marching_triangles_use_crossed_edges() -> u32 {
     for(var cell_case = 0u; cell_case < 256u; cell_case++) {
@@ -176,9 +175,9 @@ fn test_marching_triangles_use_crossed_edges() -> u32 {
     return 256u;
 }
 
-// With vertices at the edge midpoints, no triangle faces against the direction
-// from inside to outside along any edge it touches, and it faces along at
-// least one. Reports the triangles that break this and the cases without any.
+// Place crossings at edge midpoints. Each triangle must face outwards along at
+// least one edge it touches and inwards along none. Count offending triangles
+// and cases with no violations.
 @expects(vec2u(0u, 256u))
 fn test_marching_triangles_face_outward() -> vec2u {
     var total = 0u;
@@ -205,10 +204,9 @@ fn test_marching_triangles_face_outward() -> vec2u {
     return vec2u(total, good_cases);
 }
 
-// Inside the cell, each side meets one triangle that uses it the other way.
-// A side in a face of the cell is left for the neighbour. This also rejects
-// diagonals and whole triangles that lie in a face. Reports the sides that
-// break this and the cases without any.
+// Each interior side must have exactly one partner running the other way. Sides
+// on a face pair with the neighbour instead. Reject diagonals and whole
+// triangles in a face. Count offending sides and cases with no violations.
 @expects(vec2u(0u, 256u))
 fn test_marching_triangle_sides_pair_within_cell() -> vec2u {
     var total = 0u;
@@ -230,10 +228,10 @@ fn test_marching_triangle_sides_pair_within_cell() -> vec2u {
     return vec2u(total, good_cases);
 }
 
-// Every pair of cases that agree on the four corners between them, along each
-// axis. Their sides on that face match with opposite direction, and there is
-// one for every two crossed edges. Reports the cases with a different number of
-// sides, then the pairs that differ and that match: 16 for each of 256 cases.
+// For each axis, pair cases that agree on all four shared corners. Expect one
+// side per two crossings and opposite directions across the face. Count cases
+// with wrong side counts, then mismatched and matching pairs. Each of 256 cases
+// has 16 possible neighbours.
 
 @expects(vec3u(0u, 0u, 4096u))
 fn test_marching_neighbours_match_across_x() -> vec3u {
@@ -246,7 +244,8 @@ fn test_marching_neighbours_match_across_x() -> vec3u {
         }
         result.x += u32(2u * countOneBits(sides) != crossed);
 
-        // The shared corners are high along the axis here and low in the neighbour.
+        // Match this cell's high face with the neighbour's low face along this
+        // axis.
         let low_corners = 0x55u;
         let shared_corners = (cell_case >> 1u) & low_corners;
         for(var neighbour = 0u; neighbour < 256u; neighbour++) {
@@ -270,7 +269,8 @@ fn test_marching_neighbours_match_across_y() -> vec3u {
         }
         result.x += u32(2u * countOneBits(sides) != crossed);
 
-        // The shared corners are high along the axis here and low in the neighbour.
+        // Match this cell's high face with the neighbour's low face along this
+        // axis.
         let low_corners = 0x33u;
         let shared_corners = (cell_case >> 2u) & low_corners;
         for(var neighbour = 0u; neighbour < 256u; neighbour++) {
@@ -294,7 +294,8 @@ fn test_marching_neighbours_match_across_z() -> vec3u {
         }
         result.x += u32(2u * countOneBits(sides) != crossed);
 
-        // The shared corners are high along the axis here and low in the neighbour.
+        // Match this cell's high face with the neighbour's low face along this
+        // axis.
         let low_corners = 0x0fu;
         let shared_corners = (cell_case >> 4u) & low_corners;
         for(var neighbour = 0u; neighbour < 256u; neighbour++) {
@@ -307,10 +308,10 @@ fn test_marching_neighbours_match_across_z() -> vec3u {
     return result;
 }
 
-// On a face whose inside corners are diagonal, each triangle side cuts off one
-// of them: both of its edges end there. For each axis, counts the sides that
-// do and, together, the ones that do not. Two faces per axis, two diagonals,
-// 16 choices of the other corners and two sides each make 128.
+// With diagonally opposite corners inside, each side should connect two edges
+// meeting at one inside corner. Count successes per axis and failures overall.
+// Two faces per axis × two diagonals × 16 remaining corner choices × two sides
+// gives 128.
 @expects(vec4u(128u, 128u, 128u, 0u))
 fn test_marching_saddle_faces_separate_inside_corners() -> vec4u {
     var sides = vec4u(0u);
@@ -319,7 +320,7 @@ fn test_marching_saddle_faces_separate_inside_corners() -> vec4u {
             let axis = face >> 1u;
             let side = face & 1u;
 
-            // All four edges are crossed only when the corners alternate.
+            // Four crossings require alternating inside and outside corners.
             var crossed = 0u;
             for(var edge = 0u; edge < 12u; edge++) {
                 crossed += u32(on_face(edge, axis, side) && is_crossed(cell_case, edge));
@@ -344,9 +345,9 @@ fn test_marching_saddle_faces_separate_inside_corners() -> vec4u {
     return sides;
 }
 
-// The low z face of a cube holds the same segments as the square with its four
-// corners, saddles included. Square edges 0 to 3 are the face's slots 0 to 3.
-// Reports the cases that differ and that match.
+// Compare the low z face with a square using the same samples, including
+// diagonal cases. Square edges 0 to 3 correspond to face slots 0 to 3. Count
+// mismatches and matches.
 @expects(vec2u(0u, 256u))
 fn test_marching_cube_face_matches_square() -> vec2u {
     var cases = vec2u(0u);
@@ -362,10 +363,10 @@ fn test_marching_cube_face_matches_square() -> vec2u {
     return cases;
 }
 
-// One edge along each axis, with crossings 1/4, 1/8 and 3/4 of the way. The
-// first is in the lower samples, the second in the upper samples, and the last
-// runs between them. One ULP is 1.9e-6 at these coordinates, and adding the
-// crossing may be off by that much. The crossing itself adds at most 1.5e-7.
+// Check crossings along x, y and z at fractions 1/4, 1/8 and 3/4. These use the
+// lower layer, upper layer and an edge joining the layers respectively. Adding
+// a crossing can cost one ULP (1.9e-6 here), plus at most 1.5e-7 for the
+// fraction itself.
 @expects(vec3<bool>(true))
 fn test_marching_vertex_3d() -> vec3<bool> {
     let cell = vec3u(10u, 20u, 30u);
@@ -385,8 +386,8 @@ fn test_marching_vertex_3d() -> vec3<bool> {
         );
 }
 
-// The last cell for which tied vertices are promised to coincide. Corner 1 is
-// at x = 2^24 and equals the level. Its x, y and z edges start or end there.
+// Test the last cell with guaranteed exact ties. Corner 1 at x = 2^24 equals
+// the level, so its incident x, y and z edges must all give that same position.
 @expects(
     array<f32, 9>(
         16777216.0,

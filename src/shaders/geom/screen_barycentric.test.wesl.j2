@@ -1,10 +1,11 @@
-// Unless a comment says otherwise, expected values come from a calculation in view space with exact
-// rationals. It intersects the pixel's ray with the triangle's plane and takes the weights from 3D
-// triangle areas. The gradients are central differences of that calculation over 1e-9 of a pixel,
-// so they tell the derivative apart from the difference to the neighbouring pixel. The script is
-// `misc/tools/references/geom/screen_barycentric.py`.
+// Unless indicated otherwise,
+// `misc/tools/references/geom/screen_barycentric.py` computes expected values
+// with exact rational arithmetic in view space. It intersects the pixel ray
+// with the plane and derives weights from 3D triangle areas. Central
+// differences over 1e-9 of a pixel distinguish local derivatives from changes
+// over a full pixel.
 //
-// The projection scales x by 1 and y by 2, and `w` is the view depth. No test uses `z`.
+// Scale x by 1 and y by 2. Use view depth for `w` and ignore `z` throughout.
 import nibe_gpu::geom::screen_barycentric::{screen_barycentric, ScreenBarycentric};
 import nibe_gpu::math::float::comparison::approx_eq_abs_vec3f;
 import nibe_gpu::transforms::projection::clip_to_uv;
@@ -12,16 +13,16 @@ import nibe_gpu::transforms::projection::clip_to_uv;
 const small_viewport = vec2f(8.0, 4.0);
 const large_viewport = vec2f(1920.0, 1080.0);
 
-// Bits of the scales for `scaled`. Reading them from a buffer keeps the compiler from working out
-// the results itself, where overflow and flushing to zero can differ from the GPU's.
+// Read scale bits for `scaled` from a buffer to force GPU evaluation.
+// Compile-time arithmetic can differ in overflow and flushing to zero.
 @group(1) @binding(0) var<storage, read_write> scales: array<u32>;
 
-// Multiplies a clip position by scale number `index`, which leaves it at the same place on screen.
+// Applying scale `index` to every clip component preserves the screen position.
 fn scaled(clip: vec4f, index: u32) -> vec4f {
     return clip * bitcast<f32>(scales[index]);
 }
 
-// Lanes: weights, change to the right, change down.
+// Lanes give weights, rightward slopes and downward slopes in that order.
 fn matches(at: ScreenBarycentric, weights: vec3f, ddx: vec3f, ddy: vec3f, weight_tol: f32, grad_tol: f32) -> vec3<bool> {
     return vec3(
         approx_eq_abs_vec3f(at.weights, weights, weight_tol),
@@ -36,8 +37,9 @@ fn is_zero(at: ScreenBarycentric) -> bool {
 
 // Orthographic projection
 
-// Corners at the top-left, top-right and bottom-left of the screen, worked out by hand. The weights
-// are `(1 - u - v, u, v)`, so moving right favours `b` by 1/8 and moving down favours `c` by 1/4.
+// Place corners at the top left, top right and bottom left. By hand the weights
+// are `(1 - u - v, u, v)`. A pixel right adds 1/8 to `b` and a pixel down adds
+// 1/4 to `c`.
 @expects(vec3<bool>(true))
 fn test_screen_barycentric_orthographic() -> vec3<bool> {
     let at = screen_barycentric(
@@ -52,8 +54,9 @@ fn test_screen_barycentric_orthographic() -> vec3<bool> {
 
 // Perspective projection
 
-// View depths 2, 4 and 8. The weights to the right change by `(-0.293, 0.276, 0.016)` from this
-// pixel to the next, which is well outside the tolerance.
+// With depths 2, 4 and 8, a full pixel step right changes weights by
+// `(-0.293, 0.276, 0.016)`. Substituting that difference for the derivative
+// exceeds the tolerance.
 const near_a = vec4f(-2.0, -2.0, 0.0, 2.0);
 const near_b = vec4f(3.0, -2.0, 0.0, 4.0);
 const near_c = vec4f(0.0, 8.0, 0.0, 8.0);
@@ -74,10 +77,11 @@ fn test_screen_barycentric_opposite_winding() -> vec3<bool> {
     return matches(at, near_weights.xzy, near_ddx.xzy, near_ddy.xzy, 5e-7, 5e-7);
 }
 
-// Very large and very small values, where every intermediate value is still finite and either zero
-// or normal. In tests with two scales, the columns or lanes hold the large scale, then the small.
+// Try extreme scales while keeping intermediate values finite and either normal
+// or zero. Paired columns or lanes put the larger scale first.
 
-// Scales 2^27 and 2^-31 put the largest corner at 2^30 and the smallest at 2^-30.
+// Scaling by 2^27 and 2^-31 exercises corner magnitudes up to 2^30 and down to
+// 2^-30.
 @buffer(scales, array(0x4d000000u, 0x30000000u))
 @expects(mat2x3f(vec3f(1.0), vec3f(1.0)))
 fn test_screen_barycentric_range_ends() -> mat2x3f {
@@ -89,9 +93,9 @@ fn test_screen_barycentric_range_ends() -> mat2x3f {
     return results;
 }
 
-// A thin sliver far from the pixel, with a corner level with the eye, worked out by hand with
-// exact fractions. The large weights nearly cancel in the visible depth, so its relative error
-// can reach a few times 2^-24 times 2049. Scales 2^29 and 2^-30.
+// For this distant sliver one corner lies at eye level. Hand calculations use
+// exact fractions. Large weights nearly cancel in the visible depth, allowing
+// relative error of a few times 2^-24 times 2049. Use scales 2^29 and 2^-30.
 @buffer(scales, array(0x4e000000u, 0x30800000u))
 @expects(mat2x2f(vec2f(1.0), vec2f(1.0)))
 fn test_screen_barycentric_range_ends_large_gradient() -> mat2x2f {
@@ -112,8 +116,8 @@ fn test_screen_barycentric_range_ends_large_gradient() -> mat2x2f {
     return results;
 }
 
-// A pixel close to corner `a`, so that two weights are 1/128. The weights are `(1 - x - y, x, y)`
-// for the NDC position `(x, y)`. Scales 2^30 and 2^-30.
+// Near `a`, two weights equal 1/128. At NDC position `(x, y)` the weights are
+// `(1 - x - y, x, y)`. Use scales 2^30 and 2^-30.
 @buffer(scales, array(0x4e800000u, 0x30800000u))
 @expects(vec2<bool>(true))
 fn test_screen_barycentric_range_ends_small_weights() -> vec2<bool> {
@@ -131,9 +135,10 @@ fn test_screen_barycentric_range_ends_small_weights() -> vec2<bool> {
     return results;
 }
 
-// The triangle of `test_screen_barycentric_orthographic` with `uv` far off screen, where the
-// weights are `(1 - u - v, u, v)`. The tolerances allow relative errors of a few times 1e-7 in
-// weights near 2^11, which carry over to the visible depth. Scales 2^30 and 2^-30.
+// Move `uv` far off screen for the triangle in
+// `test_screen_barycentric_orthographic`. The weights remain
+// `(1 - u - v, u, v)`. Allow a few times 1e-7 relative error in weights near
+// 2^11 and the resulting visible depth. Use scales 2^30 and 2^-30.
 @buffer(scales, array(0x4e800000u, 0x30800000u))
 @expects(mat2x3f(vec3f(1.0), vec3f(1.0)))
 fn test_screen_barycentric_range_ends_uv() -> mat2x3f {
@@ -158,7 +163,8 @@ fn test_screen_barycentric_range_ends_uv() -> mat2x3f {
     return results;
 }
 
-// Project a point built from known weights with `clip_to_uv`, and get those weights back.
+// Project a point with known weights using `clip_to_uv` and check that
+// interpolation recovers them.
 @expects(true)
 fn test_screen_barycentric_inverts_clip_to_uv() -> bool {
     let clip = 0.5 * near_a + 0.25 * near_b + 0.25 * near_c;
@@ -166,15 +172,16 @@ fn test_screen_barycentric_inverts_clip_to_uv() -> bool {
     return approx_eq_abs_vec3f(at.weights, vec3f(0.5, 0.25, 0.25), 5e-7);
 }
 
-// A tiny triangle whose cross products sum to 1.25 * 2^-100. The corners have `w` of 2^-30, 2^-29
-// and 2^-28, and lie 2^-51 or 2^-50 from the pixel's own x and y at that `w`. Worked out by hand
-// with exact fractions, as is the next test.
+// For this tiny triangle the cross products sum to 1.25 * 2^-100. At corner `w`
+// values of 2^-30, 2^-29 and 2^-28, the x and y offsets from the pixel are
+// 2^-51 or 2^-50. This test and the next use exact fractions calculated by
+// hand.
 @buffer(scales, array(0x26800000u, 0x30800000u))
 @expects(vec3<bool>(true))
 fn test_screen_barycentric_tiny_cross_products() -> vec3<bool> {
     let offset = bitcast<f32>(scales[0]);
     let w = bitcast<f32>(scales[1]) * vec3f(1.0, 2.0, 4.0);
-    // The pixel is at (2^-20, 2^-19) in NDC.
+    // Use NDC pixel position (2^-20, 2^-19).
     let ndc = vec2f(9.5367431640625e-7, 0.0000019073486328125);
     let at = screen_barycentric(
         vec2f(0.500000476837158203125, 0.49999904632568359375),
@@ -186,8 +193,9 @@ fn test_screen_barycentric_tiny_cross_products() -> vec3<bool> {
     return matches(at, vec3f(0.4, 0.4, 0.2), vec3f(-204.8, 307.2, -102.4), vec3f(102.4, 102.4, -204.8), 5e-7, 5e-4);
 }
 
-// Gradients of almost 2^89, and 2^102 before they are scaled to a pixel. The two large weights
-// cancel, which leaves a visible `w` of 2^30. The tolerance is 1e-6 of the largest gradient.
+// Two large weights cancel to leave visible `w` equal to 2^30. Gradients reach
+// almost 2^102 before pixel scaling and almost 2^89 after it. Allow 1e-6 times
+// the largest gradient.
 @buffer(scales, array(0x2d800000u, 0x30800000u, 0x4e800000u))
 @expects(vec2<bool>(true))
 fn test_screen_barycentric_huge_gradient() -> vec2<bool> {
@@ -208,7 +216,7 @@ fn test_screen_barycentric_huge_gradient() -> vec2<bool> {
 
 // Corners behind the eye
 
-// The floor `y = -1`, from depth 6 in front of the eye to 2 behind it.
+// The floor at `y = -1` spans depths from 6 ahead of the eye to 2 behind it.
 const floor_a = vec4f(-4.0, -2.0, 0.0, 6.0);
 const floor_b = vec4f(4.0, -2.0, 0.0, 6.0);
 const floor_c = vec4f(0.0, -2.0, 0.0, -2.0);
@@ -226,14 +234,15 @@ fn test_screen_barycentric_corner_behind_eye() -> vec3<bool> {
     );
 }
 
-// A pixel that sees the floor beyond the edge from `floor_a` to `floor_b`, 8 in front of the eye.
+// The ray hits the floor 8 units ahead of the eye beyond the edge joining
+// `floor_a` and `floor_b`.
 @expects(vec3<bool>(true))
 fn test_screen_barycentric_outside_triangle() -> vec3<bool> {
     let at = screen_barycentric(vec2f(0.5625, 0.625), floor_a, floor_b, floor_c, small_viewport);
     return matches(at, vec3f(0.5, 0.75, -0.25), vec3f(-0.25, 0.25, 0.0), vec3f(-0.75, -1.25, 2.0), 1e-6, 2e-6);
 }
 
-// The same floor, with the last corner level with the eye.
+// Move the last floor corner to eye depth.
 @expects(vec3<bool>(true))
 fn test_screen_barycentric_corner_at_zero_w() -> vec3<bool> {
     let at = screen_barycentric(vec2f(0.4375, 0.875), floor_a, floor_b, vec4f(1.0, -2.0, 0.0, 0.0), small_viewport);
@@ -268,11 +277,11 @@ fn test_screen_barycentric_tilted_behind_eye() -> vec3<bool> {
 
 // Precision
 
-// About a tenth of a pixel across, at depths near 1000. The error may reach about
-// `1e-7 * 1920 / 0.1`, or 2e-3, and the largest gradient is 12. Computing the areas from the
-// clip positions before moving the pixel to the origin misses these tolerances.
+// At depths near 1000 this triangle spans about 0.1 pixel. Allow about
+// `1e-7 * 1920 / 0.1` or 2e-3, with a largest gradient of 12. Computing areas
+// before centring on the pixel exceeds these tolerances.
 //
-// Columns: scales 1, 2^19 and 2^-39.
+// Columns use scales 1, 2^19 and 2^-39 respectively.
 @buffer(scales, array(0x3f800000u, 0x49000000u, 0x2c000000u))
 @expects(mat3x3f(vec3f(1.0), vec3f(1.0), vec3f(1.0)))
 fn test_screen_barycentric_tiny_distant() -> mat3x3f {
@@ -297,8 +306,9 @@ fn test_screen_barycentric_tiny_distant() -> mat3x3f {
     return results;
 }
 
-// One corner is 2^-10 from the eye and the visible point 0.48, a ratio of 493. The weights may be
-// off by about `1e-7 * 493`, or 5e-5, and the gradients by that much of the largest one, 125.
+// The visible point at 0.48 is 493 times farther than the corner at 2^-10.
+// Allow weight error of about `1e-7 * 493` or 5e-5. Scale that allowance by the
+// largest gradient, 125, for derivatives.
 @buffer(scales, array(0x3f800000u))
 @expects(vec3<bool>(true))
 fn test_screen_barycentric_corner_near_eye() -> vec3<bool> {
@@ -319,9 +329,10 @@ fn test_screen_barycentric_corner_near_eye() -> vec3<bool> {
     );
 }
 
-// A floor 100 km across, seen from 1.75 m above, 5.24 m from the eye. Two corners are behind the
-// eye. The largest `w` is 1.7e4 times that of the visible point, so the gradients may be off
-// by about 1.7e-3 of the largest one, 1.2e-7.
+// View a 100 km floor from 1.75 m above it. The visible point is 5.24 m away
+// and two corners lie behind the eye. The largest `w` is 1.7e4 times the
+// visible point's, allowing errors of about 1.7e-3 times the largest gradient,
+// 1.2e-7.
 @buffer(scales, array(0x3f800000u))
 @expects(vec3<bool>(true))
 fn test_screen_barycentric_huge() -> vec3<bool> {
@@ -342,9 +353,11 @@ fn test_screen_barycentric_huge() -> vec3<bool> {
     );
 }
 
-// Zero results. Every product below is exact.
+// Expect zeros here because every product is exact and no plane is visible in
+// front of the eye.
 
-// Lanes: collinear corners with the pixel off their line and on it, then coincident corners.
+// Test collinear corners with the pixel off the line, then on it. The final
+// lane uses coincident corners.
 @expects(vec3<bool>(true))
 fn test_screen_barycentric_zero_area() -> vec3<bool> {
     let a = vec4f(-1.0, -1.0, 0.0, 1.0);
@@ -357,9 +370,9 @@ fn test_screen_barycentric_zero_area() -> vec3<bool> {
     );
 }
 
-// A triangle with area whose plane `x = y` contains the eye. Lanes: the pixel off the line it
-// projects to, where the plane equations alone give the weights `(1, 1, -1)` of the eye itself,
-// and on that line.
+// The triangle has area but its plane `x = y` contains the eye. Off the
+// projected line, solving only the plane equations gives the eye's weights
+// `(1, 1, -1)`. The second lane lies on the line.
 @expects(vec2<bool>(true))
 fn test_screen_barycentric_edge_on() -> vec2<bool> {
     let a = vec4f(-1.0, -1.0, 0.0, 1.0);
@@ -371,9 +384,9 @@ fn test_screen_barycentric_edge_on() -> vec2<bool> {
     );
 }
 
-// Lanes: above the floor's horizon, where the pixel lines up with a point of the triangle behind
-// the eye, whose weights are all positive; closer to the horizon, where it lines up with the plane
-// beyond the triangle; exactly at the horizon; and a whole triangle behind the eye.
+// The first ray above the horizon meets the triangle behind the eye despite all
+// positive weights. The next meets the plane beyond the triangle. Then test the
+// horizon itself and a triangle wholly behind the eye.
 @expects(vec4<bool>(true))
 fn test_screen_barycentric_not_in_front() -> vec4<bool> {
     return vec4(

@@ -129,11 +129,13 @@ for a known limitation.
 ## Later candidates
 
 - **Small linear systems.** Stone's dual contouring shader (`dc.wesl`)
-  solves a 3×3 system. Evaluate a direct solver against the existing
-  matrix inverse, including how to report a singular system. Keep the
-  regularization strength and vertex placement policy in Stone.
-- **Isosurfaces.** Evaluate reusable cell classification and edge crossings
-  against Stone's `generate.wesl` and `tables.wesl`.
+  solves a 3×3 system. Evaluate
+  [`positive_definite_solve_3x3`](../lib/linalg.md#linalg-matrix--fn-positive_definite_solve_3x3)
+  there, including how to handle a singular system. Keep the regularization
+  strength and vertex placement policy in Stone.
+- **Isosurfaces.** Evaluate the cell classification and edge crossings in
+  [`geom::marching`](../lib/geom.md#module-geommarching) against Stone's
+  `generate.wesl` and `tables.wesl`.
 - **Search and shading.** Revisit Eytzinger layouts after GPU measurements,
   and alternative triplanar normal blends or biplanar mapping when a caller
   needs them.

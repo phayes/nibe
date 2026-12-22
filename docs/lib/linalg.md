@@ -250,8 +250,8 @@ public fn inverse_mat3x3f(m: mat3x3f) -> mat3x3f
 Requires entries no larger than about $`3.8 \times 10^{12}`$ in magnitude, so that
 every product of 3 entries and its sums stay finite.
 
-To solve a system with a symmetric positive definite matrix, use
-[`positive_definite_solve_3x3`](linalg.md#linalg-matrix--fn-positive_definite_solve_3x3), which is more accurate.
+For a symmetric positive definite 3 × 3 system, solve directly with
+[`positive_definite_solve_3x3`](linalg.md#linalg-matrix--fn-positive_definite_solve_3x3) for better accuracy.
 
 </div>
 
@@ -433,24 +433,26 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 ### positive_definite_solve_3x3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L424" title="View the first implementation of positive_definite_solve_3x3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L426" title="View the first implementation of positive_definite_solve_3x3 on GitHub">Source</a></p>
 
-Solves `m * x = b` for `x`, where `m` is a symmetric
-[positive definite](https://en.wikipedia.org/wiki/Definite_matrix) 3 × 3 matrix.
+Returns the solution `x` of `m * x = b` for a symmetric [positive
+definite](https://en.wikipedia.org/wiki/Definite_matrix) 3 × 3 matrix `m`.
 
-Use this instead of [`inverse`](linalg.md#linalg-matrix--fn-family-inverse) for a step of Newton's method or a least-squares fit.
-It stays accurate when `m` is much stiffer in one direction than in another, where
-the inverse can lose every digit.
+Use this for a Newton step or a least-squares fit. When `m` stretches some
+directions much more than others, [`inverse`](linalg.md#linalg-matrix--fn-family-inverse) can lose every digit. Solving
+directly improves accuracy.
 
-Only the diagonal and the entries below it are read: `m[0]`, `m[1].yz` and `m[2].z`.
+Only the diagonal and lower triangle matter. Supply `m[0]`, `m[1].yz` and
+`m[2].z`.
 
-The length of the error, relative to the length of `x`, is about $`1 \times 10^{-7}`$ times the ratio
-of the largest to the smallest eigenvalue of `m`, and often much less. This holds for
-ratios up to about $`1 \times 10^{6}`$, while the eigenvalues and the length of `b` are from $`2^{-30}`$ to
-$`2^{30}`$. A zero `b` gives zero.
+Divide the largest eigenvalue of `m` by the smallest to estimate sensitivity
+to rounding. The error length divided by the length of `x` is about $`1 \times 10^{-7}`$
+times this ratio, often much less. This estimate applies for ratios up to
+about $`1 \times 10^{6}`$ when the eigenvalues and the length of `b` lie between $`2^{-30}`$ and
+$`2^{30}`$. A zero `b` returns zero.
 
-`m` must be positive definite. For any other matrix the result is unspecified: it can
-be wrong, very large, or not finite.
+Positive definiteness requires every eigenvalue to be positive. Otherwise
+the result is unspecified and can be wrong, extremely large or nonfinite.
 
 <div class="nibe-variants" data-family="positive_definite_solve_3x3" data-axes="">
 
@@ -458,7 +460,7 @@ be wrong, very large, or not finite.
 
 #### `nibe_gpu::linalg::matrix::positive_definite_solve_3x3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L424" title="View positive_definite_solve_3x3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L426" title="View positive_definite_solve_3x3 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

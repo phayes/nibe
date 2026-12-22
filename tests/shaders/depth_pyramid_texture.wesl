@@ -18,7 +18,7 @@ struct Query {
 @group(0) @binding(3) var<storage, read_write> results: array<vec2u>;
 @group(0) @binding(4) var destination: texture_storage_2d<r32float, write>;
 
-// Builds one level of a reversed-Z pyramid from the level above it.
+// Combine depths from the next finer level to build one reversed-Z mip.
 @compute @workgroup_size(8, 8)
 fn build_reversed(@builtin(global_invocation_id) id: vec3u) {
     if any(id.xy >= textureDimensions(destination)) { return; }
@@ -26,8 +26,8 @@ fn build_reversed(@builtin(global_invocation_id) id: vec3u) {
     textureStore(destination, id.xy, vec4f(depth));
 }
 
-// Reduces every level of both chains but the last, reading through the view of
-// the whole chain. Writes the results level after level, in rows.
+// Read both full-chain views and reduce every level except the last. Store each
+// output level in row order, one level after another.
 @compute @workgroup_size(1)
 fn reduce_levels() {
     let dims = textureDimensions(standard);

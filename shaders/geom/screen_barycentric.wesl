@@ -1,17 +1,19 @@
 // Generated from src/shaders/geom/screen_barycentric.wesl.j2. Do not edit.
-//! Find where a pixel lies on a projected triangle, and how that changes from
-//! one pixel to the next.
+//! Interpolate values across a projected triangle and find how quickly they
+//! change across the screen.
 //!
-//! A fragment shader gets interpolated attributes and `dpdx` from the
-//! rasterizer. A pass that knows only which triangle covers each pixel, such as
-//! one that shades a visibility buffer in a compute shader, has to work them
-//! out itself. [`screen_barycentric`] gives the triangle's three
-//! [barycentric weights](https://en.wikipedia.org/wiki/Barycentric_coordinate_system) at a pixel, corrected for perspective, and
-//! their screen-space gradients.
+//! If a compute shader knows which triangle covers a pixel, it still needs to
+//! work out how much each corner contributes. [`screen_barycentric`] returns
+//! those three [barycentric
+//! weights](https://en.wikipedia.org/wiki/Barycentric_coordinate_system),
+//! corrected for perspective, and their rates of change across the screen. This
+//! is useful when shading a visibility buffer without access to interpolated
+//! fragment attributes or `dpdx`.
 //!
-//! The weights interpolate any value given at the corners. The gradients
-//! interpolate the same corner values to give that value's change per pixel,
-//! as `textureSampleGrad` expects:
+//! Combine the three corner values using `weights` to get the value at the
+//! pixel. Use `ddx` and `ddy` in place of `weights` to find its change per
+//! pixel along each axis. For example, `textureSampleGrad` needs both rates to
+//! filter a texture.
 //!
 //! ```wesl
 //! import nibe_gpu::geom::barycentric::barycentric_interpolate_vec2f;
@@ -32,130 +34,131 @@
 //! }
 //! ```
 //!
-//! Attributes that share a large offset, such as positions far from the origin,
-//! lose accuracy in their gradients. Subtract the offset from all three corners
-//! first, for example by using positions relative to the camera.
+//! Large offsets common to all corners reduce gradient accuracy. Subtract the
+//! shared offset first. For distant positions, use coordinates relative to the
+//! camera.
 
 import nibe_gpu::math::float::reciprocal::div_or_vec3f;
 
-/// Barycentric weights of a triangle at a pixel, with their screen-space
-/// gradients. The components of each field belong to corners `a`, `b` and `c`.
+/// Each corner's contribution at a pixel and how it changes across the screen.
+/// The three components of every field correspond to `a`, `b` and `c`, in
+/// order.
 public struct ScreenBarycentric {
-    /// Weights of the three corners, which sum to 1 up to rounding. All zero
-    /// when the pixel does not see the triangle's plane.
+    /// The corner weights sum to 1 up to rounding. All are zero if the pixel
+    /// cannot see the triangle's plane.
     weights: vec3f,
 
-    /// Change in `weights` per pixel to the right. The components sum to 0 up
-    /// to rounding.
+    /// Rate of change of `weights` per pixel to the right. The components sum
+    /// to 0 up to rounding.
     ddx: vec3f,
 
-    /// Change in `weights` per pixel down the screen. The components sum to 0
+    /// Rate of change of `weights` per pixel downwards. The components sum to 0
     /// up to rounding.
     ddy: vec3f,
 }
 
-/// Returns the perspective-correct barycentric weights of the triangle `a`,
-/// `b`, `c` at the screen position `uv`, with their change per pixel.
+/// Returns the perspective-correct contribution of each triangle corner at `uv`
+/// and the change in each weight per pixel.
 ///
-/// - `uv` runs from (0, 0) at the top-left of the viewport to (1, 1) at the
-///   bottom-right, as for [`clip_to_uv`](nibe_gpu::transforms::projection::clip_to_uv).
-///   The centre of a pixel is at `(vec2f(pixel) + 0.5) / viewport_size`.
-/// - `a`, `b` and `c` are clip-space corners in either winding order, before
-///   division by `w`. Their `z` is not used. To match a rasterized image, pass
-///   the positions it was drawn with, including any camera jitter.
-/// - `viewport_size` is the viewport's width and height in pixels. Both must be
+/// - Measure `uv` from (0, 0) at the viewport's top left to (1, 1) at its
+///   bottom right, as in
+///   [`clip_to_uv`](nibe_gpu::transforms::projection::clip_to_uv). Use
+///   `(vec2f(pixel) + 0.5) / viewport_size` for a pixel centre.
+/// - Pass `a`, `b` and `c` in clip space before dividing by `w`, in either
+///   winding order. The function ignores `z`. To match a rendered image, use
+///   the same positions, including any camera jitter.
+/// - Give `viewport_size` in pixels, width first. Both dimensions must be
 ///   positive.
 ///
-/// Works for perspective and orthographic projections. Corners may lie behind
-/// the eye, with zero or negative `w`, so a triangle that the hardware clipped
-/// needs no clipping here.
+/// Both perspective and orthographic projections work. You can pass the
+/// original triangle even if the hardware clipped it. Corners may have zero or
+/// negative `w`, including corners behind the eye.
 ///
-/// `uv` may lie outside the triangle. The weights then describe the plane
-/// beyond its edges, and one or two are negative. The pixel sees the triangle
-/// itself when no weight is negative and the weights are not all zero. This
-/// ignores the near and far clipping planes.
+/// Outside the triangle, the weights extend interpolation across its plane. One
+/// or two weights are then negative. To test whether the pixel sees the
+/// triangle, check that all weights are nonnegative and at least one is
+/// positive. This test ignores the near and far clipping planes.
 ///
-/// `ddx` and `ddy` are exact derivatives at `uv`, scaled to one pixel, not
-/// differences from the neighbouring pixels. `textureSampleGrad` uses them to
-/// estimate the area of texture under this pixel. Derivatives suit that because
-/// they stay meaningful where a neighbouring pixel misses the triangle or looks
-/// past its horizon. `dpdx` and `dpdy` use differences, so their values differ
-/// where depth changes noticeably from one pixel to the next. To get such a
-/// difference, call this function for both pixels and subtract the weights,
-/// unless either result is all zero.
+/// `ddx` and `ddy` give the exact derivatives at `uv`, scaled to one pixel.
+/// They let `textureSampleGrad` estimate the area of texture under the pixel
+/// even if a neighbour misses the triangle or looks past its horizon.
 ///
-/// All three fields are zero when the pixel does not see the triangle's plane
-/// in front of the eye:
+/// `dpdx` and `dpdy` use differences between pixels. These can differ
+/// noticeably from derivatives when depth changes rapidly. To get a difference,
+/// evaluate both pixels and subtract their weights unless either result is all
+/// zero.
 ///
-/// - The triangle has no area on screen, because its corners are collinear or
-///   coincide, or because it is seen exactly edge-on. Rounding can hide this, as
-///   described at the end.
-/// - The plane is behind the eye at this pixel, or the pixel looks along it.
+/// All three fields are zero if the pixel cannot see the plane in front of the
+/// eye. This happens in either of these cases.
 ///
-/// Accuracy inside a triangle depends on its shape and depth. These estimates
-/// can be a few times too low. Errors in the gradients are relative to the
-/// largest component of `ddx` and `ddy` together.
+/// - The projected triangle has zero area. Its corners coincide or lie on one
+///   line, or the triangle is exactly edge-on. Rounding can mask this case as
+///   described below.
+/// - At this pixel the plane lies behind the eye or the viewing ray runs
+///   parallel to it.
 ///
-/// - **Small or thin on screen:** for a triangle no longer than the viewport,
-///   expect errors in the weights and gradients of about 1e-7 times the
-///   viewport's size divided by the triangle's smallest height, both in pixels.
-///   That is about 2e-4 for a triangle one pixel thick in a viewport 1920 pixels
-///   wide. Distance from the eye alone does not matter. A thin triangle that
-///   extends far off screen can have errors hundreds of times larger.
-/// - **Reaching far beyond the visible point:** the gradients, but not the
-///   weights, have errors of about 1e-7 times the largest corner `w` divided by
-///   the `w` of the visible point.
-/// - **One corner much closer than the visible point:** the weights and
-///   gradients have errors of about 1e-7 times the `w` of the visible point
-///   divided by the largest magnitude among that corner's `x`, `y` and `w`.
-/// - **Several of these at once:** multiply the first estimate by the larger of
-///   the two ratios of `w` that apply.
+/// Inside the triangle, use the following estimates to judge accuracy. Actual
+/// errors can be a few times larger. Measure gradient error relative to the
+/// largest component across both `ddx` and `ddy`.
 ///
-/// When one of `ddx` and `ddy` is far smaller than the other, it can be entirely
-/// wrong, because its error is on the scale of the larger one. This happens for
-/// long thin triangles that run almost parallel to a screen axis. The error is
-/// still small beside the larger gradient.
+/// - For a triangle no longer than the viewport, expect weight and gradient
+///   errors of about 1e-7 times the viewport size divided by the triangle's
+///   smallest height, both in pixels. A triangle one pixel thick in a viewport
+///   1920 pixels wide gives about 2e-4. Distance from the eye alone has no
+///   effect. A thin triangle extending far off screen can have hundreds of
+///   times this error.
+/// - If the triangle extends far beyond the visible point, expect gradient
+///   errors of about 1e-7 times the largest corner `w` divided by the visible
+///   point's `w`. This effect does not apply to weights.
+/// - If a corner is much closer than the visible point, expect weight and
+///   gradient errors of about 1e-7 times the visible point's `w` divided by the
+///   largest magnitude among that corner's `x`, `y` and `w`.
+/// - When effects overlap, multiply the first estimate by the larger applicable
+///   ratio from the two depth estimates.
 ///
-/// Inputs are always in range when:
+/// For a long thin triangle nearly parallel to a screen axis, one gradient can
+/// be much smaller than the other. Its error can overwhelm it entirely while
+/// remaining small relative to the larger gradient.
 ///
-/// - all three corners are on screen, with `w` from 2^-8 to 2^12,
-/// - each clip `x` and `y` is zero or at least 2^-32 in magnitude,
-/// - the viewport is from 1 to 16384 pixels wide and high, and
-/// - the pixel is inside the triangle, at least a quarter of a pixel from every
-///   edge.
+/// The following conditions together guarantee that the inputs are in range.
 ///
-/// Being in range does not make the result accurate: the estimates above still
-/// apply.
+/// - All three corners are on screen with `w` from 2^-8 to 2^12.
+/// - Each clip `x` and `y` is zero or has magnitude at least 2^-32.
+/// - Viewport width and height are each 1 to 16384 pixels.
+/// - The pixel lies inside the triangle at least a quarter of a pixel from
+///   every edge.
 ///
-/// Many other inputs are in range too. The general rule has two parts, and the
-/// result is unspecified for inputs that break either.
+/// The accuracy estimates still apply even within this range.
 ///
-/// First, every value computed along the way must be finite, and either zero or
-/// at least 2^-126 in magnitude, even after rounding. These values are:
+/// Other inputs also work if they meet both general requirements below. Outside
+/// these requirements the result is unspecified.
 ///
-/// - The pixel's position in normalized device coordinates, `ndc`, which runs
-///   from -1 to 1 across the screen with y up, and `2 * uv`, used to find it.
-/// - Each corner's offset from the pixel, `xy - ndc * w`, and the product in it.
-/// - The cross product of each two offsets, the two products it subtracts, and
-///   the sums of any two and of all three cross products.
-/// - The weights, each weight times its corner's `w`, and the sums of any two
-///   and of all three of those products. The sum of all three is the `w` of the
-///   visible point.
-/// - The differences between offsets, those times the `w` of the visible point,
-///   and the gradients per unit of `ndc`.
-/// - The size of a pixel in `ndc`, `2 / viewport_size`, and the returned
-///   gradients per pixel.
+/// First, each of the following intermediate values must remain finite after
+/// rounding. Each must be zero or have magnitude at least 2^-126.
 ///
-/// Second, the total rounding error in the sum of the three cross products must
-/// be smaller than that sum, and the same for the `w` of the visible point. The
-/// error can be larger when the terms of either sum nearly cancel, for example
-/// when the weights are huge because the triangle is seen almost edge-on. The
-/// visible point can then seem to be behind the eye, which gives zeros, or much
-/// farther away than it is.
+/// - Both `2 * uv` and the resulting pixel position `ndc` in normalized device
+///   coordinates, which run from -1 to 1 across the screen with y up.
+/// - Each corner's offset `xy - ndc * w` from the pixel and the product
+///   `ndc * w`.
+/// - Each pair of offsets' cross product, both products in that subtraction,
+///   and the sums of any two and all three cross products.
+/// - Each weight, its product with the corresponding corner's `w`, and the sums
+///   of any two and all three products. The full sum gives the visible point's
+///   `w`.
+/// - Differences between offsets, their products with the visible point's `w`,
+///   and gradients per unit of `ndc`.
+/// - Pixel size in `ndc` (`2 / viewport_size`) and the returned gradients per
+///   pixel.
 ///
-/// The one exception is a sum whose exact value is zero, as for collinear
-/// corners or a triangle seen exactly edge-on. The result is zero if the sum is
-/// also computed as zero. Otherwise it is unspecified.
+/// Second, for both the sum of the three cross products and the visible point's
+/// `w`, the total rounding error must be smaller in magnitude than the sum
+/// itself. Nearly cancelling terms can violate this rule. For example, a nearly
+/// edge-on triangle can produce huge weights. The visible point can then appear
+/// much farther away or even behind the eye, giving zeros in the latter case.
+///
+/// An exactly zero sum is the exception. This can occur for collinear corners
+/// or an exactly edge-on triangle. If the computed sum is also zero, the
+/// function returns zeros. Otherwise the result is unspecified.
 @must_use
 public fn screen_barycentric(
     uv: vec2f,
@@ -164,21 +167,23 @@ public fn screen_barycentric(
     c: vec4f,
     viewport_size: vec2f,
 ) -> ScreenBarycentric {
-    // Move the pixel to the origin of the xy plane without dividing by any `w`.
-    // Subtracting first keeps small triangles accurate.
+    // Centre the xy coordinates on the pixel before any division by `w` to
+    // preserve precision for small triangles.
     let ndc = vec2f(2.0 * uv.x - 1.0, 1.0 - 2.0 * uv.y);
     let w = vec3f(a.w, b.w, c.w);
     let x = vec3f(a.x, b.x, c.x) - ndc.x * w;
     let y = vec3f(a.y, b.y, c.y) - ndc.y * w;
 
-    // The weights cancel both x and y. They are in proportion to the areas
-    // `cross_2d(b, c)`, `cross_2d(c, a)` and `cross_2d(a, b)` of the moved corners.
+    // The weighted offsets must sum to zero in x and y. The signed areas
+    // `cross_2d(b, c)`, `cross_2d(c, a)` and `cross_2d(a, b)` give the relative
+    // weights.
     let areas = cross(x, y);
     let total = areas.x + areas.y + areas.z;
     let weights = div_or_vec3f(areas, vec3f(total), vec3f(0.0));
 
-    // The clip `w` of the visible point. It is zero for an edge-on triangle,
-    // where only the eye itself is on both the ray and the plane, and for zero weights.
+    // Recover the visible point's clip `w`. Zero weights give zero. For an
+    // edge-on triangle only the eye lies on both the ray and the plane, so `w`
+    // is also zero.
     //
     // Its sign and size can be trusted when `Σ(e * |w|) + 3u * Σ|weights * w| < |hit_w|`, where
     // `u = 2^-23`. Here `e = (E + |weights| * T) / |total| + 2.5u * |weights|` estimates the
@@ -189,12 +194,13 @@ public fn screen_barycentric(
         return ScreenBarycentric(vec3f(0.0), vec3f(0.0), vec3f(0.0));
     }
 
-    // Differentiating `areas / total` by NDC x and y leaves only `hit_w` and
-    // the opposite edge of each corner.
+    // The derivative of `areas / total` along either NDC axis depends only on
+    // `hit_w` and the edge opposite each corner.
     let by_ndc_x = hit_w * (y.yzx - y.zxy) / total;
     let by_ndc_y = hit_w * (x.zxy - x.yzx) / total;
 
-    // One pixel is `2 / viewport_size` in NDC, and NDC y points up the screen.
+    // Scale by `2 / viewport_size` per pixel and reverse y because NDC y
+    // increases upwards.
     return ScreenBarycentric(
             weights,
             by_ndc_x * (2.0 / viewport_size.x),

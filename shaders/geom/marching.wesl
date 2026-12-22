@@ -1,96 +1,100 @@
 // Generated from src/shaders/geom/marching.wesl.j2. Do not edit.
-//! Extract contour lines and surface meshes from a scalar field sampled on a
-//! grid, with [marching squares and marching cubes](https://en.wikipedia.org/wiki/Marching_cubes).
+//! Trace a contour in 2D or build a surface mesh in 3D with [marching squares
+//! and marching cubes](https://en.wikipedia.org/wiki/Marching_cubes). Start
+//! with a grid of numbers, such as heights or signed distances, and choose the
+//! value `level` to trace.
 //!
-//! Each square or cube between neighbouring samples is a cell. A cell is
-//! handled on its own, in three steps:
+//! Work on one cell at a time. A cell is the square or cube between
+//! neighbouring samples.
 //!
-//! 1. [`marching_case_2d`] or [`marching_case_3d`] turns the samples at its
-//!    corners into a case number.
-//! 2. [`marching_segment_count`] and [`marching_segment_edges`], or
-//!    [`marching_triangle_count`] and [`marching_triangle_edges`], list the
-//!    output of that case as edges of the cell.
-//! 3. [`marching_vertex_2d`] or [`marching_vertex_3d`] places a vertex where
-//!    the field crosses each edge.
+//! 1. Find which corners lie inside with [`marching_case_2d`] or
+//!    [`marching_case_3d`]. The resulting number identifies the cell's case.
+//! 2. In 2D, use [`marching_segment_count`] and [`marching_segment_edges`] to
+//!    find the edges each segment crosses. In 3D, use
+//!    [`marching_triangle_count`] and [`marching_triangle_edges`] to find the
+//!    edges that hold each triangle's vertices.
+//! 3. Pass each edge to [`marching_vertex_2d`] or [`marching_vertex_3d`] to
+//!    find the crossing point.
 //!
-//! Your shader owns the buffers and textures and reads the samples.
+//! Your shader supplies the buffers and textures and reads the corner samples.
 //!
-//! Samples must be finite. If some are missing, skip every cell that has a
-//! missing corner and give it a count of 0. The output is then open around
-//! the gap.
+//! Use finite samples. If any corner is missing, skip the cell and record a
+//! count of 0. This leaves an opening around the missing data.
 //!
 //! ### Inside and outside
 //!
-//! A sample below `level` is inside. A sample equal to `level` is outside.
-//! For a signed distance pass the distances and a level of `0`. For a density
-//! that is higher inside, negate both the samples and the level.
+//! Only samples strictly below `level` are inside. Equality counts as outside.
+//! For signed distances, use `0` as the level. If larger values mean higher
+//! density inside the shape, negate both the samples and the level.
 //!
-//! - Contour segments keep the inside on their left with +x right and +y up,
-//!   so a contour runs counterclockwise around an inside region.
-//! - Triangles are counterclockwise seen from outside. For corners `a`, `b`
-//!   and `c`, `cross(b - a, c - a)` points outward in right-handed axes.
+//! - Follow a segment from start to end with +x right and +y up. The inside
+//!   stays on your left, so contours run counterclockwise around inside
+//!   regions.
+//! - Viewed from outside, triangle vertices run counterclockwise. In
+//!   right-handed coordinates, `cross(b - a, c - a)` points outward for
+//!   vertices `a`, `b` and `c`.
 //!
-//! Scaling by a negative factor along one axis reverses both.
+//! A negative scale on one axis reverses both orientations.
 //!
 //! ### Corners and edges
 //!
-//! - Corner `x + 2 * y + 4 * z` is at offset `(x, y, z)` from the cell's
-//!   lowest corner, where each offset is `0` or `1`. In 2D leave out `z`. This
-//!   is the order that `bilinear` and `trilinear` in
-//!   `nibe_gpu::math::interpolation` take their corners in.
-//! - Edges run from their lower corner to their higher corner. In 2D, edges 0
-//!   and 1 run along x and 2 and 3 along y. In 3D, edges 0 to 3 run along x,
-//!   4 to 7 along y and 8 to 11 along z. Within an axis they are in the order
-//!   of their lower corners.
+//! - Number corners by `x + 2 * y + 4 * z`. Each coordinate is an offset of `0`
+//!   or `1` from the cell's lowest corner. Omit `z` in 2D. This matches the
+//!   corner order of `bilinear` and `trilinear` in
+//!   `nibe_gpu::math::interpolation`.
+//! - Follow each edge from its lower corner to its higher corner. In 2D, edges
+//!   0 and 1 follow x, and 2 and 3 follow y. In 3D, edges 0 to 3 follow x, 4 to
+//!   7 follow y and 8 to 11 follow z. Within each group, sort by lower corner
+//!   number.
 //!
-//! [`marching_corner_2d`], [`marching_corner_3d`], [`marching_edge_2d`] and
-//! [`marching_edge_3d`] convert these numbers to offsets and corners.
+//! Use [`marching_corner_2d`] or [`marching_corner_3d`] to look up an offset
+//! and [`marching_edge_2d`] or [`marching_edge_3d`] to look up an edge's
+//! corners.
 //!
 //! ### Closed surfaces
 //!
-//! Every cell must read exactly the same value for the same grid point. Store
-//! the samples and read them back. If each cell evaluates the field itself,
-//! two cells can get slightly different values, disagree about which side of
-//! `level` a point is on, and leave a real hole.
+//! Store each grid sample once. Every cell sharing that point must read exactly
+//! the same value. If cells compute it independently, rounding can put the same
+//! point on opposite sides of `level` and leave a hole.
 //!
-//! With shared samples, neighbouring cells always agree about the face or edge
-//! between them. Name each vertex by the grid edge it lies on. Then every side
-//! of a triangle is used by exactly two triangles, in opposite directions,
-//! except on the outer boundary of the grid. The surface is open where it
-//! leaves the grid. To close it there, make the outermost samples outside.
+//! With shared samples, neighbouring cells agree on how to connect vertices
+//! across their common face or edge. Identify each vertex by its grid edge.
+//! Exactly two triangles then use each triangle side in opposite directions,
+//! except at the grid boundary. To close a surface where it leaves the grid,
+//! make all outermost samples outside.
 //!
-//! This is about which vertices are connected, and it is exact. Positions are
-//! rounded: see the section on sharing vertices.
+//! This guarantee applies to connectivity. Rounding can still move vertices
+//! slightly. See the section on sharing vertices.
 //!
-//! When only two diagonally opposite corners of a square are inside, they
-//! could be joined or separate. Here they are always **separate**, on every
-//! square and every face of a cube. Thin diagonal features can break up as a
-//! result. Sample more finely to keep them connected.
+//! If only two diagonally opposite corners are inside, the contour keeps them
+//! separate. This rule applies to every square and every cube face. Use a finer
+//! grid if thin diagonal features break apart.
 //!
-//! ### Write triangles without gaps
+//! ### Pack triangles into a buffer
 //!
-//! Cells produce from 0 to 5 triangles each. To pack them into one buffer:
+//! Each cell produces 0 to 5 triangles. To store them consecutively, first find
+//! where each cell should start writing.
 //!
-//! 1. Write [`marching_triangle_count`] for every cell into `offsets`. Cases 0
-//!    and 255 have no triangles, so write 0 for them without calling it.
+//! 1. Store each cell's [`marching_triangle_count`] in `offsets`. For cases 0
+//!    and 255 you can write 0 directly.
 //! 2. Run `exclusive_scan_sum_u32` from `nibe_gpu::device::scan` over
-//!    `offsets`. This takes several dispatches, which the
-//!    [scan tutorial](../tutorial/scan.md) shows how to plan and record. Each
-//!    count becomes the index of that cell's first triangle.
-//! 3. Visit every cell again and write its triangles from its offset on.
+//!    `offsets`. It replaces each count with the sum of all preceding counts,
+//!    the index of the cell's first triangle. The [scan
+//!    tutorial](../tutorial/scan.md) shows how to plan and record the required
+//!    dispatches.
+//! 3. Visit each cell again and write its triangles starting at its offset.
 //!
-//! The scan leaves the total number of triangles in element 0 of its
-//! workspace. That is only a count, not the arguments of an indirect draw. To
-//! draw without reading it back, write a separate argument buffer with 3 times
-//! the total as the vertex count.
+//! Element 0 of the scan workspace holds the total triangle count. For an
+//! indirect draw without reading this count back to the CPU, write the draw
+//! arguments to a separate buffer. Use 3 times the total as the vertex count.
 //!
-//! The total must fit in a `u32`, or the offsets wrap and cells overwrite each
-//! other. Allowing for 5 triangles in every cell, that is certain up to
-//! 858993459 cells. The indices of separate vertices, 3 per triangle, are
-//! certain to fit up to 286331153 cells.
+//! The total must fit in a `u32`. Otherwise offsets wrap and cells overwrite
+//! one another. Even at 5 triangles per cell, the total fits for up to
+//! 858993459 cells. If you store 3 separate vertices per triangle, their
+//! indices are guaranteed to fit for up to 286331153 cells.
 //!
-//! This is the last step, for a grid of `dims` samples with x varying
-//! fastest and three `vec4f` vertices per triangle:
+//! This example writes three `vec4f` vertices per triangle in step 3. The grid
+//! has `dims` samples with x varying fastest.
 //!
 //! ```wesl
 //! import nibe_gpu::memory::index::flatten_3d;
@@ -126,37 +130,34 @@
 //! }
 //! ```
 //!
-//! The same steps work for contour segments, with at most 2 per cell. Cases 0
-//! and 15 have none.
+//! For 2D contours, follow the same steps with at most 2 segments per cell.
+//! Cases 0 and 15 produce none.
 //!
 //! ### Skip empty cells
 //!
-//! Most cells of a large grid are usually empty. To visit only the others,
-//! add a step before the count:
+//! If most cells are empty, build a list of cells that produce triangles before
+//! counting them.
 //!
-//! 1. Flag each cell whose case is neither 0 nor 255. Use
-//!    `nibe_gpu::device::compact` to list the flagged cells, as the
-//!    [compaction tutorial](../tutorial/compact.md) shows. A cell's place in
-//!    the list is its **rank**. The list needs room for every cell of the
-//!    grid, however few are selected.
-//! 2. Clear `offsets`, with one entry per cell of the grid, to 0. Then write
-//!    the triangle count of the cell at rank `r` to `offsets[r]`.
-//! 3. Scan `offsets`. When the number of listed cells is known only on the
-//!    GPU, scan all the entries: the cleared ones add nothing.
-//! 4. For each rank `r`, look up the cell in the list and write its triangles
-//!    from `offsets[r]` on. Use the rank here, not the cell's grid index as in
-//!    the example above.
+//! 1. Flag cells with a case other than 0 or 255. List them with
+//!    `nibe_gpu::device::compact` as shown in the [compaction
+//!    tutorial](../tutorial/compact.md). Allow space for every grid cell. A
+//!    cell's index in this list is its rank.
+//! 2. Set all entries in `offsets` to 0, one per grid cell. Store the triangle
+//!    count for the cell at rank `r` in `offsets[r]`.
+//! 3. Scan `offsets`. If only the GPU knows the list length, scan the entire
+//!    buffer. Unused entries contribute 0.
+//! 4. Look up each cell by rank `r` and start writing its triangles at
+//!    `offsets[r]`. Here the rank replaces the grid index used in the example.
 //!
 //! ### Share vertices between triangles
 //!
-//! Up to four cells share an edge, and each can compute its vertex. The
-//! positions can differ in their last bits even though the samples are the
-//! same, because WGSL does not fix how arithmetic rounds. That can leave
-//! hairline cracks. Compute and store each shared vertex once instead, and let
-//! the triangles refer to it by number.
+//! To avoid hairline cracks, compute each shared vertex once and let triangles
+//! refer to it by number. Up to four cells share an edge. Even with identical
+//! samples, separate calculations can differ in the last bits because WGSL
+//! allows different rounding.
 //!
-//! Identify the vertex with integers: the grid position of the edge's lower
-//! corner and the edge's axis.
+//! Combine the grid coordinates of the edge's lower corner with its axis to get
+//! an integer vertex ID.
 //!
 //! ```wesl
 //! let edge = marching_edge_3d(edges[k]);
@@ -164,60 +165,57 @@
 //! let vertex_id = 3u * flatten_3d(corner, dims) + edge.axis;
 //! ```
 //!
-//! Every crossed edge of the grid has its own `vertex_id`, below 3 times the
-//! number of samples. Ids fit in a `u32` for up to 1431655765 samples and wrap
-//! beyond that. In 2D use `2u * flatten_2d(corner, dims) + edge.axis`, for up
-//! to 2147483648 samples.
+//! Each crossed grid edge gets a unique `vertex_id` below 3 times the sample
+//! count. IDs fit in a `u32` for up to 1431655765 samples and wrap beyond that.
+//! In 2D use `2u * flatten_2d(corner, dims) + edge.axis` for up to 2147483648
+//! samples.
 //!
-//! Mark the ids in use, scan the marks to number the vertices, and write each
-//! vertex once.
+//! Mark each ID in use. Scan the marks to assign consecutive vertex numbers,
+//! then write each vertex once.
 //!
-//! Do not merge vertices by position. Different vertices can land on the same
-//! point, as the next section explains, and merging them can join parts of the
-//! surface that should stay separate.
+//! Keep distinct IDs even when positions coincide. Merging by position can
+//! connect unrelated parts of the surface.
 //!
 //! ### Triangles with no area
 //!
-//! Where a sample equals `level`, all the vertices on its crossed edges land
-//! exactly on that sample, for cell coordinates below 16777216 (2^24). They
-//! stay different vertices with different ids. Triangles and segments there
-//! can have zero size, and a sample that touches the level without crossing it
-//! can give a closed speck of zero volume.
+//! If a sample equals `level` and cell coordinates are below 16777216 (2^24),
+//! every crossing on an edge meeting that sample lands exactly there. Each
+//! crossing keeps its own ID. Segments can have zero length and triangles can
+//! have zero area. A sample that just touches the level can produce a closed
+//! surface of zero volume.
 //!
-//! They are still counted. Skip them when drawing or computing normals, but
-//! keep them in a mesh with shared vertices: without them some sides would
-//! belong to only one triangle.
+//! The counts include these segments and triangles. Skip them for drawing and
+//! normal calculations. Keep them in a mesh with shared vertices so that each
+//! interior side still belongs to two triangles.
 
 // Provenance: original Nibe code. The case tables were derived for this module
 // by `misc/tools/references/geom/marching.py` and are not copied from a
 // published table. To change a table, change the script and paste its output.
 //
-// The script works from the geometry of a cell. On each face it cuts every
-// inside corner off from its outside neighbours, directing each cut by the side
-// the inside is on. Each crossed edge ends a cut on one of its faces and starts
-// one on the other, so the cuts join into closed loops. It then picks a
-// triangulation of each loop, trying them all. No chosen diagonal lies in a
-// face of the cell: the neighbour could use the same diagonal, and four
-// triangles would share it. With crossings at the edge midpoints, no chosen
-// triangle faces against the inside-to-outside direction of an edge it touches.
+// The script traces a cut between inside and outside corners on each face. Each
+// crossed edge ends one cut and starts another, forming closed loops. The
+// script tries every triangulation of each loop. It excludes diagonals on cell
+// faces because a neighbour could reuse one and leave four triangles sharing
+// it. With crossings at edge midpoints, no selected triangle faces against the
+// inside-to-outside direction of any edge it touches.
 
 import nibe_gpu::math::interpolation::inverse_lerp_f32;
 
-// Two bits per case: its number of segments.
+// Each case stores its segment count in two bits.
 const segment_counts = 0x15596554u;
 
-// Eight bits per case, four cases per word. Each segment takes a two-bit start
-// edge, then a two-bit end edge.
+// Each word holds four eight-bit cases. Each segment stores the start edge in
+// two bits followed by the end edge in two bits.
 const segment_edges = vec4u(0x0b030800u, 0x07360406u, 0x0901d80du, 0x00020c0eu);
 
-// One row per case, as hexadecimal digits from the lowest up. Digits 0 to 14
-// are the edges of up to five triangles and digit 15 is their number.
+// Read each case's row from the least significant hexadecimal digit. Digits 0
+// to 14 give the edges for up to five triangles. Digit 15 gives the count.
 //
-// Naga and Tint keep a module-scope constant in constant memory for Metal. The
-// Apple defect in docs/dev/issues/metal-local-array needs an array created
-// inside a function, and its README lists this form as correct. Naga's SPIR-V
-// output copies the table to a local variable at each lookup, so rows are kept
-// to two words.
+// On Metal, Naga and Tint place this module constant in constant memory. The
+// Apple defect described in docs/dev/issues/metal-local-array affects arrays
+// created inside functions. Its README confirms this form works. Each row uses
+// just two words because Naga's SPIR-V output copies the table to a local
+// variable on every lookup.
 const triangle_table = array<vec2u, 256>(
         vec2u(0x00000000u, 0x00000000u),
         vec2u(0x00000840u, 0x10000000u),
@@ -477,14 +475,14 @@ const triangle_table = array<vec2u, 256>(
         vec2u(0x00000000u, 0x00000000u),
     );
 
-/// Returns which corners of a cell are inside, as a case number. Bit `c` is
-/// set when the sample at corner `c` is below `level`.
+/// Returns a case number that records which corners are inside. Bit `c` is set
+/// only for a sample strictly below `level` at corner `c`.
 ///
-/// Case 0 is entirely outside and has no output. So has the highest case,
-/// with every corner inside.
+/// Both extremes produce no geometry. Case 0 has all corners outside and the
+/// highest case has all corners inside.
 ///
-/// Pass the four samples in corner order: offsets `(0, 0)`, `(1, 0)`,
-/// `(0, 1)`, then `(1, 1)`. The result is from 0 to 15.
+/// Supply the four samples at offsets `(0, 0)`, `(1, 0)`, `(0, 1)` and
+/// `(1, 1)`, in that order. The case ranges from 0 to 15.
 ///
 /// @family marching_case
 /// @variant dim=2d
@@ -492,8 +490,8 @@ const triangle_table = array<vec2u, 256>(
     return inside_bits(samples, level);
 }
 
-/// Returns the offset of a corner from the cell's lowest corner. Each
-/// component is 0 or 1. Add it to the cell's coordinates to find the sample.
+/// Returns the grid offset from the lowest corner to `corner`. Add this offset
+/// to the cell coordinates to locate the sample. Each component is 0 or 1.
 ///
 /// `corner` must be below 4.
 ///
@@ -503,7 +501,7 @@ const triangle_table = array<vec2u, 256>(
     return vec2u(corner & 1u, corner >> 1u);
 }
 
-/// Returns the axis and the two corners of an edge of the cell.
+/// Returns the axis, start corner and end corner of the numbered cell edge.
 ///
 /// `edge` must be below 4, as returned by [`marching_segment_edges`].
 ///
@@ -513,27 +511,26 @@ const triangle_table = array<vec2u, 256>(
     return edge_corners(edge >> 1u, edge & 1u);
 }
 
-/// Returns the point where the field crosses `level` on one edge of a cell,
-/// in grid units: sample `(0, 0)` is at the origin and samples are 1 apart.
-/// Multiply by the sample spacing and add the grid's origin to place it.
+/// Returns the position where an edge reaches `level`. In grid units the first
+/// sample is at the origin and adjacent samples are 1 unit apart. Multiply the
+/// result by the sample spacing and add the grid origin to get world
+/// coordinates.
 ///
-/// `cell` is the coordinate of the cell's lowest corner. Pass the same samples
-/// and `level` as for the cell's case, and an edge that the case uses. The
-/// field is taken to vary linearly along the edge. See [`marching_crossing`].
+/// Set `cell` to the grid coordinates of the lowest corner. Use an edge listed
+/// for this case and the same samples and `level` that determined the case.
+/// [`marching_crossing`] assumes the value varies linearly along the edge.
 ///
-/// Cells that share the edge get points that can differ in their last bits.
-/// To make them identical, store the point once and refer to it by the id
-/// described in the module introduction.
+/// Neighbouring cells can compute slightly different last bits for the same
+/// vertex. For identical positions, store it once using the ID described in the
+/// module introduction.
 ///
-/// If a sample is equal to `level`, the point is exactly on that sample when
-/// every component of `cell` is below 16777216 (2^24). Precision falls as
-/// coordinates grow: at coordinate 65536 (2^16) points are 2^-7 apart, and
-/// beyond 2^24 even samples cannot all be told apart. A coordinate of
-/// 4294967295 wraps to 0 when the corner's offset is added. For large grids,
-/// pass coordinates within a smaller block and add the block's position
-/// afterwards.
+/// If a sample equals `level`, the vertex lands exactly there when every
+/// component of `cell` is below 16777216 (2^24). At 65536 (2^16), representable
+/// positions are 2^-7 apart. Beyond 2^24, adjacent samples can coincide. Adding
+/// a corner offset of 1 to 4294967295 wraps to 0. For large grids, use
+/// coordinates relative to a smaller block and add its position afterwards.
 ///
-/// `samples` is in corner order and `edge` is below 4.
+/// Supply `samples` in corner order and an `edge` below 4.
 ///
 /// Known issue: on Metal through wgpu, fast math makes such differences
 /// between cells more likely. See
@@ -546,22 +543,22 @@ public fn marching_vertex_2d(cell: vec2u, edge: u32, samples: vec4f, level: f32)
     let along = marching_edge_2d(edge);
     let t = marching_crossing(samples[along.low], samples[along.high], level);
 
-    // Add the corner in integers, so that every cell converts the same number.
+    // Add integer offsets before conversion so all cells convert the same
+    // coordinate.
     let corner = vec2f(cell + marching_corner_2d(along.low));
     let axes = vec2u(0u, 1u);
     return corner + select(vec2f(0.0), vec2f(t), axes == vec2u(along.axis));
 }
 
-/// Returns which corners of a cell are inside, as a case number. Bit `c` is
-/// set when the sample at corner `c` is below `level`.
+/// Returns a case number that records which corners are inside. Bit `c` is set
+/// only for a sample strictly below `level` at corner `c`.
 ///
-/// Case 0 is entirely outside and has no output. So has the highest case,
-/// with every corner inside.
+/// Both extremes produce no geometry. Case 0 has all corners outside and the
+/// highest case has all corners inside.
 ///
-/// Pass the samples in corner order. `lower` holds the four with a z offset
-/// of 0, at x and y offsets `(0, 0)`, `(1, 0)`, `(0, 1)`, then `(1, 1)`.
-/// `upper` holds the four with a z offset of 1 in the same order. The result
-/// is from 0 to 255.
+/// Put the four samples at z offset 0 in `lower` and those at z offset 1 in
+/// `upper`. For both, use xy offsets `(0, 0)`, `(1, 0)`, `(0, 1)` and `(1, 1)`
+/// in order. The case ranges from 0 to 255.
 ///
 /// @family marching_case
 /// @variant dim=3d
@@ -569,8 +566,8 @@ public fn marching_vertex_2d(cell: vec2u, edge: u32, samples: vec4f, level: f32)
     return inside_bits(lower, level) | (inside_bits(upper, level) << 4u);
 }
 
-/// Returns the offset of a corner from the cell's lowest corner. Each
-/// component is 0 or 1. Add it to the cell's coordinates to find the sample.
+/// Returns the grid offset from the lowest corner to `corner`. Add this offset
+/// to the cell coordinates to locate the sample. Each component is 0 or 1.
 ///
 /// `corner` must be below 8.
 ///
@@ -580,7 +577,7 @@ public fn marching_vertex_2d(cell: vec2u, edge: u32, samples: vec4f, level: f32)
     return vec3u(corner & 1u, (corner >> 1u) & 1u, corner >> 2u);
 }
 
-/// Returns the axis and the two corners of an edge of the cell.
+/// Returns the axis, start corner and end corner of the numbered cell edge.
 ///
 /// `edge` must be below 12, as returned by [`marching_triangle_edges`].
 ///
@@ -590,27 +587,26 @@ public fn marching_vertex_2d(cell: vec2u, edge: u32, samples: vec4f, level: f32)
     return edge_corners(edge >> 2u, edge & 3u);
 }
 
-/// Returns the point where the field crosses `level` on one edge of a cell,
-/// in grid units: sample `(0, 0)` is at the origin and samples are 1 apart.
-/// Multiply by the sample spacing and add the grid's origin to place it.
+/// Returns the position where an edge reaches `level`. In grid units the first
+/// sample is at the origin and adjacent samples are 1 unit apart. Multiply the
+/// result by the sample spacing and add the grid origin to get world
+/// coordinates.
 ///
-/// `cell` is the coordinate of the cell's lowest corner. Pass the same samples
-/// and `level` as for the cell's case, and an edge that the case uses. The
-/// field is taken to vary linearly along the edge. See [`marching_crossing`].
+/// Set `cell` to the grid coordinates of the lowest corner. Use an edge listed
+/// for this case and the same samples and `level` that determined the case.
+/// [`marching_crossing`] assumes the value varies linearly along the edge.
 ///
-/// Cells that share the edge get points that can differ in their last bits.
-/// To make them identical, store the point once and refer to it by the id
-/// described in the module introduction.
+/// Neighbouring cells can compute slightly different last bits for the same
+/// vertex. For identical positions, store it once using the ID described in the
+/// module introduction.
 ///
-/// If a sample is equal to `level`, the point is exactly on that sample when
-/// every component of `cell` is below 16777216 (2^24). Precision falls as
-/// coordinates grow: at coordinate 65536 (2^16) points are 2^-7 apart, and
-/// beyond 2^24 even samples cannot all be told apart. A coordinate of
-/// 4294967295 wraps to 0 when the corner's offset is added. For large grids,
-/// pass coordinates within a smaller block and add the block's position
-/// afterwards.
+/// If a sample equals `level`, the vertex lands exactly there when every
+/// component of `cell` is below 16777216 (2^24). At 65536 (2^16), representable
+/// positions are 2^-7 apart. Beyond 2^24, adjacent samples can coincide. Adding
+/// a corner offset of 1 to 4294967295 wraps to 0. For large grids, use
+/// coordinates relative to a smaller block and add its position afterwards.
 ///
-/// `lower` and `upper` are in corner order and `edge` is below 12.
+/// Supply `lower` and `upper` in corner order and an `edge` below 12.
 ///
 /// Known issue: on Metal through wgpu, fast math makes such differences
 /// between cells more likely. See
@@ -631,81 +627,83 @@ public fn marching_vertex_3d(
     let high = select(lower, upper, along.high >= 4u)[along.high & 3u];
     let t = marching_crossing(low, high, level);
 
-    // Add the corner in integers, so that every cell converts the same number.
+    // Add integer offsets before conversion so all cells convert the same
+    // coordinate.
     let corner = vec3f(cell + marching_corner_3d(along.low));
     let axes = vec3u(0u, 1u, 2u);
     return corner + select(vec3f(0.0), vec3f(t), axes == vec3u(along.axis));
 }
 
-/// An edge of a cell, running in the positive direction of its axis.
+/// A cell edge directed towards increasing coordinates along one axis.
 public struct MarchingEdge {
-    /// Number of the corner where the edge starts.
+    /// Corner number at the lower end.
     low: u32,
 
-    /// Number of the corner where the edge ends.
+    /// Corner number at the higher end.
     high: u32,
 
-    /// Axis the edge runs along: 0 for x, 1 for y or 2 for z.
+    /// The edge follows x (0), y (1) or z (2).
     axis: u32,
 }
 
-/// Returns how far along an edge the field crosses `level`, from 0 at the
-/// edge's low corner to 1 at its high corner. The field is taken to vary
-/// linearly between the two samples.
+/// Returns the fraction of the edge where the value reaches `level`, assuming a
+/// linear change between samples. The low corner is 0 and the high corner is 1.
 ///
-/// One sample must be below `level` and the other must not. A sample equal to
-/// `level` gives exactly 0 or 1. Pass the samples from low to high corner, as
-/// [`MarchingEdge`] orders them.
+/// Pass samples in [`MarchingEdge`] order, from low to high corner. Exactly one
+/// must be below `level`. Equality at the low or high corner gives exactly 0 or
+/// 1 respectively.
 ///
-/// Two calls with the same samples can differ in the last bits. Where cells
-/// must agree exactly, compute the result once and store it.
+/// Repeated calls on identical samples can differ in their last bits. Compute
+/// and store the fraction once if cells must agree exactly.
 ///
 /// Known issue: on Metal through wgpu, fast math makes such differences more
 /// likely. See [known issues](../known_issues.md#fast-math-on-metal).
 ///
-/// For values that need not lie on either side of `level`, use
-/// [`inverse_lerp`](nibe_gpu::math::interpolation::inverse_lerp), which does
-/// not limit its result or make the ends exact.
+/// If both values can lie on the same side of `level`, use
+/// [`inverse_lerp`](nibe_gpu::math::interpolation::inverse_lerp). Its result is
+/// unbounded and its endpoints need not be exact.
 ///
-/// Use the result to interpolate other values at the vertex, such as
-/// gradients or colours, with `mix`.
+/// Pass this fraction to `mix` to interpolate colours or gradients at the
+/// vertex.
 @must_use public fn marching_crossing(low_sample: f32, high_sample: f32, level: f32) -> f32 {
     let t = clamp(inverse_lerp_f32(low_sample, high_sample, level), 0.0, 1.0);
 
-    // WGSL lets a division round x / x away from 1. Tied vertices must coincide.
+    // Handle equality explicitly because WGSL division can round x / x away
+    // from 1.
     return select(t, 1.0, high_sample == level);
 }
 
-/// Returns the number of contour segments in a square cell, from 0 to 2.
+/// Returns how many contour segments the square contributes (0 to 2).
 ///
-/// `cell_case` comes from [`marching_case_2d`] and must be below 16.
+/// Pass a `cell_case` below 16 from [`marching_case_2d`].
 @must_use public fn marching_segment_count(cell_case: u32) -> u32 {
     return (segment_counts >> (2u * cell_case)) & 3u;
 }
 
-/// Returns the edges that contour segment `i` of a square cell starts and
-/// ends on. The inside is on the left from start to end, with +x right and
-/// +y up.
+/// Returns the start and end edges of segment `i` in the square. With +x right
+/// and +y up, following the segment keeps the inside on your left.
 ///
-/// `cell_case` comes from [`marching_case_2d`]. `i` must be below its
-/// [`marching_segment_count`]. Pass each edge to [`marching_vertex_2d`].
+/// Use [`marching_case_2d`] for `cell_case` and choose `i` below
+/// [`marching_segment_count`] for that case. Find both endpoints with
+/// [`marching_vertex_2d`].
 @must_use public fn marching_segment_edges(cell_case: u32, i: u32) -> vec2u {
     let shift = 8u * (cell_case & 3u) + 4u * i;
     return (vec2u(segment_edges[cell_case >> 2u]) >> (vec2u(0u, 2u) + shift)) & vec2u(3u);
 }
 
-/// Returns the number of triangles in a cube cell, from 0 to 5.
+/// Returns how many triangles the cube contributes (0 to 5).
 ///
-/// `cell_case` comes from [`marching_case_3d`] and must be below 256.
+/// Pass a `cell_case` below 256 from [`marching_case_3d`].
 @must_use public fn marching_triangle_count(cell_case: u32) -> u32 {
     return triangle_table[cell_case].y >> 28u;
 }
 
-/// Returns the edges that hold the three corners of triangle `i` of a cube
-/// cell, counterclockwise seen from outside.
+/// Returns the three cube edges containing the vertices of triangle `i`, in
+/// counterclockwise order when viewed from outside.
 ///
-/// `cell_case` comes from [`marching_case_3d`]. `i` must be below its
-/// [`marching_triangle_count`]. Pass each edge to [`marching_vertex_3d`].
+/// Use [`marching_case_3d`] for `cell_case` and choose `i` below
+/// [`marching_triangle_count`] for that case. Find each vertex with
+/// [`marching_vertex_3d`].
 @must_use public fn marching_triangle_edges(cell_case: u32, i: u32) -> vec3u {
     let row = triangle_table[cell_case];
     let digit = 3u * i + vec3u(0u, 1u, 2u);
@@ -713,13 +711,13 @@ public struct MarchingEdge {
     return (words >> (4u * (digit & vec3u(7u)))) & vec3u(15u);
 }
 
-// Bit `c` is set when sample `c` is inside.
+// Pack the inside flags in sample order, starting at bit 0.
 fn inside_bits(samples: vec4f, level: f32) -> u32 {
     return dot(select(vec4u(0u), vec4u(1u, 2u, 4u, 8u), samples < vec4f(level)), vec4u(1u));
 }
 
-// `others` holds the edge's offsets on the other axes, lowest axis first.
-// Opening a zero bit at `axis` gives the low corner.
+// `others` stores offsets for the remaining axes in increasing axis order.
+// Insert a zero bit at `axis` to select the lower corner.
 fn edge_corners(axis: u32, others: u32) -> MarchingEdge {
     let step = 1u << axis;
     let below = others & (step - 1u);

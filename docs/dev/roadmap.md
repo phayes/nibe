@@ -114,8 +114,12 @@ can later move to a package of their own.
   by reducing coordinate extrema independently of lane count.
 - [x] Add [generalized winding numbers](../lib/geom.md#module-geomwinding) for inside tests against triangle
   soups and polylines.
-- [ ] Add marching squares and marching cubes for extracting isosurfaces
-  from sampled fields, with compaction of the output triangles.
+- [x] Add [marching squares and marching cubes](../lib/geom.md#module-geommarching)
+  for extracting isosurfaces from sampled fields, with a guide to packing the
+  output triangles.
+- [x] Add conservative [screen bounds for boxes and spheres](../lib/geom.md#module-geomscreen_bounds)
+  and [perspective-correct barycentric weights](../lib/geom.md#module-geomscreen_barycentric)
+  with screen gradients.
 - [ ] Compare frustum corner accuracy from plane intersections and the
   inverse clip matrix at narrow fields of view.
 
@@ -133,8 +137,11 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
   and [direct binomial blur passes](../lib/filtering.md#module-filteringtexture)
   for images and volumes and test them on the GPU.
 - [x] Add wrap, mirror, reflect and constant-border loads.
-- [ ] Add bilinear and trilinear texture loads with boundary modes and
-  bicubic filtering with a sampler.
+- [x] Add [bilinear and trilinear texture loads](../lib/sampling.md#module-samplingload)
+  with the same boundary modes.
+- [x] Add [depth pyramids](../lib/sampling.md#module-samplingdepth_pyramid) for
+  occlusion culling.
+- [ ] Add bicubic filtering with a sampler.
 - [ ] Document B-spline prefiltering and evaluate Csébfalvi’s Catmull–Rom
   filter for checkerboard-modulated textures.
 - [ ] Add Farid–Simoncelli filters, optimized 3D Scharr kernels and
@@ -145,7 +152,9 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 
 ## Mathematics and signal processing
 
-- [ ] Add matrix decompositions, linear solvers and eigenvalue routines.
+- [x] Solve [3×3 symmetric positive definite systems](../lib/linalg.md#linalg-matrix--fn-positive_definite_solve_3x3).
+- [ ] Add matrix decompositions, solvers for other small systems and
+  eigenvalue routines.
 - [x] Add [Jacobians, higher-order differences and one-sided differences](../lib/diff.md#module-diffstencil).
 - [ ] Add root finding and numerical integration.
 - [x] Add [dense convolution and correlation](../lib/filtering.md#module-filteringconvolution) on sampled images and volumes.
@@ -159,7 +168,8 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [ ] Add conjugate-gradient and Jacobi solvers built from device-wide reductions.
 - [ ] Adopt a **gradient companion** convention (`_grad` functions returning
   value and derivative) and apply it to SDFs, interpolation, curves and
-  transforms, following the existing noise derivatives.
+  transforms, following the existing noise derivatives. Bilinear and trilinear
+  interpolation have [`bilinear_grad` and `trilinear_grad`](../lib/math.md#module-mathinterpolation).
 - [ ] Benchmark vector gradient noise that shares one lattice traversal
   across components.
 
@@ -168,7 +178,8 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [x] Add [Lambert, GGX and Smith BRDF terms](../lib/light.md#module-lightbrdf)
   and [hemisphere and cone direction sampling](../lib/rand.md#module-randsample)
   with densities.
-- [ ] Add GGX importance sampling and complete physically based shading models.
+- [x] Add [GGX importance sampling](../lib/light.md#module-lightggx_sampling).
+- [ ] Add complete physically based shading models.
 - [x] Add [Oklab and OKLCh conversions](../lib/colour.md#module-colouroklab)
   and [separable blend modes with source-over compositing](../lib/colour.md#module-colourblend).
 - [ ] Blend translucent layers and add the remaining compositing operators.

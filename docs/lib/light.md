@@ -931,6 +931,345 @@ Converts each component separately.
 
 </div>
 
+## Module `light/ggx_sampling`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl" title="View shaders/light/ggx_sampling.wesl on GitHub">Source</a></p>
+
+Sample reflected rays on glossy surfaces. Directions that contribute more to
+the highlight are more likely to be chosen.
+
+Use these functions in a path tracer to estimate the GGX highlight described
+by [`specular_ggx`](light.md#light-brdf--fn-specular_ggx). Each random
+direction gives one sample of the incoming light.
+
+- Pick a ray with [`ggx_sample_reflection`](light.md#light-ggx_sampling--fn-ggx_sample_reflection). Multiply the light it finds by
+  [`ggx_reflection_weight`](light.md#light-ggx_sampling--fn-ggx_reflection_weight) and the Fresnel term, which describes how
+  reflectance varies with angle.
+- Use the probability density from [`ggx_reflection_pdf`](light.md#light-ggx_sampling--fn-ggx_reflection_pdf) to combine these
+  samples with others, such as rays aimed directly at lights.
+- GGX models a rough surface as tiny mirrors called microfacets. To sample
+  their orientations directly, use [`ggx_sample_visible_normal`](light.md#light-ggx_sampling--fn-ggx_sample_visible_normal) and
+  [`ggx_visible_normal_pdf`](light.md#light-ggx_sampling--fn-ggx_visible_normal_pdf).
+
+Sampling only microfacets visible to the viewer wastes fewer rays at shallow
+angles. This uses Dupuy and Benyoub's [spherical cap
+sampling](https://arxiv.org/abs/2306.05044) (2023).
+
+
+<h3 id="light-ggx_sampling-directions">Directions</h3>
+
+
+Use unit direction vectors pointing away from the surface. In local
+coordinates the surface normal points along `+z`. Build this frame with
+[`orthonormal_basis`](transforms.md#transforms-frame--fn-orthonormal_basis).
+Multiply by its transpose to convert to local coordinates and by the frame
+to convert back.
+
+Point `view` towards the viewer, back along the incoming ray. Its `z`
+component (`n_dot_v`) must be in [0, 1]. If interpolation or normal mapping
+tilts the surface normal away from the viewer, correct it or skip the
+surface.
+
+
+<h3 id="light-ggx_sampling-roughness">Roughness</h3>
+
+
+Set `alpha` to the highlight width used by
+[`specular_ggx`](light.md#light-brdf--fn-specular_ggx). All functions require
+[$`2^{-20}`$, 4]. Most materials use 1 or less.
+
+For `alpha` below about 0.001, consider reflecting the ray directly. The
+surface looks almost mirror-like and rounding reduces the accuracy of
+[`ggx_reflection_pdf`](light.md#light-ggx_sampling--fn-ggx_reflection_pdf).
+
+
+<h3 id="light-ggx_sampling-estimating-reflected-light">Estimating reflected light</h3>
+
+
+Average `fresnel * weight * radiance` over many rays. Here `radiance` is the
+light arriving along each sampled direction. The weight accounts for the
+surface response (BRDF), the light's cosine and the sampling density.
+Dividing by the density again would give the wrong brightness.
+
+Count rays below the surface as black samples with weight 0. Replacing them
+with new samples makes the average too bright.
+
+```wesl
+import nibe_gpu::light::fresnel::fresnel_schlick_vec3f;
+import nibe_gpu::light::ggx_sampling::{ggx_reflection_weight, ggx_sample_reflection};
+import nibe_gpu::transforms::frame::orthonormal_basis;
+
+struct Bounce {
+    direction: vec3f,
+    // Multiply the light found along `direction` by this.
+    throughput: vec3f,
+}
+
+// `ray` travels towards the surface. `u` holds two uniform random numbers.
+fn glossy_bounce(ray: vec3f, normal: vec3f, f0: vec3f, alpha: f32, u: vec2f) -> Bounce {
+    let frame = orthonormal_basis(normal);
+    let view = -ray * frame;
+    let to_light = ggx_sample_reflection(view, alpha, u);
+
+    // No light arrives from below the surface.
+    if to_light.z <= 0.0 {
+        return Bounce(frame * to_light, vec3f(0.0));
+    }
+
+    let weight = ggx_reflection_weight(to_light.z, view.z, alpha);
+    let half_vector = normalize(view + to_light);
+    let fresnel = fresnel_schlick_vec3f(saturate(dot(view, half_vector)), f0);
+    return Bounce(frame * to_light, fresnel * weight);
+}
+```
+
+<div id="light-ggx_sampling--fn-ggx_reflection_pdf"></div>
+
+### ggx_reflection_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L238" title="View the first implementation of ggx_reflection_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian for [`ggx_sample_reflection`](light.md#light-ggx_sampling--fn-ggx_sample_reflection)
+to choose `to_light`.
+
+- Pass a unit `view` pointing towards the viewer in the local frame, with
+  `view.z` in [0, 1].
+- Give `to_light` as a unit direction towards the light in the same frame.
+  Any sampler can supply it.
+- Set the GGX width `alpha` to a value in [$`2^{-20}`$, 4].
+
+Let $`h`$ be the unit vector halfway between the two directions. The density
+is
+
+```math
+\frac{G_1(v) \, D(h)}{4 (n \cdot v)}
+```
+
+Even at `view.z = 0` the density stays finite. It vanishes when the half
+vector has `z` at or below 0 or the directions are exactly opposite.
+
+The sampler can choose rays below the surface. The density therefore
+integrates to 1 over the full sphere and to less than 1 above the surface
+alone.
+
+Typical relative error is about 10 ULP (steps between adjacent
+floating-point values) or less. Below about `alpha = 0.1`, rounding in the
+directions raises it to about `2^-20 / alpha`. Nearly opposite directions
+increase it further, as in mirror reflection at grazing angles.
+[`ggx_reflection_weight`](light.md#light-ggx_sampling--fn-ggx_reflection_weight) avoids this error.
+
+<div class="nibe-variants" data-family="ggx_reflection_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_reflection_pdf">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_reflection_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L238" title="View ggx_reflection_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_reflection_pdf(view: vec3f, to_light: vec3f, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_sampling--fn-ggx_reflection_weight"></div>
+
+### ggx_reflection_weight
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L287" title="View the first implementation of ggx_reflection_weight on GitHub">Source</a></p>
+
+Returns the weight to apply to light from [`ggx_sample_reflection`](light.md#light-ggx_sampling--fn-ggx_sample_reflection) before
+multiplying by Fresnel reflectance.
+
+- Pass the sampled direction's `z` component in [-1, 1] as `n_dot_l`.
+- Use `view.z` in [0, 1] for `n_dot_v`.
+- Use the same `alpha` in [$`2^{-20}`$, 4] that generated the sample.
+
+The weight equals the specular BRDF times `n_dot_l` divided by
+[`ggx_reflection_pdf`](light.md#light-ggx_sampling--fn-ggx_reflection_pdf). Cancelling the normal distribution gives
+
+```math
+\frac{G_2(l, v)}{G_1(v)}
+```
+
+where $`G_2`$ is
+[`masking_shadowing_smith_ggx`](light.md#light-brdf--fn-masking_shadowing_smith_ggx)
+and $`G_1`$ is the viewer's
+[`masking_smith_ggx`](light.md#light-brdf--fn-masking_smith_ggx). Up to
+rounding, the weight stays in [0, 1] and cannot amplify the incoming light.
+
+- For `n_dot_l` at or below 0, the sample contributes no light and the
+  weight is 0.
+- For `n_dot_v` equal to 0 and positive `n_dot_l`, the weight takes its
+  limiting value of 1.
+
+Multiply by Fresnel reflectance at the angle between `view` and the half
+vector. For example, use `saturate(dot(view, half_vector))` with
+[`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick).
+
+This weight applies only to rays from [`ggx_sample_reflection`](light.md#light-ggx_sampling--fn-ggx_sample_reflection). For other
+samplers, multiply [`specular_ggx`](light.md#light-brdf--fn-specular_ggx) by
+`n_dot_l` and divide by the density of the sampler you used.
+
+<div class="nibe-variants" data-family="ggx_reflection_weight" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_reflection_weight">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_reflection_weight`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L287" title="View ggx_reflection_weight on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_reflection_weight(n_dot_l: f32, n_dot_v: f32, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_sampling--fn-ggx_sample_reflection"></div>
+
+### ggx_sample_reflection
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L206" title="View the first implementation of ggx_sample_reflection on GitHub">Source</a></p>
+
+Returns a random unit direction to trace for light reflected towards `view`.
+
+The direction is the mirror image of `view` about a normal drawn with
+[`ggx_sample_visible_normal`](light.md#light-ggx_sampling--fn-ggx_sample_visible_normal).
+
+- Pass a unit `view` pointing towards the viewer in the local frame, with
+  `view.z` in [0, 1].
+- Set the GGX width `alpha` to a value in [$`2^{-20}`$, 4].
+- Supply two independent, uniformly distributed random numbers in [0, 1] as
+  `u`.
+
+The vector points away from the surface. Use [`ggx_reflection_pdf`](light.md#light-ggx_sampling--fn-ggx_reflection_pdf) for its
+density per steradian.
+
+Rough surfaces more often give directions at or below the surface (`z` of 0
+or less). [`ggx_reflection_weight`](light.md#light-ggx_sampling--fn-ggx_reflection_weight) then returns 0. Count the sample even if
+you skip tracing the ray.
+
+<div class="nibe-variants" data-family="ggx_sample_reflection" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_sample_reflection">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_sample_reflection`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L206" title="View ggx_sample_reflection on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_sample_reflection(view: vec3f, alpha: f32, u: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_sampling--fn-ggx_sample_visible_normal"></div>
+
+### ggx_sample_visible_normal
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L138" title="View the first implementation of ggx_sample_visible_normal on GitHub">Source</a></p>
+
+Returns a random unit normal for a tiny mirror on the surface visible from
+`view`.
+
+- Pass a unit `view` pointing towards the viewer in the local frame, with
+  `view.z` in [0, 1].
+- Set the GGX width `alpha` to a value in [$`2^{-20}`$, 4].
+- Supply two independent, uniformly distributed random numbers in [0, 1] as
+  `u`.
+
+The normal has positive `z`. [`ggx_visible_normal_pdf`](light.md#light-ggx_sampling--fn-ggx_visible_normal_pdf) gives its
+probability density per steradian (unit of solid angle). Near the visibility
+boundary, rounding can turn the normal away from `view`. Its density is then
+0, so skip the sample before dividing by its density.
+
+- At `u.x = 0` and width 1, the normal lies halfway between `+z` and `view`.
+  Smaller widths bring it closer to `+z`.
+- At `u.x = 1`, sampling uses the largest `f32` below 1. This usually gives
+  a normal near the horizon, but very small widths can keep it near `+z`.
+  With `alpha` equal to $`2^{-20}`$ and `view` equal to `+z`, the angle from `+z`
+  is about 0.22°.
+- `u.y` selects the angle around `z` before adjustment for the view. It runs
+  from about -π to π, measured from `+x` towards `+y`.
+
+At a grazing angle, watch for `u.x` near 1 and `u.y` pointing opposite
+`view` around the z axis. Except for narrow highlights, rounding or tiny
+changes in `u` can then turn the normal through a large angle. It still has
+unit length and positive `z`.
+
+To sample all microfacets regardless of visibility, use `+z` for `view`.
+Multiply [`distribution_ggx`](light.md#light-brdf--fn-distribution_ggx) by
+the normal's `z` to get the density in this case.
+
+<div class="nibe-variants" data-family="ggx_sample_visible_normal" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_sample_visible_normal">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_sample_visible_normal`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L138" title="View ggx_sample_visible_normal on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_sample_visible_normal(view: vec3f, alpha: f32, u: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_sampling--fn-ggx_visible_normal_pdf"></div>
+
+### ggx_visible_normal_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L181" title="View the first implementation of ggx_visible_normal_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian for
+[`ggx_sample_visible_normal`](light.md#light-ggx_sampling--fn-ggx_sample_visible_normal) to sample `normal`.
+
+- Pass a unit `view` pointing towards the viewer in the local frame, with
+  `view.z` in [0, 1].
+- Give `normal` as a unit microfacet normal in the same frame.
+- Set the GGX width `alpha` to a value in [$`2^{-20}`$, 4].
+
+The density of a microfacet normal $`m`$ seen from $`v`$ uses $`D`$ from
+[`distribution_ggx`](light.md#light-brdf--fn-distribution_ggx) and $`G_1`$
+from [`masking_smith_ggx`](light.md#light-brdf--fn-masking_smith_ggx). It
+equals
+
+```math
+\frac{G_1(v) \, \max(v \cdot m,\ 0) \, D(m)}{n \cdot v}
+```
+
+The density remains finite even at `view.z = 0` (a grazing view). It
+vanishes if the normal faces away from `view` or has `z` at or below 0.
+
+<div class="nibe-variants" data-family="ggx_visible_normal_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_visible_normal_pdf">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_visible_normal_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L181" title="View ggx_visible_normal_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_visible_normal_pdf(view: vec3f, normal: vec3f, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ## Module `light/medium`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl" title="View shaders/light/medium.wesl on GitHub">Source</a></p>

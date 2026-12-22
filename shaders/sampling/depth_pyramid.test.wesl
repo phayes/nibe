@@ -7,8 +7,7 @@ import nibe_gpu::sampling::depth_pyramid::{
     depth_pyramid_source_texels
 };
 
-// A pyramid stored level after level, each in rows, standing in for a buffer
-// the caller owns.
+// Model a caller's buffer by storing consecutive levels in row order.
 var<private> pyramid: array<f32, 256>;
 
 fn level_size(dims: vec2u, level: u32) -> vec2u {
@@ -24,7 +23,7 @@ fn pyramid_index(dims: vec2u, level: u32, texel: vec2u) -> u32 {
     return start + texel.y * level_size(dims, level).x + texel.x;
 }
 
-// The level with one texel on both axes.
+// Stop at the level with a single texel.
 fn top_level(dims: vec2u) -> u32 {
     var level = 0u;
     while any(level_size(dims, level) > vec2u(1u)) {
@@ -33,7 +32,7 @@ fn top_level(dims: vec2u) -> u32 {
     return level;
 }
 
-// Fills every level above zero from the one below.
+// Build each coarser level from its immediate predecessor.
 fn build(dims: vec2u) {
     for(var level = 1u; level <= top_level(dims); level++) {
         let size = level_size(dims, level);
@@ -64,7 +63,7 @@ fn hidden_in_buffer(uv_box: Box_2d_f32, nearest_depth: f32, dims: vec2u) -> bool
     return depth_pyramid_hidden(footprint, depths, nearest_depth);
 }
 
-// Fills every level above zero from the one below.
+// Build each coarser level from its immediate predecessor.
 fn build_reversed(dims: vec2u) {
     for(var level = 1u; level <= top_level(dims); level++) {
         let size = level_size(dims, level);
@@ -95,9 +94,9 @@ fn hidden_in_buffer_reversed(uv_box: Box_2d_f32, nearest_depth: f32, dims: vec2u
     return depth_pyramid_hidden_reversed(footprint, depths, nearest_depth);
 }
 
-// Puts one far texel at each full-resolution position in turn. At every coarser
-// level, exactly the texel that covers that position must be far. Returns the
-// number of coarse texels that are wrong, and the number checked.
+// Move a single far texel through every full-resolution position. At each
+// coarser level only the texel covering that position should be far. Count
+// incorrect coarse texels and total texels checked.
 fn check_every_source_texel(dims: vec2u) -> vec2u {
     let count = dims.x * dims.y;
     var wrong = 0u;
@@ -157,19 +156,19 @@ fn test_depth_pyramid_every_source_texel_reaches_every_level_15x1() -> vec2u {
     return check_every_source_texel(vec2u(15u, 1u));
 }
 
-// Returns a repeatable depth from 0.25 to just below 0.75 for texel `i`.
+// Give texel `i` a repeatable depth from 0.25 up to but excluding 0.75.
 fn scattered_depth(i: u32, seed: u32) -> f32 {
     var bits = (i + 1u) * 2654435769u + seed * 1640531527u;
     bits = (bits ^ (bits >> 15u)) * 2246822519u;
     return 0.25 + f32(bits >> 23u) / 1024.0;
 }
 
-// Tests rectangles with every pair of corners on a grid of sixteenths of the
-// screen, some of them partly off screen, against scattered depths. These UVs
-// are exact. Returns how many are:
-// - wrongly hidden when the object is as far as the farthest full-resolution
-//   texel the rectangle overlaps or touches, where it is still visible;
-// - wrongly visible when the object is behind every depth.
+// Try every corner pair on a grid spaced 1/16 of the screen apart, including
+// partly off-screen rectangles. These UVs are exact. Count two errors against
+// scattered depths.
+// - Hiding an object tied with the farthest full-resolution texel it touches or
+//   overlaps.
+// - Keeping an object visible behind every depth.
 fn check_against_brute_force(dims: vec2u, seed: u32) -> vec2u {
     for(var i = 0u; i < dims.x * dims.y; i++) {
         pyramid[i] = scattered_depth(i, seed);
@@ -182,9 +181,8 @@ fn check_against_brute_force(dims: vec2u, seed: u32) -> vec2u {
         for(var y1 = max(y0, 0i); y1 <= 17i; y1++) {
             for(var x0 = -1i; x0 <= 16i; x0++) {
                 for(var x1 = max(x0, 0i); x1 <= 17i; x1++) {
-                    // Read every texel that shares a point with the rectangle.
-                    // In sixteenths of a texel, texel `p` runs from `16p` to
-                    // `16p + 16`.
+                    // Include even boundary contact. In sixteenths of a texel,
+                    // `p` spans `16p` through `16p + 16` inclusive.
                     let low = vec2i(x0, y0) * vec2i(dims);
                     let high = vec2i(x1, y1) * vec2i(dims);
                     var farthest = 0.0;
@@ -258,12 +256,12 @@ fn test_depth_pyramid_hidden_matches_brute_force_15x1() -> vec4u {
     return vec4u(check_against_brute_force(dims, 1u), check_against_brute_force(dims, 2u));
 }
 
-// Tests rectangles with every pair of corners on a grid of sixteenths of the
-// screen, some of them partly off screen, against scattered depths. These UVs
-// are exact. Returns how many are:
-// - wrongly hidden when the object is as far as the farthest full-resolution
-//   texel the rectangle overlaps or touches, where it is still visible;
-// - wrongly visible when the object is behind every depth.
+// Try every corner pair on a grid spaced 1/16 of the screen apart, including
+// partly off-screen rectangles. These UVs are exact. Count two errors against
+// scattered depths.
+// - Hiding an object tied with the farthest full-resolution texel it touches or
+//   overlaps.
+// - Keeping an object visible behind every depth.
 fn check_against_brute_force_reversed(dims: vec2u, seed: u32) -> vec2u {
     for(var i = 0u; i < dims.x * dims.y; i++) {
         pyramid[i] = scattered_depth(i, seed);
@@ -276,9 +274,8 @@ fn check_against_brute_force_reversed(dims: vec2u, seed: u32) -> vec2u {
         for(var y1 = max(y0, 0i); y1 <= 17i; y1++) {
             for(var x0 = -1i; x0 <= 16i; x0++) {
                 for(var x1 = max(x0, 0i); x1 <= 17i; x1++) {
-                    // Read every texel that shares a point with the rectangle.
-                    // In sixteenths of a texel, texel `p` runs from `16p` to
-                    // `16p + 16`.
+                    // Include even boundary contact. In sixteenths of a texel,
+                    // `p` spans `16p` through `16p + 16` inclusive.
                     let low = vec2i(x0, y0) * vec2i(dims);
                     let high = vec2i(x1, y1) * vec2i(dims);
                     var farthest = 1.0;
@@ -376,7 +373,7 @@ fn test_depth_pyramid_hidden_reversed_matches_brute_force_15x1() -> vec4u {
         );
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_low_x_edge() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -392,7 +389,7 @@ fn test_depth_pyramid_hidden_touches_low_x_edge() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_low_x_edge() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -408,7 +405,7 @@ fn test_depth_pyramid_hidden_reversed_touches_low_x_edge() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_high_x_edge() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -424,7 +421,7 @@ fn test_depth_pyramid_hidden_touches_high_x_edge() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_high_x_edge() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -440,7 +437,7 @@ fn test_depth_pyramid_hidden_reversed_touches_high_x_edge() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_low_y_edge() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -456,7 +453,7 @@ fn test_depth_pyramid_hidden_touches_low_y_edge() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_low_y_edge() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -472,7 +469,7 @@ fn test_depth_pyramid_hidden_reversed_touches_low_y_edge() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_high_y_edge() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -488,7 +485,7 @@ fn test_depth_pyramid_hidden_touches_high_y_edge() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_high_y_edge() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -504,7 +501,7 @@ fn test_depth_pyramid_hidden_reversed_touches_high_y_edge() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_vertical_line_left() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -520,7 +517,7 @@ fn test_depth_pyramid_hidden_touches_vertical_line_left() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_vertical_line_left() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -536,7 +533,7 @@ fn test_depth_pyramid_hidden_reversed_touches_vertical_line_left() -> vec2<bool>
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_vertical_line_right() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -552,7 +549,7 @@ fn test_depth_pyramid_hidden_touches_vertical_line_right() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_vertical_line_right() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -568,7 +565,7 @@ fn test_depth_pyramid_hidden_reversed_touches_vertical_line_right() -> vec2<bool
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_horizontal_line_above() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -584,7 +581,7 @@ fn test_depth_pyramid_hidden_touches_horizontal_line_above() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_horizontal_line_above() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -600,7 +597,7 @@ fn test_depth_pyramid_hidden_reversed_touches_horizontal_line_above() -> vec2<bo
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_horizontal_line_below() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -616,7 +613,7 @@ fn test_depth_pyramid_hidden_touches_horizontal_line_below() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_horizontal_line_below() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -632,7 +629,7 @@ fn test_depth_pyramid_hidden_reversed_touches_horizontal_line_below() -> vec2<bo
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_low_corner() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -648,7 +645,7 @@ fn test_depth_pyramid_hidden_touches_low_corner() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_low_corner() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -664,7 +661,7 @@ fn test_depth_pyramid_hidden_reversed_touches_low_corner() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_high_corner() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -680,7 +677,7 @@ fn test_depth_pyramid_hidden_touches_high_corner() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_high_corner() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -696,7 +693,7 @@ fn test_depth_pyramid_hidden_reversed_touches_high_corner() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_touches_point_on_a_corner() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -712,7 +709,7 @@ fn test_depth_pyramid_hidden_touches_point_on_a_corner() -> vec2<bool> {
     return vec2(solid, hidden_in_buffer(uv_box, 0.75, dims));
 }
 
-// Hidden behind a solid wall, and visible through the touched texel.
+// Expect the wall to hide the object until the touched texel opens a gap.
 @expects(vec2<bool>(true, false))
 fn test_depth_pyramid_hidden_reversed_touches_point_on_a_corner() -> vec2<bool> {
     let dims = vec2u(4u);
@@ -728,9 +725,9 @@ fn test_depth_pyramid_hidden_reversed_touches_point_on_a_corner() -> vec2<bool> 
     return vec2(solid, hidden_in_buffer_reversed(uv_box, 0.25, dims));
 }
 
-// An 8x8 wall at depth 0.5 with one gap at texel (5, 4). A rectangle over
-// texels 2 to 5 reads level 1. It is hidden just behind the wall only when the
-// gap is filled, and never at the wall's own depth.
+// Leave a gap at (5, 4) in an 8x8 wall at depth 0.5. The rectangle spanning
+// texels 2 to 5 reads level 1. Just behind the wall it stays visible until the
+// gap closes. At the wall's depth it always stays visible.
 
 fn wall(gap: f32) {
     for(var i = 0u; i < 64u; i++) {
@@ -796,7 +793,7 @@ fn test_depth_pyramid_hidden_reversed_wall() -> array<u32, 7> {
         );
 }
 
-// Each of the four depths can keep the object visible on its own.
+// Let each of the four depths be the sole reason to keep the object visible.
 @expects(vec4<bool>(false))
 fn test_depth_pyramid_hidden_reversed_uses_each_depth() -> vec4<bool> {
     let f = depth_pyramid_footprint(Box_2d_f32(vec2f(0.0), vec2f(1.0)), vec2u(2u));

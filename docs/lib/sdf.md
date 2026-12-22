@@ -266,6 +266,9 @@ as the `_grad` functions of `noise::gradient` and `noise::value`, with the
 distance in place of the noise value. The distances match `sdf::primitives`
 and `sdf::operators`, up to rounding.
 
+For a stored distance grid, use [`sdf_extend_grad`](sdf.md#sdf-gradient--fn-family-sdf_extend_grad) to estimate distance and
+slope beyond the outermost samples.
+
 This example carves a smooth dent into a ball and returns the
 surface normal along with the distance:
 
@@ -286,7 +289,7 @@ fn dented_ball(point: vec3f) -> vec4f {
 
 ### sdf_capsule_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L140" title="View the first implementation of sdf_capsule_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L144" title="View the first implementation of sdf_capsule_grad on GitHub">Source</a></p>
 
 The distance matches [`sdf_capsule`](sdf.md#sdf-primitives--fn-family-sdf_capsule).
 It is negative inside, zero on the surface and positive outside.
@@ -312,7 +315,7 @@ the surface can be about 2%.
 
 #### `nibe_gpu::sdf::gradient::sdf_capsule_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L140" title="View sdf_capsule_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L144" title="View sdf_capsule_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -332,7 +335,7 @@ less than about $`2^{-63}`$ apart, the capsule is a circle centred on `a`.
 
 #### `nibe_gpu::sdf::gradient::sdf_capsule_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L236" title="View sdf_capsule_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L308" title="View sdf_capsule_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -354,7 +357,7 @@ less than about $`2^{-63}`$ apart, the capsule is a sphere centred on `a`.
 
 ### sdf_circle_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L63" title="View the first implementation of sdf_circle_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L67" title="View the first implementation of sdf_circle_grad on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a circle with the given
 `radius`, centred on the origin, with its gradient:
@@ -376,7 +379,7 @@ $`4.4 \times 10^{-16}`$, the threshold of
 
 #### `nibe_gpu::sdf::gradient::sdf_circle_grad`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L63" title="View sdf_circle_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L67" title="View sdf_circle_grad on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -387,11 +390,124 @@ public fn sdf_circle_grad(point: vec2f, radius: f32) -> vec3f
 
 </div>
 
+<div id="sdf-gradient--fn-family-sdf_extend_grad"></div>
+
+### sdf_extend_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L202" title="View the first implementation of sdf_extend_grad on GitHub">Source</a></p>
+
+A zero `offset` means the point lies in the box. The function returns
+`sample` unchanged, even for negative distances.
+
+The box must contain the entire shape. This estimate ignores anything
+outside the box, so it gives incorrect results for terrain and shapes cut
+off by the grid.
+
+With an exact `sample`, the estimate outside the box lies between about
+0.707 times the true distance and the true distance, up to rounding. If
+`sample.x` is also nonnegative, `sample.x + length(offset)` is an upper
+bound on the true distance.
+
+Capping grid distances at a maximum still gives a lower bound, but the
+estimate can fall far below the true distance.
+
+An error in the sampled distance changes the estimate by at most that
+amount. Interpolation often overestimates distance and can put the result
+above the true distance. For ray marching, subtract the grid's maximum error
+from the sampled distance first.
+
+The gradient usually has length below 1. Use
+[`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero) for a
+direction. Outside the box, distances below about $`4.4 \times 10^{-16}`$ have no reliable
+direction and give a zero gradient.
+
+<div class="nibe-variants" data-family="sdf_extend_grad" data-axes="dim">
+
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_extend_grad_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::gradient::sdf_extend_grad_2d">
+
+#### `nibe_gpu::sdf::gradient::sdf_extend_grad_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L202" title="View sdf_extend_grad_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_extend_grad_2d(sample: vec3f, offset: vec2f) -> vec3f
+```
+
+Returns the estimated signed distance to a shape stored in a grid and its
+gradient at a point outside the grid, packed as
+`(distance, d/dx, d/dy)`.
+
+First clamp the point to the box whose
+edges pass through the
+outermost sample centres. Read the grid at that clamped point.
+
+- Pass the distance and gradient there as `sample` in `yz`, as returned
+  by
+  [`bilinear_grad`](math.md#math-interpolation--fn-bilinear_grad).
+- For `offset`, subtract the clamped point from the original point. Use grid
+  axes and the same units as the distance. Set each component to exactly
+  zero where clamping left that coordinate unchanged.
+
+Distance varies continuously across the box's
+edges unless the sampled
+distance there is negative. Outside the box, negative `sample.x` acts like
+zero, as if the shape reached the
+edge.
+
+If the input gradient describes the sampled distance, the output gradient
+describes the returned distance. It drops the sampled slope along each
+clamped axis, so it jumps at the box's
+edges.
+
+</div>
+
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_extend_grad_3d" data-dim="3d" data-qualified-name="nibe_gpu::sdf::gradient::sdf_extend_grad_3d">
+
+#### `nibe_gpu::sdf::gradient::sdf_extend_grad_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L366" title="View sdf_extend_grad_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_extend_grad_3d(sample: vec4f, offset: vec3f) -> vec4f
+```
+
+Returns the estimated signed distance to a shape stored in a grid and its
+gradient at a point outside the grid, packed as
+`(distance, d/dx, d/dy, d/dz)`.
+
+First clamp the point to the box whose
+faces pass through the
+outermost sample centres. Read the grid at that clamped point.
+
+- Pass the distance and gradient there as `sample` in `yzw`, as returned
+  by
+  [`trilinear_grad`](math.md#math-interpolation--fn-trilinear_grad).
+- For `offset`, subtract the clamped point from the original point. Use grid
+  axes and the same units as the distance. Set each component to exactly
+  zero where clamping left that coordinate unchanged.
+
+Distance varies continuously across the box's
+faces unless the sampled
+distance there is negative. Outside the box, negative `sample.x` acts like
+zero, as if the shape reached the
+face.
+
+If the input gradient describes the sampled distance, the output gradient
+describes the returned distance. It drops the sampled slope along each
+clamped axis, so it jumps at the box's
+faces.
+
+</div>
+
+</div>
+
 <div id="sdf-gradient--fn-family-sdf_rounded_box_grad"></div>
 
 ### sdf_rounded_box_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L96" title="View the first implementation of sdf_rounded_box_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L100" title="View the first implementation of sdf_rounded_box_grad on GitHub">Source</a></p>
 
 `half_extents` and `radius` are as in
 [`sdf_rounded_box`](sdf.md#sdf-primitives--fn-family-sdf_rounded_box), and the
@@ -416,7 +532,7 @@ of the surface.
 
 #### `nibe_gpu::sdf::gradient::sdf_rounded_box_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L96" title="View sdf_rounded_box_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L100" title="View sdf_rounded_box_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -439,7 +555,7 @@ that axis.
 
 #### `nibe_gpu::sdf::gradient::sdf_rounded_box_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L191" title="View sdf_rounded_box_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L263" title="View sdf_rounded_box_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -464,7 +580,7 @@ that axis.
 
 ### sdf_smooth_intersection_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L304" title="View the first implementation of sdf_smooth_intersection_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L444" title="View the first implementation of sdf_smooth_intersection_grad on GitHub">Source</a></p>
 
 Returns a distance bound for the region shared by two shapes, with a
 smooth blend along their join, and its gradient. The distance is the
@@ -487,7 +603,7 @@ a surface normal from it.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L304" title="View sdf_smooth_intersection_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L444" title="View sdf_smooth_intersection_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -512,7 +628,7 @@ same weights.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L409" title="View sdf_smooth_intersection_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L549" title="View sdf_smooth_intersection_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -539,7 +655,7 @@ same weights.
 
 ### sdf_smooth_subtraction_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L340" title="View the first implementation of sdf_smooth_subtraction_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L480" title="View the first implementation of sdf_smooth_subtraction_grad on GitHub">Source</a></p>
 
 Returns a distance bound for a shape with another shape cut out of it,
 with a smooth blend along the cut, and its gradient. `a` is the shape to
@@ -563,7 +679,7 @@ a surface normal from it.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L340" title="View sdf_smooth_subtraction_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L480" title="View sdf_smooth_subtraction_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -588,7 +704,7 @@ same weights.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L445" title="View sdf_smooth_subtraction_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L585" title="View sdf_smooth_subtraction_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -615,7 +731,7 @@ same weights.
 
 ### sdf_smooth_union_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L269" title="View the first implementation of sdf_smooth_union_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L409" title="View the first implementation of sdf_smooth_union_grad on GitHub">Source</a></p>
 
 Returns a distance bound for two shapes joined with a smooth blend, with
 its gradient. The distance is the same as
@@ -637,7 +753,7 @@ a surface normal from it.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_union_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L269" title="View sdf_smooth_union_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L409" title="View sdf_smooth_union_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -662,7 +778,7 @@ same weights.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_union_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L374" title="View sdf_smooth_union_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L514" title="View sdf_smooth_union_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -689,7 +805,7 @@ same weights.
 
 ### sdf_sphere_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L158" title="View the first implementation of sdf_sphere_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L230" title="View the first implementation of sdf_sphere_grad on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a sphere with the given
 `radius`, centred on the origin, with its gradient:
@@ -711,7 +827,7 @@ $`4.4 \times 10^{-16}`$, the threshold of
 
 #### `nibe_gpu::sdf::gradient::sdf_sphere_grad`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L158" title="View sdf_sphere_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L230" title="View sdf_sphere_grad on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

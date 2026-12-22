@@ -137,6 +137,9 @@ positions below show where each rule reads.
 | `load_reflected` | C | B | B | A |
 | `load_border` | border | border | border | border |
 
+To read between texels, use the matching `load_linear` family, such as
+`load_linear_wrapped`. It applies the same rule to every texel it blends.
+
 For example, to wrap the left and right edges of a repeating image,
 replace the call to `binomial7_x_2d_f32` with `blur_wrapped_x`.
 

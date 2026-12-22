@@ -13,8 +13,8 @@
 //! distance in place of the noise value. The distances match `sdf::primitives`
 //! and `sdf::operators`, up to rounding.
 //!
-//! For a shape stored as a grid of distances, [`sdf_extend_grad`] estimates the
-//! distance from points outside the grid.
+//! For a stored distance grid, use [`sdf_extend_grad`] to estimate distance and
+//! slope beyond the outermost samples.
 //!
 //! This example carves a smooth dent into a ball and returns the
 //! surface normal along with the distance:
@@ -151,61 +151,67 @@ public fn sdf_capsule_grad_{{ t.dim }}(point: {{ t.wgsl }}, a: {{ t.wgsl }}, b: 
 {% set interpolate = "bilinear_grad" if t.lanes == 2 else "trilinear_grad" %}
 {% set g = "yz" if t.lanes == 2 else "yzw" %}
 
-/// Returns an estimate of the signed distance from a point outside a stored
-/// distance grid to the shape in the grid, with its gradient:
+/// Returns the estimated signed distance to a shape stored in a grid and its
+/// gradient at a point outside the grid, packed as
 /// `({{ "distance, " ~ partials }})`.
 ///
-/// Clamp the point to the box whose {% if t.lanes == 2 %}edges{% else %}faces{% endif %} pass through the centres of the
-/// grid's outermost samples, and read the grid at the clamped point:
+/// First clamp the point to the box whose
+/// {% if t.lanes == 2 %}edges{% else %}faces{% endif %} pass through the
+/// outermost sample centres. Read the grid at that clamped point.
 ///
-/// - `sample` is the distance there, with its gradient in `{{ g }}`, such as
-///   [`{{ interpolate }}`](nibe_gpu::math::interpolation::{{ interpolate }}) returns.
-/// - `offset` is the point minus the clamped point, along the grid's axes and
-///   in the same units as the distance. A component must be exactly zero where
-///   clamping left the point unchanged on that axis.
+/// - Pass the distance and gradient there as `sample` in `{{ g }}`, as returned
+///   by
+///   [`{{ interpolate }}`](nibe_gpu::math::interpolation::{{ interpolate }}).
+/// - For `offset`, subtract the clamped point from the original point. Use grid
+///   axes and the same units as the distance. Set each component to exactly
+///   zero where clamping left that coordinate unchanged.
 ///
-/// When `offset` is zero the point is inside the box, and the result is `sample`
-/// unchanged, including a negative distance.
+/// A zero `offset` means the point lies in the box. The function returns
+/// `sample` unchanged, even for negative distances.
 ///
-/// The whole shape must lie inside that box. The result is wrong for terrain
-/// and for any shape that the box cuts off, since the part outside the box is
-/// ignored.
+/// The box must contain the entire shape. This estimate ignores anything
+/// outside the box, so it gives incorrect results for terrain and shapes cut
+/// off by the grid.
 ///
-/// With an exact `sample`, the distance outside the box is never more than the
-/// true distance, and never less than about 0.707 of it, up to rounding. If
-/// `sample.x` is also nonnegative, the true distance is at most
-/// `sample.x + length(offset)`.
+/// With an exact `sample`, the estimate outside the box lies between about
+/// 0.707 times the true distance and the true distance, up to rounding. If
+/// `sample.x` is also nonnegative, `sample.x + length(offset)` is an upper
+/// bound on the true distance.
 ///
-/// If the grid caps its distances at a maximum, the result is still never more
-/// than the true distance, but it can be far less.
+/// Capping grid distances at a maximum still gives a lower bound, but the
+/// estimate can fall far below the true distance.
 ///
-/// An error in the sampled distance changes the result by at most that error. A
-/// value interpolated between samples is not exact and is often too large, so
-/// the result can exceed the true distance: when ray marching, first subtract
-/// the grid's largest error from the sampled distance.
+/// An error in the sampled distance changes the estimate by at most that
+/// amount. Interpolation often overestimates distance and can put the result
+/// above the true distance. For ray marching, subtract the grid's maximum error
+/// from the sampled distance first.
 ///
-/// The distance is continuous across the box's {% if t.lanes == 2 %}edges{% else %}faces{% endif %}, unless the sampled distance
-/// there is negative. Outside the box a negative `sample.x` counts as zero, as
-/// for a shape that reaches the {% if t.lanes == 2 %}edge{% else %}face{% endif %}.
+/// Distance varies continuously across the box's
+/// {% if t.lanes == 2 %}edges{% else %}faces{% endif %} unless the sampled
+/// distance there is negative. Outside the box, negative `sample.x` acts like
+/// zero, as if the shape reached the
+/// {% if t.lanes == 2 %}edge{% else %}face{% endif %}.
 ///
-/// The gradient is that of the returned distance, assuming the sampled gradient
-/// is that of the sampled distance. It jumps at the box's {% if t.lanes == 2 %}edges{% else %}faces{% endif %}, because the part
-/// of the sampled gradient along each clamped axis is dropped. It is usually
-/// shorter than 1; use
-/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get a
-/// direction from it. Outside the box, a distance below about 4.4e-16 has no
-/// reliable direction, and its gradient is zero.
+/// If the input gradient describes the sampled distance, the output gradient
+/// describes the returned distance. It drops the sampled slope along each
+/// clamped axis, so it jumps at the box's
+/// {% if t.lanes == 2 %}edges{% else %}faces{% endif %}.
+///
+/// The gradient usually has length below 1. Use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) for a
+/// direction. Outside the box, distances below about 4.4e-16 have no reliable
+/// direction and give a zero gradient.
 ///
 {{ variant("sdf_extend_grad", dim=t.dim) }}
 @must_use
 public fn sdf_extend_grad_{{ t.dim }}(sample: {{ packed }}, offset: {{ t.wgsl }}) -> {{ packed }} {
-    // The distance is the length of a vector made of the sampled distance and
-    // the offset to the box.
+    // Combine the sampled distance and the offset as perpendicular components
+    // of one length.
     let legs = {{ packed }}(max(sample.x, 0.0), offset);
     let direction = normalize_or_zero_{{ "vec3f" if t.lanes == 2 else "vec4f" }}(legs);
 
-    // Moving the point along a clamped axis leaves the clamped point in place,
-    // so only the other axes change the sampled distance.
+    // Along a clamped axis the grid lookup stays fixed. Only unclamped axes
+    // contribute to the sampled slope.
     let is_clamped = offset != {{ t.zero }};
     let slope = select(sample.{{ g }}, {{ t.zero }}, is_clamped);
 

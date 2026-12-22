@@ -1,11 +1,11 @@
-//! Runs the texture functions of `sampling::depth_pyramid` on real mip chains.
+//! Tests `sampling::depth_pyramid` against mip chains stored in GPU textures.
 
 mod common;
 
-use common::{link_fixture, open_device, read_words};
+use common::{dispatch, link_fixture, mip_size, open_device, read_words};
 use wgpu::{BindingResource, BufferUsages, Extent3d, TextureFormat, TextureUsages};
 
-/// Odd, even, one-texel-wide and single-texel sizes.
+/// Cover odd and even dimensions, one-texel strips and a single texel.
 const SIZES: [[u32; 2]; 8] = [
     [1, 1],
     [4, 1],
@@ -38,39 +38,17 @@ impl Gpu {
     }
 
     fn dispatch(&self, entry: &str, bindings: &[(u32, BindingResource<'_>)], groups: [u32; 2]) {
-        let pipeline = self
-            .device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: None,
-                module: &self.shader,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            });
-        let entries: Vec<_> = bindings
-            .iter()
-            .map(|(binding, resource)| wgpu::BindGroupEntry {
-                binding: *binding,
-                resource: resource.clone(),
-            })
-            .collect();
-        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &pipeline.get_bind_group_layout(0),
-            entries: &entries,
-        });
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        {
-            let mut pass = encoder.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&pipeline);
-            pass.set_bind_group(0, &group, &[]);
-            pass.dispatch_workgroups(groups[0], groups[1], 1);
-        }
-        self.queue.submit([encoder.finish()]);
+        dispatch(
+            &self.device,
+            &self.queue,
+            &self.shader,
+            entry,
+            bindings,
+            groups,
+        );
     }
 
-    /// Makes an `r32float` texture with a full mip chain and writes the first
+    /// Allocates a full `r32float` mip chain and initializes the first
     /// `levels.len()` levels.
     fn texture(&self, dims: [u32; 2], levels: &[Vec<f32>]) -> wgpu::Texture {
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
@@ -87,7 +65,7 @@ impl Gpu {
             texture_binding_view_dimension: None,
         });
         for (level, depths) in (0u32..).zip(levels) {
-            let size = level_size(dims, level);
+            let size = mip_size(dims, level);
             let bytes: Vec<u8> = depths.iter().flat_map(|d| d.to_le_bytes()).collect();
             self.queue.write_texture(
                 wgpu::TexelCopyTextureInfo {
@@ -115,7 +93,8 @@ impl Gpu {
         })
     }
 
-    /// Runs the hidden test on each query, for standard then reversed depth.
+    /// Tests each query for occlusion with standard depth first and reversed
+    /// depth second.
     fn hidden(
         &self,
         standard: &wgpu::TextureView,
@@ -159,7 +138,8 @@ impl Gpu {
     }
 }
 
-/// A UV rectangle and the object's nearest depth, standard then reversed.
+/// Pairs the object's UV rectangle with its nearest depths in standard and
+/// reversed order.
 struct Query {
     low: [f32; 2],
     high: [f32; 2],
@@ -174,15 +154,11 @@ fn extent([width, height]: [u32; 2]) -> Extent3d {
     }
 }
 
-fn level_size(dims: [u32; 2], level: u32) -> [u32; 2] {
-    dims.map(|d| (d >> level).max(1))
-}
-
 fn level_count(dims: [u32; 2]) -> u32 {
     dims[0].max(dims[1]).ilog2() + 1
 }
 
-/// Repeatable depths from 0.25 to just below 0.75.
+/// Generates repeatable depths from 0.25 up to but excluding 0.75.
 fn scattered_depths(dims: [u32; 2]) -> Vec<f32> {
     (0..dims[0] * dims[1])
         .map(|i| {
@@ -193,12 +169,12 @@ fn scattered_depths(dims: [u32; 2]) -> Vec<f32> {
         .collect()
 }
 
-/// Builds each level straight from full resolution, by giving every texel to
-/// the one coarse texel that the module documents as covering it.
+/// Computes each reference level directly from full resolution. Assign each
+/// input texel to its unique coarse texel using the documented coverage rule.
 fn expected_chain(dims: [u32; 2], base: &[f32], farthest: fn(f32, f32) -> f32) -> Vec<Vec<f32>> {
     (0..level_count(dims))
         .map(|level| {
-            let size = level_size(dims, level);
+            let size = mip_size(dims, level);
             let mut out = vec![None; (size[0] * size[1]) as usize];
             for (i, &depth) in (0u32..).zip(base) {
                 let x = ((i % dims[0]) >> level).min(size[0] - 1);
@@ -252,8 +228,8 @@ fn reduction_matches_full_resolution_coverage_at_every_level() {
     }
 }
 
-/// Every rectangle with corners on a grid of half texels, some of them partly
-/// off screen, against a check of each full-resolution texel under it.
+/// Checks every rectangle on a half-texel grid against the individual
+/// full-resolution texels it touches, including partly off-screen cases.
 #[test]
 fn hidden_test_agrees_with_brute_force() {
     let gpu = Gpu::new();
@@ -261,7 +237,7 @@ fn hidden_test_agrees_with_brute_force() {
         let base = scattered_depths(dims);
         let standard = gpu.texture(dims, &expected_chain(dims, &base, f32::max));
 
-        // Build the reversed chain on the GPU, one level per dispatch.
+        // Dispatch once per level to build the reversed chain on the GPU.
         let reversed = gpu.texture(dims, std::slice::from_ref(&base));
         for level in 1..level_count(dims) {
             let view = |level| {
@@ -271,7 +247,7 @@ fn hidden_test_agrees_with_brute_force() {
                     ..Default::default()
                 })
             };
-            let [width, height] = level_size(dims, level);
+            let [width, height] = mip_size(dims, level);
             gpu.dispatch(
                 "build_reversed",
                 &[
@@ -282,7 +258,8 @@ fn hidden_test_agrees_with_brute_force() {
             );
         }
 
-        // On each axis, list the half-texel ranges that overlap the screen.
+        // Enumerate intervals at half-texel steps that intersect the screen on
+        // each axis.
         let ranges = |size: u32| {
             let end = 2 * size as i32 + 1;
             (-1..end).flat_map(move |low| (low.max(0)..=end).map(move |high| (low, high)))
@@ -298,9 +275,9 @@ fn hidden_test_agrees_with_brute_force() {
                 };
                 let (low, high) = (uv(x0, y0), uv(x1, y1));
 
-                // An object as far as the farthest texel that it overlaps or
-                // touches is visible. The product of an `f32` UV and a small
-                // size is exact in `f64`.
+                // Equality with the farthest touched texel keeps the object
+                // visible. Use `f64` so multiplying an `f32` UV by these small
+                // sizes is exact.
                 let touches = |texel: u32, axis: usize| {
                     let edge = |uv: [f32; 2]| f64::from(uv[axis]) * f64::from(dims[axis]);
                     f64::from(texel) <= edge(high) && f64::from(texel + 1) >= edge(low)
@@ -313,7 +290,7 @@ fn hidden_test_agrees_with_brute_force() {
                     .unwrap();
                 queries.push((Query { low, high, nearest }, false));
 
-                // An object behind every depth is hidden.
+                // Moving behind all depths must hide the object.
                 let nearest = [0.875, 0.125];
                 queries.push((Query { low, high, nearest }, true));
             }
@@ -335,8 +312,8 @@ fn hidden_test_agrees_with_brute_force() {
     }
 }
 
-/// An 8x8 wall with one gap at texel (5, 4). The rectangles read level 1, so
-/// reading a coarser level would find the gap from beside it.
+/// Tests an 8x8 wall with a gap at (5, 4). The rectangles need level 1. A
+/// coarser level would include the gap even for a neighbouring rectangle.
 #[test]
 fn wall_hides_beside_a_gap_but_not_over_it() {
     let gpu = Gpu::new();
@@ -364,9 +341,9 @@ fn wall_hides_beside_a_gap_but_not_over_it() {
     );
 }
 
-/// The widening must survive when the UV is known only at run time. The `f32`
-/// nearest 5/6 is just below it, so this rectangle starts inside texel 4 of 6,
-/// but its product with 6 rounds to exactly 5.
+/// Checks rounding protection for a UV supplied at runtime. The closest `f32`
+/// to 5/6 lies just below it in texel 4 of 6, yet multiplying by 6 rounds to
+/// exactly 5.
 #[test]
 fn product_that_rounds_past_an_edge_keeps_the_texel() {
     let gpu = Gpu::new();
@@ -391,7 +368,8 @@ fn product_that_rounds_past_an_edge_keeps_the_texel() {
     );
 }
 
-/// With only level 0 bound, a rectangle that needs a coarser level is visible.
+/// Expect the object to remain visible if only level 0 is bound and the
+/// rectangle needs a coarser level.
 #[test]
 fn missing_levels_are_visible() {
     let gpu = Gpu::new();
@@ -405,8 +383,8 @@ fn missing_levels_are_visible() {
         high: [0.35, 0.35],
         nearest: [0.875, 0.125],
     };
-    // A read outside the texture may return zero. Pick depths behind zero too, so
-    // such a read would hide the object.
+    // An out-of-bounds read can return zero. Put the object behind zero as well
+    // so an accidental read would hide it.
     let first_missing_level = Query {
         low: [0.3, 0.3],
         high: [0.6, 0.6],

@@ -1,60 +1,59 @@
 // Generated from src/shaders/sampling/depth_pyramid.wesl.j2. Do not edit.
-//! Build a depth pyramid and use it to skip objects hidden behind others
-//! (occlusion culling).
+//! Use a depth pyramid to avoid drawing objects hidden behind other surfaces.
+//! This is called occlusion culling.
 //!
-//! A depth pyramid is a mip chain of a depth buffer. Each coarser texel stores
-//! the farthest depth in the area it covers. If an object's nearest point is
-//! behind the farthest depth everywhere it could appear, the object is hidden.
-//! A few reads from a coarse level can test a large area of the screen.
+//! A depth pyramid stores the depth buffer at successively lower resolutions
+//! called mip levels. Each texel at a coarser level records the farthest depth
+//! in the area it covers. A few reads can therefore test a large rectangle. If
+//! the object's closest point is behind even the farthest depth throughout that
+//! rectangle, you can skip the object.
 //!
-//! The test can report a hidden object as visible, which only costs time. It
-//! doesn't report a visible object as hidden, provided the rectangle and depth
-//! you pass bound the object as described below.
+//! With the rectangle and depth bounds described below, the test never hides a
+//! visible object. It may leave a hidden object to be drawn, which only costs
+//! time.
 //!
 //! ### Depth direction
 //!
-//! Functions ending in `_reversed` are for reversed-Z, where larger depths are
-//! nearer and the farthest depth is the smallest. The others are for standard
-//! depth, where smaller depths are nearer. Use the same form to build and to
-//! test.
+//! Use the same depth convention to build and query the pyramid. For
+//! reversed-Z, choose `_reversed` functions. Larger values are nearer and the
+//! smallest is farthest. For standard depth, use the functions without that
+//! suffix. Smaller values are nearer.
 //!
 //! ### Lay out the pyramid
 //!
-//! - Level `0` is a copy of the depth buffer at full resolution. A chain that
-//!   starts at half resolution doesn't work with these functions.
-//! - If the depth buffer is multisampled, store the farthest of each pixel's
-//!   samples in level `0`. Copying one sample can hide something visible in
-//!   another.
-//! - Level `n` has the size
-//!   [`mip_level_dims_2d`](nibe_gpu::sampling::texel::mip_level_dims_2d) gives,
-//!   which is also the size of a WebGPU mip level. Store every level that
-//!   [`mip_count_2d`](nibe_gpu::sampling::texel::mip_count_2d) counts, down to
-//!   one texel.
-//! - Store depths as `f32`, for example in an `r32float` texture. A narrower
-//!   format can round a depth nearer and hide something visible.
+//! - Copy the full-resolution depth buffer to level `0`. Starting at half
+//!   resolution gives incorrect results.
+//! - For multisampling, store the farthest sample of each pixel at level `0`. A
+//!   single sample can hide an object visible in another sample.
+//! - Use [`mip_level_dims_2d`](nibe_gpu::sampling::texel::mip_level_dims_2d)
+//!   for the dimensions of level `n`. These match WebGPU mip sizes. Store all
+//!   levels counted by
+//!   [`mip_count_2d`](nibe_gpu::sampling::texel::mip_count_2d), down to one
+//!   texel.
+//! - Store `f32` depths, for example in an `r32float` texture. A narrower
+//!   format may round towards the camera and hide a visible object.
 //!
-//! On an axis of `size` texels, level `n` stores full-resolution texel `i` in
-//! texel `min(i >> n, max(size >> n, 1) - 1)`. When a size is odd, the last
-//! texel of the next level covers three texels instead of two. Over several
-//! levels the last texel grows wider still, but always covers fewer than
-//! `2^(n + 1)` full-resolution texels, twice the usual `2^n`.
+//! On an axis of `size` full-resolution texels, texel `i` maps to
+//! `min(i >> n, max(size >> n, 1) - 1)` at level `n`. When an odd size is
+//! halved, the last texel takes three source texels instead of two. Across
+//! levels its coverage can grow, but stays below `2^(n + 1)` full-resolution
+//! texels, twice the usual `2^n`.
 //!
-//! Coarse texels therefore don't cover equal shares of the UV range, and
-//! sampling the pyramid at a UV can read the wrong texel. Use
-//! [`depth_pyramid_footprint`] to find the texels to read.
+//! Because coarse texels can cover unequal UV intervals, sampling directly at a
+//! UV can select the wrong one. Use [`depth_pyramid_footprint`] to locate the
+//! required texels.
 //!
 //! ### Use one view throughout
 //!
-//! The rectangle, the nearest depth and the pyramid must all describe the same
-//! camera at the same moment. To test against the previous frame's pyramid,
-//! project the object with the previous frame's camera and the object's previous
-//! position. The answer is then about the previous frame: something hidden in
-//! it may be visible now, so test it again once this frame has a pyramid.
+//! Match the camera and time of the rectangle and nearest depth to the pyramid.
+//! For a previous frame's pyramid, project the object's previous position with
+//! the previous camera. This tests only that frame. A hidden object may now be
+//! visible, so test it again when the current pyramid is ready.
 //!
 //! ### Use a texture
 //!
-//! Dispatch this once per level, binding one level as `source` and the next as
-//! `destination`. Finish each level before starting the next.
+//! Bind one mip level as `source` and the next as `destination`. Run one
+//! dispatch per level and finish it before starting the next.
 //!
 //! ```wesl
 //! import nibe_gpu::sampling::depth_pyramid::depth_pyramid_reduce_texture_reversed;
@@ -70,14 +69,15 @@
 //! }
 //! ```
 //!
-//! Then bind the whole chain and call [`depth_pyramid_hidden_texture_reversed`]
-//! for each object.
+//! Bind the complete chain for the visibility pass. Call
+//! [`depth_pyramid_hidden_texture_reversed`] once per object.
 //!
 //! ### Use a buffer
 //!
-//! Loop over [`depth_pyramid_source_texels`] to build each level. To test an
-//! object, read the four corners of its footprint. This example assumes a
-//! `load_depth` function that reads one texel of a level from your buffer.
+//! Build each level by iterating over the range from
+//! [`depth_pyramid_source_texels`]. For the visibility test, read the four
+//! corners of the object's footprint. Here `load_depth` reads one texel at the
+//! requested level from your buffer.
 //!
 //! ```wesl
 //! import nibe_gpu::geom::box::Box_2d_f32;
@@ -102,60 +102,60 @@
 
 // Provenance: original Nibe code.
 //
-// Rectangles become integer texel ranges once, at full resolution. Both the
-// reduction and the lookup then use the same integer map between levels:
-// `min(i >> n, dims_n - 1)`. The maps for single levels compose to the map for
-// several, so the footprints nest exactly for odd sizes too.
+// Convert the rectangle to integer texel indices at full resolution. Both
+// passes use `min(i >> n, dims_n - 1)`. Applying this mapping one level at a
+// time gives the same indices as jumping directly to level `n`, even for odd
+// dimensions.
 
 import nibe_gpu::bits::float::ulp::ulp_step_vec2f;
 import nibe_gpu::bits::power_of_two::ceil_log2_u32;
 import nibe_gpu::geom::box::{Box_2d_f32, Box_2d_u32, box_intersection_2d_f32, box_overlaps_2d_f32};
 import nibe_gpu::sampling::texel::{mip_level_dims_2d, uv_to_texel_2d};
 
-/// The texels of a depth pyramid to read when testing a screen rectangle.
-/// Made by [`depth_pyramid_footprint`].
+/// The mip level and texels needed to test a rectangle, as selected by
+/// [`depth_pyramid_footprint`].
 public struct DepthPyramidFootprint {
-    /// Mip level to read, where `0` is full resolution. Always less than
-    /// [`mip_count_2d`](nibe_gpu::sampling::texel::mip_count_2d) of the
-    /// full-resolution size.
+    /// Read this mip level. Full resolution is `0`. The index is always below
+    /// [`mip_count_2d`](nibe_gpu::sampling::texel::mip_count_2d) for the full
+    /// size.
     level: u32,
 
-    /// Texels to read at `level`, including both corners. There are at most two
-    /// on each axis, so reading the four corners reads them all.
+    /// Inclusive texel range at `level`. At most two texels lie along each
+    /// axis, so the four corners cover the entire range.
     texels: Box_2d_u32,
 
-    /// Whether any of the rectangle is on screen. When `false`, `level` and
-    /// `texels` name the first texel of level `0`: it is safe to read, but says
-    /// nothing about the rectangle.
+    /// True if any part of the rectangle is on screen. Otherwise the range
+    /// points to the first texel of level `0`. Reading it is safe but gives no
+    /// information about the rectangle.
     on_screen: bool,
 }
 
-/// Returns the texels to combine into `texel` of the next coarser level. Store
-/// the farthest of their depths: the smallest for reversed-Z, or the largest
-/// for standard depth.
+/// Returns the source rectangle for one `texel` at the next coarser level.
+/// Combine its depths by taking the farthest value, the minimum for reversed-Z
+/// or the maximum for standard depth.
 ///
-/// `source_dims` is the size of the level being read, and every component must
-/// be positive. `texel` must be inside the next level, whose size is
+/// Give the current level's width and height as `source_dims`. Both must be
+/// positive. Choose `texel` within the next level of size
 /// `max(source_dims >> 1, 1)`.
 ///
-/// The box includes both corners. Each axis has two texels, with these
-/// exceptions:
+/// Include both corners. Each axis normally contributes two source texels.
 ///
-/// - The last texel of an odd axis has three, so there are at most nine in all.
-/// - An axis of one texel has one.
+/// - On an odd axis longer than one texel, the last destination texel takes
+///   three. This gives at most nine source texels overall.
+/// - An axis of length one contributes just one.
 ///
-/// Every source texel belongs to exactly one texel of the next level.
+/// Each source texel contributes to exactly one destination texel.
 @must_use public fn depth_pyramid_source_texels(texel: vec2u, source_dims: vec2u) -> Box_2d_u32 {
     let last = mip_level_dims_2d(source_dims, 1u) - 1u;
     let low = 2u * texel;
 
-    // The last texel takes everything that remains: one, two or three texels.
+    // The final group uses all remaining texels, whether one, two or three.
     let high = select(low + 1u, source_dims - 1u, texel == last);
     return Box_2d_u32(low, high);
 }
 
-// Returns the texels of level `level` that store the full-resolution texels
-// `texels`, in a pyramid whose level 0 has `dims` texels.
+// Map the full-resolution range `texels` in a grid of size `dims` to its
+// covering range at `level`.
 fn texels_at_level(texels: Box_2d_u32, dims: vec2u, level: u32) -> Box_2d_u32 {
     let last = mip_level_dims_2d(dims, level) - 1u;
     return Box_2d_u32(
@@ -164,37 +164,36 @@ fn texels_at_level(texels: Box_2d_u32, dims: vec2u, level: u32) -> Box_2d_u32 {
         );
 }
 
-// Returns whether `texels` has at most two texels on each axis.
+// Four corner reads suffice if each axis spans at most two texels.
 fn fits_four_reads(texels: Box_2d_u32) -> bool {
     return all(texels.high - texels.low <= vec2u(1u));
 }
 
-/// Returns the texels to read to test the screen rectangle `uv_box`, in a
-/// pyramid whose level `0` has `dims` texels. It picks the finest level where at
-/// most two texels on each axis cover the rectangle, so there are never more
-/// than four reads.
+/// Returns the finest mip level and texel range that cover `uv_box` with at
+/// most two texels per axis. Four reads always suffice.
 ///
-/// `uv_box` is in screen UVs: (0, 0) is the top-left of the screen and (1, 1)
-/// is the bottom-right. Every component of `dims` must be from `1` to 2^24.
+/// Pass the full-resolution size as `dims`, with both components from `1` to
+/// 2^24. Measure `uv_box` in screen UVs from (0, 0) at the top left to (1, 1)
+/// at the bottom right.
 ///
-/// The texels cover every full-resolution texel that the rectangle overlaps or
-/// touches, so an edge on the line between two texels counts both. Rounding can
-/// also count both when the edge is within one ULP of the line, measured in
-/// texels. That is a tiny fraction of a texel at common sizes, but up to a whole
-/// texel beyond texel 2^23.
+/// Coverage includes every full-resolution texel the rectangle overlaps or even
+/// touches. An edge exactly between two texels includes both. Rounding may also
+/// include both within one floating-point step (ULP) of the line in texel
+/// coordinates. This is usually a tiny fraction of a texel but can reach a
+/// whole texel beyond texel 2^23.
 ///
-/// Computing `uv_box` usually rounds its corners. Pad it by the most they can be
-/// off, or a texel at the object's edge could be missed.
+/// Expand `uv_box` by the maximum rounding error in its corners to avoid
+/// missing texels at the object's edge.
 ///
-/// A rectangle that follows texel lines exactly, such as a screen tile, also
-/// counts the texels just outside it. That can raise the level by one or more
-/// and hide less. If you know the area ends on those lines, move each edge
-/// inwards by a small part of a texel, such as a quarter.
+/// An exactly aligned screen tile also includes its immediate neighbours. This
+/// can force a level one or more steps coarser and reject fewer objects. Only
+/// if you know the area ends exactly on texel boundaries, move each edge
+/// inwards slightly, for example by a quarter texel.
 ///
-/// - A rectangle partly off screen is cut to the part on screen.
-/// - A rectangle entirely off screen, or empty, gives `on_screen` as `false`.
-///   One that only touches the edge of the screen counts as on screen.
-/// - A rectangle with no width or height is treated as a line or a point.
+/// - Only the on-screen portion of a partly visible rectangle counts.
+/// - Empty and entirely off-screen rectangles give `on_screen` equal to
+///   `false`. Touching the screen boundary counts as on screen.
+/// - Zero width or height gives a line or a point.
 @must_use
 public fn depth_pyramid_footprint(uv_box: Box_2d_f32, dims: vec2u) -> DepthPyramidFootprint {
     let screen = Box_2d_f32(vec2f(0.0), vec2f(1.0));
@@ -202,23 +201,24 @@ public fn depth_pyramid_footprint(uv_box: Box_2d_f32, dims: vec2u) -> DepthPyram
         return DepthPyramidFootprint(0u, Box_2d_u32(vec2u(0u), vec2u(0u)), false);
     }
 
-    // Convert to full-resolution texels. WGSL may round a product to either
-    // neighbouring `f32`, but whole numbers up to 2^24 are `f32` values, so
-    // rounding can reach a line between texels and never cross it.
+    // Convert UVs to full-resolution indices. WGSL can round a product to
+    // either adjacent `f32`. Every integer through 2^24 is representable, so
+    // rounding can land on a texel boundary but cannot jump over it.
     //
-    // - A high edge at or past a line stays there, so truncating it keeps every
-    //   texel it touches.
-    // - A low edge on a line, or rounded up to one, also touches the texel
-    //   before the line. One step down reaches that texel.
+    // - Truncating the high edge includes the texel starting at any boundary it
+    //   reaches.
+    // - At a boundary the low edge must include the preceding texel too. Step
+    //   down once to include it even if rounding moved the edge up to the
+    //   boundary.
     let visible = box_intersection_2d_f32(uv_box, screen);
     let low = ulp_step_vec2f(uv_to_texel_2d(visible.low, dims), vec2i(-1i));
     let high = uv_to_texel_2d(visible.high, dims);
     let texels = Box_2d_u32(vec2u(max(low, vec2f(0.0))), min(vec2u(high), dims - 1u));
 
-    // Start at the finest level that could fit, then go up as needed. For a
-    // widest axis reaching `reach` texels past its first, `ceil(log2(reach))`
-    // always fits. Shifting can save one level, and the wider last texel of an
-    // odd axis can save one more.
+    // Start at the finest possible level and move up until the range fits. If
+    // the widest axis extends `reach` texels past the first,
+    // `ceil(log2(reach))` always suffices. Alignment after shifting can save
+    // one level and a wider final texel on an odd axis can save another.
     let extent = texels.high - texels.low;
     let reach = max(max(extent.x, extent.y), 1u);
     var level = max(ceil_log2_u32(reach), 2u) - 2u;
@@ -228,26 +228,25 @@ public fn depth_pyramid_footprint(uv_box: Box_2d_f32, dims: vec2u) -> DepthPyram
     return DepthPyramidFootprint(level, texels_at_level(texels, dims, level), true);
 }
 
-/// Returns `true` if an object is certainly hidden, from depths you have read
-/// from the pyramid. For standard depth, where smaller depths are nearer.
+/// Returns `true` only when the supplied depths prove the object is hidden. Use
+/// this version for standard depth, where smaller depths are nearer.
 ///
-/// - `footprint` is the result of [`depth_pyramid_footprint`] for a rectangle
-///   that contains the whole object on screen, padded for rounding.
-/// - `depths` holds the depths at the four corners of `footprint.texels`, in
-///   any order. Repeat a depth when corners share a texel.
-/// - `nearest_depth` is the depth of the object's nearest point, the
-///   smallest it can have. If you can't compute it exactly, round it nearer.
+/// - Compute `footprint` with [`depth_pyramid_footprint`] for a rectangle
+///   enclosing the entire projected object, padded for rounding.
+/// - Supply all four corner depths of `footprint.texels` in `depths`, in any
+///   order. Repeat values for corners sharing a texel.
+/// - Set `nearest_depth` to the smallest depth the object can have. If
+///   uncertain, round towards the camera.
 ///
-/// Returns `false` when `nearest_depth` equals the farthest depth read, so an
-/// object doesn't hide itself. Also returns `false` when the footprint is off
-/// screen, because the pyramid has no depths there. Use a frustum test to
-/// reject those objects.
+/// Equality with the farthest depth returns `false` so objects cannot hide
+/// themselves. An off-screen footprint also returns `false` because the pyramid
+/// has no data there. Use a frustum test to reject off-screen objects.
 ///
-/// The result covers only the part of the object on screen. An object that
-/// crosses the camera's near plane has no valid rectangle: treat it as visible.
+/// The result applies only to the on-screen portion. If the object crosses the
+/// near plane, treat it as visible because no valid rectangle exists.
 ///
-/// If the depth buffer has a format such as `depth16unorm`, its stored depths
-/// are rounded. Move `nearest_depth` nearer by one step of that format.
+/// For a depth buffer that rounds stored depths, such as `depth16unorm`, move
+/// `nearest_depth` one step of that format towards the camera.
 @must_use
 public fn depth_pyramid_hidden(
     footprint: DepthPyramidFootprint,
@@ -258,16 +257,16 @@ public fn depth_pyramid_hidden(
     return footprint.on_screen && nearest_depth > farthest;
 }
 
-/// Returns the depth to store at `texel` of the next coarser level: the
-/// farthest of the texels it covers in mip level `level` of `source`. For
-/// standard depth, where smaller depths are nearer.
+/// Returns the farthest depth in the part of `source` at `level` covered by
+/// `texel` in the next coarser level. Store this value there. Use this version
+/// for standard depth, where smaller depths are nearer.
 ///
-/// `level` must be less than `textureNumLevels(source)`, counting from the first
-/// level of the bound view. `texel` must be inside the next level, whose size is
-/// half that of `level`, rounded down, and at least one.
+/// Count `level` from the bound view's first level and keep it below
+/// `textureNumLevels(source)`. Choose `texel` within the next level. Halve each
+/// current dimension, round down and keep at least one texel per axis.
 ///
-/// Reads the red channel with `textureLoad`, at most nine times. See
-/// [`depth_pyramid_source_texels`] for the texels it reads.
+/// Reads the red channel of the range given by [`depth_pyramid_source_texels`]
+/// with at most nine `textureLoad` calls.
 @must_use
 public fn depth_pyramid_reduce_texture(source: texture_2d<f32>, texel: vec2u, level: u32) -> f32 {
     let texels = depth_pyramid_source_texels(texel, textureDimensions(source, level));
@@ -280,22 +279,21 @@ public fn depth_pyramid_reduce_texture(source: texture_2d<f32>, texel: vec2u, le
     return farthest;
 }
 
-/// Returns `true` if an object is certainly hidden, reading the depth pyramid
-/// from a texture. For standard depth, where smaller depths are nearer.
+/// Returns `true` only when the depth texture proves the object is hidden. Use
+/// this version for standard depth, where smaller depths are nearer.
 ///
-/// - `pyramid` is a view of the whole mip chain, with depths in the red
-///   channel. Its first level must be the full-resolution one.
-/// - `uv_box` contains the whole object on screen, in screen UVs with y down,
-///   padded for rounding.
-/// - `nearest_depth` is the depth of the object's nearest point, the
-///   smallest it can have.
+/// - Bind the whole mip chain as `pyramid` with full resolution first and
+///   depths in the red channel.
+/// - Enclose the entire projected object in `uv_box` using screen UVs with y
+///   increasing downwards. Pad for rounding.
+/// - Pass the smallest possible depth of the object as `nearest_depth`.
 ///
-/// Makes four `textureLoad` calls. If `pyramid` lacks the level it needs, makes
-/// none and returns `false`.
+/// The test uses four `textureLoad` calls. If the required mip level is
+/// missing, it returns `false` without reading the texture.
 ///
-/// See [`depth_pyramid_footprint`] for how it treats rectangles that leave the
-/// screen, and [`depth_pyramid_hidden`] for equal depths and for
-/// what `nearest_depth` must allow for.
+/// See [`depth_pyramid_footprint`] for off-screen rectangles and
+/// [`depth_pyramid_hidden`] for depth ties and rounding allowances
+/// in `nearest_depth`.
 @must_use
 public fn depth_pyramid_hidden_texture(
     pyramid: texture_2d<f32>,
@@ -318,26 +316,25 @@ public fn depth_pyramid_hidden_texture(
     return depth_pyramid_hidden(footprint, depths, nearest_depth);
 }
 
-/// Returns `true` if an object is certainly hidden, from depths you have read
-/// from the pyramid. For reversed-Z, where larger depths are nearer.
+/// Returns `true` only when the supplied depths prove the object is hidden. Use
+/// this version for reversed-Z, where larger depths are nearer.
 ///
-/// - `footprint` is the result of [`depth_pyramid_footprint`] for a rectangle
-///   that contains the whole object on screen, padded for rounding.
-/// - `depths` holds the depths at the four corners of `footprint.texels`, in
-///   any order. Repeat a depth when corners share a texel.
-/// - `nearest_depth` is the depth of the object's nearest point, the
-///   largest it can have. If you can't compute it exactly, round it nearer.
+/// - Compute `footprint` with [`depth_pyramid_footprint`] for a rectangle
+///   enclosing the entire projected object, padded for rounding.
+/// - Supply all four corner depths of `footprint.texels` in `depths`, in any
+///   order. Repeat values for corners sharing a texel.
+/// - Set `nearest_depth` to the largest depth the object can have. If
+///   uncertain, round towards the camera.
 ///
-/// Returns `false` when `nearest_depth` equals the farthest depth read, so an
-/// object doesn't hide itself. Also returns `false` when the footprint is off
-/// screen, because the pyramid has no depths there. Use a frustum test to
-/// reject those objects.
+/// Equality with the farthest depth returns `false` so objects cannot hide
+/// themselves. An off-screen footprint also returns `false` because the pyramid
+/// has no data there. Use a frustum test to reject off-screen objects.
 ///
-/// The result covers only the part of the object on screen. An object that
-/// crosses the camera's near plane has no valid rectangle: treat it as visible.
+/// The result applies only to the on-screen portion. If the object crosses the
+/// near plane, treat it as visible because no valid rectangle exists.
 ///
-/// If the depth buffer has a format such as `depth16unorm`, its stored depths
-/// are rounded. Move `nearest_depth` nearer by one step of that format.
+/// For a depth buffer that rounds stored depths, such as `depth16unorm`, move
+/// `nearest_depth` one step of that format towards the camera.
 @must_use
 public fn depth_pyramid_hidden_reversed(
     footprint: DepthPyramidFootprint,
@@ -348,16 +345,16 @@ public fn depth_pyramid_hidden_reversed(
     return footprint.on_screen && nearest_depth < farthest;
 }
 
-/// Returns the depth to store at `texel` of the next coarser level: the
-/// farthest of the texels it covers in mip level `level` of `source`. For
-/// reversed-Z, where larger depths are nearer.
+/// Returns the farthest depth in the part of `source` at `level` covered by
+/// `texel` in the next coarser level. Store this value there. Use this version
+/// for reversed-Z, where larger depths are nearer.
 ///
-/// `level` must be less than `textureNumLevels(source)`, counting from the first
-/// level of the bound view. `texel` must be inside the next level, whose size is
-/// half that of `level`, rounded down, and at least one.
+/// Count `level` from the bound view's first level and keep it below
+/// `textureNumLevels(source)`. Choose `texel` within the next level. Halve each
+/// current dimension, round down and keep at least one texel per axis.
 ///
-/// Reads the red channel with `textureLoad`, at most nine times. See
-/// [`depth_pyramid_source_texels`] for the texels it reads.
+/// Reads the red channel of the range given by [`depth_pyramid_source_texels`]
+/// with at most nine `textureLoad` calls.
 @must_use
 public fn depth_pyramid_reduce_texture_reversed(
     source: texture_2d<f32>,
@@ -374,22 +371,21 @@ public fn depth_pyramid_reduce_texture_reversed(
     return farthest;
 }
 
-/// Returns `true` if an object is certainly hidden, reading the depth pyramid
-/// from a texture. For reversed-Z, where larger depths are nearer.
+/// Returns `true` only when the depth texture proves the object is hidden. Use
+/// this version for reversed-Z, where larger depths are nearer.
 ///
-/// - `pyramid` is a view of the whole mip chain, with depths in the red
-///   channel. Its first level must be the full-resolution one.
-/// - `uv_box` contains the whole object on screen, in screen UVs with y down,
-///   padded for rounding.
-/// - `nearest_depth` is the depth of the object's nearest point, the
-///   largest it can have.
+/// - Bind the whole mip chain as `pyramid` with full resolution first and
+///   depths in the red channel.
+/// - Enclose the entire projected object in `uv_box` using screen UVs with y
+///   increasing downwards. Pad for rounding.
+/// - Pass the largest possible depth of the object as `nearest_depth`.
 ///
-/// Makes four `textureLoad` calls. If `pyramid` lacks the level it needs, makes
-/// none and returns `false`.
+/// The test uses four `textureLoad` calls. If the required mip level is
+/// missing, it returns `false` without reading the texture.
 ///
-/// See [`depth_pyramid_footprint`] for how it treats rectangles that leave the
-/// screen, and [`depth_pyramid_hidden_reversed`] for equal depths and for
-/// what `nearest_depth` must allow for.
+/// See [`depth_pyramid_footprint`] for off-screen rectangles and
+/// [`depth_pyramid_hidden_reversed`] for depth ties and rounding allowances
+/// in `nearest_depth`.
 @must_use
 public fn depth_pyramid_hidden_texture_reversed(
     pyramid: texture_2d<f32>,

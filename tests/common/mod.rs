@@ -51,6 +51,55 @@ pub async fn open_device() -> (wgpu::Device, wgpu::Queue, bool) {
     (device, queue, !subgroups.is_empty())
 }
 
+/// Runs the compute entry point `entry` of `shader` once with
+/// `groups[0] * groups[1]` workgroups. `bindings` pairs each binding number in
+/// group 0 with its resource and must list exactly those that `entry` uses.
+///
+/// Submits the work without waiting for it to finish.
+pub fn dispatch(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    shader: &wgpu::ShaderModule,
+    entry: &str,
+    bindings: &[(u32, wgpu::BindingResource<'_>)],
+    groups: [u32; 2],
+) {
+    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some(entry),
+        layout: None,
+        module: shader,
+        entry_point: Some(entry),
+        compilation_options: Default::default(),
+        cache: None,
+    });
+    let entries: Vec<_> = bindings
+        .iter()
+        .map(|(binding, resource)| wgpu::BindGroupEntry {
+            binding: *binding,
+            resource: resource.clone(),
+        })
+        .collect();
+    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &entries,
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.dispatch_workgroups(groups[0], groups[1], 1);
+    }
+    queue.submit([encoder.finish()]);
+}
+
+/// Returns the size in texels of mip level `level` of a texture whose level 0
+/// has size `dims`, with one entry per axis.
+pub fn mip_size<const N: usize>(dims: [u32; N], level: u32) -> [u32; N] {
+    dims.map(|n| (n >> level).max(1))
+}
+
 /// Copies `buffer` back to the host as `u32` words, waiting for all earlier
 /// GPU work on `queue`. `buffer` needs `wgpu::BufferUsages::COPY_SRC`.
 ///
