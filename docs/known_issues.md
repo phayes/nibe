@@ -84,6 +84,35 @@ Store the sum in a `let`, then multiply that. The
 [standalone reproducer](dev/issues/naga-msl-packed-vec3-matrix/README.md)
 includes the failing shader, the working form and the generated Metal source.
 
+## Naga DX12 subgroup inputs in a struct
+
+**Platforms:** DX12 through the Naga in niffer's wgpu fork at `ba116ff`
+(Naga 31.0.0, HLSL backend). Reproduced on an NVIDIA RTX 3050 Laptop GPU.
+
+**Status:** open; no matching upstream report found on 2026-12-22.
+
+With the WESL `subgroups` flag on, a compute shader that takes
+`WorkgroupContext` can fail on DX12. Creating the pipeline reports
+`Semantic must be defined for all parameters of an entry function`. This can
+affect any shader that calls Nibe's workgroup collectives. The WGSL is valid,
+but Naga mistranslates subgroup inputs when a struct holds all of them.
+Metal and Vulkan are not affected.
+
+**What callers can do.** Leave the `subgroups` flag off when you build shaders
+for DX12. Collectives then use workgroup memory instead of subgroup
+operations, and Nibe's Fourier transform tests pass this way on that GPU.
+
+To keep subgroups on, give the entry point one subgroup input of its own, even
+if you don't use it:
+
+```wgsl
+fn main(ctx: WorkgroupContext, @builtin(subgroup_invocation_id) lane: u32) {
+```
+
+The shader then compiles, but this has not been tested by running it. The
+[standalone reproducer](dev/issues/naga-hlsl-subgroup-struct/README.md)
+includes the failing shader, a working control and the generated HLSL.
+
 ## Naga rejects a loop left only by return
 
 **Platforms:** Naga 30.0.2 and Nibe's pinned Naga commit `2227b0f` (all

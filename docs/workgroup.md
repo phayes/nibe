@@ -60,6 +60,8 @@ The same entry point works with the WESL `subgroups` flag off or on:
   the partial results. Enable the matching device feature too; the `workgroup`
   book's [subgroup setup](https://phayes.github.io/workgroup/compatibility.html#enable-subgroups)
   describes both. Set the flag consistently across the linked shader.
+  On DX12, a [Naga bug](known_issues.md#naga-dx12-subgroup-inputs-in-a-struct)
+  can stop these shaders from compiling with the flag on.
 
 The hardware chooses the subgroup size. Collectives stay correct with partial
 subgroups and with workgroups smaller than a subgroup. Collectives that need
