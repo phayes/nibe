@@ -64,6 +64,26 @@ rename the colliding helper parameter. The
 includes valid WGSL, generated MSL, a working control and a compile-only Metal
 check.
 
+## Naga Metal matrix times a packed vector sum
+
+**Platforms:** Naga 31.0.0 and the Naga in niffer's wgpu fork at `ba116ff`
+(MSL backend). Reproduced on Apple M1 Max, macOS 26.7.3 (25G342).
+
+**Status:** open; no matching upstream report found on 2026-12-22.
+
+A shader can fail Metal compilation if it multiplies a matrix by a sum that
+includes a `vec3f` struct member followed by an `f32` member, as in
+`m * (sphere.centre + sphere.radius * direction)`. Metal reports
+`cannot convert between vector and non-scalar values`. The WGSL is valid.
+
+No Nibe function contains such an expression, but your own shader might, for
+example with the `normal` of a
+[`Plane`](lib/geom.md#geom-plane--struct-plane) or the `axis` of an
+[`AxisAngle`](lib/transforms.md#transforms-quaternion--struct-axisangle).
+Store the sum in a `let`, then multiply that. The
+[standalone reproducer](dev/issues/naga-msl-packed-vec3-matrix/README.md)
+includes the failing shader, the working form and the generated Metal source.
+
 ## Naga rejects a loop left only by return
 
 **Platforms:** Naga 30.0.2 and Nibe's pinned Naga commit `2227b0f` (all
