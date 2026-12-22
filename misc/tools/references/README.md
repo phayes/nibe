@@ -42,6 +42,8 @@ Run from inside the folder; some scripts read their siblings by relative path.
   exact grid predicates in `geom::predicates`.
 - `marching.py`: derives the case tables of `geom::marching` and prints them as
   WESL constants.
+- `screen_bounds.py`: double-precision bounds, and the largest documented margin,
+  for the run-time test of `geom::screen_bounds`.
 
 ## `transforms/`
 
