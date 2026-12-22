@@ -13,6 +13,9 @@
 //! distance in place of the noise value. The distances match `sdf::primitives`
 //! and `sdf::operators`, up to rounding.
 //!
+//! For a shape stored as a grid of distances, [`sdf_extend_grad`] estimates the
+//! distance from points outside the grid.
+//!
 //! This example carves a smooth dent into a ball and returns the
 //! surface normal along with the distance:
 //!
@@ -30,7 +33,7 @@
 //! ```
 
 import nibe_gpu::geom::segment::{segment_offset_2d, segment_offset_3d};
-import nibe_gpu::math::vector::{normalize_or_vec2f, normalize_or_vec3f, normalize_or_zero_vec2f, normalize_or_zero_vec3f};
+import nibe_gpu::math::vector::{normalize_or_vec2f, normalize_or_vec3f, normalize_or_zero_vec2f, normalize_or_zero_vec3f, normalize_or_zero_vec4f};
 import nibe_gpu::sdf::operators::{
     sdf_smooth_intersection_blend,
     sdf_smooth_intersection,
@@ -144,6 +147,70 @@ public fn sdf_rounded_box_grad_{{ t.dim }}(point: {{ t.wgsl }}, half_extents: {{
 public fn sdf_capsule_grad_{{ t.dim }}(point: {{ t.wgsl }}, a: {{ t.wgsl }}, b: {{ t.wgsl }}, radius: f32) -> {{ packed }} {
     let offset = segment_offset_{{ t.dim }}(point, a, b);
     return {{ packed }}(sqrt(dot(offset, offset)) - radius, normalize_or_zero_{{ t.name }}(offset));
+}
+{% set interpolate = "bilinear_grad" if t.lanes == 2 else "trilinear_grad" %}
+{% set g = "yz" if t.lanes == 2 else "yzw" %}
+
+/// Returns an estimate of the signed distance from a point outside a stored
+/// distance grid to the shape in the grid, with its gradient:
+/// `({{ "distance, " ~ partials }})`.
+///
+/// Clamp the point to the box whose {% if t.lanes == 2 %}edges{% else %}faces{% endif %} pass through the centres of the
+/// grid's outermost samples, and read the grid at the clamped point:
+///
+/// - `sample` is the distance there, with its gradient in `{{ g }}`, such as
+///   [`{{ interpolate }}`](nibe_gpu::math::interpolation::{{ interpolate }}) returns.
+/// - `offset` is the point minus the clamped point, along the grid's axes and
+///   in the same units as the distance. A component must be exactly zero where
+///   clamping left the point unchanged on that axis.
+///
+/// When `offset` is zero the point is inside the box, and the result is `sample`
+/// unchanged, including a negative distance.
+///
+/// The whole shape must lie inside that box. The result is wrong for terrain
+/// and for any shape that the box cuts off, since the part outside the box is
+/// ignored.
+///
+/// With an exact `sample`, the distance outside the box is never more than the
+/// true distance, and never less than about 0.707 of it, up to rounding. If
+/// `sample.x` is also nonnegative, the true distance is at most
+/// `sample.x + length(offset)`.
+///
+/// If the grid caps its distances at a maximum, the result is still never more
+/// than the true distance, but it can be far less.
+///
+/// An error in the sampled distance changes the result by at most that error. A
+/// value interpolated between samples is not exact and is often too large, so
+/// the result can exceed the true distance: when ray marching, first subtract
+/// the grid's largest error from the sampled distance.
+///
+/// The distance is continuous across the box's {% if t.lanes == 2 %}edges{% else %}faces{% endif %}, unless the sampled distance
+/// there is negative. Outside the box a negative `sample.x` counts as zero, as
+/// for a shape that reaches the {% if t.lanes == 2 %}edge{% else %}face{% endif %}.
+///
+/// The gradient is that of the returned distance, assuming the sampled gradient
+/// is that of the sampled distance. It jumps at the box's {% if t.lanes == 2 %}edges{% else %}faces{% endif %}, because the part
+/// of the sampled gradient along each clamped axis is dropped. It is usually
+/// shorter than 1; use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get a
+/// direction from it. Outside the box, a distance below about 4.4e-16 has no
+/// reliable direction, and its gradient is zero.
+///
+{{ variant("sdf_extend_grad", dim=t.dim) }}
+@must_use
+public fn sdf_extend_grad_{{ t.dim }}(sample: {{ packed }}, offset: {{ t.wgsl }}) -> {{ packed }} {
+    // The distance is the length of a vector made of the sampled distance and
+    // the offset to the box.
+    let legs = {{ packed }}(max(sample.x, 0.0), offset);
+    let direction = normalize_or_zero_{{ "vec3f" if t.lanes == 2 else "vec4f" }}(legs);
+
+    // Moving the point along a clamped axis leaves the clamped point in place,
+    // so only the other axes change the sampled distance.
+    let is_clamped = offset != {{ t.zero }};
+    let slope = select(sample.{{ g }}, {{ t.zero }}, is_clamped);
+
+    let outside = {{ packed }}(sqrt(dot(legs, legs)), direction.{{ g }} + direction.x * slope);
+    return select(sample, outside, any(is_clamped));
 }
 {% endfor %}
 {% macro operator_inputs(dim, g) -%}

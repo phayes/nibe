@@ -14,6 +14,9 @@
 //! distance in place of the noise value. The distances match `sdf::primitives`
 //! and `sdf::operators`, up to rounding.
 //!
+//! For a shape stored as a grid of distances, [`sdf_extend_grad`] estimates the
+//! distance from points outside the grid.
+//!
 //! This example carves a smooth dent into a ball and returns the
 //! surface normal along with the distance:
 //!
@@ -35,7 +38,8 @@ import nibe_gpu::math::vector::{
     normalize_or_vec2f,
     normalize_or_vec3f,
     normalize_or_zero_vec2f,
-    normalize_or_zero_vec3f
+    normalize_or_zero_vec3f,
+    normalize_or_zero_vec4f
 };
 import nibe_gpu::sdf::operators::{
     sdf_smooth_intersection,
@@ -142,6 +146,68 @@ public fn sdf_rounded_box_grad_2d(point: vec2f, half_extents: vec2f, radius: f32
     return vec3f(sqrt(dot(offset, offset)) - radius, normalize_or_zero_vec2f(offset));
 }
 
+/// Returns an estimate of the signed distance from a point outside a stored
+/// distance grid to the shape in the grid, with its gradient:
+/// `(distance, d/dx, d/dy)`.
+///
+/// Clamp the point to the box whose edges pass through the centres of the
+/// grid's outermost samples, and read the grid at the clamped point:
+///
+/// - `sample` is the distance there, with its gradient in `yz`, such as
+///   [`bilinear_grad`](nibe_gpu::math::interpolation::bilinear_grad) returns.
+/// - `offset` is the point minus the clamped point, along the grid's axes and
+///   in the same units as the distance. A component must be exactly zero where
+///   clamping left the point unchanged on that axis.
+///
+/// When `offset` is zero the point is inside the box, and the result is `sample`
+/// unchanged, including a negative distance.
+///
+/// The whole shape must lie inside that box. The result is wrong for terrain
+/// and for any shape that the box cuts off, since the part outside the box is
+/// ignored.
+///
+/// With an exact `sample`, the distance outside the box is never more than the
+/// true distance, and never less than about 0.707 of it, up to rounding. If
+/// `sample.x` is also nonnegative, the true distance is at most
+/// `sample.x + length(offset)`.
+///
+/// If the grid caps its distances at a maximum, the result is still never more
+/// than the true distance, but it can be far less.
+///
+/// An error in the sampled distance changes the result by at most that error. A
+/// value interpolated between samples is not exact and is often too large, so
+/// the result can exceed the true distance: when ray marching, first subtract
+/// the grid's largest error from the sampled distance.
+///
+/// The distance is continuous across the box's edges, unless the sampled distance
+/// there is negative. Outside the box a negative `sample.x` counts as zero, as
+/// for a shape that reaches the edge.
+///
+/// The gradient is that of the returned distance, assuming the sampled gradient
+/// is that of the sampled distance. It jumps at the box's edges, because the part
+/// of the sampled gradient along each clamped axis is dropped. It is usually
+/// shorter than 1; use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get a
+/// direction from it. Outside the box, a distance below about 4.4e-16 has no
+/// reliable direction, and its gradient is zero.
+///
+/// @family sdf_extend_grad
+/// @variant dim=2d
+@must_use public fn sdf_extend_grad_2d(sample: vec3f, offset: vec2f) -> vec3f {
+    // The distance is the length of a vector made of the sampled distance and
+    // the offset to the box.
+    let legs = vec3f(max(sample.x, 0.0), offset);
+    let direction = normalize_or_zero_vec3f(legs);
+
+    // Moving the point along a clamped axis leaves the clamped point in place,
+    // so only the other axes change the sampled distance.
+    let is_clamped = offset != vec2f(0.0);
+    let slope = select(sample.yz, vec2f(0.0), is_clamped);
+
+    let outside = vec3f(sqrt(dot(legs, legs)), direction.yz + direction.x * slope);
+    return select(sample, outside, any(is_clamped));
+}
+
 /// Returns the signed distance from `point` to a sphere with the given
 /// `radius`, centred on the origin, with its gradient:
 /// `(distance, d/dx, d/dy, d/dz)`.
@@ -236,6 +302,68 @@ public fn sdf_rounded_box_grad_3d(point: vec3f, half_extents: vec3f, radius: f32
 @must_use public fn sdf_capsule_grad_3d(point: vec3f, a: vec3f, b: vec3f, radius: f32) -> vec4f {
     let offset = segment_offset_3d(point, a, b);
     return vec4f(sqrt(dot(offset, offset)) - radius, normalize_or_zero_vec3f(offset));
+}
+
+/// Returns an estimate of the signed distance from a point outside a stored
+/// distance grid to the shape in the grid, with its gradient:
+/// `(distance, d/dx, d/dy, d/dz)`.
+///
+/// Clamp the point to the box whose faces pass through the centres of the
+/// grid's outermost samples, and read the grid at the clamped point:
+///
+/// - `sample` is the distance there, with its gradient in `yzw`, such as
+///   [`trilinear_grad`](nibe_gpu::math::interpolation::trilinear_grad) returns.
+/// - `offset` is the point minus the clamped point, along the grid's axes and
+///   in the same units as the distance. A component must be exactly zero where
+///   clamping left the point unchanged on that axis.
+///
+/// When `offset` is zero the point is inside the box, and the result is `sample`
+/// unchanged, including a negative distance.
+///
+/// The whole shape must lie inside that box. The result is wrong for terrain
+/// and for any shape that the box cuts off, since the part outside the box is
+/// ignored.
+///
+/// With an exact `sample`, the distance outside the box is never more than the
+/// true distance, and never less than about 0.707 of it, up to rounding. If
+/// `sample.x` is also nonnegative, the true distance is at most
+/// `sample.x + length(offset)`.
+///
+/// If the grid caps its distances at a maximum, the result is still never more
+/// than the true distance, but it can be far less.
+///
+/// An error in the sampled distance changes the result by at most that error. A
+/// value interpolated between samples is not exact and is often too large, so
+/// the result can exceed the true distance: when ray marching, first subtract
+/// the grid's largest error from the sampled distance.
+///
+/// The distance is continuous across the box's faces, unless the sampled distance
+/// there is negative. Outside the box a negative `sample.x` counts as zero, as
+/// for a shape that reaches the face.
+///
+/// The gradient is that of the returned distance, assuming the sampled gradient
+/// is that of the sampled distance. It jumps at the box's faces, because the part
+/// of the sampled gradient along each clamped axis is dropped. It is usually
+/// shorter than 1; use
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero) to get a
+/// direction from it. Outside the box, a distance below about 4.4e-16 has no
+/// reliable direction, and its gradient is zero.
+///
+/// @family sdf_extend_grad
+/// @variant dim=3d
+@must_use public fn sdf_extend_grad_3d(sample: vec4f, offset: vec3f) -> vec4f {
+    // The distance is the length of a vector made of the sampled distance and
+    // the offset to the box.
+    let legs = vec4f(max(sample.x, 0.0), offset);
+    let direction = normalize_or_zero_vec4f(legs);
+
+    // Moving the point along a clamped axis leaves the clamped point in place,
+    // so only the other axes change the sampled distance.
+    let is_clamped = offset != vec3f(0.0);
+    let slope = select(sample.yzw, vec3f(0.0), is_clamped);
+
+    let outside = vec4f(sqrt(dot(legs, legs)), direction.yzw + direction.x * slope);
+    return select(sample, outside, any(is_clamped));
 }
 
 /// Returns a distance bound for two shapes joined with a smooth blend, with
