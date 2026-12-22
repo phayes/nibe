@@ -1,0 +1,40 @@
+{#
+Use these helpers to limit the temporary memory available to a workgroup
+and check that an operation leaves the caller's data intact.
+
+Import these names in the test file.
+
+- `workgroup::context::{WORKGROUP_SIZE, WorkgroupContext}`
+- `workgroup::arena::{Allocation, allocation_ok}`
+- `workgroup::scratch::{SCRATCH_SIZE, scratch, scratch_acquire, scratch_release}`
+#}
+{% macro define_held_scratch() %}
+// Start with an empty scratch buffer. All lanes must pass the same
+// `free_words` value below `SCRATCH_SIZE`. This leaves that many 4-byte words
+// free and marks each reserved word with a distinct value to catch overwrites.
+fn hold_scratch_except(free_words: u32, ctx: WorkgroupContext) -> Allocation {
+    let held = scratch_acquire(SCRATCH_SIZE - free_words, ctx);
+    if allocation_ok(held) {
+        for (var i = ctx.index; i < held.length; i += WORKGROUP_SIZE) {
+            scratch[held.first + i] = 0x5a000000u + i;
+        }
+    }
+    workgroupBarrier();
+    return held;
+}
+
+// Each lane checks the words marked by the next lane, then all lanes release
+// `held` together. A lane returns `true` only if those words are intact and
+// both the reservation and release succeeded.
+fn release_held_scratch(held: Allocation, ctx: WorkgroupContext) -> bool {
+    workgroupBarrier();
+    var intact = allocation_ok(held);
+    if intact {
+        for (var i = (ctx.index + 1u) % WORKGROUP_SIZE; i < held.length; i += WORKGROUP_SIZE) {
+            intact = intact && scratch[held.first + i] == 0x5a000000u + i;
+        }
+    }
+    let released = scratch_release(held, ctx);
+    return released && intact;
+}
+{% endmacro %}
