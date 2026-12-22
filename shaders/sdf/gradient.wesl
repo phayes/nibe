@@ -30,6 +30,7 @@
 //! }
 //! ```
 
+import nibe_gpu::geom::segment::{segment_offset_2d, segment_offset_3d};
 import nibe_gpu::math::vector::{
     normalize_or_vec2f,
     normalize_or_vec3f,
@@ -109,6 +110,38 @@ public fn sdf_rounded_box_grad_2d(point: vec2f, half_extents: vec2f, radius: f32
     return vec3f(sdf_rounded_box_2d(point, half_extents, radius), normal);
 }
 
+/// Returns the signed distance to a capsule and its gradient at `point`,
+/// packed as `(distance, d/dx, d/dy)`.
+///
+/// The capsule contains all points within `radius` of the segment from `a`
+/// to `b`. Use a nonnegative `radius`. If the endpoints coincide or are
+/// less than about 2^-63 apart, the capsule is a circle centred on `a`.
+///
+/// The distance matches [`sdf_capsule`](nibe_gpu::sdf::primitives::sdf_capsule).
+/// It is negative inside, zero on the surface and positive outside.
+///
+/// The gradient points from the closest point on the segment towards
+/// `point`. A nonzero gradient has length within a few ULP of 1 and
+/// gives the outward normal on the surface.
+///
+/// On the segment there is no unique direction. The function returns a
+/// zero gradient when the computed distance to the segment falls below
+/// about 4.4e-16, the cutoff for
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero).
+///
+/// Close to the segment, rounding can change the direction even when the
+/// gradient has unit length. Estimate the error by dividing a few ULP of
+/// the segment length by the distance to the segment. For example, if the
+/// segment is 100,000 times as long as the radius, the direction error at
+/// the surface can be about 2%.
+///
+/// @family sdf_capsule_grad
+/// @variant dim=2d
+@must_use public fn sdf_capsule_grad_2d(point: vec2f, a: vec2f, b: vec2f, radius: f32) -> vec3f {
+    let offset = segment_offset_2d(point, a, b);
+    return vec3f(sqrt(dot(offset, offset)) - radius, normalize_or_zero_vec2f(offset));
+}
+
 /// Returns the signed distance from `point` to a sphere with the given
 /// `radius`, centred on the origin, with its gradient:
 /// `(distance, d/dx, d/dy, d/dz)`.
@@ -171,6 +204,38 @@ public fn sdf_rounded_box_grad_3d(point: vec3f, half_extents: vec3f, radius: f32
     // gap is positive, the vector is zero and the face normal is used.
     let normal = normalize_or_vec3f(side * max(gap, vec3f(0.0)), face);
     return vec4f(sdf_rounded_box_3d(point, half_extents, radius), normal);
+}
+
+/// Returns the signed distance to a capsule and its gradient at `point`,
+/// packed as `(distance, d/dx, d/dy, d/dz)`.
+///
+/// The capsule contains all points within `radius` of the segment from `a`
+/// to `b`. Use a nonnegative `radius`. If the endpoints coincide or are
+/// less than about 2^-63 apart, the capsule is a sphere centred on `a`.
+///
+/// The distance matches [`sdf_capsule`](nibe_gpu::sdf::primitives::sdf_capsule).
+/// It is negative inside, zero on the surface and positive outside.
+///
+/// The gradient points from the closest point on the segment towards
+/// `point`. A nonzero gradient has length within a few ULP of 1 and
+/// gives the outward normal on the surface.
+///
+/// On the segment there is no unique direction. The function returns a
+/// zero gradient when the computed distance to the segment falls below
+/// about 4.4e-16, the cutoff for
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero).
+///
+/// Close to the segment, rounding can change the direction even when the
+/// gradient has unit length. Estimate the error by dividing a few ULP of
+/// the segment length by the distance to the segment. For example, if the
+/// segment is 100,000 times as long as the radius, the direction error at
+/// the surface can be about 2%.
+///
+/// @family sdf_capsule_grad
+/// @variant dim=3d
+@must_use public fn sdf_capsule_grad_3d(point: vec3f, a: vec3f, b: vec3f, radius: f32) -> vec4f {
+    let offset = segment_offset_3d(point, a, b);
+    return vec4f(sqrt(dot(offset, offset)) - radius, normalize_or_zero_vec3f(offset));
 }
 
 /// Returns a distance bound for two shapes joined with a smooth blend, with

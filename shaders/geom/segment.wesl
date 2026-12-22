@@ -60,17 +60,46 @@ fn clamped_ratio(numerator: f32, denominator: f32) -> f32 {
     return a + (b - a) * segment_closest_parameter_2d(p, a, b);
 }
 
-/// Returns the squared distance from `p` to the closest point on the segment
-/// from `a` to `b`.
+/// Returns the offset from the segment to `p`. The vector starts at the
+/// point on the segment from `a` to `b` closest to `p` and ends at `p`.
 ///
-/// Compare it with a squared tolerance to test whether `p` is near the
-/// segment without a square root.
+/// Use this when you need the direction as well as the distance. Far from
+/// the origin, subtracting [`segment_closest_point`] from `p` can round a
+/// small offset down to zero.
+///
+/// Swapping `a` and `b` gives the same offset up to rounding, except when
+/// the segment counts as zero-length. In that case the offset is `p - a`.
+///
+/// Expect an error of a few ULP (steps between adjacent `f32` values) at
+/// the larger of the segment length and the offset length. For segments
+/// shorter than about 2^-51, the error can be larger, up to about 2^-124
+/// divided by the segment's length.
+/// If `p` is within that error of the segment, the direction is unreliable.
+///
+/// @family segment_offset
+/// @variant dim=2d
+@must_use public fn segment_offset_2d(p: vec2f, a: vec2f, b: vec2f) -> vec2f {
+    // Work relative to the nearer endpoint so a small offset survives rounding
+    // both far from the origin and near one end of a long segment.
+    let from_a = p - a;
+    let from_b = p - b;
+    let ab = b - a;
+    if dot(ab, ab) < min_normal || dot(from_a, from_a) <= dot(from_b, from_b) {
+        return from_a - ab * segment_closest_parameter_2d(p, a, b);
+    }
+    return from_b + ab * segment_closest_parameter_2d(p, b, a);
+}
+
+/// Returns the squared distance from `p` to the segment from `a` to `b`,
+/// measured to the closest point on the segment.
+///
+/// To test whether `p` is within `r` units of the segment, compare the
+/// result with `r * r`. This avoids a square root.
 ///
 /// @family segment_distance_squared
 /// @variant dim=2d
 @must_use public fn segment_distance_squared_2d(p: vec2f, a: vec2f, b: vec2f) -> f32 {
-    // Measure from `a`, so the residual keeps its bits far from the origin.
-    let offset = (p - a) - (b - a) * segment_closest_parameter_2d(p, a, b);
+    let offset = segment_offset_2d(p, a, b);
     return dot(offset, offset);
 }
 
@@ -179,17 +208,46 @@ public fn segment_closest_parameters_2d(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec
     return a + (b - a) * segment_closest_parameter_3d(p, a, b);
 }
 
-/// Returns the squared distance from `p` to the closest point on the segment
-/// from `a` to `b`.
+/// Returns the offset from the segment to `p`. The vector starts at the
+/// point on the segment from `a` to `b` closest to `p` and ends at `p`.
 ///
-/// Compare it with a squared tolerance to test whether `p` is near the
-/// segment without a square root.
+/// Use this when you need the direction as well as the distance. Far from
+/// the origin, subtracting [`segment_closest_point`] from `p` can round a
+/// small offset down to zero.
+///
+/// Swapping `a` and `b` gives the same offset up to rounding, except when
+/// the segment counts as zero-length. In that case the offset is `p - a`.
+///
+/// Expect an error of a few ULP (steps between adjacent `f32` values) at
+/// the larger of the segment length and the offset length. For segments
+/// shorter than about 2^-51, the error can be larger, up to about 2^-124
+/// divided by the segment's length.
+/// If `p` is within that error of the segment, the direction is unreliable.
+///
+/// @family segment_offset
+/// @variant dim=3d
+@must_use public fn segment_offset_3d(p: vec3f, a: vec3f, b: vec3f) -> vec3f {
+    // Work relative to the nearer endpoint so a small offset survives rounding
+    // both far from the origin and near one end of a long segment.
+    let from_a = p - a;
+    let from_b = p - b;
+    let ab = b - a;
+    if dot(ab, ab) < min_normal || dot(from_a, from_a) <= dot(from_b, from_b) {
+        return from_a - ab * segment_closest_parameter_3d(p, a, b);
+    }
+    return from_b + ab * segment_closest_parameter_3d(p, b, a);
+}
+
+/// Returns the squared distance from `p` to the segment from `a` to `b`,
+/// measured to the closest point on the segment.
+///
+/// To test whether `p` is within `r` units of the segment, compare the
+/// result with `r * r`. This avoids a square root.
 ///
 /// @family segment_distance_squared
 /// @variant dim=3d
 @must_use public fn segment_distance_squared_3d(p: vec3f, a: vec3f, b: vec3f) -> f32 {
-    // Measure from `a`, so the residual keeps its bits far from the origin.
-    let offset = (p - a) - (b - a) * segment_closest_parameter_3d(p, a, b);
+    let offset = segment_offset_3d(p, a, b);
     return dot(offset, offset);
 }
 

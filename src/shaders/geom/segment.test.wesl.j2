@@ -11,6 +11,8 @@ import nibe_gpu::geom::segment::{
     segment_distance_squared_3d,
     segment_distance_2d,
     segment_distance_3d,
+    segment_offset_2d,
+    segment_offset_3d,
     segment_intersection,
     segments_intersect_grid,
     SegmentIntersection,
@@ -94,6 +96,63 @@ fn test_segment_distance_squared_far_from_origin() -> vec4f {
         segment_distance_squared_3d(p3, a3, b3),
         segment_distance_squared_2d(p2, b2, a2),
         segment_distance_squared_3d(p3, b3, a3),
+    );
+}
+
+// Subtract the closest point (2, 1), then `a` and `b` in the two cases past the ends.
+// The offsets are (0, 6), (-4, -1) and (4, 3), respectively.
+@expects(array<f32, 6>(0.0, 6.0, -4.0, -1.0, 4.0, 3.0))
+fn test_segment_offset_2d() -> array<f32, 6> {
+    let beside = segment_offset_2d(vec2f(2.0, 7.0), seg2_a, seg2_b);
+    let before = segment_offset_2d(vec2f(-3.0, 0.0), seg2_a, seg2_b);
+    let beyond = segment_offset_2d(vec2f(9.0, 4.0), seg2_a, seg2_b);
+    return array<f32, 6>(beside.x, beside.y, before.x, before.y, beyond.x, beyond.y);
+}
+
+// Beside the segment, subtract (1, 2, 4) to get (3, 4, 0). Past `b`, subtract (1, 2, 7)
+// to get (0, 0, 6).
+@expects(array<f32, 6>(3.0, 4.0, 0.0, 0.0, 0.0, 6.0))
+fn test_segment_offset_3d() -> array<f32, 6> {
+    let beside = segment_offset_3d(vec3f(4.0, 6.0, 4.0), seg3_a, seg3_b);
+    let beyond = segment_offset_3d(vec3f(1.0, 2.0, 13.0), seg3_a, seg3_b);
+    return array<f32, 6>(beside.x, beside.y, beside.z, beyond.x, beyond.y, beyond.z);
+}
+
+// In units of 2^-64, `p` is 4 units from `a` and 3 from `b`. The segment is only one such
+// unit long, so it counts as a point at `a` even though `b` is closer.
+@expects(vec2f(4.0))
+fn test_segment_offset_zero_length_uses_start() -> vec2f {
+    let unit = 5.421010862427522e-20;
+    return vec2f(
+        segment_offset_2d(vec2f(4.0 * unit, 0.0), vec2f(0.0), vec2f(unit, 0.0)).x / unit,
+        segment_offset_3d(vec3f(0.0, 0.0, 4.0 * unit), vec3f(0.0), vec3f(0.0, 0.0, unit)).z / unit,
+    );
+}
+
+// The point lies one unit past the origin. Measured from the far end, 2^25 + 1 rounds
+// to 2^25 because the next `f32` is 4 units away. That would erase the offset of 1.
+// The last two components check the same points with the endpoints reversed.
+@expects(vec4f(1.0))
+fn test_segment_offset_past_end_of_long_segment() -> vec4f {
+    let far = -33554432.0;
+    return vec4f(
+        segment_offset_2d(vec2f(1.0, 0.0), vec2f(far, 0.0), vec2f(0.0)).x,
+        segment_offset_3d(vec3f(1.0, 0.0, 0.0), vec3f(far, 0.0, 0.0), vec3f(0.0)).x,
+        segment_offset_2d(vec2f(1.0, 0.0), vec2f(0.0), vec2f(far, 0.0)).x,
+        segment_offset_3d(vec3f(1.0, 0.0, 0.0), vec3f(0.0), vec3f(far, 0.0, 0.0)).x,
+    );
+}
+
+// One unit back from the origin, the point lies on the segment, so the offset is zero.
+// Measured from the far end, 2^25 - 1 rounds to 2^25, just like the origin.
+@expects(vec4f(0.0))
+fn test_segment_offset_inside_end_of_long_segment() -> vec4f {
+    let far = -33554432.0;
+    return vec4f(
+        segment_offset_2d(vec2f(-1.0, 0.0), vec2f(far, 0.0), vec2f(0.0)).x,
+        segment_offset_3d(vec3f(-1.0, 0.0, 0.0), vec3f(far, 0.0, 0.0), vec3f(0.0)).x,
+        segment_offset_2d(vec2f(-1.0, 0.0), vec2f(0.0), vec2f(far, 0.0)).x,
+        segment_offset_3d(vec3f(-1.0, 0.0, 0.0), vec3f(0.0), vec3f(far, 0.0, 0.0)).x,
     );
 }
 

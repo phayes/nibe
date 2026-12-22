@@ -4363,7 +4363,7 @@ for the grid contract.
 
 ### SegmentIntersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L278" title="View the first implementation of SegmentIntersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L336" title="View the first implementation of SegmentIntersection on GitHub">Source</a></p>
 
 Intersection status and segment parameters returned by
 [`segment_intersection`](geom.md#geom-segment--fn-segment_intersection).
@@ -4379,7 +4379,7 @@ collinear segments, the result identifies the shared point closest to
 
 #### `nibe_gpu::geom::segment::SegmentIntersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L278" title="View SegmentIntersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L336" title="View SegmentIntersection on GitHub">Source</a></p>
 
 ```wgsl
 public struct SegmentIntersection {
@@ -4440,7 +4440,7 @@ public fn segment_closest_parameter_2d(p: vec2f, a: vec2f, b: vec2f) -> f32
 
 #### `nibe_gpu::geom::segment::segment_closest_parameter_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L163" title="View segment_closest_parameter_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L192" title="View segment_closest_parameter_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4455,7 +4455,7 @@ public fn segment_closest_parameter_3d(p: vec3f, a: vec3f, b: vec3f) -> f32
 
 ### segment_closest_parameters
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L114" title="View the first implementation of segment_closest_parameters on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L143" title="View the first implementation of segment_closest_parameters on GitHub">Source</a></p>
 
 Returns the parameters `vec2f(s, t)` of the closest points between the
 segment from `p0` to `p1` and the segment from `q0` to `q1`: the points are
@@ -4482,7 +4482,7 @@ products of four differences stay normal and their sums stay finite.
 
 #### `nibe_gpu::geom::segment::segment_closest_parameters_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L114" title="View segment_closest_parameters_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L143" title="View segment_closest_parameters_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4498,7 +4498,7 @@ rounding. Use [`segment_intersection`](geom.md#geom-segment--fn-segment_intersec
 
 #### `nibe_gpu::geom::segment::segment_closest_parameters_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L230" title="View segment_closest_parameters_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L288" title="View segment_closest_parameters_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4538,7 +4538,7 @@ public fn segment_closest_point_2d(p: vec2f, a: vec2f, b: vec2f) -> vec2f
 
 #### `nibe_gpu::geom::segment::segment_closest_point_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L178" title="View segment_closest_point_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L207" title="View segment_closest_point_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4553,7 +4553,7 @@ public fn segment_closest_point_3d(p: vec3f, a: vec3f, b: vec3f) -> vec3f
 
 ### segment_distance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L86" title="View the first implementation of segment_distance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L115" title="View the first implementation of segment_distance on GitHub">Source</a></p>
 
 Returns the distance from `p` to the closest point on the segment from `a`
 to `b`.
@@ -4564,7 +4564,7 @@ to `b`.
 
 #### `nibe_gpu::geom::segment::segment_distance_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L86" title="View segment_distance_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L115" title="View segment_distance_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4581,7 +4581,7 @@ so may the result. This covers some distances up to about $`1.4 \times 2^{-63}`$
 
 #### `nibe_gpu::geom::segment::segment_distance_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L205" title="View segment_distance_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L263" title="View segment_distance_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4600,13 +4600,13 @@ so may the result. This covers some distances up to about $`1.7 \times 2^{-63}`$
 
 ### segment_distance_squared
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L71" title="View the first implementation of segment_distance_squared on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L101" title="View the first implementation of segment_distance_squared on GitHub">Source</a></p>
 
-Returns the squared distance from `p` to the closest point on the segment
-from `a` to `b`.
+Returns the squared distance from `p` to the segment from `a` to `b`,
+measured to the closest point on the segment.
 
-Compare it with a squared tolerance to test whether `p` is near the
-segment without a square root.
+To test whether `p` is within `r` units of the segment, compare the
+result with `r * r`. This avoids a square root.
 
 <div class="nibe-variants" data-family="segment_distance_squared" data-axes="dim">
 
@@ -4614,7 +4614,7 @@ segment without a square root.
 
 #### `nibe_gpu::geom::segment::segment_distance_squared_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L71" title="View segment_distance_squared_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L101" title="View segment_distance_squared_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4627,7 +4627,7 @@ public fn segment_distance_squared_2d(p: vec2f, a: vec2f, b: vec2f) -> f32
 
 #### `nibe_gpu::geom::segment::segment_distance_squared_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L190" title="View segment_distance_squared_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L249" title="View segment_distance_squared_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4642,7 +4642,7 @@ public fn segment_distance_squared_3d(p: vec3f, a: vec3f, b: vec3f) -> f32
 
 ### segment_intersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L315" title="View the first implementation of segment_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L373" title="View the first implementation of segment_intersection on GitHub">Source</a></p>
 
 Returns where the 2D segment from `p0` to `p1` meets the segment from `q0` to
 `q1`.
@@ -4675,7 +4675,7 @@ disagree there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::geom::segment::segment_intersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L315" title="View segment_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L373" title="View segment_intersection on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4686,11 +4686,63 @@ public fn segment_intersection(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) -> Se
 
 </div>
 
+<div id="geom-segment--fn-family-segment_offset"></div>
+
+### segment_offset
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L81" title="View the first implementation of segment_offset on GitHub">Source</a></p>
+
+Returns the offset from the segment to `p`. The vector starts at the
+point on the segment from `a` to `b` closest to `p` and ends at `p`.
+
+Use this when you need the direction as well as the distance. Far from
+the origin, subtracting [`segment_closest_point`](geom.md#geom-segment--fn-family-segment_closest_point) from `p` can round a
+small offset down to zero.
+
+Swapping `a` and `b` gives the same offset up to rounding, except when
+the segment counts as zero-length. In that case the offset is `p - a`.
+
+Expect an error of a few ULP (steps between adjacent `f32` values) at
+the larger of the segment length and the offset length. For segments
+shorter than about $`2^{-51}`$, the error can be larger, up to about $`2^{-124}`$
+divided by the segment's length.
+If `p` is within that error of the segment, the direction is unreliable.
+
+<div class="nibe-variants" data-family="segment_offset" data-axes="dim">
+
+<div class="nibe-variant" id="geom-segment--fn-segment_offset_2d" data-dim="2d" data-qualified-name="nibe_gpu::geom::segment::segment_offset_2d">
+
+#### `nibe_gpu::geom::segment::segment_offset_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L81" title="View segment_offset_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn segment_offset_2d(p: vec2f, a: vec2f, b: vec2f) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="geom-segment--fn-segment_offset_3d" data-dim="3d" data-qualified-name="nibe_gpu::geom::segment::segment_offset_3d">
+
+#### `nibe_gpu::geom::segment::segment_offset_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L229" title="View segment_offset_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn segment_offset_3d(p: vec3f, a: vec3f, b: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
 <div id="geom-segment--fn-segments_intersect_grid"></div>
 
 ### segments_intersect_grid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L400" title="View the first implementation of segments_intersect_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L458" title="View the first implementation of segments_intersect_grid on GitHub">Source</a></p>
 
 Returns `true` when the segment from `p0` to `p1` and the segment from `q0`
 to `q1` share at least one point: when they cross, when an endpoint of one
@@ -4708,7 +4760,7 @@ coordinate among the four points to differ by at most $`2^{31} - 1`$.
 
 #### `nibe_gpu::geom::segment::segments_intersect_grid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L400" title="View segments_intersect_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L458" title="View segments_intersect_grid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

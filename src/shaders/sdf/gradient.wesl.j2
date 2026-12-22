@@ -29,6 +29,7 @@
 //! }
 //! ```
 
+import nibe_gpu::geom::segment::{segment_offset_2d, segment_offset_3d};
 import nibe_gpu::math::vector::{normalize_or_vec2f, normalize_or_vec3f, normalize_or_zero_vec2f, normalize_or_zero_vec3f};
 import nibe_gpu::sdf::operators::{
     sdf_smooth_intersection_blend,
@@ -111,6 +112,38 @@ public fn sdf_rounded_box_grad_{{ t.dim }}(point: {{ t.wgsl }}, half_extents: {{
     // gap is positive, the vector is zero and the face normal is used.
     let normal = normalize_or_{{ t.name }}(side * max(gap, {{ t.zero }}), face);
     return {{ packed }}(sdf_rounded_box_{{ t.dim }}(point, half_extents, radius), normal);
+}
+
+/// Returns the signed distance to a capsule and its gradient at `point`,
+/// packed as `({{ "distance, " ~ partials }})`.
+///
+/// The capsule contains all points within `radius` of the segment from `a`
+/// to `b`. Use a nonnegative `radius`. If the endpoints coincide or are
+/// less than about 2^-63 apart, the capsule is a {{ shape }} centred on `a`.
+///
+/// The distance matches [`sdf_capsule`](nibe_gpu::sdf::primitives::sdf_capsule).
+/// It is negative inside, zero on the surface and positive outside.
+///
+/// The gradient points from the closest point on the segment towards
+/// `point`. A nonzero gradient has length within a few ULP of 1 and
+/// gives the outward normal on the surface.
+///
+/// On the segment there is no unique direction. The function returns a
+/// zero gradient when the computed distance to the segment falls below
+/// about 4.4e-16, the cutoff for
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero).
+///
+/// Close to the segment, rounding can change the direction even when the
+/// gradient has unit length. Estimate the error by dividing a few ULP of
+/// the segment length by the distance to the segment. For example, if the
+/// segment is 100,000 times as long as the radius, the direction error at
+/// the surface can be about 2%.
+///
+{{ variant("sdf_capsule_grad", dim=t.dim) }}
+@must_use
+public fn sdf_capsule_grad_{{ t.dim }}(point: {{ t.wgsl }}, a: {{ t.wgsl }}, b: {{ t.wgsl }}, radius: f32) -> {{ packed }} {
+    let offset = segment_offset_{{ t.dim }}(point, a, b);
+    return {{ packed }}(sqrt(dot(offset, offset)) - radius, normalize_or_zero_{{ t.name }}(offset));
 }
 {% endfor %}
 {% macro operator_inputs(dim, g) -%}
