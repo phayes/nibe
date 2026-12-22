@@ -20,10 +20,47 @@
 //!     return wrap_to_period_f32(phase + rate * dt, period);
 //! }
 //! ```
+//!
+//! ### Choosing a period
+//!
+//! Every function in this module uses the period stored in an `f32`.
+//! An `f32` rounds 2π radians slightly. Over 1,000 turns, that error
+//! adds up to about 0.00017 radians. To avoid this drift, use a period
+//! that an `f32` stores exactly, such as 360 degrees or 1 turn.
+//!
+//! ### Differences and movements
+//!
+//! To find the shortest way to turn, subtract the starting angle from the
+//! target angle and pass the difference to [`wrap_to_period_centred`]. For
+//! example, going from 350 degrees to 10 degrees gives a difference of -340
+//! degrees. With a period of 360 degrees, that becomes a turn of +20 degrees.
+//!
+//! Keep both angles or positions wrapped with [`wrap_to_period`].
+//! Subtracting large values can lose precision because the difference
+//! is rounded before it reaches [`wrap_to_period_centred`].
+//!
+//! For a repeating position, remove whole cycles from the movement before
+//! adding it to the position. Use [`wrap_to_period_centred`] for the movement
+//! so small negative steps keep their precision. Using [`wrap_to_period`]
+//! on a small negative step would turn it into almost a full cycle, where
+//! an `f32` can lose the last digits of the step.
+//!
+//! ```wesl
+//! import nibe_gpu::math::float::periodic::{
+//!     wrap_to_period_centred_f32,
+//!     wrap_to_period_f32,
+//! };
+//!
+//! // Shorten the step, then wrap the new position.
+//! fn move_position(position: f32, movement: f32, period: f32) -> f32 {
+//!     let step = wrap_to_period_centred_f32(movement, period);
+//!     return wrap_to_period_f32(position + step, period);
+//! }
+//! ```
 
 // Provenance: original Nibe code.
 
-// Accuracy within 2^20 periods of zero.
+// Accuracy of `wrap_to_period` within 2^20 periods of zero.
 //
 // Let `v = |value|`, `p = period` and `u = 2^-23`. Rounding up or down
 // changes a number by at most `u` times its magnitude.
@@ -86,7 +123,8 @@
 ///
 /// A tiny negative `value` stays at the end of the cycle. If adding
 /// `period` would round up to `period`, the result is the largest `f32`
-/// below `period` instead of zero.
+/// below `period` instead of zero. Use [`wrap_to_period_centred`] to shorten a
+/// movement while preserving small steps in either direction.
 ///
 /// Within 2^20 periods of zero, these guarantees hold in every evaluation
 /// order.
@@ -137,7 +175,8 @@
 ///
 /// A tiny negative `value` stays at the end of the cycle. If adding
 /// `period` would round up to `period`, the result is the largest `f32`
-/// below `period` instead of zero.
+/// below `period` instead of zero. Use [`wrap_to_period_centred`] to shorten a
+/// movement while preserving small steps in either direction.
 ///
 /// Within 2^20 periods of zero, these guarantees hold in every evaluation
 /// order.
@@ -188,7 +227,8 @@
 ///
 /// A tiny negative `value` stays at the end of the cycle. If adding
 /// `period` would round up to `period`, the result is the largest `f32`
-/// below `period` instead of zero.
+/// below `period` instead of zero. Use [`wrap_to_period_centred`] to shorten a
+/// movement while preserving small steps in either direction.
 ///
 /// Within 2^20 periods of zero, these guarantees hold in every evaluation
 /// order.
@@ -239,7 +279,8 @@
 ///
 /// A tiny negative `value` stays at the end of the cycle. If adding
 /// `period` would round up to `period`, the result is the largest `f32`
-/// below `period` instead of zero.
+/// below `period` instead of zero. Use [`wrap_to_period_centred`] to shorten a
+/// movement while preserving small steps in either direction.
 ///
 /// Within 2^20 periods of zero, these guarantees hold in every evaluation
 /// order.
@@ -275,4 +316,205 @@
     // subtracting and adding back a period.
     let in_range = (value >= vec4f(0.0)) & (value < period);
     return select(wrapped, value, in_range);
+}
+
+// Accuracy of `wrap_to_period_centred` within 2^20 periods of zero.
+//
+// Let `v = |value|`, `p = period` and `u = 2^-23`. Separate the choice of
+// how many periods to subtract from the error in subtracting them.
+//
+// Choosing the count. Direct division can miss by 2.5 ULPs (steps between
+// adjacent floats), at most `2.5u * v / p`. If the compiler divides 1 by
+// `p` first, allow another rounding step for the multiplication. In either
+// case the quotient error is at most `((1 + 2.5u)(1 + u) - 1) * v / p`.
+// This is at most `3.6u * v / p <= 0.45`, so an exact multiple always
+// gives the correct integer count. For `v <= 0.4999p`, even the largest
+// possible quotient magnitude is below 0.5. Subtracting zero leaves
+// `value` unchanged.
+//
+// Rounding the quotient to an integer adds at most 0.5 to the error.
+// For the chosen count, the exact remainder `r = value - count * p`
+// therefore satisfies `|r| <= p / 2 + 3.6u * v <= 0.95p`.
+//
+// Subtracting the periods. If `fma` rounds the product separately, its
+// error is at most `E = u * (v + |r|)` because `count * p = value - r`.
+// The subtraction then rounds a number of magnitude at most `|r| + E`.
+// With either one or two roundings, in either direction, the total error
+// relative to `r` is at most
+//
+//     E + u * (|r| + E) = u * (v + 2|r| + E) < u * (v + 2.1p).
+//
+// Here `u * v <= p / 8`, so `E <= p / 8 + 0.95u * p < 0.2p`. Adding the
+// bound on `|r|` gives a result of magnitude at most
+// `p / 2 + u * (4.6v + 2.1p)`. Both bounds fit the public guarantees.
+//
+// For exact multiples the product equals `value`, so subtraction gives
+// zero exactly. For integer inputs with `v + p <= 2^24`, both the product
+// and `r` are integers of magnitude at most 2^24. Both fit in an `f32`
+// without rounding, even if either neighbouring count can be chosen.
+
+/// Returns the signed distance from the nearest multiple of `period` to
+/// `value`, subject to rounding near halfway. With a period of 10, 23 is
+/// 3 past 20 and 27 is 3 short of 30, so the results are 3 and -3.
+///
+/// To find the shortest signed step between two positions on a cycle,
+/// pass the target minus the starting position as `value`. To wrap a
+/// position into the range from zero up to but excluding `period`, use
+/// [`wrap_to_period`].
+///
+/// `period` must be positive. Keep `value` within 2^20 periods of zero.
+/// Beyond that limit the result can be many periods from zero.
+///
+/// The following guarantees hold in every evaluation order.
+///
+/// The result is at most half a period from zero in either direction,
+/// apart from a possible overshoot of up to
+/// $`5 \cdot 2^{-23} (|\mathrm{value}| + \mathrm{period})`$. At 1,000 periods
+/// from zero, this allowance is about 0.0006 periods. If `value` is halfway
+/// between two multiples of `period` or within that allowance of halfway,
+/// either direction is possible. The result can be near either end of the
+/// range.
+///
+/// - Steps up to 0.4999 periods from zero stay unchanged in both directions.
+/// - Exact multiples of `period` return zero.
+/// - If both inputs are integers and
+///   $`|\mathrm{value}| + \mathrm{period} \le 2^{24}`$, the result differs
+///   from `value` by exactly a whole number of periods.
+/// - Otherwise, the result is within
+///   $`2^{-23} (|\mathrm{value}| + 3 \cdot \mathrm{period})`$ of `value`
+///   shifted by a whole number of periods.
+///
+/// @family wrap_to_period_centred
+/// @variant type=f32
+@must_use public fn wrap_to_period_centred_f32(value: f32, period: f32) -> f32 {
+    // Subtract whole periods in one `fma` to discourage regrouping with the
+    // caller's arithmetic. Clamping at half a period could lose the small
+    // offset that tells the caller how far the step went past halfway.
+    return fma(-period, round(value / period), value);
+}
+
+/// Returns the signed distance from the nearest multiple of `period` to
+/// `value`, subject to rounding near halfway. With a period of 10, 23 is
+/// 3 past 20 and 27 is 3 short of 30, so the results are 3 and -3.
+///
+/// Each component of `value` uses the corresponding component of `period`.
+///
+/// To find the shortest signed step between two positions on a cycle,
+/// pass the target minus the starting position as `value`. To wrap a
+/// position into the range from zero up to but excluding `period`, use
+/// [`wrap_to_period`].
+///
+/// `period` must be positive. Keep `value` within 2^20 periods of zero.
+/// Beyond that limit the result can be many periods from zero.
+///
+/// The following guarantees hold in every evaluation order.
+///
+/// The result is at most half a period from zero in either direction,
+/// apart from a possible overshoot of up to
+/// $`5 \cdot 2^{-23} (|\mathrm{value}| + \mathrm{period})`$. At 1,000 periods
+/// from zero, this allowance is about 0.0006 periods. If `value` is halfway
+/// between two multiples of `period` or within that allowance of halfway,
+/// either direction is possible. The result can be near either end of the
+/// range.
+///
+/// - Steps up to 0.4999 periods from zero stay unchanged in both directions.
+/// - Exact multiples of `period` return zero.
+/// - If both inputs are integers and
+///   $`|\mathrm{value}| + \mathrm{period} \le 2^{24}`$, the result differs
+///   from `value` by exactly a whole number of periods.
+/// - Otherwise, the result is within
+///   $`2^{-23} (|\mathrm{value}| + 3 \cdot \mathrm{period})`$ of `value`
+///   shifted by a whole number of periods.
+///
+/// @family wrap_to_period_centred
+/// @variant type=vec2f
+@must_use public fn wrap_to_period_centred_vec2f(value: vec2f, period: vec2f) -> vec2f {
+    // Subtract whole periods in one `fma` to discourage regrouping with the
+    // caller's arithmetic. Clamping at half a period could lose the small
+    // offset that tells the caller how far the step went past halfway.
+    return fma(-period, round(value / period), value);
+}
+
+/// Returns the signed distance from the nearest multiple of `period` to
+/// `value`, subject to rounding near halfway. With a period of 10, 23 is
+/// 3 past 20 and 27 is 3 short of 30, so the results are 3 and -3.
+///
+/// Each component of `value` uses the corresponding component of `period`.
+///
+/// To find the shortest signed step between two positions on a cycle,
+/// pass the target minus the starting position as `value`. To wrap a
+/// position into the range from zero up to but excluding `period`, use
+/// [`wrap_to_period`].
+///
+/// `period` must be positive. Keep `value` within 2^20 periods of zero.
+/// Beyond that limit the result can be many periods from zero.
+///
+/// The following guarantees hold in every evaluation order.
+///
+/// The result is at most half a period from zero in either direction,
+/// apart from a possible overshoot of up to
+/// $`5 \cdot 2^{-23} (|\mathrm{value}| + \mathrm{period})`$. At 1,000 periods
+/// from zero, this allowance is about 0.0006 periods. If `value` is halfway
+/// between two multiples of `period` or within that allowance of halfway,
+/// either direction is possible. The result can be near either end of the
+/// range.
+///
+/// - Steps up to 0.4999 periods from zero stay unchanged in both directions.
+/// - Exact multiples of `period` return zero.
+/// - If both inputs are integers and
+///   $`|\mathrm{value}| + \mathrm{period} \le 2^{24}`$, the result differs
+///   from `value` by exactly a whole number of periods.
+/// - Otherwise, the result is within
+///   $`2^{-23} (|\mathrm{value}| + 3 \cdot \mathrm{period})`$ of `value`
+///   shifted by a whole number of periods.
+///
+/// @family wrap_to_period_centred
+/// @variant type=vec3f
+@must_use public fn wrap_to_period_centred_vec3f(value: vec3f, period: vec3f) -> vec3f {
+    // Subtract whole periods in one `fma` to discourage regrouping with the
+    // caller's arithmetic. Clamping at half a period could lose the small
+    // offset that tells the caller how far the step went past halfway.
+    return fma(-period, round(value / period), value);
+}
+
+/// Returns the signed distance from the nearest multiple of `period` to
+/// `value`, subject to rounding near halfway. With a period of 10, 23 is
+/// 3 past 20 and 27 is 3 short of 30, so the results are 3 and -3.
+///
+/// Each component of `value` uses the corresponding component of `period`.
+///
+/// To find the shortest signed step between two positions on a cycle,
+/// pass the target minus the starting position as `value`. To wrap a
+/// position into the range from zero up to but excluding `period`, use
+/// [`wrap_to_period`].
+///
+/// `period` must be positive. Keep `value` within 2^20 periods of zero.
+/// Beyond that limit the result can be many periods from zero.
+///
+/// The following guarantees hold in every evaluation order.
+///
+/// The result is at most half a period from zero in either direction,
+/// apart from a possible overshoot of up to
+/// $`5 \cdot 2^{-23} (|\mathrm{value}| + \mathrm{period})`$. At 1,000 periods
+/// from zero, this allowance is about 0.0006 periods. If `value` is halfway
+/// between two multiples of `period` or within that allowance of halfway,
+/// either direction is possible. The result can be near either end of the
+/// range.
+///
+/// - Steps up to 0.4999 periods from zero stay unchanged in both directions.
+/// - Exact multiples of `period` return zero.
+/// - If both inputs are integers and
+///   $`|\mathrm{value}| + \mathrm{period} \le 2^{24}`$, the result differs
+///   from `value` by exactly a whole number of periods.
+/// - Otherwise, the result is within
+///   $`2^{-23} (|\mathrm{value}| + 3 \cdot \mathrm{period})`$ of `value`
+///   shifted by a whole number of periods.
+///
+/// @family wrap_to_period_centred
+/// @variant type=vec4f
+@must_use public fn wrap_to_period_centred_vec4f(value: vec4f, period: vec4f) -> vec4f {
+    // Subtract whole periods in one `fma` to discourage regrouping with the
+    // caller's arithmetic. Clamping at half a period could lose the small
+    // offset that tells the caller how far the step went past halfway.
+    return fma(-period, round(value / period), value);
 }

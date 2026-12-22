@@ -1,0 +1,350 @@
+import nibe_gpu::math::float::periodic::wrap_to_period_f32;
+{% for t in types(kind="float") %}
+import nibe_gpu::math::float::periodic::wrap_to_period_centred_{{ t.name }};
+import nibe_gpu::bits::float::ordered::encode_ordered_{{ t.name }};
+{% endfor %}
+
+{% from "testing/f32_bits.j2" import define_within, define_within_for %}
+{{ define_within() }}
+{% for t in types(kind="float") if t.lanes > 1 %}
+{{ define_within_for(t) }}
+{% endfor %}
+
+// Setup writes four values followed by their four periods as `f32` bit
+// patterns. Reading them in a separate dispatch makes the shader compute
+// the results at run time.
+@group(1) @binding(0) var<storage, read_write> inputs: array<u32>;
+
+fn stored(i: u32) -> f32 {
+    return bitcast<f32>(inputs[i]);
+}
+
+{# Build a vector from the first `t.lanes` items, or a scalar from the first. #}
+{% macro pack(t, items) -%}
+{{ t.wgsl }}({{ items[:t.lanes] | join(", ") }})
+{%- endmacro %}
+
+// Each row gives the input, its period and the exact result calculated
+// with fractions. Even the largest allowed division error leaves the same
+// multiple closest to each input in these two groups.
+//
+// The third example turns from 350 degrees to 10 degrees in just 20 degrees.
+{% set ordinary = [
+    ["23.0", "10.0", "3.0"],
+    ["27.0", "10.0", "-3.0"],
+    ["-340.0", "360.0", "20.0"],
+    ["-8.25", "2.5", "-0.75"],
+] %}
+{% set negated = [
+    ["-23.0", "10.0", "-3.0"],
+    ["-27.0", "10.0", "3.0"],
+    ["340.0", "360.0", "-20.0"],
+    ["8.25", "2.5", "0.75"],
+] %}
+// Whole cycles leave a step of zero. The first two rows cover -2 cycles
+// (-0.2 with a period of 0.1) and 4 cycles (2.8 with a period of 0.7).
+//
+// When a decimal literal falls between two `f32` values, WGSL may round it
+// up or down. The bit patterns here and below fix the stored values so
+// these two steps remain exact multiples of their periods.
+{% set multiples = [
+    ["bitcast<f32>(0xbe4ccccdu)", "bitcast<f32>(0x3dcccccdu)", "0.0"],
+    ["bitcast<f32>(0x40333333u)", "bitcast<f32>(0x3f333333u)", "0.0"],
+    ["21.0", "7.0", "0.0"],
+    ["-7340032.0", "7.0", "0.0"],
+] %}
+// Steps up to 0.4999 periods in either direction must stay unchanged.
+// Even a tiny rounding error can add up over many steps. For example,
+// adding a period of 64 to the first step can lose the 2^-20 part of
+// `-(2^-10 + 2^-20)`.
+//
+// The second step is -2^-33 with a period of 0.1. Every step here is exact
+// in `f32`, so its decimal literal can't round.
+{% set unchanged = [
+    ["-0.00097751617431640625", "64.0", "-0.00097751617431640625"],
+    ["-1.16415321826934814453125e-10", "bitcast<f32>(0x3dcccccdu)", "-1.16415321826934814453125e-10"],
+    ["0.499755859375", "1.0", "0.499755859375"],
+    ["-179.953125", "360.0", "-179.953125"],
+] %}
+// After about 2^18 cycles, check that the remaining step has the
+// correct size and direction.
+{% set far = [
+    ["262143.75", "1.0", "-0.25"],
+    ["-262143.75", "1.0", "0.25"],
+    ["1835007.0", "7.0", "-1.0"],
+    ["-1835006.0", "7.0", "2.0"],
+] %}
+// Check the small offsets on both sides of a large multiple.
+{% set beside_multiple = [
+    ["10000001.0", "1000.0", "1.0"],
+    ["9999999.0", "1000.0", "-1.0"],
+    ["-8388721.0", "360.0", "-1.0"],
+    ["9765.6240234375", "0.9765625", "-0.0009765625"],
+] %}
+{% set exact_groups = {
+    "ordinary": ordinary,
+    "negated": negated,
+    "multiples": multiples,
+    "unchanged": unchanged,
+    "far": far,
+    "beside_multiple": beside_multiple,
+} %}
+
+// The centred remainder is the step left after subtracting the nearest
+// multiple of the period. For both groups below, calculate it exactly
+// from the stored `f32` inputs. Allow for rounding by accepting results
+// up to `2^-23 * (|value| + 3 * period)` away on either side.
+//
+// Each row gives the value, period and inclusive limits for the result.
+// In approximate decimals, the `general` cases are
+//
+// - 12345.678 with period 10 gives -4.323740 to -4.320791.
+// - -12345.678 with period 10 gives 4.320791 to 4.323740.
+// - -54321.5 with period 0.7 gives -0.1074009 to -0.0944493.
+// - 1000000.1 with period 360 gives -79.99432 to -79.75568.
+{% set general = [
+    ["bitcast<f32>(0x4640e6b6u)", "10.0", "bitcast<f32>(0xc08a5c13u)", "bitcast<f32>(0xc08a43ecu)"],
+    ["bitcast<f32>(0xc640e6b6u)", "10.0", "bitcast<f32>(0x408a43ecu)", "bitcast<f32>(0x408a5c13u)"],
+    ["-54321.5", "bitcast<f32>(0x3f333333u)", "bitcast<f32>(0xbddbf500u)", "bitcast<f32>(0xbdc16ea3u)"],
+    ["bitcast<f32>(0x49742402u)", "360.0", "bitcast<f32>(0xc29ffd18u)", "bitcast<f32>(0xc29f82e8u)"],
+] %}
+// The first two cases wrap angles in radians. One full turn is about
+// 6.2831855 radians. The same error allowance applies to all four cases.
+//
+// Approximate inputs and accepted ranges
+//
+// - 100 with period 6.2831855 gives -0.5309818 to -0.5309536.
+// - -100 with period 6.2831855 gives 0.5309536 to 0.5309818.
+// - -7.3 with period 2.5 gives 0.1999981 to 0.2000015.
+// - 0.77 with period 0.1 gives -0.03000015 to -0.02999991.
+{% set decimal = [
+    ["100.0", "bitcast<f32>(0x40c90fdbu)", "bitcast<f32>(0xbf07ee6cu)", "bitcast<f32>(0xbf07ec94u)"],
+    ["-100.0", "bitcast<f32>(0x40c90fdbu)", "bitcast<f32>(0x3f07ec94u)", "bitcast<f32>(0x3f07ee6cu)"],
+    ["bitcast<f32>(0xc0e9999au)", "2.5", "bitcast<f32>(0x3e4ccc4eu)", "bitcast<f32>(0x3e4ccd31u)"],
+    ["bitcast<f32>(0x3f451eb8u)", "bitcast<f32>(0x3dcccccdu)", "bitcast<f32>(0xbcf5c2dfu)", "bitcast<f32>(0xbcf5c260u)"],
+] %}
+{% set bounded_groups = {"general": general, "decimal": decimal} %}
+
+// Each row gives the input, its period and the expected distance from
+// zero. At exactly half a cycle, both directions are equally short.
+{% set halfway = [
+    ["5.0", "10.0", "5.0"],
+    ["-15.0", "10.0", "5.0"],
+    ["1.25", "2.5", "1.25"],
+    ["-540.0", "360.0", "180.0"],
+] %}
+
+{% for groups in [exact_groups, bounded_groups, {"halfway": halfway}] %}
+{% for name, rows in groups | items %}
+
+// Store the `{{ name }}` inputs first, then their periods in the same order.
+fn store_{{ name }}() {
+    {% for row in rows %}
+    inputs[{{ loop.index0 }}] = bitcast<u32>(f32({{ row[0] }}));
+    inputs[{{ loop.index0 + 4 }}] = bitcast<u32>(f32({{ row[1] }}));
+    {% endfor %}
+}
+{% endfor %}
+{% endfor %}
+
+{% for t in types(kind="float") %}
+{% set u = types(kind="integer", signed=false, lanes=t.lanes)[0] %}
+{# Use each row as a scalar test or the first `t.lanes` rows as a vector. #}
+{% for first in (range(4) if t.lanes == 1 else [0]) %}
+{% set suffix = t.name ~ ("_" ~ first if t.lanes == 1 else "") %}
+{% set stored_values = ["stored(" ~ first ~ "u)", "stored(1u)", "stored(2u)", "stored(3u)"] %}
+{% set stored_periods = ["stored(" ~ (first + 4) ~ "u)", "stored(5u)", "stored(6u)", "stored(7u)"] %}
+{% set stored_call = "wrap_to_period_centred_" ~ t.name ~ "(" ~ pack(t, stored_values) ~ ", " ~ pack(t, stored_periods) ~ ")" %}
+{% for name, rows in exact_groups | items %}
+{% set used = rows[first:first + t.lanes] %}
+
+@expects({{ pack(t, used | map(attribute=2) | list) }})
+fn test_wrap_to_period_centred_{{ name }}_constant_{{ suffix }}() -> {{ t.wgsl }} {
+    return wrap_to_period_centred_{{ t.name }}(
+        {{ pack(t, used | map(attribute=0) | list) }},
+        {{ pack(t, used | map(attribute=1) | list) }},
+    );
+}
+
+@buffer(inputs, 8u, 0u)
+@setup(store_{{ name }})
+@expects({{ pack(t, used | map(attribute=2) | list) }})
+fn test_wrap_to_period_centred_{{ name }}_buffer_{{ suffix }}() -> {{ t.wgsl }} {
+    return {{ stored_call }};
+}
+{% endfor %}
+{% for name, rows in bounded_groups | items %}
+{% set used = rows[first:first + t.lanes] %}
+{% set within = "within" if t.lanes == 1 else "within_" ~ t.name %}
+
+@buffer(inputs, 8u, 0u)
+@setup(store_{{ name }})
+@expects(true)
+fn test_wrap_to_period_centred_{{ name }}_buffer_{{ suffix }}() -> bool {
+    return {{ within }}(
+        {{ stored_call }},
+        {{ pack(t, used | map(attribute=2) | list) }},
+        {{ pack(t, used | map(attribute=3) | list) }},
+    );
+}
+{% endfor %}
+{% set used = halfway[first:first + t.lanes] %}
+
+// Ignore only the sign. The distance must be exactly half a period.
+@buffer(inputs, 8u, 0u)
+@setup(store_halfway)
+@expects({{ pack(t, used | map(attribute=2) | list) }})
+fn test_wrap_to_period_centred_halfway_buffer_{{ suffix }}() -> {{ t.wgsl }} {
+    let bits = bitcast<{{ u.wgsl }}>({{ stored_call }});
+    return bitcast<{{ t.wgsl }}>(bits & {{ u.wgsl }}(0x7fffffffu));
+}
+{% endfor %}
+{% endfor %}
+
+// Mix the bits of consecutive indices to generate varied, repeatable inputs.
+fn mixed(n: u32) -> u32 {
+    var bits = n * 0x9e3779b9u;
+    bits = (bits ^ (bits >> 16u)) * 0x85ebca6bu;
+    bits = (bits ^ (bits >> 13u)) * 0xc2b2ae35u;
+    return bits ^ (bits >> 16u);
+}
+
+// For these integer inputs, wrapping must remove a whole number of
+// periods and leave an integer. The result may exceed half a period
+// in either direction by at most `5 * 2^-23 * (|value| + period)`.
+//
+// First reject results more than one period from zero so integer
+// overflow cannot hide a wrong result. Comparing the bits also rejects
+// NaN (not a number) and infinity. Doubling both the excess and the
+// allowance lets us check odd periods without rounding half a period.
+@expects(0u)
+fn test_wrap_to_period_centred_integers(lane: u32) -> u32 {
+    var failures = 0u;
+    for (var i = 0u; i < 256u; i++) {
+        let bits = mixed(lane * 256u + i);
+        let period = i32(bits & 1023u) + 9i;
+        let value = (i32(mixed(bits) >> 8u) - 8388608i) >> (i % 12u);
+
+        let wrapped = wrap_to_period_centred_f32(f32(value), f32(period));
+        let size_bits = bitcast<u32>(wrapped) & 0x7fffffffu;
+        if (size_bits > bitcast<u32>(f32(period))) {
+            failures++;
+            continue;
+        }
+
+        let result = i32(wrapped);
+        let whole = f32(result) == wrapped;
+        let whole_periods = (value - result) % period == 0i;
+        let excess = 2i * abs(result) - period;
+        let allowed = (10i * (abs(value) + period)) >> 23u;
+        failures += u32(!(whole && whole_periods && excess <= allowed));
+    }
+    return failures;
+}
+
+// Try both signs with steps ranging from about 2^-41 to 2^-2 periods.
+// Even the smallest step must keep every bit.
+@expects(0u)
+fn test_wrap_to_period_centred_small_values_unchanged(lane: u32) -> u32 {
+    var failures = 0u;
+    for (var i = 0u; i < 256u; i++) {
+        let bits = mixed(lane * 256u + i);
+        let more_bits = mixed(bits);
+        let period_bits = ((119u + (more_bits >> 23u) % 16u) << 23u) | (more_bits & 0x7fffffu);
+        let value_exponent = (period_bits >> 23u) - 3u - i % 38u;
+        let value_bits = (bits & 0x807fffffu) | (value_exponent << 23u);
+        let wrapped = wrap_to_period_centred_f32(bitcast<f32>(value_bits), bitcast<f32>(period_bits));
+        failures += u32(bitcast<u32>(wrapped) != value_bits);
+    }
+    return failures;
+}
+
+// Pair each period with an exact multiple of either sign. For periods
+// 1 through 2048, use integer multipliers from 1 through 4096. For the
+// other 2048 periods, use powers of two so scaling introduces no rounding.
+fn store_multiples_sweep() {
+    for (var i = 0u; i < 2048u; i++) {
+        let bits = mixed(i);
+        let sign = bits & 0x80000000u;
+        let count = (bits & 4095u) + 1u;
+        inputs[2u * i] = sign | bitcast<u32>(f32((i + 1u) * count));
+        inputs[2u * i + 1u] = bitcast<u32>(f32(i + 1u));
+
+        // Raise the exponent by `i % 16` to scale by 1, 2, 4, …, 32768.
+        let period_bits = ((119u + (bits >> 23u) % 16u) << 23u) | (bits & 0x7fffffu);
+        inputs[2u * i + 4096u] = sign | (period_bits + ((i % 16u) << 23u));
+        inputs[2u * i + 4097u] = period_bits;
+    }
+}
+
+// Accept positive or negative zero for every exact multiple.
+@buffer(inputs, 8192u, 0u)
+@setup(store_multiples_sweep)
+@expects(0u)
+fn test_wrap_to_period_centred_multiples_sweep() -> u32 {
+    var failures = 0u;
+    for (var i = 0u; i < 4096u; i++) {
+        let wrapped = wrap_to_period_centred_f32(stored(2u * i), stored(2u * i + 1u));
+        failures += u32((bitcast<u32>(wrapped) & 0x7fffffffu) != 0u);
+    }
+    return failures;
+}
+
+// Follow the module example by shortening the step before adding it.
+fn move_position(position: f32, movement: f32, period: f32) -> f32 {
+    let step = wrap_to_period_centred_f32(movement, period);
+    return wrap_to_period_f32(position + step, period);
+}
+
+// The shortest step from `start` must land exactly on `end` after wrapping.
+// Whole numbers and periods up to 2^19 keep every sum exact.
+//
+// For odd periods, halfway falls midway between two whole numbers.
+// At this limit, division error is too small to make the longer way look
+// shorter. WGSL allows 2.5 ULP of error in division, and the compiler
+// may multiply by a rounded reciprocal instead.
+//
+// Compare bits to keep the compiler from simplifying away the round trip.
+@expects(0u)
+fn test_wrap_to_period_centred_round_trip(lane: u32) -> u32 {
+    var failures = 0u;
+    for (var i = 0u; i < 256u; i++) {
+        let bits = mixed(lane * 256u + i);
+        let period = (bits & 0x7ffffu) + 1u;
+        let start = mixed(bits) % period;
+        let end = mixed(bits + 1u) % period;
+
+        // At exactly half a period, either direction is shortest.
+        let step = wrap_to_period_centred_f32(f32(end) - f32(start), f32(period));
+        let size_bits = bitcast<u32>(step) & 0x7fffffffu;
+        let shortest = size_bits <= bitcast<u32>(0.5 * f32(period));
+
+        // Accept either sign of zero when `end` is zero.
+        let reached = bitcast<u32>(wrap_to_period_f32(f32(start) + step, f32(period)));
+        let negative_zero = end == 0u && reached == 0x80000000u;
+        let arrived = reached == bitcast<u32>(f32(end)) || negative_zero;
+        failures += u32(!(shortest && arrived));
+    }
+    return failures;
+}
+
+// Start at 1 and take 512 steps of `-(2^-10 + 2^-20)` on a cycle of 64.
+// Every position fits exactly in an `f32`. Losing the smaller term on each
+// step would leave the position at 0.5 instead of 0.49951171875.
+@buffer(inputs, array(0x3f800000u, 0xba802000u, 0x42800000u))
+@expects(0.49951171875)
+fn test_wrap_to_period_centred_small_negative_steps() -> f32 {
+    var position = stored(0u);
+    for (var i = 0u; i < 512u; i++) {
+        position = move_position(position, stored(1u), stored(2u));
+    }
+    return position;
+}
+
+// Moving backwards by `640 + 2^-10` skips ten full cycles of 64 and
+// leaves a backward step of 2^-10 from the starting position of 1.
+@buffer(inputs, array(0x3f800000u, 0xc4200010u, 0x42800000u))
+@expects(0.9990234375)
+fn test_wrap_to_period_centred_long_movement() -> f32 {
+    return move_position(stored(0u), stored(1u), stored(2u));
+}
