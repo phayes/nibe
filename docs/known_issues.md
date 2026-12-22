@@ -340,6 +340,44 @@ gave a failure in 10 of 61 runs.
 bug only if it reproduces, or if it is in code you have just changed. Run one
 GPU test process at a time when you need a clean result.
 
+## Repeated calls to a looping function on Apple Silicon
+
+**Platforms:** Metal on Apple Silicon. Observed on one Apple M1 Max running macOS
+26.7.3 (25G342), with Nibe's pinned wgpu fork and without wgpu. Not tested on other
+machines.
+
+**Status:** open, cause unknown. Not reported to Apple.
+
+A compute shader that calls the same looping function several times can return
+wrong values, often ones the function can't produce. The result changes from one
+dispatch to the next with the same inputs, and the command buffer completes
+without an error.
+
+This was seen in tests of `geom::screen_bounds`. Each called a helper four times,
+and the helper loops over 4913 points and collects flags in a `u32`:
+
+- Through niffer, 97 to 227 of 240 tests failed, depending on the batch. With one
+  call per test, none did.
+- Dispatching the generated Metal source directly, without wgpu, gave a wrong
+  result in 566 of 1800 dispatches with fast math and 563 of 1800 without it.
+- A version that calls no `geom::screen_bounds` function also failed, in 325 of
+  1800 dispatches, but only without fast math.
+
+This is far more frequent than the
+[intermittent wrong results](#intermittent-wrong-results-on-apple-silicon) above.
+Whether they share a cause is not known. Other programs were using the GPU during
+these runs, and it is not known whether that matters.
+
+No Nibe function is known to be affected. The bounds that `geom::screen_bounds`
+returns were correct in every direct check on this machine.
+
+**What callers can do.** If a shader that calls a looping function several times
+returns values that change between dispatches, try one call per dispatch. That
+avoided the problem in Nibe's tests.
+
+The [investigation](dev/issues/metal-repeated-loop-calls/README.md) has the
+reproducer, the counts and what remains unexplained.
+
 ## Hexadecimal float literals in WESL
 
 **Platforms:** every backend, when shaders are parsed by the `wesl` crate.
