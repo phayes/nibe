@@ -13,7 +13,8 @@ wesl-core = "0.1.0"
 workgroup = "0.1"
 
 [build-dependencies]
-wesl = { version = "=0.6.0", features = ["package"] }
+# `naga-ext` lets the build validate the optional ray query module.
+wesl = { version = "=0.6.0", features = ["package", "naga-ext"] }
 workgroup = "0.1"
 
 [dev-dependencies]
