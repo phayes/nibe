@@ -269,6 +269,119 @@ missed, giving a slightly larger result.
 
 </div>
 
+## Module `noise/curl`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/curl.wesl" title="View shaders/noise/curl.wesl on GitHub">Source</a></p>
+
+Use curl noise to move particles through a smooth, pseudo-random flow
+in 2D or 3D. Sample the velocity at each particle's position to make it
+swirl like smoke or dust.
+
+Using noise directly as velocity can make particles gather in clumps or
+leave gaps. Curl noise has zero divergence, which means as much flows
+into any region as flows out. The flow preserves the area of a patch
+in 2D or the volume of a cloud in 3D.
+
+Choose how many cells the flow spans before it repeats along each axis.
+The copies join seamlessly, so you can scroll through the flow indefinitely
+by wrapping the sampling position back into the same tile.
+
+```wesl
+import nibe_gpu::noise::curl::curl_noise_periodic_3d;
+
+// Each cell spans 2 metres, so 16 cells give a 32-metre repeat distance.
+const eddy_metres = 2.0;
+const cells = vec3i(16);
+
+// Returns a velocity in metres per second. `speed` sets the approximate
+// speed of the flow. Individual particles can move faster or slower.
+fn turbulence(position_metres: vec3f, speed: f32, seed: u32) -> vec3f {
+    return speed * curl_noise_periodic_3d(position_metres / eddy_metres, cells, seed);
+}
+```
+
+
+<h3 id="noise-curl-scaling-the-position">Scaling the position</h3>
+
+
+To change the size of the swirls, scale every coordinate by the same
+factor, as in the example. This keeps the divergence zero.
+
+If you scale each coordinate by a different factor, divide each velocity
+component by the same factor you used for its coordinate. For example,
+doubling the x coordinate halves the width of the swirls. Halve the x
+velocity as well to keep the divergence zero. These adjustments change
+the typical speeds given below.
+
+<div id="noise-curl--fn-family-curl_noise_periodic"></div>
+
+### curl_noise_periodic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/curl.wesl#L76" title="View the first implementation of curl_noise_periodic on GitHub">Source</a></p>
+
+Measure `position` in cells. Each component must be strictly between
+the minimum and maximum `i32` values. Each component of `period` must
+be at least 1 and gives the number of cells before the flow repeats
+along that axis.
+
+The velocity and its first derivatives are continuous, including where
+tiles meet. The flow has zero divergence.
+
+Wrap `position` by whole periods to keep it near the origin. Farther
+away, `f32` values are spaced farther apart and fine detail disappears.
+At $`2^{16}`$, the step to the next larger value is already $`2^{-7}`$ of a cell.
+
+<div class="nibe-variants" data-family="curl_noise_periodic" data-axes="dim">
+
+<div class="nibe-variant" id="noise-curl--fn-curl_noise_periodic_2d" data-dim="2d" data-qualified-name="nibe_gpu::noise::curl::curl_noise_periodic_2d">
+
+#### `nibe_gpu::noise::curl::curl_noise_periodic_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/curl.wesl#L76" title="View curl_noise_periodic_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn curl_noise_periodic_2d(position: vec2f, period: vec2i, seed: u32) -> vec2f
+```
+
+Returns the 2D velocity at `position`. Use `seed` to choose a flow
+pattern. Swirls are about one cell across.
+
+The flow follows lines of constant value in
+[`gradient_noise_periodic_2d`](noise.md#noise-gradient--fn-gradient_noise_periodic_2d)
+with the same arguments. With y pointing up, higher values lie to your
+left as you move with the flow.
+
+Speed never exceeds 2.1. The root mean square speed (the square root
+of the average squared speed) is typically about 0.9. It varies more
+from seed to seed when the tile is only a few cells across.
+
+</div>
+
+<div class="nibe-variant" id="noise-curl--fn-curl_noise_periodic_3d" data-dim="3d" data-qualified-name="nibe_gpu::noise::curl::curl_noise_periodic_3d">
+
+#### `nibe_gpu::noise::curl::curl_noise_periodic_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/curl.wesl#L104" title="View curl_noise_periodic_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn curl_noise_periodic_3d(position: vec3f, period: vec3i, seed: u32) -> vec3f
+```
+
+Returns the 3D velocity at `position`. Use `seed` to choose a flow
+pattern. Swirls are about one cell across.
+
+Speeds rarely exceed 3. The root mean square speed (the square root
+of the average squared speed) is typically about 1.2. It varies more
+from seed to seed when the tile is only a few cells across.
+
+One sample costs about as much as three samples of 3D gradient noise.
+
+</div>
+
+</div>
+
 ## Module `noise/fractal`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl" title="View shaders/noise/fractal.wesl on GitHub">Source</a></p>

@@ -20,7 +20,7 @@
 | [Linalg](linalg.md) | Dense and sparse matrix operations, decompositions, linear systems, and eigenvalues. |
 | [Math](math.md) | Arithmetic, complex numbers, interpolation, smooth ramps, numerical functions, and vector operations. |
 | [Memory](memory.md) | Multidimensional indexing, strides, alignment, and buffer layout utilities. |
-| [Noise](noise.md) | Perlin, simplex, Worley, and fractal noise. |
+| [Noise](noise.md) | Perlin, simplex, Worley, curl, and fractal noise. |
 | [Rand](rand.md) | Pseudorandom generators, probability distributions, shape sampling, and low-discrepancy sequences. |
 | [Sampling](sampling.md) | Boundary-aware texel loads, reconstruction weights, triplanar projection and blending. |
 | [SDF](sdf.md) | Signed distances to basic shapes, and operators that combine, round, repeat, and mirror them. |

@@ -27,7 +27,8 @@ python3 -I tools/references/noise/fbm.py tools/references/noise
 - `s4.py`, `s4geom.py`, `s4scale.py` and `s4tie.py`: 4D simplex noise, its
   kernel-radius check, output scale and tie cases.
 - `fbm.py`, `ridged.py`, `eroded.py` and `warp.py`: the fractal sums and domain
-  warp. `periodic.py`: periodic gradient noise.
+  warp. `periodic.py`: periodic gradient noise. `curl.py`: curl noise and its
+  typical speeds.
 - `gmax.py` and `hmax.py`: the largest 2D gradient-noise gradient and Hessian
   norm over every choice of corner gradients.
 
