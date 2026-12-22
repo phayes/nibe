@@ -328,6 +328,65 @@ public fn normal_pair(bits: vec2u) -> vec2f
 
 </div>
 
+<div id="rand-distribution--fn-poisson"></div>
+
+### poisson
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1306" title="View the first implementation of poisson on GitHub">Source</a></p>
+
+Returns a random count of independent events from a Poisson distribution.
+Pass the average number of events you expect in one step as `mean`.
+
+For example, if a fire produces 90 sparks per second on average, pass
+`90.0 * dt`, where `dt` is the step length in seconds. At 60 steps per
+second the mean is 1.5. A single step can produce zero, one or several
+sparks. For the waiting time until the next spark, use [`exponential`](rand.md#rand-distribution--fn-family-exponential).
+
+Use fresh, independent, uniformly random `bits` for each step and each
+object. Reusing the same bits can make objects emit sparks in unison.
+At a fixed rate, independent Poisson counts over the same total time
+have the same statistics at any step length, subject to the limits below.
+
+- A zero or negative `mean` returns exactly `0`.
+- A mean of $`2^{-33}`$ or less returns exactly `0`. At such small positive
+  means, even one event is too rare to draw with 32 random bits.
+- Means above 64 are treated as 64. For a larger mean, split it into
+  parts of at most 64 that add up to the desired mean. Draw each part
+  independently and add the counts.
+- The largest result from one call is `121`, at a mean of 64.
+
+For a fixed mean, larger `bits` give an equal or larger exact count.
+The exact count is the smallest number of events for which the chance
+of seeing that many or fewer is at least $`(bits + 0.5) / 2^{32}`$.
+
+Only the exact count is guaranteed never to decrease as `bits` increases.
+Near a value of `bits` where the exact count changes, the returned count
+can differ from it. For example, the result can drop by one when `bits`
+increases from `0x7fffffff` to `0x80000000`.
+
+For any positive count `k`, the relative error in the probability of at
+least `k` events is at most $`2^{-16}`$ for means up to 1 and $`2^{-13}`$ for means
+above 1 through 64. The probability then rounds to a multiple of $`2^{-32}`$
+because `bits` has $`2^{32}`$ possible values. The rounding matters only for very
+rare events: it changes a one-in-a-million chance by about 0.01% at most.
+
+<div class="nibe-variants" data-family="poisson" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::rand::distribution::poisson">
+
+#### `nibe_gpu::rand::distribution::poisson`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/rand/distribution.wesl#L1306" title="View poisson on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn poisson(bits: u32, mean: f32) -> u32
+```
+
+</div>
+
+</div>
+
 <div id="rand-distribution--fn-family-truncated_exponential"></div>
 
 ### truncated_exponential
