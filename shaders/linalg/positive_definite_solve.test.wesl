@@ -45,6 +45,45 @@ fn test_positive_definite_solve_3x3_magnitudes() -> vec3f {
     return positive_definite_solve_3x3(m, vec3f(-12.0, -17.0, 45.0) * large);
 }
 
+// The opposite extreme: the matrix scaled by 2^24 and the right side by 2^-24. The solution
+// shrinks by 2^48.
+@expects(vec3f(3.552713678800501e-15, -7.105427357601002e-15, 1.0658141036401503e-14))
+fn test_positive_definite_solve_3x3_small_solution() -> vec3f {
+    let small = 5.9604644775390625e-8;
+    let large = 16777216.0;
+    let m = mat3x3f(
+            vec3f(2.0, 4.0, -2.0),
+            vec3f(4.0, 9.0, -1.0),
+            vec3f(-2.0, -1.0, 15.0),
+        ) * large;
+    return positive_definite_solve_3x3(m, vec3f(-12.0, -17.0, 45.0) * small);
+}
+
+// The identity plus 2^18 in every entry has eigenvalues 1, 1 and 786433, near the largest
+// supported ratio. The right side is perpendicular to (1, 1, 1), so it is also the
+// solution. The documented error allows about 0.08 times its length. A pivot limit of 1e-4
+// instead of 2^-23 would give errors of about 0.9.
+@expects(true)
+fn test_positive_definite_solve_3x3_largest_ratio() -> bool {
+    let m = mat3x3f(
+            vec3f(262145.0, 262144.0, 262144.0),
+            vec3f(262144.0, 262145.0, 262144.0),
+            vec3f(262144.0, 262144.0, 262145.0),
+        );
+    let x = positive_definite_solve_3x3(m, vec3f(1.0, -1.0, 0.0));
+    return approx_eq_abs_vec3f(x, vec3f(1.0, -1.0, 0.0), 0.1);
+}
+
+@expects(vec3f(0.0))
+fn test_positive_definite_solve_3x3_zero_right_side() -> vec3f {
+    let m = mat3x3f(
+            vec3f(2.0, 4.0, -2.0),
+            vec3f(4.0, 9.0, -1.0),
+            vec3f(-2.0, -1.0, 15.0),
+        );
+    return positive_definite_solve_3x3(m, vec3f(0.0));
+}
+
 // Rounding can leave a pivot at exactly zero, as in a matrix of ones and in one with rows
 // (1, 1, 0), (1, 1, 1) and (0, 1, 1). Raising each pivot to at least 2^-23 keeps these two
 // results below about 2^25 and 2^70.

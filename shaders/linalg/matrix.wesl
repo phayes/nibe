@@ -173,9 +173,10 @@ fn cofactor_parts_mat4x4f(m: mat4x4f) -> CofactorParts4 {
 /// Well-conditioned matrices, such as rotations and moderate scales, give
 /// results within a few ULP of their largest entry.
 ///
-/// For a rotation, `transpose` gives the inverse more cheaply. To solve a system with a
-/// symmetric positive definite matrix, use [`positive_definite_solve_3x3`], which is
-/// more accurate.
+/// For a rotation, `transpose` gives the inverse more cheaply.
+///
+/// To solve a system with a symmetric positive definite matrix, use
+/// [`positive_definite_solve_3x3`], which is more accurate.
 ///
 /// @family inverse
 /// @variant type=mat3x3f
@@ -413,12 +414,13 @@ public struct SymmetricEigen2x2 {
 ///
 /// Only the diagonal and the entries below it are read: `m[0]`, `m[1].yz` and `m[2].z`.
 ///
-/// The relative error is about 1e-7 times the ratio of the largest to the smallest
-/// eigenvalue of `m`, and often much less. This holds for ratios up to about 1e6, while
-/// the eigenvalues and the length of `b` are from 2^-30 to 2^30. A zero `b` gives zero.
+/// The length of the error, relative to the length of `x`, is about 1e-7 times the ratio
+/// of the largest to the smallest eigenvalue of `m`, and often much less. This holds for
+/// ratios up to about 1e6, while the eigenvalues and the length of `b` are from 2^-30 to
+/// 2^30. A zero `b` gives zero.
 ///
-/// If `m` is not positive definite, the result is not a solution. It can be very large or
-/// overflow.
+/// `m` must be positive definite. For any other matrix the result is unspecified: it can
+/// be wrong, very large, or not finite.
 @must_use public fn positive_definite_solve_3x3(m: mat3x3f, b: vec3f) -> vec3f {
     // Factor `m` as L D Lᵀ, with ones on the diagonal of the lower triangle L. Rounding
     // can make a pivot in D zero or negative, so keep each above the rounding error of
