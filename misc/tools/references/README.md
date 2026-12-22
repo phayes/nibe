@@ -40,6 +40,8 @@ Run from inside the folder; some scripts read their siblings by relative path.
   `math::integer::wide`.
 - `preds.py`, `incircle_bound.py` and `insphere*.py`: signs and bounds for the
   exact grid predicates in `geom::predicates`.
+- `marching.py`: derives the case tables of `geom::marching` and prints them as
+  WESL constants.
 
 ## `transforms/`
 
