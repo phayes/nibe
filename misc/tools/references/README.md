@@ -44,6 +44,9 @@ Run from inside the folder; some scripts read their siblings by relative path.
   WESL constants.
 - `screen_bounds.py`: double-precision bounds, and the largest documented margin,
   for the run-time test of `geom::screen_bounds`.
+- `screen_barycentric.py`: weights and screen gradients for
+  `geom::screen_barycentric`, from ray and plane intersections in exact
+  rationals.
 
 ## `transforms/`
 
