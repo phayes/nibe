@@ -52,7 +52,12 @@ impl Gpu {
     fn new() -> Option<Self> {
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+        // `WGPU_POWER_PREF` picks the card on a machine with more than one.
+        let options = wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::from_env().unwrap_or_default(),
+            ..Default::default()
+        };
+        let adapter = pollster::block_on(instance.request_adapter(&options)).unwrap();
         println!("GPU: {:?}", adapter.get_info());
         let features = wgpu::Features::EXPERIMENTAL_RAY_QUERY;
         if !adapter.features().contains(features) {
