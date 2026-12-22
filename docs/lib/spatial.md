@@ -3537,24 +3537,25 @@ Requires `k` below `27`.
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl" title="View shaders/spatial/ray_query.wesl on GitHub">Source</a></p>
 
-Trace rays through a scene with the GPU's built-in ray tracing.
+Find the closest triangle along a ray with [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest), or use
+[`trace_any`](spatial.md#spatial-ray_query--fn-trace_any) to check whether a triangle blocks the ray.
 
-The application puts its triangle meshes in an *acceleration structure*, a
-search tree that the graphics driver builds and stores in its own format.
-[`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest) then finds the first triangle a ray meets, and
-[`trace_any`](spatial.md#spatial-ray_query--fn-trace_any) only tells whether there is one. GPUs with ray tracing
-hardware speed up the search.
+Both functions search an `acceleration_structure`, an index the graphics
+driver builds from your meshes so the GPU can skip parts of the scene.
+GPUs with ray tracing hardware can speed up this search.
 
-To search a tree that your own shaders can build and read, on any GPU, use
-[`spatial::bvh`](spatial.md#module-spatialbvh) instead.
+A mesh can appear several times in the scene. Each copy is an instance
+with its own position, orientation and scale.
+
+Bind the scene to your shader and pass it as the first argument.
 
 ```wesl
 import nibe_gpu::spatial::ray_query::trace_closest;
 
 @group(0) @binding(0) var scene: acceleration_structure;
 
-// Returns the distance to the scene from `eye`, or -1 when nothing is there.
-// `forward` must have unit length.
+// With a unit vector `forward`, return the distance to the nearest
+// triangle within 1000 units of `eye`, or -1 if the ray misses.
 fn distance_ahead(eye: vec3f, forward: vec3f) -> f32 {
     let found = trace_closest(scene, eye, forward, 0.0, 1000.0);
     return select(-1.0, found.t, found.hit);
@@ -3565,21 +3566,24 @@ fn distance_ahead(eye: vec3f, forward: vec3f) -> f32 {
 <h3 id="spatial-ray_query-requirements">Requirements</h3>
 
 
-This module uses ray queries, an experimental
-[wgpu](https://docs.rs/wgpu) extension that is not part of standard WGSL.
-Browsers do not support it. Create the device with
-`Features::EXPERIMENTAL_RAY_QUERY` and nonzero acceleration structure
-limits. If you link shaders with the `wesl` Rust crate, turn on its
-`naga-ext` feature. Shaders that do not import this module need none of this.
+Ray queries are an experimental [wgpu](https://docs.rs/wgpu) extension
+to WGSL. Browsers do not support them. For a search tree your shaders can
+build and read on any GPU, use [`spatial::bvh`](spatial.md#module-spatialbvh).
+
+Choose an adapter that supports `Features::EXPERIMENTAL_RAY_QUERY`. When
+creating the device, request that feature and nonzero acceleration
+structure limits, and turn on `experimental_features`. If you link shaders with the Rust crate `wesl`,
+enable its `naga-ext` feature. Shaders that do not import this module
+need none of these settings.
 
 <div id="spatial-ray_query--struct-scenerayhit"></div>
 
 ### SceneRayHit
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L44" title="View the first implementation of SceneRayHit on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L50" title="View the first implementation of SceneRayHit on GitHub">Source</a></p>
 
-The closest hit found by [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest). Every field is zero or `false`
-on a miss.
+Describes the nearest triangle that [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest) found. Check `hit`
+first. On a miss, all numbers are zero and both flags are `false`.
 
 <div class="nibe-variants" data-family="SceneRayHit" data-axes="">
 
@@ -3587,7 +3591,7 @@ on a miss.
 
 #### `nibe_gpu::spatial::ray_query::SceneRayHit`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L44" title="View SceneRayHit on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L50" title="View SceneRayHit on GitHub">Source</a></p>
 
 ```wgsl
 public struct SceneRayHit {
@@ -3606,39 +3610,43 @@ Fields:
 
 - `hit: bool`
 
-  Whether the ray hit a triangle.
+  `true` if the ray hit a triangle in the requested range.
 
 - `t: f32`
 
-  Ray parameter at the hit: `origin + t * direction` locates the point.
-  This is a distance only when `direction` has unit length.
+  The hit point is `origin + t * direction`. Only a unit-length
+  `direction` makes `t` the distance from `origin`.
 
 - `weights: vec3f`
 
-  Weights of the triangle's first, second and third corners at the hit.
-  They sum to 1 up to rounding.
+  Weights for the three vertices in mesh order. Use them to blend
+  vertex values, such as colours, at the hit point. On a hit they
+  sum to 1 up to rounding.
 
 - `front: bool`
 
-  Whether the ray hit the front face: the side from which the triangle's
-  corners appear counter-clockwise in the mesh's own coordinates.
-  Mirroring an instance does not swap its faces.
+  `true` if the vertices appear counter-clockwise from the ray's
+  origin in the mesh's right-handed coordinates. Mirroring the
+  instance leaves the front and back faces unchanged.
 
 - `instance: u32`
 
-  Position of the instance in the scene's instance list.
+  Position of the instance in the scene's instance list, counting only
+  the slots that hold an instance. With slot 0 empty, the instance in
+  slot 1 has position 0.
 
 - `instance_data: u32`
 
-  The instance's `custom_data`, a 24-bit number set by the application.
+  The 24-bit value the application assigned to the instance as
+  `custom_data`, for example a material index.
 
 - `geometry: u32`
 
-  Position of the geometry in the list the mesh was built from.
+  Index of the group of triangles in the list used to build the mesh.
 
 - `primitive: u32`
 
-  Position of the triangle in its geometry.
+  Index of the triangle within that group.
 
 </div>
 
@@ -3648,21 +3656,19 @@ Fields:
 
 ### trace_any
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L99" title="View the first implementation of trace_any on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L108" title="View the first implementation of trace_any on GitHub">Source</a></p>
 
-Returns whether a ray meets any triangle in `scene`. Use it when it doesn't
-matter which triangle is hit, for example to test whether something blocks
-the light at a point. It can be faster than [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest) because the
-search stops at the first hit it finds.
+Returns `true` if any triangle in `scene` blocks the ray. For a shadow
+test, this can be faster than [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest) because the search can
+stop as soon as it finds a blocker.
 
-Hits count between `t_min` and `t_max`, measured in multiples of
-`direction`. To test the segment between two points, pass one as `origin`,
-the other minus `origin` as `direction`, and a `t_max` of 1. If either end
-lies on a triangle, move `t_min` slightly above 0 or `t_max` slightly below
-1, or the ray can hit that triangle.
+The search follows `origin + t * direction` between `t_min` and `t_max`.
+To check the segment from `a` to `b`, use `trace_any(scene, a, b - a, 0.0, 1.0)`.
+If `a` is on a surface, raise `t_min` slightly above 0 to avoid hitting
+it. If `b` is on a surface, lower `t_max` slightly below 1.
 
-The limits on `direction`, the rays that never hit, and the triangles that
-count are the same as for [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest).
+The direction length limits, miss conditions and rules for which
+triangles count are the same as for [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest).
 
 <div class="nibe-variants" data-family="trace_any" data-axes="">
 
@@ -3670,7 +3676,7 @@ count are the same as for [`trace_closest`](spatial.md#spatial-ray_query--fn-tra
 
 #### `nibe_gpu::spatial::ray_query::trace_any`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L99" title="View trace_any on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L108" title="View trace_any on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3685,28 +3691,30 @@ public fn trace_any(scene: acceleration_structure, origin: vec3f, direction: vec
 
 ### trace_closest
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L142" title="View the first implementation of trace_closest on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L153" title="View the first implementation of trace_closest on GitHub">Source</a></p>
 
-Finds the closest triangle in `scene` that a ray meets. A hit lies at
-`origin + t * direction`, with `t` between `t_min` and `t_max`.
+Returns the closest triangle hit in `scene` along the ray from `origin`.
+The hit point is `origin + t * direction`, with `t` between `t_min` and
+`t_max`. Check the `hit` field of [`SceneRayHit`](spatial.md#spatial-ray_query--struct-scenerayhit) before using the result.
 
-`direction` need not have unit length, but its length must be from $`2^{-60}`$ to
-$`2^{60}`$. `t` measures multiples of `direction`.
+The length of `direction` must be from $`2^{-60}`$ to $`2^{60}`$. It need not be 1.
+Each unit of `t` moves the point by one `direction` vector.
 
-Returns a miss when `direction` is zero, when any argument is infinite or
-NaN, or unless `0 <= t_min <= t_max`.
+A zero direction, a NaN or infinity in any argument, or a range that
+fails `0 <= t_min <= t_max` always gives a miss.
 
-Every triangle counts as solid and is hit from both sides, whatever its
-opacity flags or its instance's mask, unless that mask is 0. Bounding-box
-geometry is ignored. Build instances without the `FRONT_FACE_CCW` flag,
-which would reverse `front`.
+Both sides of every triangle count as solid, regardless of opacity
+flags. The search includes every instance with a nonzero mask and
+ignores bounding boxes. Leave `FRONT_FACE_CCW` off when building
+instances. Turning it on reverses the meaning of `front`.
 
-Whether a ray along an edge or through a corner hits, and which of several
-triangles at the same `t` is returned, depends on the GPU.
+The GPU decides whether a ray along an edge or through a corner hits, and
+whether a hit exactly at `t_min` or `t_max` counts. It also decides which
+triangle to return when several share the same `t`.
 
-A ray that starts on a triangle, such as a shadow ray leaving a hit point,
-can hit that triangle again near `t = 0`. Start such a ray with a small
-positive `t_min`, or move its origin off the surface.
+A ray starting on a surface can hit it again near `t = 0`. For example,
+when tracing a shadow ray from a hit point, use a small positive `t_min`
+or move `origin` off the surface.
 
 <div class="nibe-variants" data-family="trace_closest" data-axes="">
 
@@ -3714,7 +3722,7 @@ positive `t_min`, or move its origin off the surface.
 
 #### `nibe_gpu::spatial::ray_query::trace_closest`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L142" title="View trace_closest on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L153" title="View trace_closest on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

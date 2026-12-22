@@ -13,18 +13,20 @@ struct Found {
     t: f32,
     hit: u32,
     front: u32,
-    // Instance, instance data, geometry and primitive. The search over every
-    // triangle stores only a triangle index, in the first component.
+    // `trace` writes the instance index, its custom data, the geometry index
+    // and the triangle index. `search` writes the index in the flat triangle
+    // list to `ids.x` and sets the other components to zero.
     ids: vec4u,
-    // Hits within 0.001 of the closest `t`, counted only by that search.
+    // `search` counts hits within 0.001 of the closest `t`, including the
+    // closest hit itself. `trace` leaves this at zero.
     near_ties: u32,
-    // Result of `trace_any`, or a copy of `hit` in that search.
+    // `trace` records `trace_any` here. `search` repeats its own `hit` flag.
     blocked: u32,
 }
 
 @group(0) @binding(0) var scene: acceleration_structure;
 @group(0) @binding(1) var<storage, read> rays: array<Ray>;
-// Corners in world space, three per triangle.
+// `search` reads each triangle as three world-space positions and ignores `w`.
 @group(0) @binding(2) var<storage, read> corners: array<vec4f>;
 @group(0) @binding(3) var<storage, read_write> traced: array<Found>;
 @group(0) @binding(4) var<storage, read_write> searched: array<Found>;

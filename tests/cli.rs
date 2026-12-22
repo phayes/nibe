@@ -255,10 +255,11 @@ fn emit_wgsl_leaves_out_and_lists_shaders_with_wgpu_extensions() {
     fs::create_dir_all(repo.path().join("src/shaders/spatial")).unwrap();
     fs::write(
         repo.path().join(library),
-        "enable wgpu_ray_query;\npublic fn far() -> f32 { return 1000.0; }\n",
+        "enable f16, wgpu_ray_query;\npublic fn far() -> f32 { return 1000.0; }\n",
     )
     .unwrap();
-    // The fixture turns the extension on only through its import.
+    // Only the library declares the extension. Linking the import should
+    // bring that directive into the fixture's WGSL too.
     fs::write(
         repo.path().join("tests/shaders/scene.wesl"),
         "import nibe_gpu::spatial::scene::far;\n@compute @workgroup_size(1) fn main() { _ = far(); }",
@@ -268,7 +269,8 @@ fn emit_wgsl_leaves_out_and_lists_shaders_with_wgpu_extensions() {
     let printed = String::from_utf8_lossy(&output.stdout).into_owned();
     success(output);
 
-    // The other 16 files are still written.
+    // Both modes should still export the original five modules and three
+    // fixtures. Each should list the two new shaders as skipped.
     assert!(printed.contains("Wrote 16 WGSL file(s)"), "{printed}");
     let files = wgsl_files(&repo.path().join("out"));
     assert_eq!(files.len(), 16);

@@ -13,7 +13,8 @@ wesl-core = "0.1.0"
 workgroup = "0.1"
 
 [build-dependencies]
-# `naga-ext` lets the build validate the optional ray query module.
+# The build script checks every module, including ray queries. Only shaders
+# that import ray queries need `naga-ext` in the application's own WESL compiler.
 wesl = { version = "=0.6.0", features = ["package", "naga-ext"] }
 workgroup = "0.1"
 

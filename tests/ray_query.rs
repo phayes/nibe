@@ -1,6 +1,9 @@
-//! Runs `spatial::ray_query` on real acceleration structures. The tests pass
-//! without checking anything, after printing `SKIP`, on an adapter without ray
-//! queries.
+//! Checks `spatial::ray_query` against hand-computed hits and a separate
+//! shader that tests every triangle. Both tests build scenes on the GPU.
+//!
+//! If the selected adapter lacks ray queries, the tests print `SKIP` and
+//! return successfully without checking any rays. Run with `--nocapture`
+//! to see the adapter and any skip messages.
 
 mod common;
 
@@ -8,15 +11,18 @@ use common::{link_fixture, read_words};
 use wgpu::{AccelerationStructureFlags as BuildFlags, BufferUsages, util::DeviceExt};
 
 type Triangle = [[f32; 3]; 3];
-/// The rows of a 3x4 affine matrix.
+/// Maps mesh coordinates to world coordinates using three rows of four
+/// numbers. The last number in each row gives the translation on that axis.
 type Transform = [f32; 12];
 
+/// Leaves the mesh in its original position, orientation and size.
 const IDENTITY: Transform = [1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0.];
-/// A quarter turn about z, then a move along x.
+/// Rotates the mesh 90 degrees about the z-axis, then adds 3 to x.
 const TURNED: Transform = [0., -1., 0., 3., 1., 0., 0., 0., 0., 0., 1., 0.];
-/// Mirrored in x, stretched along y, and moved.
+/// Negates x and scales y by 1.5, then shifts the mesh by `(-3, 0.5, 0)`.
 const MIRRORED: Transform = [-1., 0., 0., -3., 0., 1.5, 0., 0.5, 0., 0., 1., 0.];
 
+/// A ray and the range of `t` to search along `origin + t * direction`.
 #[derive(Clone, Copy)]
 struct Ray {
     origin: [f32; 3],
@@ -25,6 +31,7 @@ struct Ray {
     t_max: f32,
 }
 
+/// One ray's result, decoded from the output of either shader entry point.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Found {
     weights: [f32; 3],
@@ -33,16 +40,21 @@ struct Found {
     front: bool,
     ids: [u32; 4],
     near_ties: u32,
-    /// Whether `trace_any` found a hit for the same ray.
+    /// The result of `trace_any` for a ray query. The separate triangle
+    /// search uses its own hit flag here.
     blocked: bool,
 }
 
+/// One copy of a mesh in the scene, with its own transform and custom data.
 struct Instance {
     mesh: usize,
     transform: Transform,
     data: u32,
+    /// Rays reach the instance unless this is zero.
+    mask: u8,
 }
 
+/// The device and shader shared by the two ways of searching a scene.
 struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -50,11 +62,14 @@ struct Gpu {
 }
 
 impl Gpu {
-    /// Returns `None` if the adapter does not support ray queries.
+    /// Opens a device and loads the test shader. Returns `None` if the
+    /// selected adapter lacks ray queries. Failing to find an adapter or
+    /// open the device fails the test.
     fn new() -> Option<Self> {
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        // `WGPU_POWER_PREF` picks the card on a machine with more than one.
+        // On systems with multiple GPUs, `WGPU_POWER_PREF` lets the caller
+        // request a low-power or high-performance adapter.
         let options = wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::from_env().unwrap_or_default(),
             ..Default::default()
@@ -70,8 +85,8 @@ impl Gpu {
             required_features: features,
             required_limits:
                 wgpu::Limits::default().using_minimum_supported_acceleration_structure_values(),
-            // SAFETY: wgpu asks callers to accept that experimental features may
-            // have bugs. This device runs only the test's own shaders.
+            // SAFETY: The tests opt into wgpu's experimental features, which
+            // may contain bugs, and run only the shaders supplied here.
             experimental_features: unsafe { wgpu::ExperimentalFeatures::enabled() },
             ..Default::default()
         }))
@@ -87,9 +102,12 @@ impl Gpu {
         })
     }
 
-    /// Builds a scene. Each mesh is a list of geometries.
+    /// Builds a scene by placing each instance of a mesh at its specified
+    /// transform. Each mesh contains one or more groups of triangles.
+    /// The group's position in the mesh gives its geometry index.
     fn scene(&self, meshes: &[Vec<Vec<Triangle>>], instances: &[Instance]) -> wgpu::Tlas {
-        // Upload each geometry and describe its size.
+        // Give each group its own vertex buffer. Leaving the opaque flag
+        // unset exercises the shader's handling of non-opaque triangles.
         let geometry: Vec<Vec<_>> = meshes
             .iter()
             .map(|mesh| {
@@ -109,7 +127,8 @@ impl Gpu {
             })
             .collect();
 
-        // Create the meshes and the scene that places them.
+        // Each mesh gets one search structure. Instances can share it
+        // even when they place the mesh at different world positions.
         let blases: Vec<_> = geometry
             .iter()
             .map(|mesh| {
@@ -127,22 +146,25 @@ impl Gpu {
             .collect();
         let mut tlas = self.device.create_tlas(&wgpu::CreateTlasDescriptor {
             label: None,
-            max_instances: instances.len() as u32,
+            max_instances: instances.len() as u32 + 1,
             flags: BuildFlags::PREFER_FAST_TRACE,
             update_mode: wgpu::AccelerationStructureUpdateMode::Build,
         });
-        for (slot, instance) in instances.iter().enumerate() {
+        // Leave slot 0 empty to check that empty slots don't count towards an
+        // instance's position. Ask for non-opaque triangles, which the library
+        // must override.
+        for (slot, instance) in (1..).zip(instances) {
             tlas[slot] = Some(wgpu::TlasInstance::new(
                 &blases[instance.mesh],
                 instance.transform,
                 instance.data,
-                0xff,
+                instance.mask,
                 0,
-                wgpu::AccelerationStructureInstanceFlags::empty(),
+                wgpu::AccelerationStructureInstanceFlags::FORCE_NO_OPAQUE,
             ));
         }
 
-        // Build everything in one submission.
+        // Submit the mesh builds together with the scene that uses them.
         let entries: Vec<_> = blases
             .iter()
             .zip(&geometry)
@@ -170,6 +192,7 @@ impl Gpu {
         tlas
     }
 
+    /// Packs the values as little-endian floats in a GPU buffer for `usage`.
     fn upload(&self, values: impl Iterator<Item = f32>, usage: BufferUsages) -> wgpu::Buffer {
         let bytes: Vec<u8> = values.flat_map(f32::to_le_bytes).collect();
         self.device
@@ -180,7 +203,9 @@ impl Gpu {
             })
     }
 
-    /// Runs `entry` for every ray and returns what it stored at `output`.
+    /// Runs the shader entry point `entry` once per ray and reads one result
+    /// per ray from binding `output`. The `extra` binding supplies the scene
+    /// or the list of triangle vertices.
     fn run(
         &self,
         entry: &str,
@@ -251,6 +276,7 @@ impl Gpu {
             .collect()
     }
 
+    /// Runs both ray queries on the same scene for each ray.
     fn trace(&self, scene: &wgpu::Tlas, rays: &[Ray]) -> Vec<Found> {
         let extra = wgpu::BindGroupEntry {
             binding: 0,
@@ -259,7 +285,8 @@ impl Gpu {
         self.run("trace", rays, 3, extra)
     }
 
-    /// Tests every ray against every world-space triangle.
+    /// Finds the closest hit by checking every triangle in world coordinates
+    /// without using the scene's acceleration structure.
     fn search(&self, triangles: &[Triangle], rays: &[Ray]) -> Vec<Found> {
         let corners = triangles
             .iter()
@@ -274,7 +301,7 @@ impl Gpu {
     }
 }
 
-/// A repeatable sequence of values in [-1, 1).
+/// Generates the same sequence of values in `[-1, 1)` for a given seed.
 struct Random(u32);
 
 impl Random {
@@ -330,9 +357,12 @@ fn closest_hits_match_a_search_of_every_triangle() {
         mesh,
         transform,
         data,
+        mask: 0xff,
     });
 
-    // List every world-space triangle with the identifiers it should report.
+    // Apply the instance transforms on the CPU so the reference shader
+    // can search a single list of triangles. Keep the expected identifiers
+    // alongside that list in the same order.
     let mut triangles = Vec::new();
     let mut ids = Vec::new();
     for (i, instance) in instances.iter().enumerate() {
@@ -344,7 +374,8 @@ fn closest_hits_match_a_search_of_every_triangle() {
         }
     }
 
-    // Aim rays of varied length and range near the middle of each instance.
+    // Aim at each instance in turn. Vary the direction length and both
+    // limits so the same distance can fall inside or outside the search.
     let rays: Vec<_> = (0..8192)
         .map(|i| {
             let [x, y, z] = random.vector(1.0);
@@ -360,8 +391,9 @@ fn closest_hits_match_a_search_of_every_triangle() {
     let traced = gpu.trace(&scene, &rays);
     let searched = gpu.search(&triangles, &rays);
 
-    // Leave out rays where rounding may decide the hit: near a triangle's
-    // edge, a second triangle, or an end of the range.
+    // Skip rays whose result can change with rounding: the reference search
+    // hit near an edge or range limit, or found several nearly equal hits.
+    // When it found nothing, skip a ray query's hit near an edge or limit.
     let mut hits = [0; 3];
     let mut misses = 0;
     let mut unclear = 0;
@@ -369,7 +401,7 @@ fn closest_hits_match_a_search_of_every_triangle() {
         let near_edge = |f: &Found| f.hit && f.weights.iter().any(|w| *w < 1e-3);
         let near_end = |f: &Found| f.hit && (f.t - ray.t_min < 1e-3 || ray.t_max - f.t < 1e-3);
         let near_limit = |f: &Found| near_edge(f) || near_end(f);
-        if near_limit(got) || near_limit(want) || want.near_ties > 1 {
+        if near_limit(want) || want.near_ties > 1 || (!want.hit && near_limit(got)) {
             unclear += 1;
             continue;
         }
@@ -398,7 +430,8 @@ fn closest_hits_match_a_search_of_every_triangle() {
         for (a, b) in got.weights.iter().zip(want.weights) {
             assert!((a - b).abs() < 1e-2, "ray {index}: {got:?} {want:?}");
         }
-        // The search sees world-space corners, whose order the mirror reverses.
+        // Mirroring reverses the vertex order seen by the world-space
+        // search. The ray query determines the face in mesh coordinates.
         let mirrored = expected[0] == 2;
         assert_eq!(
             got.front,
@@ -415,15 +448,23 @@ fn closest_hits_match_a_search_of_every_triangle() {
 #[test]
 fn hand_computed_hits_and_invalid_rays() {
     let Some(gpu) = Gpu::new() else { return };
-    // Counter-clockwise seen from +z, at z = 0, with a second copy at z = -1.
+    // Both triangles face +z. From above, the ray reaches the copy at
+    // z = 0 first, even though the mesh lists the copy at z = -1 first.
     let near = [[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [0.0, 4.0, 0.0]];
     let far = near.map(|[x, y, _]| [x, y, -1.0]);
-    let instance = Instance {
+    // A second copy lies closer to the rays from above and below, but its zero
+    // mask hides it. One bit is enough to show the first copy.
+    let instances = [
+        (IDENTITY, 5, 0x80),
+        ([2., 0., 0., -1., 0., 2., 0., -1., 0., 0., 3., 1.], 6, 0),
+    ]
+    .map(|(transform, data, mask)| Instance {
         mesh: 0,
-        transform: IDENTITY,
-        data: 5,
-    };
-    let scene = gpu.scene(&[vec![vec![far, near]]], &[instance]);
+        transform,
+        data,
+        mask,
+    });
+    let scene = gpu.scene(&[vec![vec![far, near]]], &instances);
     let above = [1.0, 2.0, 2.0];
     let down = [0.0, 0.0, -1.0];
 
@@ -446,21 +487,23 @@ fn hand_computed_hits_and_invalid_rays() {
         blocked: false,
     };
     let cases = [
-        // The nearer triangle, then a longer direction, then from behind.
+        // Scaling the direction by 4 divides the hit parameter by 4.
+        // From below, the ray hits the back of the lower triangle first.
         (ray(above, down, 0.0, 10.0), hit(2.0, true, 1)),
         (ray(above, [0.0, 0.0, -4.0], 0.0, 10.0), hit(0.5, true, 1)),
         (
             ray([1.0, 2.0, -3.0], [0.0, 0.0, 1.0], 0.0, 10.0),
             hit(2.0, false, 0),
         ),
-        // The range excludes the nearer triangle, then both.
+        // Start between the triangles, stop before both, then start past both.
         (ray(above, down, 2.5, 10.0), hit(3.0, true, 0)),
         (ray(above, down, 0.0, 1.5), miss),
         (ray(above, down, 3.5, 10.0), miss),
-        // Beside the triangle and pointing away.
+        // One ray passes beside both triangles. The other points away.
         (ray([3.0, 3.0, 2.0], down, 0.0, 10.0), miss),
         (ray(above, [0.0, 0.0, 1.0], 0.0, 10.0), miss),
-        // Invalid rays that would otherwise hit.
+        // Expect a miss for a zero direction, invalid range or non-finite
+        // component, including an infinite upper bound.
         (ray(above, [0.0; 3], 0.0, 10.0), miss),
         (ray(above, down, -1.0, 10.0), miss),
         (ray(above, down, 10.0, 0.0), miss),
