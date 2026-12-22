@@ -1873,8 +1873,8 @@ as `point.xz` to repeat around the y axis, and rebuild the 3D point from
 The origin selects sector 0 and has `local` coordinates of zero.
 `local` is `point` rotated by $`-2\pi \cdot \text{index} / \text{count}`$
 radians. Rotations by a multiple of a quarter turn are exact. Otherwise,
-each component is within about $`2^{-10}`$ times the length of `point`
-of the exact value, from WGSL's accuracy bound for `sin` and `cos`.
+expect an absolute error of about $`2^{-20}`$ times the length of `point`
+or less in each component of `local`.
 
 The sector is chosen from `point`'s angle as computed by
 [`complex_arg`](math.md#math-complex--fn-complex_arg) from

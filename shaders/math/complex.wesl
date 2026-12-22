@@ -20,6 +20,7 @@
 //! the [branch cut](https://en.wikipedia.org/wiki/Branch_point#Branch_cuts) along the negative real axis.
 //!
 //! [`complex_root_of_unity`] gives the [twiddle factors](https://en.wikipedia.org/wiki/Twiddle_factor) of a [Fourier transform](https://en.wikipedia.org/wiki/Discrete_Fourier_transform).
+//! For powers of two, [`complex_root_of_unity_pow2`] gives faster, more accurate rotations.
 //!
 //! ```wesl
 //! import nibe_gpu::math::complex::{complex_conj_vec2f, complex_mul_vec2f, complex_root_of_unity};
@@ -595,7 +596,7 @@ const max_divisor = 85070591730234615865843651857942052864.0;
 /// WGSL bounds the error of `sin` and `cos` to 2^-11 for angles
 /// from -π to π, and gives no bound outside that range.
 /// For the angles of a Fourier transform, [`complex_root_of_unity`]
-/// stays inside the bounded range for every input.
+/// gives each component to within about 2^-21 of its exact value.
 @must_use public fn complex_from_angle(angle: f32) -> vec2f {
     return vec2f(cos(angle), sin(angle));
 }
@@ -731,41 +732,93 @@ const max_divisor = 85070591730234615865843651857942052864.0;
     return select(power, vec2f(0.0), is_zero);
 }
 
-/// Returns the `n`th root of unity raised to the power `k`: the unit complex
-/// number at angle 2π·k/n radians.
+/// Returns the complex number that rotates a value counterclockwise by
+/// `k` steps when you multiply by it. A full turn has `n` equal steps,
+/// so the angle is $`2\pi k / n`$ radians.
 ///
-/// A forward Fourier transform multiplies by the conjugate,
-/// [`complex_conj_vec2f(complex_root_of_unity(k, n))`](nibe_gpu::math::complex::complex_conj_vec2f).
+/// Choose `n` from 1 to 2^29. Any `k` is valid. Steps wrap modulo `n`.
+/// For a forward Fourier transform, use [`complex_conj_vec2f`] on the
+/// result to rotate clockwise.
 ///
-/// Requires `n` from 1 to 2^29. Any `k` is accepted and is taken modulo `n`.
+/// At multiples of a quarter turn, each component is exactly 0, 1 or -1.
+/// Otherwise each component is within about 2^-21 of its exact value.
 ///
-/// When the angle is a multiple of π/2, the components are exactly 0, 1 or -1.
-/// Other components are within about 2^-11 of the
-/// exact value, WGSL's bound for `sin` and `cos`, because the angle passed to
-/// them never exceeds π/4.
+/// For powers of two, [`complex_root_of_unity_pow2`] is faster and
+/// slightly more accurate.
 @must_use public fn complex_root_of_unity(k: u32, n: u32) -> vec2f {
-    // Split the angle into whole eighths of a turn and the remainder:
-    // 2π·k/n = (π/4)·(octant + remainder / n). `div_floor_u32` avoids a `u32`
-    // division defect on Apple Silicon (see known issues).
+    // Discard whole turns, then find which eighth of the circle contains
+    // the angle. Using `div_floor_u32` avoids a division bug on Apple Silicon.
     let wrapped = k - div_floor_u32(k, n) * n;
     let eighths = 8u * wrapped;
     let octant = div_floor_u32(eighths, n);
     let remainder = eighths - octant * n;
 
-    // Measure from the nearer end of the octant, so `sin` and `cos` see an angle
-    // of at most π/4. Odd octants measure back from their end.
-    let odd = (octant & 1u) == 1u;
-    let steps = select(remainder, n - remainder, odd);
-    let small_angle = 0.25 * pi * (f32(steps) / f32(n));
-    let computed = vec2f(cos(small_angle), sin(small_angle));
-    let at_start = select(computed, vec2f(1.0, 0.0), steps == 0u);
-    let in_octant = select(at_start, vec2f(frac_1_sqrt_2), steps == n);
+    // Measure from the nearest axis, counting backwards in odd octants.
+    // Set the endpoints exactly before rounding can affect the quotient.
+    let steps = select(remainder, n - remainder, (octant & 1u) == 1u);
+    let at_end = steps == 0u || steps == n;
+    let fraction = select(f32(steps) / f32(n), f32(steps != 0u), at_end);
+    return unit_in_octant(octant, fraction);
+}
 
-    // In odd octants the angle runs back from the next quarter turn, which
-    // swaps cosine and sine within the quarter.
-    let in_quarter = select(in_octant, in_octant.yx, odd);
+/// Returns the complex number for a counterclockwise rotation of `k`
+/// equal steps around the unit circle. Pass the exponent `log2_n` from
+/// 0 to 31. A full turn has $`N = 2^{\mathtt{log2\_n}}`$ steps, so the
+/// angle is $`2\pi k / N`$ radians. Any `k` is valid and wraps modulo $`N`$.
+///
+/// This is a faster version of [`complex_root_of_unity`] for powers of two.
+/// For a 1024-point transform, use `complex_root_of_unity_pow2(k, 10u)`.
+/// Take the [conjugate](nibe_gpu::math::complex::complex_conj_vec2f) for
+/// the forward direction.
+///
+/// At multiples of a quarter turn, each component is exactly 0, 1 or -1.
+/// Otherwise each component is within about 2^-22 of its exact value.
+@must_use public fn complex_root_of_unity_pow2(k: u32, log2_n: u32) -> vec2f {
+    // Encode a full turn as 2^32 steps so whole turns wrap away. Split
+    // the shift to avoid shifting by 32 when `log2_n` is zero.
+    let turn = (k << (31u - log2_n)) << 1u;
+    let octant = turn >> 29u;
+    let remainder = turn & 0x1fffffffu;
 
-    // Turn by the whole quarter turns: each one maps (c, s) to (-s, c).
+    // Count from the nearest axis. Each octant spans 2^29 steps, so
+    // multiplying by 2^-29 gives the fraction of the octant travelled.
+    let steps = select(remainder, 0x20000000u - remainder, (octant & 1u) == 1u);
+    return unit_in_octant(octant, f32(steps) * 1.862645149230957e-9);
+}
+
+// Returns a point on the unit circle in octant 0 through 7. Each octant
+// covers an eighth of a turn. Its `fraction` runs from 0 on the axis to
+// 1 on the diagonal.
+@must_use fn unit_in_octant(octant: u32, fraction: f32) -> vec2f {
+    // Approximate cosine and sine for angles from 0 to π/4. Over this
+    // interval the first omitted Taylor terms are smaller than 2^-28.
+    const q = 0.25 * pi;
+    const q2 = q * q;
+    let square = fraction * fraction;
+    let cosine = 1.0
+        + square
+        * (-q2 / 2.0
+            + square
+            * (q2 * q2 / 24.0
+                + square
+                * (-q2 * q2 * q2 / 720.0
+                    + square
+                    * (q2 * q2 * q2 * q2 / 40320.0
+                        + square * (-q2 * q2 * q2 * q2 * q2 / 3628800.0)))));
+    let sine = fraction
+        * (q
+            + square
+            * (-q * q2 / 6.0
+                + square
+                * (q * q2 * q2 / 120.0
+                    + square
+                    * (-q * q2 * q2 * q2 / 5040.0 + square * (q * q2 * q2 * q2 * q2 / 362880.0)))));
+    let in_octant = select(vec2f(cosine, sine), vec2f(frac_1_sqrt_2), fraction == 1.0);
+
+    // Reflect across the diagonal to reach the second half of a quadrant.
+    let in_quarter = select(in_octant, in_octant.yx, (octant & 1u) == 1u);
+
+    // Rotate into the requested quadrant by adding whole quarter turns.
     let quarter = octant >> 1u;
     let turned_once = select(in_quarter, vec2f(-in_quarter.y, in_quarter.x), (quarter & 1u) == 1u);
     return select(turned_once, -turned_once, quarter >= 2u);

@@ -27,6 +27,7 @@ Angles are in [radians](https://en.wikipedia.org/wiki/Radian). [`complex_arg`](m
 the [branch cut](https://en.wikipedia.org/wiki/Branch_point#Branch_cuts) along the negative real axis.
 
 [`complex_root_of_unity`](math.md#math-complex--fn-complex_root_of_unity) gives the [twiddle factors](https://en.wikipedia.org/wiki/Twiddle_factor) of a [Fourier transform](https://en.wikipedia.org/wiki/Discrete_Fourier_transform).
+For powers of two, [`complex_root_of_unity_pow2`](math.md#math-complex--fn-complex_root_of_unity_pow2) gives faster, more accurate rotations.
 
 ```wesl
 import nibe_gpu::math::complex::{complex_conj_vec2f, complex_mul_vec2f, complex_root_of_unity};
@@ -45,7 +46,7 @@ fn dft_term(x: vec2f, j: u32, k: u32, n: u32) -> vec2f {
 
 ### complex_abs
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L385" title="View the first implementation of complex_abs on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L386" title="View the first implementation of complex_abs on GitHub">Source</a></p>
 
 Avoids overflow and underflow from squaring very large or
 very small components. This is
@@ -59,7 +60,7 @@ known issue apply.
 
 #### `nibe_gpu::math::complex::complex_abs_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L385" title="View complex_abs_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L386" title="View complex_abs_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -77,7 +78,7 @@ component separately.
 
 #### `nibe_gpu::math::complex::complex_abs_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L401" title="View complex_abs_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L402" title="View complex_abs_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -92,7 +93,7 @@ Returns |z|, the distance of `z` from zero, for each column.
 
 #### `nibe_gpu::math::complex::complex_abs_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L418" title="View complex_abs_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L419" title="View complex_abs_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -107,7 +108,7 @@ Returns |z|, the distance of `z` from zero, for each column.
 
 #### `nibe_gpu::math::complex::complex_abs_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L435" title="View complex_abs_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L436" title="View complex_abs_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -124,7 +125,7 @@ Returns |z|, the distance of `z` from zero, for each column.
 
 ### complex_arg
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L571" title="View the first implementation of complex_arg on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L572" title="View the first implementation of complex_arg on GitHub">Source</a></p>
 
 Returns the argument of `z`, its angle from the positive real axis, in
 radians from -π to π.
@@ -142,7 +143,7 @@ $`2^{-24}`$ radians. That is at most about $`2.5 \times 10^{-4}`$ radians.
 
 #### `nibe_gpu::math::complex::complex_arg`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L571" title="View complex_arg on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L572" title="View complex_arg on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -157,7 +158,7 @@ public fn complex_arg(z: vec2f) -> f32
 
 ### complex_conj
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L51" title="View the first implementation of complex_conj on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L52" title="View the first implementation of complex_conj on GitHub">Source</a></p>
 
 Returns the complex conjugate: the imaginary part negated.
 
@@ -167,7 +168,7 @@ Returns the complex conjugate: the imaginary part negated.
 
 #### `nibe_gpu::math::complex::complex_conj_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L51" title="View complex_conj_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L52" title="View complex_conj_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -180,7 +181,7 @@ public fn complex_conj_vec2f(z: vec2f) -> vec2f
 
 #### `nibe_gpu::math::complex::complex_conj_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L64" title="View complex_conj_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L65" title="View complex_conj_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -196,7 +197,7 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_conj_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L83" title="View complex_conj_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L84" title="View complex_conj_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -212,7 +213,7 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_conj_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L97" title="View complex_conj_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L98" title="View complex_conj_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -230,7 +231,7 @@ each column.
 
 ### complex_div
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L208" title="View the first implementation of complex_div on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L209" title="View the first implementation of complex_div on GitHub">Source</a></p>
 
 Returns the complex quotient `a / b`.
 
@@ -252,7 +253,7 @@ can add error.
 
 #### `nibe_gpu::math::complex::complex_div_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L208" title="View complex_div_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L209" title="View complex_div_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -265,7 +266,7 @@ public fn complex_div_vec2f(a: vec2f, b: vec2f) -> vec2f
 
 #### `nibe_gpu::math::complex::complex_div_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L251" title="View complex_div_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L252" title="View complex_div_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -281,7 +282,7 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_div_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L301" title="View complex_div_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L302" title="View complex_div_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -297,7 +298,7 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_div_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L346" title="View complex_div_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L347" title="View complex_div_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -315,7 +316,7 @@ each column.
 
 ### complex_dot
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L492" title="View the first implementation of complex_dot on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L493" title="View the first implementation of complex_dot on GitHub">Source</a></p>
 
 Returns the Hermitian inner product of `a` and `b`: the sum over columns of
 [`complex_conj_vec2f(a[i])`](math.md#math-complex--fn-complex_conj_vec2f)
@@ -335,7 +336,7 @@ relative error can be large.
 
 #### `nibe_gpu::math::complex::complex_dot_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L492" title="View complex_dot_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L493" title="View complex_dot_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -348,7 +349,7 @@ public fn complex_dot_mat2x2f(a: mat2x2f, b: mat2x2f) -> vec2f
 
 #### `nibe_gpu::math::complex::complex_dot_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L517" title="View complex_dot_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L518" title="View complex_dot_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -361,7 +362,7 @@ public fn complex_dot_mat3x2f(a: mat3x2f, b: mat3x2f) -> vec2f
 
 #### `nibe_gpu::math::complex::complex_dot_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L542" title="View complex_dot_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L543" title="View complex_dot_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -376,7 +377,7 @@ public fn complex_dot_mat4x2f(a: mat4x2f, b: mat4x2f) -> vec2f
 
 ### complex_exp
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L638" title="View the first implementation of complex_exp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L639" title="View the first implementation of complex_exp on GitHub">Source</a></p>
 
 Returns [`e`](math.md#math-consts--const-e) raised to the complex power `z`:
 `exp(z.x)` times the unit complex number at `z.y` radians.
@@ -392,7 +393,7 @@ $`2^{-10}`$ times `exp(z.x)` of the exact value, from WGSL's bounds for `exp`,
 
 #### `nibe_gpu::math::complex::complex_exp`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L638" title="View complex_exp on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L639" title="View complex_exp on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -407,7 +408,7 @@ public fn complex_exp(z: vec2f) -> vec2f
 
 ### complex_from_angle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L599" title="View the first implementation of complex_from_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L600" title="View the first implementation of complex_from_angle on GitHub">Source</a></p>
 
 Returns the unit complex number at `angle` radians, `vec2f(cos(angle),
 sin(angle))`.
@@ -415,7 +416,7 @@ sin(angle))`.
 WGSL bounds the error of `sin` and `cos` to $`2^{-11}`$ for angles
 from -π to π, and gives no bound outside that range.
 For the angles of a Fourier transform, [`complex_root_of_unity`](math.md#math-complex--fn-complex_root_of_unity)
-stays inside the bounded range for every input.
+gives each component to within about $`2^{-21}`$ of its exact value.
 
 <div class="nibe-variants" data-family="complex_from_angle" data-axes="">
 
@@ -423,7 +424,7 @@ stays inside the bounded range for every input.
 
 #### `nibe_gpu::math::complex::complex_from_angle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L599" title="View complex_from_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L600" title="View complex_from_angle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -438,7 +439,7 @@ public fn complex_from_angle(angle: f32) -> vec2f
 
 ### complex_from_polar
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L611" title="View the first implementation of complex_from_polar on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L612" title="View the first implementation of complex_from_polar on GitHub">Source</a></p>
 
 Returns the complex number with magnitude `r` at `angle` radians,
 `r * vec2f(cos(angle), sin(angle))`.
@@ -455,7 +456,7 @@ and `cos`.
 
 #### `nibe_gpu::math::complex::complex_from_polar`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L611" title="View complex_from_polar on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L612" title="View complex_from_polar on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -470,7 +471,7 @@ public fn complex_from_polar(r: f32, angle: f32) -> vec2f
 
 ### complex_log
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L663" title="View the first implementation of complex_log on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L664" title="View the first implementation of complex_log on GitHub">Source</a></p>
 
 Returns the principal natural logarithm of `z`: `log(|z|)` as the real part
 and [`complex_arg(z)`](math.md#math-complex--fn-complex_arg) as the
@@ -500,7 +501,7 @@ accuracy is not guaranteed. See
 
 #### `nibe_gpu::math::complex::complex_log`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L663" title="View complex_log on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L664" title="View complex_log on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -515,7 +516,7 @@ public fn complex_log(z: vec2f) -> vec2f
 
 ### complex_mul
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L112" title="View the first implementation of complex_mul on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L113" title="View the first implementation of complex_mul on GitHub">Source</a></p>
 
 Returns the complex product `a * b`.
 
@@ -529,7 +530,7 @@ component can be large.
 
 #### `nibe_gpu::math::complex::complex_mul_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L112" title="View complex_mul_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L113" title="View complex_mul_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -542,7 +543,7 @@ public fn complex_mul_vec2f(a: vec2f, b: vec2f) -> vec2f
 
 #### `nibe_gpu::math::complex::complex_mul_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L132" title="View complex_mul_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L133" title="View complex_mul_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -558,7 +559,7 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_mul_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L159" title="View complex_mul_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L160" title="View complex_mul_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -574,7 +575,7 @@ each column.
 
 #### `nibe_gpu::math::complex::complex_mul_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L181" title="View complex_mul_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L182" title="View complex_mul_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -592,7 +593,7 @@ each column.
 
 ### complex_pow
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L726" title="View the first implementation of complex_pow on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L727" title="View the first implementation of complex_pow on GitHub">Source</a></p>
 
 Returns the principal value of `z` raised to the real power `p`,
 [`complex_exp(p * complex_log(z))`](math.md#math-complex--fn-complex_exp).
@@ -617,7 +618,7 @@ accuracy is not guaranteed. See
 
 #### `nibe_gpu::math::complex::complex_pow`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L726" title="View complex_pow on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L727" title="View complex_pow on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -632,7 +633,7 @@ public fn complex_pow(z: vec2f, p: f32) -> vec2f
 
 ### complex_recip
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L558" title="View the first implementation of complex_recip on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L559" title="View the first implementation of complex_recip on GitHub">Source</a></p>
 
 Returns the complex reciprocal `1 / z`.
 
@@ -646,7 +647,7 @@ of 1 / |z| of the exact value.
 
 #### `nibe_gpu::math::complex::complex_recip`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L558" title="View complex_recip on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L559" title="View complex_recip on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -661,20 +662,21 @@ public fn complex_recip(z: vec2f) -> vec2f
 
 ### complex_root_of_unity
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L746" title="View the first implementation of complex_root_of_unity on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L748" title="View the first implementation of complex_root_of_unity on GitHub">Source</a></p>
 
-Returns the `n`th root of unity raised to the power `k`: the unit complex
-number at angle 2π·k/n radians.
+Returns the complex number that rotates a value counterclockwise by
+`k` steps when you multiply by it. A full turn has `n` equal steps,
+so the angle is $`2\pi k / n`$ radians.
 
-A forward Fourier transform multiplies by the conjugate,
-[`complex_conj_vec2f(complex_root_of_unity(k, n))`](math.md#math-complex--fn-complex_conj_vec2f).
+Choose `n` from 1 to $`2^{29}`$. Any `k` is valid. Steps wrap modulo `n`.
+For a forward Fourier transform, use [`complex_conj_vec2f`](math.md#math-complex--fn-complex_conj_vec2f) on the
+result to rotate clockwise.
 
-Requires `n` from 1 to $`2^{29}`$. Any `k` is accepted and is taken modulo `n`.
+At multiples of a quarter turn, each component is exactly 0, 1 or -1.
+Otherwise each component is within about $`2^{-21}`$ of its exact value.
 
-When the angle is a multiple of π/2, the components are exactly 0, 1 or -1.
-Other components are within about $`2^{-11}`$ of the
-exact value, WGSL's bound for `sin` and `cos`, because the angle passed to
-them never exceeds π/4.
+For powers of two, [`complex_root_of_unity_pow2`](math.md#math-complex--fn-complex_root_of_unity_pow2) is faster and
+slightly more accurate.
 
 <div class="nibe-variants" data-family="complex_root_of_unity" data-axes="">
 
@@ -682,7 +684,7 @@ them never exceeds π/4.
 
 #### `nibe_gpu::math::complex::complex_root_of_unity`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L746" title="View complex_root_of_unity on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L748" title="View complex_root_of_unity on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -693,11 +695,47 @@ public fn complex_root_of_unity(k: u32, n: u32) -> vec2f
 
 </div>
 
+<div id="math-complex--fn-complex_root_of_unity_pow2"></div>
+
+### complex_root_of_unity_pow2
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L776" title="View the first implementation of complex_root_of_unity_pow2 on GitHub">Source</a></p>
+
+Returns the complex number for a counterclockwise rotation of `k`
+equal steps around the unit circle. Pass the exponent `log2_n` from
+0 to 31. A full turn has $`N = 2^{\mathtt{log2\_n}}`$ steps, so the
+angle is $`2\pi k / N`$ radians. Any `k` is valid and wraps modulo $`N`$.
+
+This is a faster version of [`complex_root_of_unity`](math.md#math-complex--fn-complex_root_of_unity) for powers of two.
+For a 1024-point transform, use `complex_root_of_unity_pow2(k, 10u)`.
+Take the [conjugate](math.md#math-complex--fn-complex_conj_vec2f) for
+the forward direction.
+
+At multiples of a quarter turn, each component is exactly 0, 1 or -1.
+Otherwise each component is within about $`2^{-22}`$ of its exact value.
+
+<div class="nibe-variants" data-family="complex_root_of_unity_pow2" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::complex::complex_root_of_unity_pow2">
+
+#### `nibe_gpu::math::complex::complex_root_of_unity_pow2`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L776" title="View complex_root_of_unity_pow2 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn complex_root_of_unity_pow2(k: u32, log2_n: u32) -> vec2f
+```
+
+</div>
+
+</div>
+
 <div id="math-complex--fn-family-complex_scale"></div>
 
 ### complex_scale
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L450" title="View the first implementation of complex_scale on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L451" title="View the first implementation of complex_scale on GitHub">Source</a></p>
 
 Returns every column of `m` multiplied by the complex number `w`.
 
@@ -711,7 +749,7 @@ component can be large.
 
 #### `nibe_gpu::math::complex::complex_scale_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L450" title="View complex_scale_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L451" title="View complex_scale_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -724,7 +762,7 @@ public fn complex_scale_mat2x2f(m: mat2x2f, w: vec2f) -> mat2x2f
 
 #### `nibe_gpu::math::complex::complex_scale_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L462" title="View complex_scale_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L463" title="View complex_scale_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -737,7 +775,7 @@ public fn complex_scale_mat3x2f(m: mat3x2f, w: vec2f) -> mat3x2f
 
 #### `nibe_gpu::math::complex::complex_scale_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L474" title="View complex_scale_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L475" title="View complex_scale_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -752,7 +790,7 @@ public fn complex_scale_mat4x2f(m: mat4x2f, w: vec2f) -> mat4x2f
 
 ### complex_sqrt
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L696" title="View the first implementation of complex_sqrt on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L697" title="View the first implementation of complex_sqrt on GitHub">Source</a></p>
 
 Returns the principal square root of `z`, the root whose real part is not
 negative. Returns zero for zero.
@@ -774,7 +812,7 @@ accuracy is not guaranteed. See
 
 #### `nibe_gpu::math::complex::complex_sqrt`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L696" title="View complex_sqrt on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L697" title="View complex_sqrt on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -789,7 +827,7 @@ public fn complex_sqrt(z: vec2f) -> vec2f
 
 ### complex_to_real_matrix
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L624" title="View the first implementation of complex_to_real_matrix on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L625" title="View the first implementation of complex_to_real_matrix on GitHub">Source</a></p>
 
 Returns `z` as a 2×2 real matrix, with columns `(z.x, z.y)` and
 `(-z.y, z.x)`.
@@ -807,7 +845,7 @@ For a unit `z` it is the rotation matrix for the angle
 
 #### `nibe_gpu::math::complex::complex_to_real_matrix`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L624" title="View complex_to_real_matrix on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/complex.wesl#L625" title="View complex_to_real_matrix on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
