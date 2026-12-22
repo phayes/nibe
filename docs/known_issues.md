@@ -113,6 +113,30 @@ The shader then compiles, but this has not been tested by running it. The
 [standalone reproducer](dev/issues/naga-hlsl-subgroup-struct/README.md)
 includes the failing shader, a working control and the generated HLSL.
 
+## Naga DX12 workgroup count in a struct
+
+**Platforms:** DX12 with Naga 31.0.0 in niffer's wgpu fork at `ba116ff`.
+Reproduced on an NVIDIA RTX 3050 Laptop GPU. The issue did not occur on
+Vulkan on the same GPU or on Metal.
+
+**Status:** Open. No matching upstream report was found on 2026-12-22.
+
+`@builtin(num_workgroups)` tells a compute shader how many workgroups were
+launched along each axis. On DX12, if the shader's entry point passes its
+whole input struct to a helper function, the helper can silently read the
+current workgroup's coordinates in place of the count. For example, with
+one workgroup, the helper reads `(0, 0, 0)` where it should read `(1, 1, 1)`.
+
+**What callers can do.** Take `@builtin(num_workgroups)` as a separate entry
+point argument. If you use an input struct, read the count in the entry
+point and pass just that field to the helper, as in
+`process(inputs.num_workgroups)`.
+
+Nibe's dispatch functions take the count directly as a `vec3u`. They rely
+on the caller to supply the correct value. The test
+`test_grid_stride_example_sequence` receives the whole struct, so it reads
+a zero count and calculates a step size of zero on DX12.
+
 ## Naga rejects a loop left only by return
 
 **Platforms:** Naga 30.0.2 and Nibe's pinned Naga commit `2227b0f` (all
