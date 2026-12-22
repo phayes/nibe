@@ -1,7 +1,7 @@
 // Generated from src/shaders/linalg/matrix.wesl.j2. Do not edit.
 //! Matrix operations that WGSL lacks: [inverse](https://en.wikipedia.org/wiki/Invertible_matrix), [cofactor](https://en.wikipedia.org/wiki/Minor_%28linear_algebra%29#Cofactor_expansion_of_the_determinant) and [adjugate](https://en.wikipedia.org/wiki/Adjugate_matrix) matrices,
-//! [outer products](https://en.wikipedia.org/wiki/Outer_product), [symmetric eigendecomposition](nibe_gpu::linalg::matrix::symmetric_eigen_2x2), [quadratic forms](nibe_gpu::linalg::matrix::symmetric_quadratic_form_2x2)
-//! and the [cross-product matrix](https://en.wikipedia.org/wiki/Cross_product#Conversion_to_matrix_multiplication).
+//! [outer products](https://en.wikipedia.org/wiki/Outer_product), [symmetric eigendecomposition](nibe_gpu::linalg::matrix::symmetric_eigen_2x2), [quadratic forms](nibe_gpu::linalg::matrix::symmetric_quadratic_form_2x2),
+//! [solving symmetric systems](nibe_gpu::linalg::matrix::positive_definite_solve_3x3) and the [cross-product matrix](https://en.wikipedia.org/wiki/Cross_product#Conversion_to_matrix_multiplication).
 //!
 //! WGSL already provides `determinant` and `transpose`. Matrices are
 //! [column-major](https://en.wikipedia.org/wiki/Row-_and_column-major_order): `m[j]` is column `j`, and constructors list columns.
@@ -173,7 +173,9 @@ fn cofactor_parts_mat4x4f(m: mat4x4f) -> CofactorParts4 {
 /// Well-conditioned matrices, such as rotations and moderate scales, give
 /// results within a few ULP of their largest entry.
 ///
-/// For a rotation, `transpose` gives the inverse more cheaply.
+/// For a rotation, `transpose` gives the inverse more cheaply. To solve a system with a
+/// symmetric positive definite matrix, use [`positive_definite_solve_3x3`], which is
+/// more accurate.
 ///
 /// @family inverse
 /// @variant type=mat3x3f
@@ -400,4 +402,39 @@ public struct SymmetricEigen2x2 {
 /// its square. Products and sums must stay finite.
 @must_use public fn symmetric_quadratic_form_2x2(m: vec3f, v: vec2f) -> f32 {
     return dot(v, vec2f(dot(m.xy, v), dot(m.yz, v)));
+}
+
+/// Solves `m * x = b` for `x`, where `m` is a symmetric
+/// [positive definite](https://en.wikipedia.org/wiki/Definite_matrix) 3 × 3 matrix.
+///
+/// Use this instead of [`inverse`] for a step of Newton's method or a least-squares fit.
+/// It stays accurate when `m` is much stiffer in one direction than in another, where
+/// the inverse can lose every digit.
+///
+/// Only the diagonal and the entries below it are read: `m[0]`, `m[1].yz` and `m[2].z`.
+///
+/// The relative error is about 1e-7 times the ratio of the largest to the smallest
+/// eigenvalue of `m`, and often much less. This holds for ratios up to about 1e6, while
+/// the eigenvalues and the length of `b` are from 2^-30 to 2^30. A zero `b` gives zero.
+///
+/// If `m` is not positive definite, the result is not a solution. It can be very large or
+/// overflow.
+@must_use public fn positive_definite_solve_3x3(m: mat3x3f, b: vec3f) -> vec3f {
+    // Factor `m` as L D Lᵀ, with ones on the diagonal of the lower triangle L. Rounding
+    // can make a pivot in D zero or negative, so keep each above the rounding error of
+    // its diagonal entry.
+    let smallest = vec3f(m[0].x, m[1].y, m[2].z) * 1.1920929e-7;
+    let l10 = m[0].y / m[0].x;
+    let l20 = m[0].z / m[0].x;
+    let d1 = max(m[1].y - l10 * m[0].y, smallest.y);
+    let rest = m[1].z - l10 * m[0].z;
+    let l21 = rest / d1;
+    let d2 = max(m[2].z - l20 * m[0].z - l21 * rest, smallest.z);
+
+    // Solve L y = b from the top, then D Lᵀ x = y from the bottom.
+    let y1 = b.y - l10 * b.x;
+    let y2 = b.z - l20 * b.x - l21 * y1;
+    let x2 = y2 / d2;
+    let x1 = y1 / d1 - l21 * x2;
+    return vec3f(b.x / m[0].x - l10 * x1 - l20 * x2, x1, x2);
 }
