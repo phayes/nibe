@@ -1345,6 +1345,236 @@ the shortfall and returns zero. Discard results on exhaustion.
 
 </div>
 
+## Module `collectives/fft`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/fft.wesl" title="View shaders/collectives/fft.wesl on GitHub">Source</a></p>
+
+Use a [fast Fourier transform](https://en.wikipedia.org/wiki/Fast_Fourier_transform)
+to find the frequencies in a block of samples. [`fft`](collectives.md#collectives-fft--fn-fft) gives the strength
+and phase of each frequency as a complex number. [`inverse_fft`](collectives.md#collectives-fft--fn-inverse_fft) turns
+these numbers back into samples. Both run within one workgroup.
+
+Each lane passes four complex numbers as the columns of a `mat4x2f`.
+Each column is a `vec2f` with the real part first and the imaginary part
+second, as in [`math::complex`](math.md#module-mathcomplex). For real
+samples, set the imaginary part to zero.
+
+Use [`fft_index`](collectives.md#collectives-fft--fn-fft_index) to load and store each column. The column that holds
+sample 6 before [`fft`](collectives.md#collectives-fft--fn-fft) holds frequency 6 afterwards. This example filters
+one block per workgroup by multiplying each frequency by the filter's
+response before transforming back.
+
+```wesl
+public import workgroup::context::WORKGROUP_SIZE;
+import workgroup::context::{WorkgroupContext, require_power_of_two_workgroup};
+import nibe_gpu::collectives::fft::{fft, fft_index, inverse_fft};
+import nibe_gpu::math::complex::complex_mul_vec2f;
+
+@group(0) @binding(0) var<storage, read> samples: array<vec2f>;
+@group(0) @binding(1) var<storage, read> response: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> output: array<vec2f>;
+
+@compute @workgroup_size(WORKGROUP_SIZE)
+fn filter_blocks(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u) {
+    require_power_of_two_workgroup();
+    let points = 4u * WORKGROUP_SIZE;
+    let first = id.x * points;
+    var x: mat4x2f;
+    for (var k = 0u; k < 4u; k++) {
+        x[k] = samples[first + fft_index(k, points, ctx)];
+    }
+    x = fft(x, points, ctx);
+    for (var k = 0u; k < 4u; k++) {
+        x[k] = complex_mul_vec2f(x[k], response[fft_index(k, points, ctx)]);
+    }
+    x = inverse_fft(x, points, ctx);
+    for (var k = 0u; k < 4u; k++) {
+        output[first + fft_index(k, points, ctx)] = x[k];
+    }
+}
+```
+
+
+<h3 id="collectives-fft-transform-sizes">Transform sizes</h3>
+
+
+Choose a power of two from 4 to `4 * WORKGROUP_SIZE` for `points`.
+Each group of `points / 4` consecutive lanes runs an independent
+transform. With 256 lanes, choose 1024 points for one transform or
+256 points for four.
+
+The example uses every lane. If too few lanes remain for a complete
+transform, those lanes still call both transforms and receive zeros.
+In those lanes [`fft_index`](collectives.md#collectives-fft--fn-fft_index) returns [`FFT_NO_INDEX`](collectives.md#collectives-fft--const-fft_no_index). Check for this
+value before adding an offset. Otherwise the sum can wrap around to
+a valid buffer index.
+
+### Constants
+
+Module: `nibe_gpu::collectives::fft`
+
+<div id="collectives-fft--const-fft_no_index"></div>
+
+#### `FFT_NO_INDEX`
+
+```wgsl
+public const FFT_NO_INDEX: u32 = 0xffffffffu;
+```
+
+Marks a column with no element. Check [`fft_index`](collectives.md#collectives-fft--fn-fft_index) for this value
+before adding an offset or accessing a buffer.
+
+<div id="collectives-fft--fn-fft"></div>
+
+### fft
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/fft.wesl#L133" title="View the first implementation of fft on GitHub">Source</a></p>
+
+Returns this lane's four frequency components for a block of `points`
+complex samples. For $`N`$ samples, frequency $`f`$ is
+
+```math
+X_f = \sum_{s=0}^{N-1} x_s \, e^{-2\pi i f s / N}
+```
+
+The forward transform uses a negative exponent and leaves the result
+unscaled. Frequency 0 is the sum of the samples. Use [`inverse_fft`](collectives.md#collectives-fft--fn-inverse_fft)
+to recover the samples.
+
+Use [`fft_index`](collectives.md#collectives-fft--fn-fft_index) for column `k` of both `values` and the result.
+Each column holds a complex number with the real part first.
+Choose a power of two from 4 to `4 * WORKGROUP_SIZE` for `points`.
+Other sizes return zeros in every lane. Each group of `points / 4`
+consecutive lanes transforms one block. Leftover lanes return zeros.
+
+Rounding error grows slowly with `points`. To estimate the absolute
+error in each real or imaginary part, sum the squared magnitudes of
+the inputs in one block and take the square root. Multiply by about
+$`2^{-20}`$. Results much smaller than this
+estimate can lose all accuracy.
+
+Compute stage only. Every lane must call in uniform control flow with
+the entry point's `ctx` unchanged. The compiler must be able to tell
+that `points` is [uniform](https://www.w3.org/TR/WGSL/#uniformity)
+across the workgroup. Use a constant, override or uniform buffer value.
+
+A 4-point transform needs no scratch. Larger transforms borrow 4 free
+ordinary scratch words per lane in a complete block, at most
+`4 * WORKGROUP_SIZE` words. The call releases them before returning.
+If space runs out, it records the shortfall and returns zeros.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+<div class="nibe-variants" data-family="fft" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::fft::fft">
+
+#### `nibe_gpu::collectives::fft::fft`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/fft.wesl#L133" title="View fft on GitHub">Source</a></p>
+
+```wgsl
+public fn fft(values: mat4x2f, points: u32, ctx: WorkgroupContext) -> mat4x2f
+```
+
+</div>
+
+</div>
+
+<div id="collectives-fft--fn-fft_index"></div>
+
+### fft_index
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/fft.wesl#L87" title="View the first implementation of fft_index on GitHub">Source</a></p>
+
+Returns the zero-based index of column `k` in this workgroup's input
+or output. Pass a column from 0 to 3 and the same `points` as for [`fft`](collectives.md#collectives-fft--fn-fft).
+
+The index includes the start of the transform. Transform `t` starts at
+`t * points`. Within it, consecutive lanes hold consecutive elements
+of each column. Columns in one lane are `points / 4` elements apart.
+
+Returns [`FFT_NO_INDEX`](collectives.md#collectives-fft--const-fft_no_index) for a leftover lane, a column above 3 or an
+invalid transform size. Check for it before adding an offset or taking
+the remainder.
+
+For a valid index, `index % points` gives the sample number before [`fft`](collectives.md#collectives-fft--fn-fft)
+and the frequency number afterwards. Frequency `f` represents `f` cycles
+per block up to `points / 2`. Above that, it represents `f - points` cycles.
+
+Compute stage only. Each lane can call this independently. Pass the
+entry point's `ctx` unchanged.
+
+<div class="nibe-variants" data-family="fft_index" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::fft::fft_index">
+
+#### `nibe_gpu::collectives::fft::fft_index`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/fft.wesl#L87" title="View fft_index on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fft_index(k: u32, points: u32, ctx: WorkgroupContext) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="collectives-fft--fn-inverse_fft"></div>
+
+### inverse_fft
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/fft.wesl#L184" title="View the first implementation of inverse_fft on GitHub">Source</a></p>
+
+Returns this lane's four samples reconstructed from `points` complex
+frequency components. For $`N`$ frequencies, sample $`s`$ is
+
+```math
+x_s = \frac{1}{N} \sum_{f=0}^{N-1} X_f \, e^{2\pi i f s / N}
+```
+
+The inverse uses a positive exponent and divides by `points` to undo [`fft`](collectives.md#collectives-fft--fn-fft).
+
+Use [`fft_index`](collectives.md#collectives-fft--fn-fft_index) for column `k` of both `values` and the result.
+Each column holds a complex number with the real part first.
+Choose a power of two from 4 to `4 * WORKGROUP_SIZE` for `points`.
+Other sizes return zeros in every lane. Each group of `points / 4`
+consecutive lanes transforms one block. Leftover lanes return zeros.
+
+Rounding error grows slowly with `points`. To estimate the absolute
+error in each real or imaginary part, sum the squared magnitudes of
+the inputs in one block and take the square root. Multiply by about
+$`2^{-20}`$ and divide by `points`. Results much smaller than this
+estimate can lose all accuracy.
+
+Compute stage only. Every lane must call in uniform control flow with
+the entry point's `ctx` unchanged. The compiler must be able to tell
+that `points` is [uniform](https://www.w3.org/TR/WGSL/#uniformity)
+across the workgroup. Use a constant, override or uniform buffer value.
+
+A 4-point transform needs no scratch. Larger transforms borrow 4 free
+ordinary scratch words per lane in a complete block, at most
+`4 * WORKGROUP_SIZE` words. The call releases them before returning.
+If space runs out, it records the shortfall and returns zeros.
+Discard the result if `scratch_max_missing(ctx)` is nonzero.
+
+<div class="nibe-variants" data-family="inverse_fft" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::fft::inverse_fft">
+
+#### `nibe_gpu::collectives::fft::inverse_fft`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/fft.wesl#L184" title="View inverse_fft on GitHub">Source</a></p>
+
+```wgsl
+public fn inverse_fft(values: mat4x2f, points: u32, ctx: WorkgroupContext) -> mat4x2f
+```
+
+</div>
+
+</div>
+
 ## Module `collectives/histogram` (unstable)
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/histogram.wesl" title="View shaders/collectives/histogram.wesl on GitHub">Source</a></p>
@@ -2092,6 +2322,117 @@ the same exclusive region of `pool` containing at least
 `4 * WORKGROUP_SIZE` words. Only those words are overwritten.
 The caller owns the region before and after this call. The last
 workgroup barrier protects reuse. No allocation or release is performed.
+
+</div>
+
+</div>
+
+## Module `collectives/raw/fft`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/fft.wesl" title="View shaders/collectives/raw/fft.wesl on GitHub">Source</a></p>
+
+Run forward and inverse Fourier transforms using a region of workgroup
+memory you provide. You can reuse the same region for both calls when
+filtering a block of samples.
+
+For automatic scratch allocation and an example of how to load the
+samples, see [`collectives::fft`](collectives.md#module-collectivesfft).
+
+<div id="collectives-raw-fft--fn-fft"></div>
+
+### fft
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/fft.wesl#L47" title="View the first implementation of fft on GitHub">Source</a></p>
+
+Returns this lane's four frequency components for `points` complex
+samples. The forward transform uses a negative exponent and leaves
+the result unscaled.
+
+For the input and output order and expected accuracy, see the
+[forward transform](collectives.md#collectives-fft--fn-fft).
+
+Compute stage only. Every lane must call in uniform control flow with
+the entry point's `ctx` unchanged and the same `pool`, `region` and `points`.
+The compiler must recognize `points` as
+[uniform](https://www.w3.org/TR/WGSL/#uniformity) across the workgroup.
+Use a constant, override or uniform buffer value.
+
+Choose a power of two from 4 to `4 * WORKGROUP_SIZE` for `points`.
+Each group of `points / 4` consecutive lanes transforms one block.
+Leftover lanes return zeros. Invalid sizes return zeros in every lane.
+Invalid sizes and 4-point transforms leave `pool` untouched.
+
+For larger valid sizes, reserve an exclusive region inside `pool`.
+Count `region.first` and `region.length` in `u32` words. Allow 4 words
+per lane in a complete block. A region of `4 * WORKGROUP_SIZE` words
+always suffices. The call overwrites only the required words starting
+at `region.first`. It does not check the region's length.
+
+You own the region throughout. The call neither allocates nor releases
+it. When the transform uses the region, a final barrier makes it safe
+to reuse the words as soon as the call returns.
+
+<div class="nibe-variants" data-family="fft" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::fft::fft">
+
+#### `nibe_gpu::collectives::raw::fft::fft`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/fft.wesl#L47" title="View fft on GitHub">Source</a></p>
+
+```wgsl
+public fn fft(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, values: mat4x2f, points: u32, ctx: WorkgroupContext) -> mat4x2f
+```
+
+</div>
+
+</div>
+
+<div id="collectives-raw-fft--fn-inverse_fft"></div>
+
+### inverse_fft
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/fft.wesl#L84" title="View the first implementation of inverse_fft on GitHub">Source</a></p>
+
+Returns this lane's four samples reconstructed from `points` complex
+frequency components. The inverse uses a positive exponent and divides
+by `points` to undo [`fft`](collectives.md#collectives-raw-fft--fn-fft).
+
+For the input and output order and expected accuracy, see the
+[inverse transform](collectives.md#collectives-fft--fn-inverse_fft).
+
+Compute stage only. Every lane must call in uniform control flow with
+the entry point's `ctx` unchanged and the same `pool`, `region` and `points`.
+The compiler must recognize `points` as
+[uniform](https://www.w3.org/TR/WGSL/#uniformity) across the workgroup.
+Use a constant, override or uniform buffer value.
+
+Choose a power of two from 4 to `4 * WORKGROUP_SIZE` for `points`.
+Each group of `points / 4` consecutive lanes transforms one block.
+Leftover lanes return zeros. Invalid sizes return zeros in every lane.
+Invalid sizes and 4-point transforms leave `pool` untouched.
+
+For larger valid sizes, reserve an exclusive region inside `pool`.
+Count `region.first` and `region.length` in `u32` words. Allow 4 words
+per lane in a complete block. A region of `4 * WORKGROUP_SIZE` words
+always suffices. The call overwrites only the required words starting
+at `region.first`. It does not check the region's length.
+
+You own the region throughout. The call neither allocates nor releases
+it. When the transform uses the region, a final barrier makes it safe
+to reuse the words as soon as the call returns.
+
+<div class="nibe-variants" data-family="inverse_fft" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::collectives::raw::fft::inverse_fft">
+
+#### `nibe_gpu::collectives::raw::fft::inverse_fft`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collectives/raw/fft.wesl#L84" title="View inverse_fft on GitHub">Source</a></p>
+
+```wgsl
+public fn inverse_fft(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation, values: mat4x2f, points: u32, ctx: WorkgroupContext) -> mat4x2f
+```
 
 </div>
 

@@ -158,7 +158,9 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [x] Add [Jacobians, higher-order differences and one-sided differences](../lib/diff.md#module-diffstencil).
 - [ ] Add root finding and numerical integration.
 - [x] Add [dense convolution and correlation](../lib/filtering.md#module-filteringconvolution) on sampled images and volumes.
-- [ ] Add Fourier transforms and one-dimensional convolution and correlation.
+- [x] Add [Fourier transforms within one workgroup](../tutorial/fft.md).
+- [ ] Add device-wide Fourier transforms, a packed transform for real input,
+  and one-dimensional convolution and correlation.
 - [ ] Add **workgroup tile linear algebra** using shared workgroup arenas:
   tile loads and stores, matrix multiply, Cholesky and triangular solves.
   Define tile shapes and scratch requirements in the function contracts.
