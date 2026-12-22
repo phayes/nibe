@@ -44,11 +44,10 @@
 // `1e-30`, so the floor changes only the results for greys.
 const min_divisor = 1e-30;
 
-// Reduces `hue` to one turn, in [0, 1]. A tiny negative hue can round up to
-// `1`.
-//
-// Written without `fract` because on DX12 the DXC compiler returns `0.75` for
-// `fract(-0.75)`, and other wrong values for negative constants.
+// Wrap the hue around the colour wheel. A tiny negative hue can round to
+// `1`, which marks the same colour as `0`.
+// On DX12, DXC can make `fract(hue)` return `0.75` instead of `0.25` when
+// the caller passes the constant `-0.75`. Subtracting `floor(hue)` avoids this.
 fn one_turn(hue: f32) -> f32 {
     return hue - floor(hue);
 }
@@ -68,12 +67,8 @@ fn one_turn(hue: f32) -> f32 {
 /// a whole number of turns and gives red.
 @must_use
 public fn hue_to_rgb(hue: f32) -> vec3f {
-    // Each channel is a periodic trapezoid of the hue: `1` for the sixth of a
-    // turn either side of its primary, `0` over the opposite third, and
-    // linear between. Reducing the hue to one turn before adding the channel
-    // offsets keeps the offsets exact for hues of any magnitude. When a tiny
-    // negative input rounds up to `1`, the trapezoid gives the same value as
-    // at `0`.
+    // Red, green and blue peak a third of a turn apart. Remove whole turns
+    // first so rounding at large hues does not erase the channel offsets.
     let turns = fract(one_turn(hue) + vec3f(0.0, 2.0 / 3.0, 1.0 / 3.0));
     return saturate(abs(turns * 6.0 - 3.0) - 1.0);
 }
@@ -282,8 +277,9 @@ public fn hsv_to_rgb_{{ t.name }}(hsv: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// about $`23 - \log_2 |t|`$ for `turns` $`t`$, so keep it small when you
 /// need smooth changes.
 ///
-/// Known issue: on NVIDIA GPUs with Vulkan, a constant `turns` thousands of
-/// turns from zero can exceed the error bound above. See
+/// Known issue: on NVIDIA GPUs with Vulkan, the colour error can exceed
+/// the bound above when `turns` is a shader constant thousands of turns
+/// from zero. Leave out whole turns or read `turns` from a buffer. See
 /// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 ///
 {{ variant("rotate_hue", type=t) }}
@@ -312,8 +308,8 @@ public fn rotate_hue_{{ t.name }}(rgb: {{ t.wgsl }}, turns: f32) -> {{ t.wgsl }}
 /// `t = 1` gives `b`, reduced to [0, 1). Values of `t` outside [0, 1]
 /// continue along the same arc.
 ///
-/// When `a` and `b` are exactly half a turn apart, both ways are equally
-/// short. The blend then goes directly between the hues reduced to [0, 1),
+/// When `a` and `b` are half a turn apart, to within rounding, both ways are
+/// equally short. The blend then goes directly between the hues reduced to [0, 1),
 /// increasing when reduced `b` is the larger, as CSS `color-mix` does with
 /// its default `shorter` hue method.
 ///

@@ -520,9 +520,10 @@ public fn sdf_repeat_mirrored_{{ t.dim }}(point: {{ t.wgsl }}, cell: {{ t.wgsl }
 /// If these conditions are not met, a neighbouring copy may be closer
 /// than the selected copy, so distances may be too large.
 ///
-/// Known issue: on NVIDIA GPUs with Vulkan, a constant `point` near the centre
-/// of a grid with a constant `count` close to 2^24 can select the neighbouring
-/// cell. See
+/// Known issue: on NVIDIA GPUs with Vulkan, a point near the grid centre
+/// can select a neighbouring cell when an axis has close to 2^24 cells
+/// and both `point` and `count` are shader constants. Reading the inputs
+/// from a buffer avoided the error. See
 /// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 ///
 {{ variant("sdf_repeat_limited", dim=t.dim) }}
@@ -593,9 +594,11 @@ public fn sdf_repeat_limited_{{ t.dim }}(point: {{ t.wgsl }}, cell: {{ t.wgsl }}
 /// the distance is a bound. The grid's outer faces do not fold the shape,
 /// so edge copies keep any part that extends beyond the grid.
 ///
-/// Known issue: [`sdf_repeat_limited`] can select the neighbouring cell for
-/// some constant inputs on NVIDIA GPUs with Vulkan. This function uses the
-/// same calculation, but no wrong result has been observed here. See
+/// Known issue: this function selects cells the same way as
+/// [`sdf_repeat_limited`], which can pick a neighbouring cell near the grid
+/// centre on NVIDIA GPUs with Vulkan. This can happen with constant `point`
+/// and `count` and close to 2^24 cells along an axis. No incorrect result
+/// has been observed for the mirrored version. See
 /// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 ///
 {{ variant("sdf_repeat_limited_mirrored", dim=t.dim) }}

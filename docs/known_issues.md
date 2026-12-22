@@ -199,48 +199,49 @@ functions.
 
 ## Large constant inputs on NVIDIA with Vulkan
 
-**Platforms:** Vulkan on NVIDIA. Observed on an RTX 3050 Laptop GPU with
-drivers 566.07 and 621.47, through wgpu. Other NVIDIA GPUs have not been tested.
+**Platforms:** Vulkan through wgpu on an NVIDIA RTX 3050 Laptop GPU with
+drivers 566.07 and 621.47. Other NVIDIA GPUs have not been tested. DX12 on
+the same GPU was unaffected.
 
 **Status:** open in NVIDIA's driver. Version 621.47 fixes some of the cases
-found with 566.07.
+seen with 566.07.
 
-When a function's inputs are constants in the shader, the driver can rearrange
-the arithmetic before calculating the result. WGSL permits this, but it can
-round away the small part of a large number. The same inputs read from a buffer
-gave correct results in every case below. DX12 on the same GPU is not affected.
+If you write a large number directly into a shader, a colour can be slightly
+off or a grid lookup can return the wrong cell. The driver can change the
+order of calculations when it knows the inputs in advance. WGSL allows this,
+but rounding can then erase small differences that matter to the result.
+
+**What callers can do.** Keep constant hue rotations and palette phases within
+a few turns or cycles of zero. For large inputs, read the values from a buffer
+so the shader gets them at run time. This gave the correct result in every
+case below.
 
 | Function | Module | What can go wrong |
 | --- | --- | --- |
-| `rotate_hue` | `colour::hsl_hsv` | Constant `turns` thousands of turns from zero lose accuracy. Turning `(0.8, 0.6, 0.4)` by `-4096.75` gave a blue of `0.40039`, expected `0.4`. |
-| `cosine_palette` | `colour::palette` | A constant phase thousands of cycles from zero can miss the documented bound. At a phase of `2049.25`, the green channel was `1e-7` outside it. |
-| `sdf_repeat_limited`, `sdf_repeat_limited_mirrored` | `sdf::operators` | Near the centre of a grid with close to 2^24 cells on an axis, a constant point and count can select the neighbouring cell. `sdf_repeat_limited_2d` did so with 2^24 cells and a point at `-0.125`. `sdf_repeat_limited_mirrored` uses the same calculation, but no wrong result has been observed. |
-| `round_half_away` | `math::float::rounding` | Worked around. On driver 566.07, constants near the largest `f32` gave NaN. |
-
-**What callers can do.** Keep constant hues and palette positions within a few
-turns or cycles of zero. Otherwise, read the values from a buffer.
+| `rotate_hue` | `colour::hsl_hsv` | A rotation of thousands of turns can change a colour channel by more than the documented error bound. Rotating `(0.8, 0.6, 0.4)` by `-4096.75` turns gave `0.40039` for blue instead of `0.4`. |
+| `cosine_palette` | `colour::palette` | When the phase (position in the cycle) is thousands of cycles from zero, a channel's error can slightly exceed the documented bound. At `2049.25` cycles, the green channel exceeded it by `1e-7`. |
+| `sdf_repeat_limited`, `sdf_repeat_limited_mirrored` | `sdf::operators` | With close to $`2^{24}`$ cells along an axis, a constant point and cell count can give the wrong cell near the grid centre. With $`2^{24}`$ cells, `sdf_repeat_limited_2d` selected a neighbouring cell at `-0.125`. `sdf_repeat_limited_mirrored` uses the same calculation, but no incorrect result has been observed for it. |
+| `round_half_away` | `math::float::rounding` | Nibe works around this case. On driver 566.07, rounding constants near the largest `f32` gave NaN (not a number). |
 
 ## `fract` of negative constants with DXC
 
-**Platforms:** DX12 through wgpu, when the DXC compiler builds the shaders.
-Observed on an NVIDIA RTX 3050 Laptop GPU with the DXC from Windows SDK
-10.0.26100.0.
+**Platforms:** DX12 through wgpu with the DXC shader compiler. Observed on
+an NVIDIA RTX 3050 Laptop GPU with DXC from Windows SDK 10.0.26100.0.
 
-**Status:** open in DXC. Nibe works around it in the functions below; `fract`
-in your own shader code is still affected.
+**Status:** open in DXC. Nibe works around the issue in the colour functions
+listed below.
 
-`fract` can return the wrong value for a negative constant passed to a function.
-For example, `fract(-0.75)` gave `0.75`, expected `0.25`. Writing the constant
-directly inside `fract` gave the correct value, and so did a negative number
-read from a buffer.
+`fract(x)` measures how far `x` lies above the nearest integer at or below it.
+For example, `-0.75` is `0.25` above `-1`. When a function received the constant
+`-0.75` and called `fract` on its parameter, the result was `0.75` instead of
+`0.25`. Writing `fract(-0.75)` directly or reading the input from a buffer gave
+the correct result.
 
-| Function | Module | Status |
-| --- | --- | --- |
-| `hue_to_rgb`, `rotate_hue`, `mix_hue`, and the HSL and HSV functions that use them | `colour::hsl_hsv` | Worked around. Without it, `hue_to_rgb(-0.75)` returned the colour of hue `0.75` instead of `0.25`. |
-
-**What callers can do.** In your own shader code, use `x - floor(x)` instead of
-`fract(x)` when `x` can be a negative constant. Nibe's functions need nothing
-from callers.
+**What callers can do.** In your own shaders, use `x - floor(x)` in place of
+`fract(x)` if `x` can be a negative constant. No changes are needed when
+calling `hue_to_rgb`, `rotate_hue`, `mix_hue` or the HSL and HSV functions
+that use them in `colour::hsl_hsv`. Without the workaround, `hue_to_rgb(-0.75)`
+gave the colour at `0.75` turns instead of `0.25` turns.
 
 ## Unsigned division and remainder on Apple Silicon
 
@@ -376,8 +377,8 @@ passes when rerun:
   dispatched from a Swift program without wgpu, gave a wrong result in 5 to 7
   of 10,000 dispatches with fast math on or off, and in up to 340 of 10,000
   with three copies running at once.
-- On 2026-12-22, `test_quat_rotation_vector_round_trip_sweep` in `transforms`
-  failed in 2 of 12 runs on its own.
+- On 2026-12-22, the `transforms` test `test_quat_rotation_vector_round_trip_sweep`
+  failed in 2 of 12 runs even when it was the only test running.
 
 It is much more frequent when several GPU workloads run at once. Running
 `nibe test noise::` alone gave no failures in 23 runs. Two or three at once

@@ -2225,7 +2225,7 @@ calculated as a real number without [floating-point](https://en.wikipedia.org/wi
 
 ### ceil_to_multiple
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L426" title="View the first implementation of ceil_to_multiple on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L430" title="View the first implementation of ceil_to_multiple on GitHub">Source</a></p>
 
 Rounds `value` up to a multiple of `step`.
 
@@ -2258,7 +2258,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L426" title="View ceil_to_multiple_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L430" title="View ceil_to_multiple_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2271,7 +2271,7 @@ public fn ceil_to_multiple_f32(value: f32, step: f32) -> f32
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L490" title="View ceil_to_multiple_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L494" title="View ceil_to_multiple_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2286,7 +2286,7 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L554" title="View ceil_to_multiple_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L558" title="View ceil_to_multiple_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2301,7 +2301,7 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::ceil_to_multiple_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L618" title="View ceil_to_multiple_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L622" title="View ceil_to_multiple_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2318,7 +2318,7 @@ Rounds each component using the matching component of `step`.
 
 ### floor_to_multiple
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L188" title="View the first implementation of floor_to_multiple on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L192" title="View the first implementation of floor_to_multiple on GitHub">Source</a></p>
 
 Rounds `value` down to a multiple of `step`.
 
@@ -2351,7 +2351,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L188" title="View floor_to_multiple_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L192" title="View floor_to_multiple_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2364,7 +2364,7 @@ public fn floor_to_multiple_f32(value: f32, step: f32) -> f32
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L248" title="View floor_to_multiple_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L252" title="View floor_to_multiple_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2379,7 +2379,7 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L308" title="View floor_to_multiple_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L312" title="View floor_to_multiple_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2394,7 +2394,7 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::floor_to_multiple_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L368" title="View floor_to_multiple_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L372" title="View floor_to_multiple_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2439,7 +2439,7 @@ public fn round_half_away_f32(value: f32) -> f32
 
 #### `nibe_gpu::math::float::rounding::round_half_away_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L58" title="View round_half_away_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L59" title="View round_half_away_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2454,7 +2454,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::rounding::round_half_away_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L81" title="View round_half_away_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L83" title="View round_half_away_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2469,7 +2469,7 @@ Works on each component separately.
 
 #### `nibe_gpu::math::float::rounding::round_half_away_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L104" title="View round_half_away_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L107" title="View round_half_away_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2486,7 +2486,7 @@ Works on each component separately.
 
 ### round_to_multiple
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L682" title="View the first implementation of round_to_multiple on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L686" title="View the first implementation of round_to_multiple on GitHub">Source</a></p>
 
 Rounds `value` to the nearest multiple of `step`.
 
@@ -2521,7 +2521,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L682" title="View round_to_multiple_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L686" title="View round_to_multiple_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2534,7 +2534,7 @@ public fn round_to_multiple_f32(value: f32, step: f32) -> f32
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L753" title="View round_to_multiple_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L757" title="View round_to_multiple_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2549,7 +2549,7 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L824" title="View round_to_multiple_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L828" title="View round_to_multiple_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2564,7 +2564,7 @@ Rounds each component using the matching component of `step`.
 
 #### `nibe_gpu::math::float::rounding::round_to_multiple_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L895" title="View round_to_multiple_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/float/rounding.wesl#L899" title="View round_to_multiple_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
