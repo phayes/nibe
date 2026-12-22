@@ -35,8 +35,13 @@ const min_normal = 1.1754943508222875e-38;
 @must_use public fn round_half_away_f32(value: f32) -> f32 {
     // Remove the fractional part, then add a step away from zero if that
     // fraction has magnitude at least one half. The subtraction is exact.
+    //
+    // Add the fraction to itself instead of doubling it. For a constant near
+    // the largest `f32`, NVIDIA's Vulkan driver expands the product to
+    // `2.0 * value - 2.0 * whole`, which overflows and gives NaN.
     let whole = trunc(value);
-    return whole + trunc(2.0 * (value - whole));
+    let fraction = value - whole;
+    return whole + trunc(fraction + fraction);
 }
 
 /// Returns the nearest integer to `value`. Exact [halfway values](https://en.wikipedia.org/wiki/Rounding#Rounding_half_away_from_zero) round away from
@@ -53,8 +58,13 @@ const min_normal = 1.1754943508222875e-38;
 @must_use public fn round_half_away_vec2f(value: vec2f) -> vec2f {
     // Remove the fractional part, then add a step away from zero if that
     // fraction has magnitude at least one half. The subtraction is exact.
+    //
+    // Add the fraction to itself instead of doubling it. For a constant near
+    // the largest `f32`, NVIDIA's Vulkan driver expands the product to
+    // `2.0 * value - 2.0 * whole`, which overflows and gives NaN.
     let whole = trunc(value);
-    return whole + trunc(2.0 * (value - whole));
+    let fraction = value - whole;
+    return whole + trunc(fraction + fraction);
 }
 
 /// Returns the nearest integer to `value`. Exact [halfway values](https://en.wikipedia.org/wiki/Rounding#Rounding_half_away_from_zero) round away from
@@ -71,8 +81,13 @@ const min_normal = 1.1754943508222875e-38;
 @must_use public fn round_half_away_vec3f(value: vec3f) -> vec3f {
     // Remove the fractional part, then add a step away from zero if that
     // fraction has magnitude at least one half. The subtraction is exact.
+    //
+    // Add the fraction to itself instead of doubling it. For a constant near
+    // the largest `f32`, NVIDIA's Vulkan driver expands the product to
+    // `2.0 * value - 2.0 * whole`, which overflows and gives NaN.
     let whole = trunc(value);
-    return whole + trunc(2.0 * (value - whole));
+    let fraction = value - whole;
+    return whole + trunc(fraction + fraction);
 }
 
 /// Returns the nearest integer to `value`. Exact [halfway values](https://en.wikipedia.org/wiki/Rounding#Rounding_half_away_from_zero) round away from
@@ -89,8 +104,13 @@ const min_normal = 1.1754943508222875e-38;
 @must_use public fn round_half_away_vec4f(value: vec4f) -> vec4f {
     // Remove the fractional part, then add a step away from zero if that
     // fraction has magnitude at least one half. The subtraction is exact.
+    //
+    // Add the fraction to itself instead of doubling it. For a constant near
+    // the largest `f32`, NVIDIA's Vulkan driver expands the product to
+    // `2.0 * value - 2.0 * whole`, which overflows and gives NaN.
     let whole = trunc(value);
-    return whole + trunc(2.0 * (value - whole));
+    let fraction = value - whole;
+    return whole + trunc(fraction + fraction);
 }
 
 // Why the `*_to_multiple` contracts hold for every evaluation WGSL permits.

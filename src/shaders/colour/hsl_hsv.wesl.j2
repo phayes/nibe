@@ -44,6 +44,15 @@
 // `1e-30`, so the floor changes only the results for greys.
 const min_divisor = 1e-30;
 
+// Reduces `hue` to one turn, in [0, 1]. A tiny negative hue can round up to
+// `1`.
+//
+// Written without `fract` because on DX12 the DXC compiler returns `0.75` for
+// `fract(-0.75)`, and other wrong values for negative constants.
+fn one_turn(hue: f32) -> f32 {
+    return hue - floor(hue);
+}
+
 /// Returns the pure colour of `hue`: the fully saturated RGB colour of that
 /// hue, with its largest component `1` and its smallest `0`.
 ///
@@ -62,10 +71,10 @@ public fn hue_to_rgb(hue: f32) -> vec3f {
     // Each channel is a periodic trapezoid of the hue: `1` for the sixth of a
     // turn either side of its primary, `0` over the opposite third, and
     // linear between. Reducing the hue to one turn before adding the channel
-    // offsets keeps the offsets exact for hues of any magnitude. When `fract`
-    // rounds a tiny negative input up to `1`, the trapezoid gives the same
-    // value as at `0`.
-    let turns = fract(fract(hue) + vec3f(0.0, 2.0 / 3.0, 1.0 / 3.0));
+    // offsets keeps the offsets exact for hues of any magnitude. When a tiny
+    // negative input rounds up to `1`, the trapezoid gives the same value as
+    // at `0`.
+    let turns = fract(one_turn(hue) + vec3f(0.0, 2.0 / 3.0, 1.0 / 3.0));
     return saturate(abs(turns * 6.0 - 3.0) - 1.0);
 }
 
@@ -285,7 +294,7 @@ public fn rotate_hue_{{ t.name }}(rgb: {{ t.wgsl }}, turns: f32) -> {{ t.wgsl }}
     let hi = max(rgb.r, max(rgb.g, rgb.b));
     let lo = min(rgb.r, min(rgb.g, rgb.b));
     let chroma = hi - lo;
-    let hue = rgb_hue(rgb, hi, chroma) + fract(turns);
+    let hue = rgb_hue(rgb, hi, chroma) + one_turn(turns);
     return lo + chroma * hue_to_rgb(hue);
 {%- endif %}
 }
@@ -314,14 +323,14 @@ public fn mix_hue(a: f32, b: f32, t: f32) -> f32 {
     // signed shorter arc, in [-0.5, 0.5]. Comparing the difference directly
     // avoids the rounding of `difference + 0.5` just below half a turn, and
     // subtracting or adding a whole turn here is exact.
-    let start = fract(a);
-    let difference = fract(b) - start;
+    let start = one_turn(a);
+    let difference = one_turn(b) - start;
     var arc = select(difference, difference - 1.0, difference > 0.5);
     arc = select(arc, difference + 1.0, difference < -0.5);
 
     // Wrap the blended hue back into one turn. A hue just below a whole turn
     // can round up to `1`, which is red again.
-    let hue = fract(start + t * arc);
+    let hue = one_turn(start + t * arc);
     return select(hue, 0.0, hue >= 1.0);
 }
 

@@ -95,8 +95,13 @@ const min_normal = 1.1754943508222875e-38;
 public fn round_half_away_{{ t.name }}(value: {{ t.wgsl }}) -> {{ t.wgsl }} {
     // Remove the fractional part, then add a step away from zero if that
     // fraction has magnitude at least one half. The subtraction is exact.
+    //
+    // Add the fraction to itself instead of doubling it. For a constant near
+    // the largest `f32`, NVIDIA's Vulkan driver expands the product to
+    // `2.0 * value - 2.0 * whole`, which overflows and gives NaN.
     let whole = trunc(value);
-    return whole + trunc(2.0 * (value - whole));
+    let fraction = value - whole;
+    return whole + trunc(fraction + fraction);
 }
 {% endfor %}
 
