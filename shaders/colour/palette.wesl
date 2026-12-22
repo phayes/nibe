@@ -38,6 +38,10 @@ import nibe_gpu::signal::window::lanczos_window_vec3f;
 /// only whole cycles, so the result is `a + b` within the error bound above.
 /// Keep the phase small for smooth changes: for example, pass `fract(t)`
 /// when each component of `c` is a whole number.
+///
+/// Known issue: on NVIDIA GPUs with Vulkan, a constant phase thousands of
+/// cycles from zero can slightly exceed this error bound. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 @must_use public fn cosine_palette(t: f32, a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> vec3f {
     // Wrap each phase to one cycle, then shift it by half a turn to put
     // the cosine argument in [-π, π], where WGSL bounds its error.

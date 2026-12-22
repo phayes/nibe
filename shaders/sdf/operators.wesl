@@ -509,6 +509,11 @@ public struct SdfRepeatCell_2d {
 /// If these conditions are not met, a neighbouring copy may be closer
 /// than the selected copy, so distances may be too large.
 ///
+/// Known issue: on NVIDIA GPUs with Vulkan, a constant `point` near the centre
+/// of a grid with a constant `count` close to 2^24 can select the neighbouring
+/// cell. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
+///
 /// @family sdf_repeat_limited
 /// @variant dim=2d
 @must_use
@@ -577,6 +582,11 @@ public fn sdf_repeat_limited_2d(point: vec2f, cell: vec2f, count: vec2u) -> SdfR
 /// the part inside each cell and its mirror images remain. In that case,
 /// the distance is a bound. The grid's outer faces do not fold the shape,
 /// so edge copies keep any part that extends beyond the grid.
+///
+/// Known issue: [`sdf_repeat_limited`] can select the neighbouring cell for
+/// some constant inputs on NVIDIA GPUs with Vulkan. This function uses the
+/// same calculation, but no wrong result has been observed here. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 ///
 /// @family sdf_repeat_limited_mirrored
 /// @variant dim=2d
@@ -781,6 +791,11 @@ public struct SdfRepeatCell_3d {
 /// If these conditions are not met, a neighbouring copy may be closer
 /// than the selected copy, so distances may be too large.
 ///
+/// Known issue: on NVIDIA GPUs with Vulkan, a constant `point` near the centre
+/// of a grid with a constant `count` close to 2^24 can select the neighbouring
+/// cell. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
+///
 /// @family sdf_repeat_limited
 /// @variant dim=3d
 @must_use
@@ -849,6 +864,11 @@ public fn sdf_repeat_limited_3d(point: vec3f, cell: vec3f, count: vec3u) -> SdfR
 /// the part inside each cell and its mirror images remain. In that case,
 /// the distance is a bound. The grid's outer faces do not fold the shape,
 /// so edge copies keep any part that extends beyond the grid.
+///
+/// Known issue: [`sdf_repeat_limited`] can select the neighbouring cell for
+/// some constant inputs on NVIDIA GPUs with Vulkan. This function uses the
+/// same calculation, but no wrong result has been observed here. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 ///
 /// @family sdf_repeat_limited_mirrored
 /// @variant dim=3d

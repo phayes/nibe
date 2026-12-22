@@ -227,6 +227,10 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// about $`23 - \log_2 |t|`$ for `turns` $`t`$, so keep it small when you
 /// need smooth changes.
 ///
+/// Known issue: on NVIDIA GPUs with Vulkan, a constant `turns` thousands of
+/// turns from zero can exceed the error bound above. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
+///
 /// @family rotate_hue
 /// @variant type=vec3f
 @must_use public fn rotate_hue_vec3f(rgb: vec3f, turns: f32) -> vec3f {
@@ -377,6 +381,10 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// A `turns` of large magnitude holds fewer bits of its fraction of a turn,
 /// about $`23 - \log_2 |t|`$ for `turns` $`t`$, so keep it small when you
 /// need smooth changes.
+///
+/// Known issue: on NVIDIA GPUs with Vulkan, a constant `turns` thousands of
+/// turns from zero can exceed the error bound above. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 ///
 /// @family rotate_hue
 /// @variant type=vec4f

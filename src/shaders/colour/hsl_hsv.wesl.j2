@@ -282,6 +282,10 @@ public fn hsv_to_rgb_{{ t.name }}(hsv: {{ t.wgsl }}) -> {{ t.wgsl }} {
 /// about $`23 - \log_2 |t|`$ for `turns` $`t`$, so keep it small when you
 /// need smooth changes.
 ///
+/// Known issue: on NVIDIA GPUs with Vulkan, a constant `turns` thousands of
+/// turns from zero can exceed the error bound above. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
+///
 {{ variant("rotate_hue", type=t) }}
 @must_use
 public fn rotate_hue_{{ t.name }}(rgb: {{ t.wgsl }}, turns: f32) -> {{ t.wgsl }} {
