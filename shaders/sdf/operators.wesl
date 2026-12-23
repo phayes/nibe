@@ -48,6 +48,33 @@
 //!     return sdf_smooth_union(block, balls, 0.2);
 //! }
 //! ```
+//!
+//! ### Repeat a shape without mirror symmetry
+//!
+//! [`sdf_repeat`], [`sdf_repeat_limited`] and [`sdf_repeat_polar`] pick one
+//! cell. When a shape is off centre or differs from side to side, the copy in
+//! another cell can be closer. The candidate functions, such as
+//! [`sdf_repeat_candidate`], give the few cells that can hold the closest
+//! copy. Evaluate the shape in each and keep the smallest distance:
+//!
+//! ```wesl
+//! import nibe_gpu::sdf::operators::sdf_repeat_candidate_2d;
+//! import nibe_gpu::sdf::primitives::sdf_round_cone_2d;
+//!
+//! // Measure a grid of leaning drops, 2 units apart.
+//! fn drops(point: vec2f) -> f32 {
+//!     var distance = 1e30;
+//!     for (var i = 0u; i < 4u; i++) {
+//!         let local = sdf_repeat_candidate_2d(point, vec2f(2.0), i).local;
+//!         let drop = sdf_round_cone_2d(local, vec2f(-0.4), vec2f(0.5, 0.6), 0.4, 0.1);
+//!         distance = min(distance, drop);
+//!     }
+//!     return distance;
+//! }
+//! ```
+//!
+//! If every other copy may be a mirror image, [`sdf_repeat_mirrored`] needs
+//! only one evaluation.
 
 import nibe_gpu::math::complex::{
     complex_arg,
@@ -381,7 +408,8 @@ import nibe_gpu::transforms::rotation::rotate_2d;
 }
 
 /// The result from [`sdf_repeat`], [`sdf_repeat_limited`],
-/// [`sdf_repeat_mirrored`] or [`sdf_repeat_limited_mirrored`], identifying the
+/// [`sdf_repeat_mirrored`], [`sdf_repeat_limited_mirrored`],
+/// [`sdf_repeat_candidate`] or [`sdf_repeat_limited_candidate`], identifying the
 /// selected grid cell and locating the point relative to its centre.
 /// @family SdfRepeatCell
 /// @variant dim=2d
@@ -432,6 +460,8 @@ public struct SdfRepeatCell_2d {
 /// copies meet, even when that join is inside the combined shape.
 /// If these conditions are not met, a neighbouring copy may be closer
 /// than the selected copy, so distances may be too large.
+///
+/// For a shape without that symmetry, use [`sdf_repeat_candidate`].
 ///
 /// @family sdf_repeat
 /// @variant dim=2d
@@ -539,6 +569,8 @@ public struct SdfRepeatCell_2d {
 /// If these conditions are not met, a neighbouring copy may be closer
 /// than the selected copy, so distances may be too large.
 ///
+/// For a shape without that symmetry, use [`sdf_repeat_limited_candidate`].
+///
 /// Known issue: on NVIDIA GPUs with Vulkan, a point near the grid centre
 /// can select a neighbouring cell when an axis has close to 2^24 cells
 /// and both `point` and `count` are shader constants. Reading the inputs
@@ -635,6 +667,135 @@ public fn sdf_repeat_limited_mirrored_2d(
     return SdfRepeatCell_2d(select(repeated.local, -repeated.local, odd), repeated.index);
 }
 
+/// Returns one of the cells of an infinite grid that can hold the copy of a
+/// shape closest to `point`, and `point`'s coordinates relative to that cell's
+/// centre. Use it to repeat a shape without mirror symmetry, for which the
+/// single cell from [`sdf_repeat`] is not enough.
+///
+/// Call it once for each candidate, which `i` selects. Evaluate the shape at the
+/// returned `local` coordinates of every candidate and take the smallest
+/// distance. The `index` of the closest one can give each copy its own colour or
+/// material.
+///
+/// There are 4 candidates, with `i` from 0 to 3. A larger `i` starts again from the
+/// first, so 4 selects the same cell as 0.
+///
+/// The candidates are the cells whose centres surround `point`. Their order
+/// says nothing about which is closest.
+///
+/// `cell` sets the spacing and the numbering, and limits `point`, as for
+/// `sdf_repeat`. As there, each `local` coordinate has a rounding error of about
+/// one ULP at the size of the matching `point` component.
+///
+/// With an exact shape distance, the smallest distance is exact when the shape
+/// fits strictly inside one cell, without touching its boundary. The shape
+/// needs no symmetry and can be anywhere in the cell.
+///
+/// If the shape touches the cell boundary, neighbouring copies can meet there.
+/// Distances remain exact outside the combined shape, but are zero where
+/// copies meet, even when that join is inside the combined shape. If the
+/// shape crosses the boundary, the closest copy can be in a cell that is not
+/// among the candidates, so distances may be too large.
+///
+/// For a shape that reaches past its cell, find the cells yourself instead.
+/// Along each axis, let `h` be the farthest the shape reaches from the centre of
+/// its cell, and `s` the size of the spacing. Check the `ceil(2 * h / s) + 1`
+/// cells whose centres are closest to `point` along that axis, in every
+/// combination across the axes. Where copies overlap, the smallest distance is a
+/// bound inside the combined shape.
+///
+/// The shape must be the same in every cell. If it varies with `index`, the
+/// closest copy can also be in another cell. While every copy stays inside its
+/// own cell, those other cells are at least half a cell away. Take the smaller
+/// of the result and half the smallest component of `abs(cell)` to get a bound.
+///
+/// @family sdf_repeat_candidate
+/// @variant dim=2d
+@must_use public fn sdf_repeat_candidate_2d(point: vec2f, cell: vec2f, i: u32) -> SdfRepeatCell_2d {
+    // On each axis, one of the two centres on either side of the point is
+    // enough. Suppose the point is at or above a centre, by at most half a
+    // cell. Every part of the shape is within half a cell of its own centre,
+    // so moving a copy from the cell below into this one never takes any part
+    // farther from the point. Nor does moving one from two cells up into the
+    // next cell. The other half of the cell is the mirror image.
+    let step = (vec2u(i) >> vec2u(0u, 1u)) & vec2u(1u);
+    let centre = floor(point / cell) + vec2f(step);
+    return SdfRepeatCell_2d(point - cell * centre, vec2i(centre));
+}
+
+/// Returns one of the cells of a finite grid that can hold the copy of a shape
+/// closest to `point`, and `point`'s coordinates relative to that cell's centre.
+/// Use it to repeat a shape without mirror symmetry `count` times along each
+/// axis, for which the single cell from [`sdf_repeat_limited`] is not enough.
+///
+/// Call it once for each candidate, which `i` selects. Evaluate the shape at the
+/// returned `local` coordinates of every candidate and take the smallest
+/// distance. The `index` of the closest one can give each copy its own colour or
+/// material.
+///
+/// There are 4 candidates, with `i` from 0 to 3. A larger `i` starts again from the
+/// first, so 4 selects the same cell as 0.
+///
+/// The candidates are the cells whose centres surround `point`. Beyond the
+/// outermost centres, the edge cell stands in for the missing one, so the same
+/// cell can appear more than once. The order of the candidates says nothing
+/// about which is closest.
+///
+/// `cell` and `count` set the spacing, size and numbering of the grid, as for
+/// `sdf_repeat_limited`. As there, each `local` coordinate has a rounding error
+/// of about one ULP at the size of the matching `point` component.
+///
+/// With an exact shape distance, the smallest distance is exact when the shape
+/// fits strictly inside one cell, without touching its boundary. The shape
+/// needs no symmetry and can be anywhere in the cell.
+///
+/// If the shape touches the cell boundary, neighbouring copies can meet there.
+/// Distances remain exact outside the combined shape, but are zero where
+/// copies meet, even when that join is inside the combined shape. If the
+/// shape crosses the boundary, the closest copy can be in a cell that is not
+/// among the candidates, so distances may be too large.
+///
+/// For a shape that reaches past its cell, find the cells yourself instead.
+/// Along each axis, let `h` be the farthest the shape reaches from the centre of
+/// its cell, and `s` the size of the spacing. Check the `ceil(2 * h / s) + 1`
+/// cells whose centres are closest to `point` along that axis, in every
+/// combination across the axes. Where copies overlap, the smallest distance is a
+/// bound inside the combined shape.
+///
+/// The shape must be the same in every cell. If it varies with `index`, the
+/// closest copy can also be in another cell. While every copy stays inside its
+/// own cell, those other cells are at least half a cell away. Take the smaller
+/// of the result and half the smallest component of `abs(cell)` to get a bound.
+///
+/// These guarantees also hold for points beyond the grid.
+///
+/// This function has not been tested on NVIDIA GPUs with Vulkan, where
+/// `sdf_repeat_limited` has a
+/// [known issue](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan)
+/// with constant inputs and very large grids.
+///
+/// @family sdf_repeat_limited_candidate
+/// @variant dim=2d
+@must_use
+public fn sdf_repeat_limited_candidate_2d(
+    point: vec2f,
+    cell: vec2f,
+    count: vec2u,
+    i: u32,
+) -> SdfRepeatCell_2d {
+    // Measure centres from the grid midpoint in units of `cell`, as
+    // `sdf_repeat_limited` does: whole numbers for odd counts, and halfway
+    // between whole numbers for even counts.
+    let middle = (vec2f(count) - 1.0) * 0.5;
+    let shift = middle - floor(middle);
+
+    // Take the centres on either side of the point, as `sdf_repeat_candidate`
+    // does. Past an outermost centre, the edge cell alone is enough.
+    let step = (vec2u(i) >> vec2u(0u, 1u)) & vec2u(1u);
+    let centre = clamp(floor(point / cell - shift) + shift + vec2f(step), -middle, middle);
+    return SdfRepeatCell_2d(point - cell * centre, vec2i(centre + middle));
+}
+
 /// Returns `point` reflected onto the side of a line that `normal`
 /// points towards. Points already on that side or on the line stay
 /// unchanged. Evaluate a shape at the returned coordinates to mirror it
@@ -666,7 +827,8 @@ public fn sdf_repeat_limited_mirrored_2d(
 }
 
 /// The result from [`sdf_repeat`], [`sdf_repeat_limited`],
-/// [`sdf_repeat_mirrored`] or [`sdf_repeat_limited_mirrored`], identifying the
+/// [`sdf_repeat_mirrored`], [`sdf_repeat_limited_mirrored`],
+/// [`sdf_repeat_candidate`] or [`sdf_repeat_limited_candidate`], identifying the
 /// selected grid cell and locating the point relative to its centre.
 /// @family SdfRepeatCell
 /// @variant dim=3d
@@ -717,6 +879,8 @@ public struct SdfRepeatCell_3d {
 /// copies meet, even when that join is inside the combined shape.
 /// If these conditions are not met, a neighbouring copy may be closer
 /// than the selected copy, so distances may be too large.
+///
+/// For a shape without that symmetry, use [`sdf_repeat_candidate`].
 ///
 /// @family sdf_repeat
 /// @variant dim=3d
@@ -824,6 +988,8 @@ public struct SdfRepeatCell_3d {
 /// If these conditions are not met, a neighbouring copy may be closer
 /// than the selected copy, so distances may be too large.
 ///
+/// For a shape without that symmetry, use [`sdf_repeat_limited_candidate`].
+///
 /// Known issue: on NVIDIA GPUs with Vulkan, a point near the grid centre
 /// can select a neighbouring cell when an axis has close to 2^24 cells
 /// and both `point` and `count` are shader constants. Reading the inputs
@@ -920,6 +1086,135 @@ public fn sdf_repeat_limited_mirrored_3d(
     return SdfRepeatCell_3d(select(repeated.local, -repeated.local, odd), repeated.index);
 }
 
+/// Returns one of the cells of an infinite grid that can hold the copy of a
+/// shape closest to `point`, and `point`'s coordinates relative to that cell's
+/// centre. Use it to repeat a shape without mirror symmetry, for which the
+/// single cell from [`sdf_repeat`] is not enough.
+///
+/// Call it once for each candidate, which `i` selects. Evaluate the shape at the
+/// returned `local` coordinates of every candidate and take the smallest
+/// distance. The `index` of the closest one can give each copy its own colour or
+/// material.
+///
+/// There are 8 candidates, with `i` from 0 to 7. A larger `i` starts again from the
+/// first, so 8 selects the same cell as 0.
+///
+/// The candidates are the cells whose centres surround `point`. Their order
+/// says nothing about which is closest.
+///
+/// `cell` sets the spacing and the numbering, and limits `point`, as for
+/// `sdf_repeat`. As there, each `local` coordinate has a rounding error of about
+/// one ULP at the size of the matching `point` component.
+///
+/// With an exact shape distance, the smallest distance is exact when the shape
+/// fits strictly inside one cell, without touching its boundary. The shape
+/// needs no symmetry and can be anywhere in the cell.
+///
+/// If the shape touches the cell boundary, neighbouring copies can meet there.
+/// Distances remain exact outside the combined shape, but are zero where
+/// copies meet, even when that join is inside the combined shape. If the
+/// shape crosses the boundary, the closest copy can be in a cell that is not
+/// among the candidates, so distances may be too large.
+///
+/// For a shape that reaches past its cell, find the cells yourself instead.
+/// Along each axis, let `h` be the farthest the shape reaches from the centre of
+/// its cell, and `s` the size of the spacing. Check the `ceil(2 * h / s) + 1`
+/// cells whose centres are closest to `point` along that axis, in every
+/// combination across the axes. Where copies overlap, the smallest distance is a
+/// bound inside the combined shape.
+///
+/// The shape must be the same in every cell. If it varies with `index`, the
+/// closest copy can also be in another cell. While every copy stays inside its
+/// own cell, those other cells are at least half a cell away. Take the smaller
+/// of the result and half the smallest component of `abs(cell)` to get a bound.
+///
+/// @family sdf_repeat_candidate
+/// @variant dim=3d
+@must_use public fn sdf_repeat_candidate_3d(point: vec3f, cell: vec3f, i: u32) -> SdfRepeatCell_3d {
+    // On each axis, one of the two centres on either side of the point is
+    // enough. Suppose the point is at or above a centre, by at most half a
+    // cell. Every part of the shape is within half a cell of its own centre,
+    // so moving a copy from the cell below into this one never takes any part
+    // farther from the point. Nor does moving one from two cells up into the
+    // next cell. The other half of the cell is the mirror image.
+    let step = (vec3u(i) >> vec3u(0u, 1u, 2u)) & vec3u(1u);
+    let centre = floor(point / cell) + vec3f(step);
+    return SdfRepeatCell_3d(point - cell * centre, vec3i(centre));
+}
+
+/// Returns one of the cells of a finite grid that can hold the copy of a shape
+/// closest to `point`, and `point`'s coordinates relative to that cell's centre.
+/// Use it to repeat a shape without mirror symmetry `count` times along each
+/// axis, for which the single cell from [`sdf_repeat_limited`] is not enough.
+///
+/// Call it once for each candidate, which `i` selects. Evaluate the shape at the
+/// returned `local` coordinates of every candidate and take the smallest
+/// distance. The `index` of the closest one can give each copy its own colour or
+/// material.
+///
+/// There are 8 candidates, with `i` from 0 to 7. A larger `i` starts again from the
+/// first, so 8 selects the same cell as 0.
+///
+/// The candidates are the cells whose centres surround `point`. Beyond the
+/// outermost centres, the edge cell stands in for the missing one, so the same
+/// cell can appear more than once. The order of the candidates says nothing
+/// about which is closest.
+///
+/// `cell` and `count` set the spacing, size and numbering of the grid, as for
+/// `sdf_repeat_limited`. As there, each `local` coordinate has a rounding error
+/// of about one ULP at the size of the matching `point` component.
+///
+/// With an exact shape distance, the smallest distance is exact when the shape
+/// fits strictly inside one cell, without touching its boundary. The shape
+/// needs no symmetry and can be anywhere in the cell.
+///
+/// If the shape touches the cell boundary, neighbouring copies can meet there.
+/// Distances remain exact outside the combined shape, but are zero where
+/// copies meet, even when that join is inside the combined shape. If the
+/// shape crosses the boundary, the closest copy can be in a cell that is not
+/// among the candidates, so distances may be too large.
+///
+/// For a shape that reaches past its cell, find the cells yourself instead.
+/// Along each axis, let `h` be the farthest the shape reaches from the centre of
+/// its cell, and `s` the size of the spacing. Check the `ceil(2 * h / s) + 1`
+/// cells whose centres are closest to `point` along that axis, in every
+/// combination across the axes. Where copies overlap, the smallest distance is a
+/// bound inside the combined shape.
+///
+/// The shape must be the same in every cell. If it varies with `index`, the
+/// closest copy can also be in another cell. While every copy stays inside its
+/// own cell, those other cells are at least half a cell away. Take the smaller
+/// of the result and half the smallest component of `abs(cell)` to get a bound.
+///
+/// These guarantees also hold for points beyond the grid.
+///
+/// This function has not been tested on NVIDIA GPUs with Vulkan, where
+/// `sdf_repeat_limited` has a
+/// [known issue](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan)
+/// with constant inputs and very large grids.
+///
+/// @family sdf_repeat_limited_candidate
+/// @variant dim=3d
+@must_use
+public fn sdf_repeat_limited_candidate_3d(
+    point: vec3f,
+    cell: vec3f,
+    count: vec3u,
+    i: u32,
+) -> SdfRepeatCell_3d {
+    // Measure centres from the grid midpoint in units of `cell`, as
+    // `sdf_repeat_limited` does: whole numbers for odd counts, and halfway
+    // between whole numbers for even counts.
+    let middle = (vec3f(count) - 1.0) * 0.5;
+    let shift = middle - floor(middle);
+
+    // Take the centres on either side of the point, as `sdf_repeat_candidate`
+    // does. Past an outermost centre, the edge cell alone is enough.
+    let step = (vec3u(i) >> vec3u(0u, 1u, 2u)) & vec3u(1u);
+    let centre = clamp(floor(point / cell - shift) + shift + vec3f(step), -middle, middle);
+    return SdfRepeatCell_3d(point - cell * centre, vec3i(centre + middle));
+}
+
 /// Returns `point` reflected onto the side of a plane that `normal`
 /// points towards. Points already on that side or on the plane stay
 /// unchanged. Evaluate a shape at the returned coordinates to mirror it
@@ -950,8 +1245,9 @@ public fn sdf_repeat_limited_mirrored_3d(
     return point - 2.0 * min(dot(point, normal) + offset, 0.0) * normal;
 }
 
-/// The result from [`sdf_repeat_polar`], identifying the selected
-/// sector and locating the point within it.
+/// The result from [`sdf_repeat_polar`] or
+/// [`sdf_repeat_polar_candidate`], identifying the selected sector and locating
+/// the point within it.
 public struct SdfRepeatPolarCell {
     /// Point coordinates rotated into sector 0, which is centred on the
     /// positive x axis. Evaluate the shape's distance at these coordinates
@@ -1006,6 +1302,8 @@ public struct SdfRepeatPolarCell {
 /// If these conditions are not met, a neighbouring copy may be closer
 /// than the selected copy, so distances may be too large.
 ///
+/// For a shape without that symmetry, use [`sdf_repeat_polar_candidate`].
+///
 /// Known issue: on Metal through wgpu, shaders are compiled with fast math
 /// enabled, so the accuracy bound of `complex_arg` is not guaranteed. A point
 /// near a sector boundary may then get a different `index`, with `local` in
@@ -1020,9 +1318,64 @@ public struct SdfRepeatPolarCell {
     let above = select(nearest, nearest + sectors, nearest < 0.0);
     let index = u32(select(above, above - sectors, above >= sectors));
 
+    return polar_cell(point, count, index);
+}
+
+// Returns `point` rotated from sector `index` into sector 0.
+fn polar_cell(point: vec2f, count: u32, index: u32) -> SdfRepeatPolarCell {
     // Rotate back by the sector's angle: multiply by the conjugate root of unity.
     let turn = complex_conj_vec2f(complex_root_of_unity(index, count));
     return SdfRepeatPolarCell(complex_mul_vec2f(turn, point), index);
+}
+
+/// Returns one of the two sectors that can hold the copy of a shape closest to
+/// `point` when the plane is divided into `count` equal angular sectors around
+/// the origin, and `point` rotated from that sector into sector 0. Use it to
+/// repeat a shape without mirror symmetry, for which the single sector from
+/// [`sdf_repeat_polar`] is not enough.
+///
+/// `i` selects the candidate: 0 for the sector that contains `point`, as
+/// `sdf_repeat_polar` returns it, and 1 for the sector next to it on the
+/// side where `point` lies. Evaluate the shape at the returned `local`
+/// coordinates of both and take the smaller distance. The `index` of the
+/// closer one can give each copy its own colour or material. Any other even `i`
+/// gives the same result as 0, and any other odd `i` the same as 1.
+///
+/// Sectors are numbered as for `sdf_repeat_polar`, and each component of `local`
+/// has the same error as there. `count` must be from 1 to 2^24, inclusive. With
+/// a count of 1, both candidates are sector 0.
+///
+/// With an exact shape distance, the smaller distance is exact when the shape
+/// fits strictly inside sector 0, without touching its boundary, and `count`
+/// is at most 8192. The shape needs no symmetry and can be anywhere in the
+/// sector. With more sectors, the error in `point`'s angle can exceed half a
+/// sector, so both candidates can miss the closest copy.
+///
+/// If the shape touches the sector boundary, neighbouring copies can meet
+/// there. Distances remain exact outside the combined shape, but are zero
+/// where copies meet, even when that join is inside the combined shape. If the
+/// shape crosses the boundary, or varies with `index`, the closest copy can be
+/// in another sector, so distances may be too large.
+///
+/// Known issue: on Metal through wgpu, the error of the angle is not
+/// guaranteed, as for `sdf_repeat_polar`, so neither is the limit of 8192
+/// sectors. See [known issues](../known_issues.md#fast-math-on-metal).
+@must_use
+public fn sdf_repeat_polar_candidate(point: vec2f, count: u32, i: u32) -> SdfRepeatPolarCell {
+    // The copies of any one part of the shape are equally spaced on a circle,
+    // and the closest is the one at the smallest angle from the point. As
+    // in a grid, it is in one of the two sectors whose centre directions are on
+    // either side of the point.
+    let nearest = sdf_repeat_polar(point, count);
+    if (i & 1u) == 0u {
+        return nearest;
+    }
+
+    // Near a sector boundary, the point may be given the wrong one of the two
+    // sectors that meet there. The other is then the neighbour picked here, so
+    // the pair stays the same.
+    let step = select(count - 1u, 1u, nearest.local.y >= 0.0);
+    return polar_cell(point, count, (nearest.index + step) % count);
 }
 
 // Returns `angle` minus the nearest whole number of turns, within [-π, π],

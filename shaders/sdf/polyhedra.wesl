@@ -75,3 +75,59 @@ import nibe_gpu::sdf::primitives::sdf_equilateral_triangle;
     let half_edge = radius / sqrt(1.0 + phi * phi);
     return face_distance(p, tangent, half_edge * ((1.0 + phi) / sqrt_3), half_edge);
 }
+
+/// Returns the signed distance from `point` to a regular dodecahedron centred
+/// on the origin. Its vertices are `(±1, ±1, ±1)`, and `(±1/φ, 0, ±φ)` and
+/// their cyclic permutations, with independent signs and φ the golden ratio.
+/// Scale each vertex by `radius / sqrt(3)`.
+///
+/// Each vertex points in the same direction as the centre of a face of
+/// [`sdf_icosahedron`], and each face centre in the same direction as one of
+/// its vertices.
+///
+/// `radius` is the nonnegative distance to each vertex from the origin.
+/// Zero gives the distance to the origin.
+@must_use public fn sdf_dodecahedron(point: vec3f, radius: f32) -> f32 {
+    // The face normals point along (0, ±1, ±φ) and its cyclic permutations.
+    // Fold into the positive octant, then cycle the axes so that the nearest
+    // face is the one facing (0, 1, φ).
+    let phi = golden_ratio;
+    let folded = abs(point);
+    let heights = folded.yzx + phi * folded.zxy;
+    var p = folded;
+    if heights.y > max(heights.x, heights.z) {
+        p = folded.yzx;
+    } else if heights.z > heights.x {
+        p = folded.zxy;
+    }
+
+    // Inside, the nearest point is on that face's plane.
+    let normal_length = sqrt(1.0 + phi * phi);
+    let face = vec3f(0.0, 1.0, phi) / normal_length;
+    let inradius = radius * ((1.0 + phi) / (sqrt_3 * normal_length));
+    let height = dot(p, face) - inradius;
+    if height <= 0.0 {
+        return height;
+    }
+
+    // Outside, find the adjacent face nearest to the point. The folds leave
+    // only three of the five. The nearest side of the pentagon is shared
+    // with it.
+    let neighbours = vec3f(phi * p.x + p.z, p.x + phi * p.y, phi * p.z - p.y);
+    var side = vec3f(0.0, -1.0, phi);
+    if neighbours.x >= max(neighbours.y, neighbours.z) {
+        side = vec3f(phi, 0.0, 1.0);
+    } else if neighbours.y >= neighbours.z {
+        side = vec3f(1.0, phi, 0.0);
+    }
+    side /= normal_length;
+
+    // Adjacent normals have cosine 1 / sqrt(5) and sine 2 / sqrt(5), with
+    // sqrt(5) = 2φ - 1. Within the face's plane, measure how far the point is
+    // beyond that side, and beyond the side's ends.
+    let root_five = 2.0 * phi - 1.0;
+    let half_edge = radius / (sqrt_3 * phi);
+    let beyond_side = 0.5 * (root_five * (dot(p, side) - inradius) - height);
+    let beyond_end = 0.5 * root_five * abs(dot(p, cross(face, side))) - half_edge;
+    return length(vec3f(height, max(beyond_side, 0.0), max(beyond_end, 0.0)));
+}
