@@ -83,7 +83,6 @@ import nibe_gpu::math::smoothing::{
     fade_quintic_vec2f,
     fade_quintic_vec3f
 };
-import nibe_gpu::math::integer::division::{rem_euclid_vec2i, rem_euclid_vec3i};
 import nibe_gpu::noise::split::{Split_2d, Split_3d, split_from_2d, split_from_3d};
 
 // Lattice gradients, shared by `nibe_gpu::noise::gradient` and
@@ -138,6 +137,52 @@ fn lattice_gradient_vec3f(cell: vec3i, seed: u32) -> vec3f {
         );
 }
 
+// Wraps `cell` into `[0, period)` in each component. Accepts every `i32` cell
+// and every `period` of at least 1. Unlike `rem_euclid`, it avoids whole-number
+// division, which is slow on many GPUs.
+fn wrap_cell_vec2i(cell: vec2i, period: vec2i) -> vec2i {
+    // Shrink the reciprocal by more than the worst rounding error of the
+    // products below. The quotients then never overshoot, so `rest` never
+    // overflows.
+    let per_period = 0.99999905 / vec2f(period);
+
+    // The first round leaves at most one period plus a few thousand. The second
+    // leaves less than two periods, on the same side of zero as `cell`.
+    var rest = cell;
+    rest -= vec2i(vec2f(rest) * per_period) * period;
+    rest -= vec2i(vec2f(rest) * per_period) * period;
+    rest += select(vec2i(0), period, rest < vec2i(0));
+
+    // The answer is `rest` or one period to either side. As unsigned numbers,
+    // the one inside `[0, period)` is the smallest, even if the others wrap.
+    let below = bitcast<vec2u>(rest - period);
+    let above = bitcast<vec2u>(rest + period);
+    return bitcast<vec2i>(min(bitcast<vec2u>(rest), min(below, above)));
+}
+
+// Wraps `cell` into `[0, period)` in each component. Accepts every `i32` cell
+// and every `period` of at least 1. Unlike `rem_euclid`, it avoids whole-number
+// division, which is slow on many GPUs.
+fn wrap_cell_vec3i(cell: vec3i, period: vec3i) -> vec3i {
+    // Shrink the reciprocal by more than the worst rounding error of the
+    // products below. The quotients then never overshoot, so `rest` never
+    // overflows.
+    let per_period = 0.99999905 / vec3f(period);
+
+    // The first round leaves at most one period plus a few thousand. The second
+    // leaves less than two periods, on the same side of zero as `cell`.
+    var rest = cell;
+    rest -= vec3i(vec3f(rest) * per_period) * period;
+    rest -= vec3i(vec3f(rest) * per_period) * period;
+    rest += select(vec3i(0), period, rest < vec3i(0));
+
+    // The answer is `rest` or one period to either side. As unsigned numbers,
+    // the one inside `[0, period)` is the smallest, even if the others wrap.
+    let below = bitcast<vec3u>(rest - period);
+    let above = bitcast<vec3u>(rest + period);
+    return bitcast<vec3i>(min(bitcast<vec3u>(rest), min(below, above)));
+}
+
 /// Returns one of 16 unit vectors in the plane, up to `f32` rounding.
 ///
 /// The low four bits of `index` count anticlockwise from +x in steps of
@@ -163,7 +208,7 @@ fn corner_gradients_vec2f(cell: vec2i, seed: u32) -> mat4x2f {
 fn corner_gradients_periodic_vec2f(cell: vec2i, period: vec2i, seed: u32) -> mat4x2f {
     // The near corner, wrapped, and the far corner one cell on, wrapped back to 0
     // at the period, so `cell + 1` is never formed.
-    let near = rem_euclid_vec2i(cell, period);
+    let near = wrap_cell_vec2i(cell, period);
     let far = select(near + 1, vec2i(0), near + 1 == period);
     return mat4x2f(
             lattice_gradient_vec2f(near, seed),
@@ -430,7 +475,7 @@ fn corner_gradients_vec3f(cell: vec3i, seed: u32) -> Corners3 {
 fn corner_gradients_periodic_vec3f(cell: vec3i, period: vec3i, seed: u32) -> Corners3 {
     // The near corner, wrapped, and the far corner one cell on, wrapped back to 0
     // at the period, so `cell + 1` is never formed.
-    let n = rem_euclid_vec3i(cell, period);
+    let n = wrap_cell_vec3i(cell, period);
     let f = select(n + 1, vec3i(0), n + 1 == period);
     return Corners3(
             mat4x3f(

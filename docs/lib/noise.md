@@ -1400,7 +1400,7 @@ fn sample_cell(fraction: vec2f, hashes: vec4u) -> vec3f {
 
 ### gradient_direction
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L146" title="View the first implementation of gradient_direction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L191" title="View the first implementation of gradient_direction on GitHub">Source</a></p>
 
 Returns one of 16 unit vectors in the plane, up to `f32` rounding.
 
@@ -1414,7 +1414,7 @@ The low four bits of `index` count anticlockwise from +x in steps of
 
 #### `nibe_gpu::noise::gradient::gradient_direction`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L146" title="View gradient_direction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L191" title="View gradient_direction on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1429,7 +1429,7 @@ public fn gradient_direction(index: u32) -> vec2f
 
 ### gradient_noise
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L350" title="View the first implementation of gradient_noise on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L395" title="View the first implementation of gradient_noise on GitHub">Source</a></p>
 
 The same as [`gradient_noise_split`](noise.md#noise-gradient--fn-family-gradient_noise_split) at
 [`split_from(position)`](noise.md#noise-split--fn-family-split_from).
@@ -1445,7 +1445,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L350" title="View gradient_noise_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L395" title="View gradient_noise_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1460,7 +1460,7 @@ Returns 2D gradient noise at `position` for `seed`.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L559" title="View gradient_noise_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L604" title="View gradient_noise_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1477,7 +1477,7 @@ Returns 3D gradient noise at `position` for `seed`.
 
 ### gradient_noise_cell
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L262" title="View the first implementation of gradient_noise_cell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L307" title="View the first implementation of gradient_noise_cell on GitHub">Source</a></p>
 
 Returns 2D gradient noise at `fraction` inside one cell, using a quintic
 fade to blend the four corner ramps.
@@ -1498,7 +1498,7 @@ to choose unit gradients by index.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_cell`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L262" title="View gradient_noise_cell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L307" title="View gradient_noise_cell on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1513,7 +1513,7 @@ public fn gradient_noise_cell(fraction: vec2f, gradients: mat4x2f) -> f32
 
 ### gradient_noise_cell_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L277" title="View the first implementation of gradient_noise_cell_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L322" title="View the first implementation of gradient_noise_cell_grad on GitHub">Source</a></p>
 
 Returns [`gradient_noise_cell`](noise.md#noise-gradient--fn-gradient_noise_cell) and its gradient as `(value, d/dx, d/dy)`.
 
@@ -1532,7 +1532,7 @@ vector, up to rounding.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_cell_grad`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L277" title="View gradient_noise_cell_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L322" title="View gradient_noise_cell_grad on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1547,7 +1547,7 @@ public fn gradient_noise_cell_grad(fraction: vec2f, gradients: mat4x2f) -> vec3f
 
 ### gradient_noise_cell_hessian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L292" title="View the first implementation of gradient_noise_cell_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L337" title="View the first implementation of gradient_noise_cell_hessian on GitHub">Source</a></p>
 
 Returns the second derivatives of [`gradient_noise_cell`](noise.md#noise-gradient--fn-gradient_noise_cell) as
 `(d2/dx2, d2/dxdy, d2/dy2)`, per cell squared.
@@ -1566,7 +1566,7 @@ All three derivatives vanish at the corners.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_cell_hessian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L292" title="View gradient_noise_cell_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L337" title="View gradient_noise_cell_hessian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1581,7 +1581,7 @@ public fn gradient_noise_cell_hessian(fraction: vec2f, gradients: mat4x2f) -> ve
 
 ### gradient_noise_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L367" title="View the first implementation of gradient_noise_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L412" title="View the first implementation of gradient_noise_grad on GitHub">Source</a></p>
 
 The same as [`gradient_noise_split_grad`](noise.md#noise-gradient--fn-family-gradient_noise_split_grad) at
 [`split_from(position)`](noise.md#noise-split--fn-family-split_from).
@@ -1597,7 +1597,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L367" title="View gradient_noise_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L412" title="View gradient_noise_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1613,7 +1613,7 @@ Returns 2D gradient noise at `position` for `seed`, with its gradient:
 
 #### `nibe_gpu::noise::gradient::gradient_noise_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L576" title="View gradient_noise_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L621" title="View gradient_noise_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1631,7 +1631,7 @@ Returns 3D gradient noise at `position` for `seed`, with its gradient:
 
 ### gradient_noise_hessian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L381" title="View the first implementation of gradient_noise_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L426" title="View the first implementation of gradient_noise_hessian on GitHub">Source</a></p>
 
 Returns the second derivatives of 2D gradient noise at `position` for
 `seed`: `(d2/dx2, d2/dxdy, d2/dy2)`.
@@ -1650,7 +1650,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_hessian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L381" title="View gradient_noise_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L426" title="View gradient_noise_hessian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1665,7 +1665,7 @@ public fn gradient_noise_hessian(position: vec2f, seed: u32) -> vec3f
 
 ### gradient_noise_periodic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L634" title="View the first implementation of gradient_noise_periodic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L679" title="View the first implementation of gradient_noise_periodic on GitHub">Source</a></p>
 
 The same as [`gradient_noise_periodic_split`](noise.md#noise-gradient--fn-family-gradient_noise_periodic_split) at
 [`split_from(position)`](noise.md#noise-split--fn-family-split_from).
@@ -1682,7 +1682,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L634" title="View gradient_noise_periodic_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L679" title="View gradient_noise_periodic_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1698,7 +1698,7 @@ every `period` units along each axis.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L711" title="View gradient_noise_periodic_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L756" title="View gradient_noise_periodic_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1716,7 +1716,7 @@ every `period` units along each axis.
 
 ### gradient_noise_periodic_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L652" title="View the first implementation of gradient_noise_periodic_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L697" title="View the first implementation of gradient_noise_periodic_grad on GitHub">Source</a></p>
 
 The same as [`gradient_noise_periodic_split_grad`](noise.md#noise-gradient--fn-family-gradient_noise_periodic_split_grad) at
 [`split_from(position)`](noise.md#noise-split--fn-family-split_from).
@@ -1733,7 +1733,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L652" title="View gradient_noise_periodic_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L697" title="View gradient_noise_periodic_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1749,7 +1749,7 @@ every `period` units along each axis, with its gradient: `(value, d/dx, d/dy)`.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L729" title="View gradient_noise_periodic_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L774" title="View gradient_noise_periodic_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1767,7 +1767,7 @@ every `period` units along each axis, with its gradient: `(value, d/dx, d/dy, d/
 
 ### gradient_noise_periodic_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L594" title="View the first implementation of gradient_noise_periodic_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L639" title="View the first implementation of gradient_noise_periodic_split on GitHub">Source</a></p>
 
 The noise repeats every `period` cells along each axis: it takes the same
 value at `p` and at `p` moved by any whole number of periods, so it tiles
@@ -1784,7 +1784,7 @@ accepted.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L594" title="View gradient_noise_periodic_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L639" title="View gradient_noise_periodic_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1800,7 +1800,7 @@ repeating every `period` cells.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L671" title="View gradient_noise_periodic_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L716" title="View gradient_noise_periodic_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1818,7 +1818,7 @@ repeating every `period` cells.
 
 ### gradient_noise_periodic_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L615" title="View the first implementation of gradient_noise_periodic_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L660" title="View the first implementation of gradient_noise_periodic_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`gradient_noise_periodic_split`](noise.md#noise-gradient--fn-family-gradient_noise_periodic_split) gives, up to
 rounding. The gradient is the rate of change per cell, along each axis.
@@ -1838,7 +1838,7 @@ accepted.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L615" title="View gradient_noise_periodic_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L660" title="View gradient_noise_periodic_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1854,7 +1854,7 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy)`.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L692" title="View gradient_noise_periodic_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L737" title="View gradient_noise_periodic_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1872,7 +1872,7 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 
 ### gradient_noise_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L308" title="View the first implementation of gradient_noise_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L353" title="View the first implementation of gradient_noise_split on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="gradient_noise_split" data-axes="dim">
 
@@ -1880,7 +1880,7 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L308" title="View gradient_noise_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L353" title="View gradient_noise_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1902,7 +1902,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L528" title="View gradient_noise_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L573" title="View gradient_noise_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1926,7 +1926,7 @@ far corners can be addressed.
 
 ### gradient_noise_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L323" title="View the first implementation of gradient_noise_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L368" title="View the first implementation of gradient_noise_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`gradient_noise_split`](noise.md#noise-gradient--fn-family-gradient_noise_split) gives, up to rounding.
 The gradient is the rate of change per cell, along each axis.
@@ -1937,7 +1937,7 @@ The gradient is the rate of change per cell, along each axis.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L323" title="View gradient_noise_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L368" title="View gradient_noise_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1956,7 +1956,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L543" title="View gradient_noise_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L588" title="View gradient_noise_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1977,7 +1977,7 @@ far corners can be addressed.
 
 ### gradient_noise_split_hessian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L334" title="View the first implementation of gradient_noise_split_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L379" title="View the first implementation of gradient_noise_split_hessian on GitHub">Source</a></p>
 
 Returns the second derivatives of 2D gradient noise at split coordinate `p`
 for `seed`: `(d2/dx2, d2/dxdy, d2/dy2)`, per cell squared.
@@ -1993,7 +1993,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_hessian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L334" title="View gradient_noise_split_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L379" title="View gradient_noise_split_hessian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

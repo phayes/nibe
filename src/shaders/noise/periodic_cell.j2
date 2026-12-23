@@ -1,0 +1,31 @@
+{#
+  Private helper for noise that repeats. Call `define_wrap_cell(i)` once at
+  module scope for each integer vector type `i`.
+#}
+
+{% macro define_wrap_cell(i) -%}
+{% set f = types(kind="float", lanes=i.lanes)[0] %}
+{% set u = types(kind="integer", signed=false, lanes=i.lanes)[0] %}
+// Wraps `cell` into `[0, period)` in each component. Accepts every `i32` cell
+// and every `period` of at least 1. Unlike `rem_euclid`, it avoids whole-number
+// division, which is slow on many GPUs.
+fn wrap_cell_{{ i.name }}(cell: {{ i.wgsl }}, period: {{ i.wgsl }}) -> {{ i.wgsl }} {
+    // Shrink the reciprocal by more than the worst rounding error of the
+    // products below. The quotients then never overshoot, so `rest` never
+    // overflows.
+    let per_period = 0.99999905 / {{ f.wgsl }}(period);
+
+    // The first round leaves at most one period plus a few thousand. The second
+    // leaves less than two periods, on the same side of zero as `cell`.
+    var rest = cell;
+    rest -= {{ i.wgsl }}({{ f.wgsl }}(rest) * per_period) * period;
+    rest -= {{ i.wgsl }}({{ f.wgsl }}(rest) * per_period) * period;
+    rest += select({{ i.wgsl }}(0), period, rest < {{ i.wgsl }}(0));
+
+    // The answer is `rest` or one period to either side. As unsigned numbers,
+    // the one inside `[0, period)` is the smallest, even if the others wrap.
+    let below = bitcast<{{ u.wgsl }}>(rest - period);
+    let above = bitcast<{{ u.wgsl }}>(rest + period);
+    return bitcast<{{ i.wgsl }}>(min(bitcast<{{ u.wgsl }}>(rest), min(below, above)));
+}
+{%- endmacro %}

@@ -153,6 +153,103 @@ fn test_gradient_noise_periodic_split_tiles_vec3f() -> vec2<bool> {
         );
 }
 
+// The private helper that wraps cells must give the exact remainder. Each case
+// lists a cell, a period and the remainder, worked out in Python's exact
+// integers. The cases cover the `i32` extremes, a period of 1, cells next to a
+// whole number of periods, and cells beyond 2^24, which `f32` rounds.
+
+// Wraps `cell` into `[0, period)` in each component. Accepts every `i32` cell
+// and every `period` of at least 1. Unlike `rem_euclid`, it avoids whole-number
+// division, which is slow on many GPUs.
+fn wrap_cell_vec2i(cell: vec2i, period: vec2i) -> vec2i {
+    // Shrink the reciprocal by more than the worst rounding error of the
+    // products below. The quotients then never overshoot, so `rest` never
+    // overflows.
+    let per_period = 0.99999905 / vec2f(period);
+
+    // The first round leaves at most one period plus a few thousand. The second
+    // leaves less than two periods, on the same side of zero as `cell`.
+    var rest = cell;
+    rest -= vec2i(vec2f(rest) * per_period) * period;
+    rest -= vec2i(vec2f(rest) * per_period) * period;
+    rest += select(vec2i(0), period, rest < vec2i(0));
+
+    // The answer is `rest` or one period to either side. As unsigned numbers,
+    // the one inside `[0, period)` is the smallest, even if the others wrap.
+    let below = bitcast<vec2u>(rest - period);
+    let above = bitcast<vec2u>(rest + period);
+    return bitcast<vec2i>(min(bitcast<vec2u>(rest), min(below, above)));
+}
+
+// Wraps `cell` into `[0, period)` in each component. Accepts every `i32` cell
+// and every `period` of at least 1. Unlike `rem_euclid`, it avoids whole-number
+// division, which is slow on many GPUs.
+fn wrap_cell_vec3i(cell: vec3i, period: vec3i) -> vec3i {
+    // Shrink the reciprocal by more than the worst rounding error of the
+    // products below. The quotients then never overshoot, so `rest` never
+    // overflows.
+    let per_period = 0.99999905 / vec3f(period);
+
+    // The first round leaves at most one period plus a few thousand. The second
+    // leaves less than two periods, on the same side of zero as `cell`.
+    var rest = cell;
+    rest -= vec3i(vec3f(rest) * per_period) * period;
+    rest -= vec3i(vec3f(rest) * per_period) * period;
+    rest += select(vec3i(0), period, rest < vec3i(0));
+
+    // The answer is `rest` or one period to either side. As unsigned numbers,
+    // the one inside `[0, period)` is the smallest, even if the others wrap.
+    let below = bitcast<vec3u>(rest - period);
+    let above = bitcast<vec3u>(rest + period);
+    return bitcast<vec3i>(min(bitcast<vec3u>(rest), min(below, above)));
+}
+
+const wrapped_cells =
+    array<array<vec3i, 3>, 10>(
+        array(vec3i(-2147483647i - 1i), vec3i(3i, 7i, 2147483646i), vec3i(1i, 5i, 2147483644i)),
+        array(vec3i(2147483647i), vec3i(5i, 1000003i, 2147483647i), vec3i(2i, 477206i, 0i)),
+        array(
+            vec3i(-2147483647i, 2147483646i, -2147483641i),
+            vec3i(2147483647i, 2147483000i, 64i),
+            vec3i(0i, 646i, 7i),
+        ),
+        array(
+            vec3i(2000000003i, -1999999997i, 1999999999i),
+            vec3i(7i, 9i, 1000i),
+            vec3i(1i, 1i, 999i),
+        ),
+        array(
+            vec3i(-2147483646i, -2147480000i, 2147483645i),
+            vec3i(2147483647i, 2147483645i, 2147483647i),
+            vec3i(1i, 3645i, 2147483645i),
+        ),
+        array(vec3i(16777217i, -16777217i, 33554435i), vec3i(3i, 5i, 11i), vec3i(2i, 3i, 2i)),
+        array(vec3i(-1i, -2i, -7i), vec3i(4096i, 2147483647i, 8i), vec3i(4095i, 2147483645i, 1i)),
+        array(
+            vec3i(1073741824i, -1073741825i, 1073741823i),
+            vec3i(1073741823i, 536870912i, 46341i),
+            vec3i(1i, 536870911i, 20853i),
+        ),
+        array(vec3i(-2147483647i - 1i, 2147483647i, -1i), vec3i(1i), vec3i(0i)),
+        array(vec3i(0i, 6i, -6i), vec3i(2147483647i, 3i, 2i), vec3i(0i)),
+    );
+
+// Returns one bit for each case with a wrong 2D remainder in `x` and a wrong 3D
+// remainder in `y`.
+@expects(vec2u(0u))
+fn test_wrap_cell_is_exact() -> vec2u {
+    let cases = wrapped_cells;
+    var wrong = vec2u(0u);
+    for(var i = 0u; i < 10u; i++) {
+        let is_right = vec2(
+                all(wrap_cell_vec2i(cases[i][0].xy, cases[i][1].xy) == cases[i][2].xy),
+                all(wrap_cell_vec3i(cases[i][0], cases[i][1]) == cases[i][2]),
+            );
+        wrong |= select(vec2u(1u << i), vec2u(0u), is_right);
+    }
+    return wrong;
+}
+
 // Continuity across the seam: fraction 0 of cell `period` (cell 0 after
 // wrapping) against fraction `1 - 2^-24` of cell `period - 1`, whose far corner
 // wraps to 0. As in the gradient noise tests, the tolerances are 1e-5 and 5e-5.
