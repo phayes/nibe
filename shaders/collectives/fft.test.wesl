@@ -829,6 +829,558 @@ fn test_inverse_fft_irregular_4096(ctx: WorkgroupContext) -> bool {
     return ok;
 }
 
+// Real and imaginary parts from 0 to 1 have a large average, so element 0 of
+// the result is far larger than the rest. Its magnitude is at least
+// 0.68 * points, or 0.68 for the inverse. Allow the documented 2^-20 of that.
+// The expected values are direct sums in double precision by Python 3.14.8
+// (`math.fsum`) and agree with NumPy 2.4.4 (`numpy.fft`) to within 2e-13.
+
+@expects(true)
+fn test_fft_positive_64(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 64u {
+        return true;
+    }
+    let span = 16u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = fft(0.25 * scattered_elements(elements) + half, 64u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68 * 64.0);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(31.8359375, 30.9179688)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(0.286772853, -1.02069358)) < tolerance);
+        }
+
+        if elements[k] == 21u {
+            ok = ok && all(abs(result[k] - vec2f(1.69832535, -0.869117574)) < tolerance);
+        }
+
+        if elements[k] == 33u {
+            ok = ok && all(abs(result[k] - vec2f(-0.683490129, -0.161468287)) < tolerance);
+        }
+
+        if elements[k] == 62u {
+            ok = ok && all(abs(result[k] - vec2f(-1.31646618, -1.04356814)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_inverse_fft_positive_64(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 64u {
+        return true;
+    }
+    let span = 16u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = inverse_fft(0.25 * scattered_elements(elements) + half, 64u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(0.497436523, 0.483093262)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(0.000384372359, -0.0200447907)) < tolerance);
+        }
+
+        if elements[k] == 21u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00198400275, -0.0421002984)) < tolerance);
+        }
+
+        if elements[k] == 33u {
+            ok = ok && all(abs(result[k] - vec2f(-0.0130410229, -0.00488443157)) < tolerance);
+        }
+
+        if elements[k] == 62u {
+            ok = ok && all(abs(result[k] - vec2f(0.000741787303, 0.00500581925)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_fft_positive_128(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 128u {
+        return true;
+    }
+    let span = 32u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = fft(0.25 * scattered_elements(elements) + half, 128u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68 * 128.0);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(63.1367188, 63.3671875)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.776298209, -0.718562037)) < tolerance);
+        }
+
+        if elements[k] == 42u {
+            ok = ok && all(abs(result[k] - vec2f(3.94732394, -0.203078289)) < tolerance);
+        }
+
+        if elements[k] == 65u {
+            ok = ok && all(abs(result[k] - vec2f(2.23329682, -0.76000906)) < tolerance);
+        }
+
+        if elements[k] == 126u {
+            ok = ok && all(abs(result[k] - vec2f(-0.446852716, -1.52164253)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_inverse_fft_positive_128(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 128u {
+        return true;
+    }
+    let span = 32u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = inverse_fft(0.25 * scattered_elements(elements) + half, 128u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(0.493255615, 0.495056152)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00216821651, -0.00171715266)) < tolerance);
+        }
+
+        if elements[k] == 42u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00619543329, -0.0386204507)) < tolerance);
+        }
+
+        if elements[k] == 65u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00184441164, -0.0252296138)) < tolerance);
+        }
+
+        if elements[k] == 126u {
+            ok = ok && all(abs(result[k] - vec2f(0.00410584981, -0.00429094558)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_fft_positive_256(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 256u {
+        return true;
+    }
+    let span = 64u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = fft(0.25 * scattered_elements(elements) + half, 256u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68 * 256.0);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(127.136719, 126.867188)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.629108727, -0.411190757)) < tolerance);
+        }
+
+        if elements[k] == 85u {
+            ok = ok && all(abs(result[k] - vec2f(2.69450078, -1.89839071)) < tolerance);
+        }
+
+        if elements[k] == 129u {
+            ok = ok && all(abs(result[k] - vec2f(-1.37077496, 0.0563721008)) < tolerance);
+        }
+
+        if elements[k] == 254u {
+            ok = ok && all(abs(result[k] - vec2f(0.7099534, -0.0845843665)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_inverse_fft_positive_256(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 256u {
+        return true;
+    }
+    let span = 64u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = inverse_fft(0.25 * scattered_elements(elements) + half, 256u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(0.496627808, 0.495574951)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00228477732, -0.00143353525)) < tolerance);
+        }
+
+        if elements[k] == 85u {
+            ok = ok && all(abs(result[k] - vec2f(0.00352459749, -0.0144163849)) < tolerance);
+        }
+
+        if elements[k] == 129u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00411119473, 0.00146359848)) < tolerance);
+        }
+
+        if elements[k] == 254u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00356058353, -0.00666424668)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_fft_positive_512(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 512u {
+        return true;
+    }
+    let span = 128u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = fft(0.25 * scattered_elements(elements) + half, 512u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68 * 512.0);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(254.738281, 254.265625)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.0639526761, -0.479738841)) < tolerance);
+        }
+
+        if elements[k] == 170u {
+            ok = ok && all(abs(result[k] - vec2f(0.626047238, -1.74409078)) < tolerance);
+        }
+
+        if elements[k] == 257u {
+            ok = ok && all(abs(result[k] - vec2f(-2.93538283, 0.0251475242)) < tolerance);
+        }
+
+        if elements[k] == 510u {
+            ok = ok && all(abs(result[k] - vec2f(-0.87862664, 0.444175016)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_inverse_fft_positive_512(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 512u {
+        return true;
+    }
+    let span = 128u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = inverse_fft(0.25 * scattered_elements(elements) + half, 512u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(0.497535706, 0.496612549)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00100850568, -0.00182058803)) < tolerance);
+        }
+
+        if elements[k] == 170u {
+            ok = ok && all(abs(result[k] - vec2f(0.0014609317, -0.00316824412)) < tolerance);
+        }
+
+        if elements[k] == 257u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00199461186, 0.00378767398)) < tolerance);
+        }
+
+        if elements[k] == 510u {
+            ok = ok && all(abs(result[k] - vec2f(-0.00281302493, -0.000229427949)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_fft_positive_1024(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 1024u {
+        return true;
+    }
+    let span = 256u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = fft(0.25 * scattered_elements(elements) + half, 1024u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68 * 1024.0);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(509.375, 509.628906)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.524744273, -0.766018421)) < tolerance);
+        }
+
+        if elements[k] == 341u {
+            ok = ok && all(abs(result[k] - vec2f(-0.777517052, -0.761742289)) < tolerance);
+        }
+
+        if elements[k] == 513u {
+            ok = ok && all(abs(result[k] - vec2f(0.767657533, -1.80267058)) < tolerance);
+        }
+
+        if elements[k] == 1022u {
+            ok = ok && all(abs(result[k] - vec2f(-1.21961843, -1.122667)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_inverse_fft_positive_1024(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 1024u {
+        return true;
+    }
+    let span = 256u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = inverse_fft(0.25 * scattered_elements(elements) + half, 1024u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(0.497436523, 0.497684479)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.000224682939, -0.000460302224)) < tolerance);
+        }
+
+        if elements[k] == 341u {
+            ok = ok && all(abs(result[k] - vec2f(-0.000228858848, -0.000213453807)) < tolerance);
+        }
+
+        if elements[k] == 513u {
+            ok = ok && all(abs(result[k] - vec2f(0.000787672681, -0.00172241336)) < tolerance);
+        }
+
+        if elements[k] == 1022u {
+            ok = ok && all(abs(result[k] - vec2f(0.000123606685, 0.000218285818)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_fft_positive_2048(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 2048u {
+        return true;
+    }
+    let span = 512u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = fft(0.25 * scattered_elements(elements) + half, 2048u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68 * 2048.0);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(1019.35156, 1019.65234)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.952058156, -0.565619519)) < tolerance);
+        }
+
+        if elements[k] == 682u {
+            ok = ok && all(abs(result[k] - vec2f(-0.634543051, -1.72941978)) < tolerance);
+        }
+
+        if elements[k] == 1025u {
+            ok = ok && all(abs(result[k] - vec2f(-0.190205053, 0.708502847)) < tolerance);
+        }
+
+        if elements[k] == 2046u {
+            ok = ok && all(abs(result[k] - vec2f(0.514652167, -1.15585687)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_inverse_fft_positive_2048(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 2048u {
+        return true;
+    }
+    let span = 512u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = inverse_fft(0.25 * scattered_elements(elements) + half, 2048u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(0.497730255, 0.497877121)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.000210192496, -0.0000215017549)) < tolerance);
+        }
+
+        if elements[k] == 682u {
+            ok = ok && all(abs(result[k] - vec2f(0.000358069351, -0.000176538427)) < tolerance);
+        }
+
+        if elements[k] == 1025u {
+            ok = ok && all(abs(result[k] - vec2f(-0.000832322557, -0.00039350034)) < tolerance);
+        }
+
+        if elements[k] == 2046u {
+            ok = ok && all(abs(result[k] - vec2f(0.0000780093349, -0.000737668905)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_fft_positive_4096(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 4096u {
+        return true;
+    }
+    let span = 1024u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = fft(0.25 * scattered_elements(elements) + half, 4096u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68 * 4096.0);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(2040.13281, 2038.87109)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(0.197575483, -0.668631819)) < tolerance);
+        }
+
+        if elements[k] == 1365u {
+            ok = ok && all(abs(result[k] - vec2f(4.10597119, -3.15756167)) < tolerance);
+        }
+
+        if elements[k] == 2049u {
+            ok = ok && all(abs(result[k] - vec2f(-2.00249519, 1.10627607)) < tolerance);
+        }
+
+        if elements[k] == 4094u {
+            ok = ok && all(abs(result[k] - vec2f(0.387414721, -0.306505819)) < tolerance);
+        }
+    }
+    return ok;
+}
+
+@expects(true)
+fn test_inverse_fft_positive_4096(ctx: WorkgroupContext) -> bool {
+    if 4u * WORKGROUP_SIZE < 4096u {
+        return true;
+    }
+    let span = 1024u;
+    let elements = ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = inverse_fft(0.25 * scattered_elements(elements) + half, 4096u, ctx);
+    if (ctx.index / span + 1u) * span > WORKGROUP_SIZE {
+        return true;
+    }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * 0.68);
+    for(var k = 0u; k < 4u; k++) {
+        if elements[k] == 0u {
+            ok = ok && all(abs(result[k] - vec2f(0.4980793, 0.497771263)) < tolerance);
+        }
+
+        if elements[k] == 1u {
+            ok = ok && all(abs(result[k] - vec2f(-0.0000799467604, -0.000291423153)) < tolerance);
+        }
+
+        if elements[k] == 1365u {
+            ok = ok && all(abs(result[k] - vec2f(0.000527702128, -0.00124562132)) < tolerance);
+        }
+
+        if elements[k] == 2049u {
+            ok = ok && all(abs(result[k] - vec2f(-0.000513273883, 0.000245703477)) < tolerance);
+        }
+
+        if elements[k] == 4094u {
+            ok = ok && all(abs(result[k] - vec2f(-0.000168356428, -0.000337770623)) < tolerance);
+        }
+    }
+    return ok;
+}
+
 fn scattered(ctx: WorkgroupContext) -> mat4x2f {
     return scattered_elements(ctx.index + WORKGROUP_SIZE * vec4u(0u, 1u, 2u, 3u));
 }

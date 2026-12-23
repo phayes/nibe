@@ -1,6 +1,7 @@
-{# Checks that the workgroup can fit at least one valid transform of `points` samples. #}
-{% macro size_ok() -%}
-is_power_of_two_u32(points) && points >= 4u && points <= 4u * WORKGROUP_SIZE
+{# Checks that the workgroup can fit at least one valid transform of `points` samples.
+   Each lane holds `per_lane` samples: 4 complex numbers, or 8 real numbers in a packed transform. #}
+{% macro size_ok(per_lane=4) -%}
+is_power_of_two_u32(points) && points >= {{ per_lane }}u && points <= {{ per_lane }}u * WORKGROUP_SIZE
 {%- endmacro %}
 
 {# Counts lanes in complete transforms by rounding the workgroup size down to a multiple of `span`. #}

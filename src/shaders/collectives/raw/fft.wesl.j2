@@ -2,6 +2,9 @@
 //! memory you provide. You can reuse the same region for both calls when
 //! filtering a block of samples.
 //!
+//! For real samples, [`real_fft`] and [`inverse_real_fft`] need half as much
+//! memory as the complex transforms of the same number of samples.
+//!
 //! For automatic scratch allocation and an example of how to load the
 //! samples, see [`collectives::fft`](collectives.md#module-collectivesfft).
 
@@ -10,21 +13,22 @@ import workgroup::scratch::SCRATCH_SIZE;
 import workgroup::arena::Allocation;
 import nibe_gpu::bits::power_of_two::is_power_of_two_u32;
 import nibe_gpu::math::complex::{
-    complex_conj_vec2f, complex_mul_mat4x2f, complex_mul_vec2f, complex_root_of_unity_pow2,
+    complex_conj_mat4x2f, complex_conj_vec2f, complex_mul_mat4x2f, complex_mul_vec2f,
+    complex_root_of_unity_pow2, complex_scale_mat4x2f,
 };
 {% from "collectives/fft.j2" import size_ok, busy_lanes %}
 
-{% macro region_contract() -%}
+{% macro region_contract(per_lane=4) -%}
 /// Compute stage only. Every lane must call in uniform control flow with
 /// the entry point's `ctx` unchanged and the same `pool`, `region` and `points`.
 /// The compiler must recognize `points` as
 /// [uniform](https://www.w3.org/TR/WGSL/#uniformity) across the workgroup.
 /// Use a constant, override or uniform buffer value.
 ///
-/// Choose a power of two from 4 to `4 * WORKGROUP_SIZE` for `points`.
-/// Each group of `points / 4` consecutive lanes transforms one block.
+/// Choose a power of two from {{ per_lane }} to `{{ per_lane }} * WORKGROUP_SIZE` for `points`.
+/// Each group of `points / {{ per_lane }}` consecutive lanes transforms one block.
 /// Leftover lanes return zeros. Invalid sizes return zeros in every lane.
-/// Invalid sizes and 4-point transforms leave `pool` untouched.
+/// Invalid sizes and {{ per_lane }}-point transforms leave `pool` untouched.
 ///
 /// For larger valid sizes, reserve an exclusive region inside `pool`.
 /// Count `region.first` and `region.length` in `u32` words. Allow 4 words
@@ -47,6 +51,8 @@ import nibe_gpu::math::complex::{
 {{ region_contract() }}
 public fn fft(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation,
               values: mat4x2f, points: u32, ctx: WorkgroupContext) -> mat4x2f {
+    if !({{ size_ok() }}) { return mat4x2f(); }
+    if points > 4u { workgroupBarrier(); }
     return transform(pool, region.first, values, points, false, ctx);
 }
 
@@ -60,9 +66,55 @@ public fn fft(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation
 {{ region_contract() }}
 public fn inverse_fft(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation,
                       values: mat4x2f, points: u32, ctx: WorkgroupContext) -> mat4x2f {
-    // For a power of two, setting the exponent gives the exact reciprocal.
-    let scale = bitcast<f32>((127u - countTrailingZeros(points)) << 23u);
-    return transform(pool, region.first, values, points, true, ctx) * scale;
+    if !({{ size_ok() }}) { return mat4x2f(); }
+    if points > 4u { workgroupBarrier(); }
+    return transform(pool, region.first, values, points, true, ctx) * recip_pow2(points);
+}
+
+/// Returns this lane's part of the packed spectrum of `points` real
+/// samples. The forward transform uses a negative exponent and leaves
+/// the result unscaled.
+///
+/// For the input order, the packed format and expected accuracy, see the
+/// [forward transform](nibe_gpu::collectives::fft::real_fft). Multiply
+/// two packed spectra with [`real_fft_mul`](nibe_gpu::collectives::fft::real_fft_mul)
+/// or [`real_fft_mul_conj`](nibe_gpu::collectives::fft::real_fft_mul_conj).
+///
+{{ region_contract(8) }}
+public fn real_fft(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation,
+                   values: mat4x2f, points: u32, ctx: WorkgroupContext) -> mat4x2f {
+    if !({{ size_ok(8) }}) { return mat4x2f(); }
+
+    // Treat each pair of samples as one complex number, then separate the
+    // spectra of the even and odd samples to build the full spectrum.
+    let pairs = points >> 1u;
+    if pairs > 4u { workgroupBarrier(); }
+    let paired = transform(pool, region.first, values, pairs, false, ctx);
+    return convert_spectrum(pool, region.first, paired, pairs, false, ctx);
+}
+
+/// Returns this lane's eight real samples reconstructed from the packed
+/// spectrum of `points` real samples. The inverse uses a positive exponent
+/// and divides by `points` to undo [`real_fft`].
+///
+/// For the packed format, the output order and expected accuracy, see the
+/// [inverse transform](nibe_gpu::collectives::fft::inverse_real_fft).
+///
+{{ region_contract(8) }}
+public fn inverse_real_fft(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Allocation,
+                           values: mat4x2f, points: u32, ctx: WorkgroupContext) -> mat4x2f {
+    if !({{ size_ok(8) }}) { return mat4x2f(); }
+
+    // Undo the two steps of the forward transform in reverse order.
+    let pairs = points >> 1u;
+    if pairs > 4u { workgroupBarrier(); }
+    let paired = convert_spectrum(pool, region.first, values, pairs, true, ctx);
+    return transform(pool, region.first, paired, pairs, true, ctx) * recip_pow2(pairs);
+}
+
+// Returns the exact reciprocal of a power of two by setting the exponent.
+fn recip_pow2(value: u32) -> f32 {
+    return bitcast<f32>((127u - countTrailingZeros(value)) << 23u);
 }
 
 // Computes an unscaled transform in either direction. Each Stockham pass
@@ -70,11 +122,13 @@ public fn inverse_fft(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, region: Al
 // four inputs it needs, spaced a quarter of a block apart. Between passes,
 // lanes exchange results to restore that spacing for the next pass.
 //
+// The caller must check that `points` is a valid size. If it is above 4, the
+// caller must also finish earlier accesses to the region with a barrier.
+//
 // Only the uniform size determines how many times lanes reach a barrier.
 fn transform(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, first: u32, values: mat4x2f,
              points: u32, inverse: bool, ctx: WorkgroupContext) -> mat4x2f {
     require_workgroup_config();
-    if !({{ size_ok() }}) { return mat4x2f(); }
 
     // Number lanes from zero within each group of `span` lanes. Leftover
     // lanes join every barrier but skip all reads and writes to the pool.
@@ -86,7 +140,6 @@ fn transform(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, first: u32, values:
 
     var x = values;
     var log2_done = 0u;
-    if points > 4u { workgroupBarrier(); }
 
     // If the exponent is odd, start with pairs so the remaining passes
     // can combine groups of four. Each lane handles two pairs.
@@ -121,6 +174,60 @@ fn transform(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, first: u32, values:
 
     // Leftover lanes receive zeros at every exchange.
     return x;
+}
+
+// Converts between two spectra of `2 * pairs` real samples. One is the
+// complex transform Z of the samples taken in pairs, with even samples as
+// real parts and odd samples as imaginary parts. The other is the packed
+// spectrum X. The forward direction turns Z into X.
+//
+// The spectra of the even and odd samples are both mirrored, so Z at
+// frequencies f and `pairs - f` is enough to separate them:
+//
+//     even = (Z[f] + conj(Z[pairs - f])) / 2
+//     odd = (Z[f] - conj(Z[pairs - f])) / 2i
+//     X[f] = even + exp(-πif / pairs) * odd
+//
+// Solving for Z gives the same formula with X on the right and the factor
+// on the difference conjugated.
+//
+// If `pairs` is above 4, the caller must finish earlier accesses to the
+// region with a barrier first.
+fn convert_spectrum(pool: ptr<workgroup, array<u32, SCRATCH_SIZE>>, first: u32, values: mat4x2f,
+                    pairs: u32, inverse: bool, ctx: WorkgroupContext) -> mat4x2f {
+    let span = pairs >> 2u;
+    let lane = ctx.index & (span - 1u);
+    let busy = ctx.index < {{ busy_lanes() }};
+    let base = first + 4u * (ctx.index - lane);
+
+    // Send each element to the slot of its mirror image. Element 0 is its
+    // own mirror image. With four pairs, one lane already holds them all.
+    var mirrored = mat4x2f(values[0], values[3], values[2], values[1]);
+    if pairs > 4u {
+        let elements = lane + span * vec4u(0u, 1u, 2u, 3u);
+        let slots = (pairs - elements) & vec4u(pairs - 1u);
+        mirrored = exchange(pool, base, values, slots, lane, span, busy);
+    }
+    mirrored = complex_conj_mat4x2f(mirrored);
+
+    // The factor for column k is i * exp(πif / pairs), or its conjugate for
+    // the forward direction. Columns are an eighth of a turn apart.
+    const diagonal = 0.7071067811865476;
+    const eighths = mat4x2f(vec2f(0.0, 1.0), vec2f(-diagonal, diagonal),
+                            vec2f(-1.0, 0.0), vec2f(-diagonal, -diagonal));
+    let root = complex_root_of_unity_pow2(lane, countTrailingZeros(pairs) + 1u);
+    var factor = complex_scale_mat4x2f(eighths, root);
+    if !inverse { factor = complex_conj_mat4x2f(factor); }
+    let turned = complex_mul_mat4x2f(values - mirrored, factor);
+    var result = 0.5 * (values + mirrored + turned);
+
+    // Element 0 packs two real values: the sum and difference of the parts
+    // of Z[0]. The same step undoes it, apart from a factor of two.
+    if lane == 0u {
+        let ends = vec2f(values[0].x + values[0].y, values[0].x - values[0].y);
+        result[0] = select(ends, 0.5 * ends, inverse);
+    }
+    return result;
 }
 
 // Combines the four columns of `x` into an unscaled 4-point transform.
