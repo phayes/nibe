@@ -1,7 +1,7 @@
 // Generated from src/shaders/colour/blend.wesl.j2. Do not edit.
-//! Combine two layers with a blend mode or draw one over the other using
-//! alpha. Pass the top layer as `source` and the layer beneath as `backdrop`,
-//! in that order.
+//! Combine two layers with a blend mode, or composite them using alpha. Pass
+//! the top layer as `source` and the layer beneath as `backdrop`, in that
+//! order.
 //!
 //! ### Blend modes
 //!
@@ -25,20 +25,43 @@
 //! colours turn black. [`blend_exclusion`] gives a lower-contrast effect
 //! that keeps mid-grey areas grey.
 //!
+//! Four modes treat the colour as a whole instead of blending each channel,
+//! so they take only `vec3f`. Each takes some properties from the source and
+//! keeps the rest from the backdrop:
+//!
+//! - [`blend_hue`] takes the hue.
+//! - [`blend_saturation`] takes the saturation.
+//! - [`blend_colour`] takes the hue and saturation, which suits tinting.
+//! - [`blend_luminosity`] takes the brightness.
+//!
 //! The modes blend the values you pass without converting them. To match
 //! CSS or a design tool that blends in sRGB, pass sRGB-encoded colours.
 //! Linear-light colours give a different look.
 //!
 //! For partial opacity over an opaque backdrop, blend first, then use
 //! `mix(backdrop, blended, opacity)`. An opacity of `0` keeps the backdrop
-//! and `1` gives the full blend.
+//! and `1` gives the full blend. If the backdrop is translucent too, use
+//! [`source_over_blended`].
 //!
 //! ### Compositing
 //!
-//! Use [`source_over`] when alpha controls how much of the backdrop shows
-//! through. Premultiply both colours first by multiplying their RGB channels
-//! by their own alpha. Use linear-light colours for physically correct
-//! compositing.
+//! Compositing functions use alpha to decide how much of each layer to keep.
+//! They take and return premultiplied colours: red, green, and blue already
+//! multiplied by alpha. To premultiply a straight colour `c`, use
+//! `vec4f(c.rgb * c.a, c.a)`. Use [`unpremultiply`] to convert back. Use
+//! linear-light colours for physically correct compositing.
+//!
+//! - [`source_over`] draws the source on top of the backdrop.
+//! - [`source_in`] keeps the source only where the backdrop is.
+//! - [`source_out`] keeps the source only where the backdrop is not.
+//! - [`source_atop`] draws the source on top, but only where the backdrop is.
+//! - [`source_xor`] keeps each layer only where the other is not.
+//! - [`plus_lighter`] adds the layers.
+//!
+//! For the destination operators, swap the arguments. For example,
+//! destination-over is `source_over(backdrop, source)` and destination-in
+//! is `source_in(backdrop, source)`. Destination-out and destination-atop
+//! work the same way.
 //!
 //! This example uses overlay to add detail to an opaque base, then draws
 //! a label on top. Pass `label` premultiplied by its alpha.
@@ -51,8 +74,34 @@
 //!     return source_over(label, vec4f(blended, 1.0));
 //! }
 //! ```
+//!
+//! ### Blending translucent layers
+//!
+//! Blend modes take straight colours, not premultiplied ones. To blend two
+//! translucent layers, unpremultiply both, apply any `blend_*` mode to their
+//! RGB, then pass the result to [`source_over_blended`]. Unpremultiplying can
+//! round slightly above `1`, so apply `saturate` before blending:
+//!
+//! ```wesl
+//! import nibe_gpu::colour::blend::{
+//!     blend_multiply_vec3f,
+//!     source_over_blended,
+//!     unpremultiply,
+//! };
+//!
+//! // `layer`, `base`, and the result are premultiplied.
+//! fn multiply_layer(layer: vec4f, base: vec4f) -> vec4f {
+//!     let source = saturate(unpremultiply(layer).rgb);
+//!     let backdrop = saturate(unpremultiply(base).rgb);
+//!     return source_over_blended(layer, base, blend_multiply_vec3f(source, backdrop));
+//! }
+//! ```
 
-// Dodge and burn use this minimum divisor to avoid division by zero.
+// The weights that W3C Compositing and Blending gives for luminosity.
+const luminosity_weights = vec3f(0.3, 0.59, 0.11);
+
+// Dodge, burn, and the hue, saturation, colour, and luminosity modes use this
+// minimum divisor to avoid division by zero.
 // It leaves supported nonzero divisors (at least 2^-60) unchanged.
 // With a zero divisor, a zero numerator still gives zero. Any supported
 // positive numerator from 2^-60 (about 8.7e-19) to 1 gives a quotient
@@ -643,6 +692,164 @@ const min_blend_divisor = 1e-30;
     return source * (1.0 - backdrop) + backdrop * (1.0 - source);
 }
 
+// The hue, saturation, colour, and luminosity modes work on a colour's chroma:
+// the colour minus its smallest component. The largest component of a chroma
+// is the specification's `Sat`, and the chroma of a grey is exactly zero.
+// Subtracting a grey changes neither hue nor saturation, and `with_luminosity`
+// sets the brightness afterwards.
+
+fn min_component(colour: vec3f) -> f32 {
+    return min(colour.r, min(colour.g, colour.b));
+}
+
+fn max_component(colour: vec3f) -> f32 {
+    return max(colour.r, max(colour.g, colour.b));
+}
+
+fn chroma(colour: vec3f) -> vec3f {
+    return colour - min_component(colour);
+}
+
+// The specification's `Lum`. Weighting the chroma instead of the colour keeps
+// the luminosity of a grey exact.
+fn luminosity(colour: vec3f) -> f32 {
+    return min_component(colour) + dot(chroma(colour), luminosity_weights);
+}
+
+// The specification's `SetSat`: scales a chroma to a new saturation. A grey
+// has no hue to scale, so its chroma stays zero.
+fn with_saturation(colour_chroma: vec3f, saturation: f32) -> vec3f {
+    return colour_chroma * (saturation / max(max_component(colour_chroma), min_blend_divisor));
+}
+
+// The specification's `SetLum`, including `ClipColor`: shifts a chroma to the
+// luminosity `level`, then scales it towards that grey if it leaves [0, 1].
+fn with_luminosity(colour_chroma: vec3f, level: f32) -> vec3f {
+    // The darkest component lies `below` under the grey level, and the
+    // lightest lies `above` over it.
+    let below = dot(colour_chroma, luminosity_weights);
+    let above = max_component(colour_chroma) - below;
+
+    // The saturation is at most 1, so at most one of these limits applies.
+    let fit_black = level / max(below, min_blend_divisor);
+    let fit_white = (1.0 - level) / max(above, min_blend_divisor);
+    let scale = min(1.0, min(fit_black, fit_white));
+
+    return saturate(level + (colour_chroma - below) * scale);
+}
+
+/// Returns the hue of `source` with the saturation and brightness of
+/// `backdrop`.
+///
+/// Saturation here is the largest component minus the smallest. A grey in
+/// either layer gives a grey with the brightness of the backdrop. A source that
+/// is only nearly grey still sets the hue at full strength, so noise in such a
+/// source can show up as strong colour.
+///
+/// Uses the W3C Compositing and Blending formula, so sRGB-encoded inputs match
+/// CSS. Brightness is the specification's luminosity,
+/// $`0.3 r + 0.59 g + 0.11 b`$. These weights are meant for encoded colours and
+/// differ from those of [`luminance`](nibe_gpu::colour::luminance::luminance),
+/// which measures linear light.
+///
+/// Where the combination falls outside [0, 1], the colour moves towards grey
+/// until it fits. This keeps the brightness but lowers the saturation.
+///
+/// Pass straight colours, not premultiplied by alpha. Components of `source`
+/// and `backdrop` outside [0, 1] are clamped first, and the result is clamped
+/// to [0, 1].
+///
+/// Each component of the result has an absolute error of at most `8e-6`.
+@must_use public fn blend_hue(source: vec3f, backdrop: vec3f) -> vec3f {
+    // Clamping turns a white that rounded to just above 1 in one channel back
+    // into a grey. Otherwise it would set a strong hue.
+    let s = saturate(source);
+    let b = saturate(backdrop);
+    return with_luminosity(with_saturation(chroma(s), max_component(chroma(b))), luminosity(b));
+}
+
+/// Returns the saturation of `source` with the hue and brightness of
+/// `backdrop`.
+///
+/// Saturation here is the largest component minus the smallest. A grey source
+/// removes the colour from the backdrop. A grey backdrop has no hue to
+/// strengthen, so it stays unchanged within the error below. A backdrop that is
+/// only nearly grey can become strongly coloured.
+///
+/// Uses the W3C Compositing and Blending formula, so sRGB-encoded inputs match
+/// CSS. Brightness is the specification's luminosity,
+/// $`0.3 r + 0.59 g + 0.11 b`$. These weights are meant for encoded colours and
+/// differ from those of [`luminance`](nibe_gpu::colour::luminance::luminance),
+/// which measures linear light.
+///
+/// Where the combination falls outside [0, 1], the colour moves towards grey
+/// until it fits. This keeps the brightness but lowers the saturation.
+///
+/// Pass straight colours, not premultiplied by alpha. Components of `source`
+/// and `backdrop` outside [0, 1] are clamped first, and the result is clamped
+/// to [0, 1].
+///
+/// Each component of the result has an absolute error of at most `8e-6`.
+@must_use public fn blend_saturation(source: vec3f, backdrop: vec3f) -> vec3f {
+    let s = saturate(source);
+    let b = saturate(backdrop);
+    return with_luminosity(with_saturation(chroma(b), max_component(chroma(s))), luminosity(b));
+}
+
+/// Returns the hue and saturation of `source` with the brightness of
+/// `backdrop`.
+///
+/// Use this to colour a grey image, or to tint a coloured one while keeping its
+/// light and dark detail. A grey source removes the colour from the backdrop. A
+/// black or white backdrop stays unchanged within the error below.
+///
+/// To take the brightness from the source instead, use [`blend_luminosity`]. To
+/// tint linear-light colours, see
+/// [`tint_preserve_luminance`](nibe_gpu::colour::adjust::tint_preserve_luminance).
+///
+/// Uses the W3C Compositing and Blending formula, so sRGB-encoded inputs match
+/// CSS. Brightness is the specification's luminosity,
+/// $`0.3 r + 0.59 g + 0.11 b`$. These weights are meant for encoded colours and
+/// differ from those of [`luminance`](nibe_gpu::colour::luminance::luminance),
+/// which measures linear light.
+///
+/// Where the combination falls outside [0, 1], the colour moves towards grey
+/// until it fits. This keeps the brightness but lowers the saturation.
+///
+/// Pass straight colours, not premultiplied by alpha. Components of `source`
+/// and `backdrop` outside [0, 1] are clamped first, and the result is clamped
+/// to [0, 1].
+///
+/// Each component of the result has an absolute error of at most `8e-6`.
+@must_use public fn blend_colour(source: vec3f, backdrop: vec3f) -> vec3f {
+    return with_luminosity(chroma(saturate(source)), luminosity(saturate(backdrop)));
+}
+
+/// Returns the brightness of `source` with the hue and saturation of
+/// `backdrop`.
+///
+/// This is [`blend_colour`] with the roles of the layers swapped. A black or
+/// white source gives black or white within the error below. A grey backdrop
+/// gives a grey with the brightness of the source.
+///
+/// Uses the W3C Compositing and Blending formula, so sRGB-encoded inputs match
+/// CSS. Brightness is the specification's luminosity,
+/// $`0.3 r + 0.59 g + 0.11 b`$. These weights are meant for encoded colours and
+/// differ from those of [`luminance`](nibe_gpu::colour::luminance::luminance),
+/// which measures linear light.
+///
+/// Where the combination falls outside [0, 1], the colour moves towards grey
+/// until it fits. This keeps the brightness but lowers the saturation.
+///
+/// Pass straight colours, not premultiplied by alpha. Components of `source`
+/// and `backdrop` outside [0, 1] are clamped first, and the result is clamped
+/// to [0, 1].
+///
+/// Each component of the result has an absolute error of at most `8e-6`.
+@must_use public fn blend_luminosity(source: vec3f, backdrop: vec3f) -> vec3f {
+    return blend_colour(backdrop, source);
+}
+
 /// Returns the premultiplied colour of `source` drawn over `backdrop`.
 ///
 /// Use Porter-Duff source-over to let the backdrop show through transparent
@@ -670,4 +877,180 @@ const min_blend_divisor = 1e-30;
 /// error of at most `3e-7`.
 @must_use public fn source_over(source: vec4f, backdrop: vec4f) -> vec4f {
     return source + backdrop * (1.0 - source.a);
+}
+
+/// Returns the part of `source` that lies inside `backdrop`.
+///
+/// Use Porter-Duff source-in to mask the source with the backdrop's alpha.
+/// The backdrop's colour does not appear in the result. For destination-in,
+/// which masks the backdrop with the source, swap the arguments.
+///
+/// `source` and the result are premultiplied. The result is
+/// `source * backdrop.a`, for all four components. Where `backdrop.a` is `0`,
+/// the result is all zeros. Where it is `1`, the result is exactly `source`.
+///
+/// Requires `backdrop.a` in [0, 1]. Red, green, and blue may exceed `1`. The
+/// result is not clamped.
+///
+/// Each result component whose magnitude is at least 2^-126 (a normal `f32`)
+/// has a relative error of at most `1.2e-7`.
+@must_use public fn source_in(source: vec4f, backdrop: vec4f) -> vec4f {
+    return source * backdrop.a;
+}
+
+/// Returns the part of `source` that lies outside `backdrop`.
+///
+/// Use Porter-Duff source-out to cut the shape of the backdrop out of the
+/// source. The backdrop's colour does not appear in the result. For
+/// destination-out, which erases the backdrop with the source, swap the
+/// arguments.
+///
+/// `source` and the result are premultiplied. The result is
+/// `source * (1 - backdrop.a)`, for all four components. Where `backdrop.a` is
+/// `0`, the result is exactly `source`. Where it is `1`, the result is all
+/// zeros.
+///
+/// Requires `backdrop.a` in [0, 1]. Red, green, and blue may exceed `1`. The
+/// result is not clamped.
+///
+/// Each result component whose magnitude is at least 2^-126 (a normal `f32`)
+/// has a relative error of at most `3e-7`.
+@must_use public fn source_out(source: vec4f, backdrop: vec4f) -> vec4f {
+    return source * (1.0 - backdrop.a);
+}
+
+/// Returns `source` drawn over `backdrop`, but only where the backdrop already
+/// is.
+///
+/// Use Porter-Duff source-atop to paint shading or a decal onto a shape
+/// without spilling past its edges. For destination-atop, swap the arguments.
+///
+/// Both inputs and the result are premultiplied. With $`s`$ for `source`,
+/// $`b`$ for `backdrop`, and $`s_a`$ and $`b_a`$ for their alphas, the red,
+/// green, and blue of the result are
+///
+/// ```math
+/// s \cdot b_a + b \cdot (1 - s_a)
+/// ```
+///
+/// The result's alpha is exactly `backdrop.a`. An all-zero source returns
+/// `backdrop` exactly. An all-zero backdrop gives all zeros.
+///
+/// Requires both alphas in [0, 1]. Red, green, and blue may exceed `1`. The
+/// result is not clamped.
+///
+/// When every colour component lies between `0` and its own alpha, each
+/// component of the result has an absolute error of at most `3e-7`.
+@must_use public fn source_atop(source: vec4f, backdrop: vec4f) -> vec4f {
+    // The same formula gives `backdrop.a` for alpha. Copying it avoids rounding.
+    return vec4f(source.rgb * backdrop.a + backdrop.rgb * (1.0 - source.a), backdrop.a);
+}
+
+/// Returns each layer only where the other one is absent.
+///
+/// Use Porter-Duff XOR to combine two shapes and cut out their overlap.
+/// Swapping the inputs gives the same result.
+///
+/// Both inputs and the result are premultiplied. With $`s`$ for `source`,
+/// $`b`$ for `backdrop`, and $`s_a`$ and $`b_a`$ for their alphas, the result
+/// is
+///
+/// ```math
+/// s \cdot (1 - b_a) + b \cdot (1 - s_a)
+/// ```
+///
+/// The formula applies to all four components. Two opaque layers give all
+/// zeros. If one layer is all zeros, the result is exactly the other layer.
+///
+/// Requires both alphas in [0, 1]. Red, green, and blue may exceed `1`. The
+/// result is not clamped.
+///
+/// When every colour component lies between `0` and its own alpha, each
+/// component of the result has an absolute error of at most `3e-7`.
+@must_use public fn source_xor(source: vec4f, backdrop: vec4f) -> vec4f {
+    return source * (1.0 - backdrop.a) + backdrop * (1.0 - source.a);
+}
+
+/// Returns the sum of `source` and `backdrop`, with each component limited to
+/// `1`.
+///
+/// Use this for glows and other added light, or to cross-fade two layers. When
+/// one premultiplied layer is scaled by `t` and the other by `1 - t`, areas
+/// where both are opaque stay opaque. This is `plus-lighter` in CSS. Swapping
+/// the inputs gives the same result.
+///
+/// Both inputs and the result are premultiplied. The sum and the limit apply
+/// to all four components, including alpha. A source with alpha `0` and a
+/// nonzero RGB colour brightens the backdrop without adding coverage.
+///
+/// To keep HDR colours above `1`, limit only alpha:
+/// `vec4f(source.rgb + backdrop.rgb, min(source.a + backdrop.a, 1.0))`.
+///
+/// For nonnegative components, each component of the result has an absolute
+/// error of at most `1.2e-7`.
+@must_use public fn plus_lighter(source: vec4f, backdrop: vec4f) -> vec4f {
+    return min(source + backdrop, vec4f(1.0));
+}
+
+/// Returns `source` drawn over `backdrop`, showing `blended` where the two
+/// overlap.
+///
+/// Use this to apply a blend mode when either layer is translucent. For
+/// `blended`, pass the result of any `blend_*` mode on the two layers' straight
+/// colours. [`unpremultiply`] gives these. Apply `saturate` to its RGB, since it
+/// can round slightly above `1` and many modes require [0, 1].
+///
+/// `source`, `backdrop`, and the result are premultiplied by alpha. `blended`
+/// is not. With $`s`$ for `source`, $`b`$ for `backdrop`, $`s_a`$ and $`b_a`$
+/// for their alphas, and $`m`$ for `blended`, the red, green, and blue of the
+/// result are
+///
+/// ```math
+/// s \cdot (1 - b_a) + b \cdot (1 - s_a) + s_a \cdot b_a \cdot m
+/// ```
+///
+/// The resulting alpha is $`s_a + b_a - s_a \cdot b_a`$, as for
+/// [`source_over`].
+///
+/// - Two opaque layers give exactly `blended`.
+/// - If one layer is all zeros, the result is exactly the other layer, whatever
+///   `blended` is.
+/// - If the source has alpha `0` and a nonzero RGB colour, it adds light only
+///   where the backdrop is not opaque. Use [`source_over`] or [`plus_lighter`]
+///   to add light everywhere.
+///
+/// Requires both alphas in [0, 1]. Red, green, and blue may exceed `1`, though
+/// most blend modes do not accept such colours. The result is not clamped.
+///
+/// When every premultiplied component lies between `0` and its own alpha, and
+/// `blended` lies in [0, 1], each component of the result has an absolute
+/// error of at most `5e-7`, plus any error in `blended`.
+@must_use public fn source_over_blended(source: vec4f, backdrop: vec4f, blended: vec3f) -> vec4f {
+    let overlap = source.a * backdrop.a;
+    return source * (1.0 - backdrop.a) + backdrop * (1.0 - source.a)
+        + vec4f(blended, 1.0) * overlap;
+}
+
+/// Returns `colour` with its red, green, and blue divided by its alpha.
+///
+/// Use this to turn a premultiplied colour into a straight one, for example
+/// before applying a blend mode. Alpha is returned unchanged.
+///
+/// With alpha `0`, there is no straight colour to recover, so `colour` is
+/// returned unchanged. A fully transparent colour (all zeros) stays all zeros.
+///
+/// Requires `colour.a` to be zero or positive. The result is not clamped.
+/// Rounding can leave a component slightly above `1`, and a component larger
+/// than alpha gives a result above `1`. Apply `saturate` if you need [0, 1].
+///
+/// A low alpha magnifies any rounding already in `colour`. For example, a soft
+/// tint stored at low alpha with 8 bits per channel can come back as a strong
+/// one, and [`blend_hue`] would treat it as a real hue. Store
+/// premultiplied layers with more bits, such as `rgba16float`, to avoid this.
+///
+/// Each result component whose magnitude is at least 2^-126 (a normal `f32`)
+/// has a relative error of at most `3e-7`.
+@must_use public fn unpremultiply(colour: vec4f) -> vec4f {
+    let divisor = select(1.0, colour.a, colour.a > 0.0);
+    return vec4f(colour.rgb / divisor, colour.a);
 }
