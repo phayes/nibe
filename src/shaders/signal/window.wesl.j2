@@ -64,6 +64,8 @@
 //!   together. It dips below zero near its ends.
 //! - [`tukey_window`] keeps the middle flat and tapers only the ends, so it
 //!   changes less of the signal.
+//! - [`kaiser_window`] has a parameter that trades a narrower peak against
+//!   lower side lobes. [`kaiser_beta`](nibe_gpu::signal::fir::kaiser_beta) picks it for a filter.
 //! - [`sine_window`], [`triangular_window`], [`welch_window`],
 //!   [`gaussian_window`] and [`lanczos_window`] are other common shapes.
 //!
@@ -80,6 +82,25 @@
 //!     samples[i] *= hann_window_f32(f32(i) / f32(n));
 //! }
 //! ```
+//!
+//! ### Correcting a spectrum for its window
+//!
+//! A window lowers every value of the spectrum. Two numbers undo this:
+//!
+//! - The coherent gain is the mean of the weights. Divide by it to get the
+//!   amplitude of a sinusoid.
+//! - The noise bandwidth is how many frequencies' worth of noise each value of
+//!   the spectrum collects. Divide a power by it to measure noise.
+//!
+//! [`signal::spectrum`](signal.md#module-signalspectrum) takes both. For
+//! periodic cosine windows they are constants, such as
+//! [`hann_coherent_gain`] and [`hann_noise_bandwidth`]. They hold at any block length above the
+//! minimum given with each constant.
+//!
+//! For any other window, and for symmetric positions, add up the weights and
+//! their squares over the block. The coherent gain is `sum / f32(points)`, and
+//! [`window_noise_bandwidth`] gives the other. Both depend only on the window
+//! and the block length, so compute them once. Without a window, both are `1`.
 
 import nibe_gpu::math::consts::pi;
 
@@ -124,12 +145,56 @@ Blackman window, is exactly zero.
 const {{ name }}_u{{ i }} = ({{ ns.expr }}) / {{ scale }}.0;
 {% endfor %}
 {% endmacro %}
-{{ cosine_sum_constants("hamming", [54, 46], 100) }}
-{{ cosine_sum_constants("blackman", [42, 50, 8], 100) }}
-{{ cosine_sum_constants("blackman_harris", [35875, 48829, 14128, 1168], 100000) }}
-{{ cosine_sum_constants("nuttall", [355768, 487396, 144232, 12604], 1000000) }}
-{{ cosine_sum_constants("blackman_nuttall", [3635819, 4891775, 1365995, 106411], 10000000) }}
-{{ cosine_sum_constants("flat_top", [215578950, 416631580, 277263158, 83578947, 6947368], 1000000000) }}
+{#
+Each cosine-sum window with its title, coefficients, scale, and the decimal
+values of its coherent gain and noise bandwidth. `exponent` minimizes the largest
+position error of `spectral_peak_amplitude` for a long block, as computed by
+`misc/tools/references/signal/signal.py`. The flat top window gains nothing from one.
+#}
+{% set cosine_windows = [
+    {"name": "hann", "title": "Hann", "a": [1, 1], "scale": 2, "gain": "0.5", "bandwidth": "1.5", "exponent": "0.231"},
+    {"name": "hamming", "title": "Hamming", "a": [54, 46], "scale": 100, "gain": "0.54", "bandwidth": "about 1.3628", "exponent": "0.188"},
+    {"name": "blackman", "title": "Blackman", "a": [42, 50, 8], "scale": 100, "gain": "0.42", "bandwidth": "about 1.7268", "exponent": "0.131"},
+    {"name": "blackman_harris", "title": "Blackman–Harris", "a": [35875, 48829, 14128, 1168], "scale": 100000, "gain": "0.35875", "bandwidth": "about 2.0044", "exponent": "0.086"},
+    {"name": "nuttall", "title": "Nuttall", "a": [355768, 487396, 144232, 12604], "scale": 1000000, "gain": "0.355768", "bandwidth": "about 2.0212", "exponent": "0.086"},
+    {"name": "blackman_nuttall", "title": "Blackman–Nuttall", "a": [3635819, 4891775, 1365995, 106411], "scale": 10000000, "gain": "0.3635819", "bandwidth": "about 1.9761", "exponent": "0.082"},
+    {"name": "flat_top", "title": "flat top", "a": [215578950, 416631580, 277263158, 83578947, 6947368], "scale": 1000000000, "gain": "0.21557895", "bandwidth": "about 3.7702"},
+] %}
+{% for w in cosine_windows if w.name != "hann" %}
+{{ cosine_sum_constants(w.name, w.a, w.scale) }}
+{% endfor %}
+
+// Over a periodic block longer than twice the highest harmonic, the cosines
+// sum to zero and their squares to half the block length. That leaves
+// `a_0` for the mean and `1 + (a_1² + a_2² + ...) / (2 a_0²)` for the noise bandwidth.
+{% for w in cosine_windows %}
+{% set ns = namespace(squares="") %}
+{% for v in w.a[1:] %}
+{% set ns.squares = ns.squares ~ (" + " if not loop.first else "") ~ v ~ ".0 * " ~ v ~ ".0" %}
+{% endfor %}
+
+/// The mean weight of a periodic {{ w.title }} window, {{ w.gain }}.
+///
+/// Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+/// Exact for blocks of {{ 2 * (w.a | length) - 1 }} samples or more, positioned at
+/// `i / n`. See [`{{ w.name }}_window`].
+public const {{ w.name }}_coherent_gain = {{ w.a[0] }}.0 / {{ w.scale }}.0;
+
+/// The noise bandwidth of a periodic {{ w.title }} window, {{ w.bandwidth }}
+/// times the spacing between frequencies.
+///
+/// Divide the power of a windowed spectrum by it to measure noise. Exact
+/// for blocks of {{ 2 * (w.a | length) - 1 }} samples or more, positioned at `i / n`. See
+/// [`{{ w.name }}_window`].
+public const {{ w.name }}_noise_bandwidth = 1.0 + 0.5 * ({{ ns.squares }}) / ({{ w.a[0] }}.0 * {{ w.a[0] }}.0);
+{% if "exponent" in w %}
+
+/// The `exponent` to pass to
+/// [`spectral_peak_amplitude`](nibe_gpu::signal::spectrum::spectral_peak_amplitude) for a spectrum
+/// windowed with a periodic [`{{ w.name }}_window`].
+public const {{ w.name }}_peak_exponent = {{ w.exponent }};
+{% endif %}
+{% endfor %}
 
 // The Lanczos window is `sinc(x) = sin(πx) / (πx)` with `x = 2p - 1`. It is
 // evaluated as `(1 - x²) P(x²)`, which is exactly zero at the ends. `P` has
@@ -155,6 +220,35 @@ const lanczos_b6 = lanczos_b5
 
 const lanczos_b7 = lanczos_b6
     - pi_squared * pi_squared * pi_squared * pi_squared * pi_squared * pi_squared * pi_squared / 1307674368000.0;
+
+// The Kaiser window needs the modified Bessel function `I0`. Scaling it by
+// `exp(-x)` keeps it finite for every `x`.
+//
+// - Up to 4, a degree-6 polynomial in `x² / 16` gives `I0` within a relative
+//   error of 2.7e-8.
+// - From 4, a degree-7 polynomial in `4 / x` gives `sqrt(x) exp(-x) I0(x)`
+//   within 1.3e-7.
+//
+// The coefficients are fitted by `misc/tools/references/signal/signal.py`.
+{% set bessel_near = ["1.00000002608", "3.99999634361", "4.00007617896", "1.77722062455", "0.446292635777", "0.0680878119277", "0.0102480364056"] %}
+{% set bessel_far = ["0.398942230015", "0.0124716075451", "0.00168481615382", "0.000795144973093", "-0.000406290162509", "-0.0000596322669169", "0.00133495046134", "-0.000759036888883"] %}
+{% for t in types(kind="float") %}
+
+// Returns `exp(-x) I0(x)` for `x` of zero or more.
+fn scaled_bessel_{{ t.name }}(x: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    let small = min(x, {{ literal(t, 4) }});
+    let near_t = small * small * 0.0625;
+    let large = max(x, {{ literal(t, 4) }});
+    let far_t = 4.0 / large;
+    {% for name, c in [("near", bessel_near), ("far", bessel_far)] %}
+    var {{ name }} = {{ t.wgsl }}({{ c | last }});
+    {%- for v in c[:-1] | reverse %}
+    {{ name }} = {{ v }} + {{ name }}_t * {{ name }};
+    {%- endfor %}
+    {% endfor %}
+    return select(near * exp(-small), far * inverseSqrt(large), x > {{ literal(t, 4) }});
+}
+{% endfor %}
 {% macro per_component(t, other="") -%}
 {%- if t.lanes > 1 %}
 ///
@@ -470,6 +564,50 @@ public fn gaussian_window_{{ t.name }}(position: {{ t.wgsl }}, sigma: {{ t.wgsl 
     return exp(-0.5 * d * d);
 }
 
+/// Returns the Kaiser window at `position`, for a `position` of $`p`$, a
+/// shape `beta` of $`\beta`$ and the modified Bessel function $`I_0`$:
+///
+/// ```math
+/// \frac{I_0\left(\beta\sqrt{1 - (2p - 1)^2}\right)}{I_0(\beta)}
+/// ```
+///
+/// It is `1` at the centre and falls evenly towards both ends, where it is
+/// $`1 / I_0(\beta)`$.
+{{- per_component(t, "beta") }}
+///
+/// Larger values of `beta` suppress leakage further, at the cost of a wider
+/// peak in the spectrum:
+///
+/// - `0` is a rectangle, `1` everywhere.
+/// - `5` is similar to a Hamming window.
+/// - `6` is similar to a Hann window.
+/// - `8.6` is similar to a Blackman window.
+///
+/// To choose `beta` for a filter, use
+/// [`kaiser_beta`](nibe_gpu::signal::fir::kaiser_beta). Some references write
+/// $`\pi\alpha`$ for `beta`.
+///
+/// Requires `position` from `0` to `1`, and `beta` of `0` or more. The
+/// relative error is at most about $`(8 + \beta) \cdot 2^{-22}`$. Results below
+/// 2^-126 may be flushed to zero, which happens near the ends for a `beta`
+/// above about 87.
+///
+{{ variant("kaiser_window", type=t) }}
+@must_use
+public fn kaiser_window_{{ t.name }}(position: {{ t.wgsl }}, beta: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    // Fold onto the nearer half, so the result is exactly symmetric.
+    let q = min(position, 1.0 - position);
+
+    // `s = sqrt(1 - x²)` for `x = 2q - 1`, without cancellation near the ends.
+    let x = 2.0 * q - 1.0;
+    let s = sqrt(4.0 * q * (1.0 - q));
+
+    // Divide the scaled Bessel functions, then restore the ratio of their
+    // scales, `exp(βs - β)`. `1 - s` is `x² / (1 + s)`, which doesn't cancel.
+    let ratio = scaled_bessel_{{ t.name }}(beta * s) / scaled_bessel_{{ t.name }}(beta);
+    return ratio * exp(-beta * (x * x / (1.0 + s)));
+}
+
 /// Returns the Lanczos window at `position`, the central lobe of the
 /// normalized sinc function, for a `position` of $`p`$:
 ///
@@ -556,3 +694,22 @@ public fn hann_radial_{{ f.dim }}(displacement: {{ f.wgsl }}) -> f32 {
     return hann_window_f32(0.5 * (1.0 - r));
 }
 {% endfor %}
+
+/// Returns the equivalent noise bandwidth of a window, in multiples of the
+/// spacing between frequencies.
+///
+/// Pass the `sum` of the window's weights over a block of `points` samples and
+/// the `sum_of_squares` of those weights. The result is `1` for a rectangular
+/// window and larger for any other.
+///
+/// It is the factor by which the window overstates the power of noise once
+/// amplitudes are corrected. Pass it to
+/// [`spectrum_density`](nibe_gpu::signal::spectrum::spectrum_density). For periodic cosine windows,
+/// constants such as [`hann_noise_bandwidth`] save the sums.
+///
+/// Requires at least one point and a nonzero `sum`. The result is as accurate
+/// as the sums.
+@must_use
+public fn window_noise_bandwidth(sum: f32, sum_of_squares: f32, points: u32) -> f32 {
+    return (f32(points) * sum_of_squares) / (sum * sum);
+}

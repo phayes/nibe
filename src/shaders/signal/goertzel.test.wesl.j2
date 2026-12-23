@@ -1,0 +1,78 @@
+import nibe_gpu::math::float::comparison::approx_eq_each_vec2f;
+import nibe_gpu::math::complex::complex_root_of_unity_pow2;
+import nibe_gpu::math::integer::division::div_floor_u32;
+import nibe_gpu::signal::goertzel::{goertzel_step, goertzel_tone};
+
+// Expected values are from `misc/tools/references/signal/signal.py`, by direct
+// summation.
+
+fn short_block(frequency: f32) -> vec2f {
+    var samples = array(1.0, -2.0, 3.0, 0.5, -1.5, 4.0, 0.25, -0.75);
+    let tone = goertzel_tone(frequency);
+    var sum = vec2f();
+    for (var i = 0u; i < 8u; i++) {
+        sum = goertzel_step(tone, sum, samples[i]);
+    }
+    return goertzel_step(tone, sum, 0.0);
+}
+{% for f, re, im in [
+    ["0.0", "4.5", "0.0"], ["0.125", "-2.6265242", "0.6087572"], ["0.25", "-3.75", "-2.25"],
+    ["0.375", "7.626524", "6.108757"], ["0.5", "1.0", "0.0"],
+    ["0.1", "-2.552051", "1.907174"], ["0.45", "-4.8107595", "-0.27504298"],
+] %}
+
+@expects(vec2<bool>(true))
+fn test_goertzel_short_block_{{ loop.index0 }}() -> vec2<bool> {
+    return approx_eq_each_vec2f(short_block({{ f }}), vec2f({{ re }}, {{ im }}), 6e-6, 0.0);
+}
+{% endfor %}
+
+// The tolerance of the short blocks above allows each step 2^-22 of the 13 that
+// the sizes of the samples add up to, plus 8 steps of phase drift.
+
+// Pseudorandom samples from 0 to 1. The intermediate products fit in a `u32`.
+fn long_block(k: u32) -> vec2f {
+    let tone = goertzel_tone(f32(k) / 4096.0);
+    var sum = vec2f();
+    for (var i = 0u; i < 4096u; i++) {
+        let word = (37u * i + 123u) * i;
+        let residue = word - div_floor_u32(word, 1009u) * 1009u;
+        sum = goertzel_step(tone, sum, f32(residue) / 1009.0);
+    }
+    return goertzel_step(tone, sum, 0.0);
+}
+{% for k, re, im in [
+    ["0u", "2020.3667", "0.0"], ["1u", "-1.1898725", "-0.5761064"], ["5u", "-3.295401", "3.810375"],
+    ["511u", "-9.606435", "-15.958664"], ["1025u", "-2.440804", "-1.3468605"],
+    ["2047u", "-0.75825316", "0.8551787"], ["2048u", "-0.5629336", "0.0"],
+] %}
+
+// The square root of the block's energy is 36. The documented error is 2^-15 of
+// it for 1024 samples and 2^-11 for 16384. This allows 2^-13.
+@expects(vec2<bool>(true))
+fn test_goertzel_long_block_{{ k }}() -> vec2<bool> {
+    return approx_eq_each_vec2f(long_block({{ k }}), vec2f({{ re }}, {{ im }}), 0.0045, 0.0);
+}
+{% endfor %}
+
+// A cosine at the measured frequency, `k` cycles in 16384 samples. Returns the
+// relative error of the magnitude, and the phase in radians, which should be 0.
+fn on_tone(k: u32) -> vec2f {
+    let tone = goertzel_tone(f32(k) / 16384.0);
+    var sum = vec2f();
+    for (var i = 0u; i < 16384u; i++) {
+        sum = goertzel_step(tone, sum, complex_root_of_unity_pow2(k * i, 14u).x);
+    }
+    let result = goertzel_step(tone, sum, 0.0) / 8192.0;
+    return vec2f(length(result) - 1.0, atan(result.y / result.x));
+}
+{% for k in [1, 2047, 2049, 4095, 6000, 6145, 8191] %}
+
+// Within the documented 5e-5 in magnitude and 2e-7 radians per sample in phase.
+// Frequencies 2047, 2049 and 6145 are next to odd eighths of a turn per
+// sample, where the rotation that is left after quarter turns is largest.
+@expects(vec2<bool>(true))
+fn test_goertzel_on_tone_{{ k }}() -> vec2<bool> {
+    return abs(on_tone({{ k }}u)) <= vec2f(5e-5, 2e-7 * 16384.0);
+}
+{% endfor %}
