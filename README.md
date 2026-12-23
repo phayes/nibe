@@ -80,7 +80,7 @@ Contributors should be open and honest about any AI use, and work with us constr
 | [Rand](https://phayes.github.io/nibe/lib/rand.html) | PCG32 and Philox generators, probability distributions, shape sampling, and low-discrepancy sequences. | ✅ |
 | [Sampling](https://phayes.github.io/nibe/lib/sampling.html) | Texel coordinates and mip sizes, boundary-aware texture loads, reconstruction weights, normal maps, and triplanar projection. | 🚧 |
 | [SDF](https://phayes.github.io/nibe/lib/sdf.html) | Signed distance primitives, operators that combine (including smooth unions), round, repeat, and mirror them, distance gradients, and antialiased fill and stroke coverage. | 🚧 |
-| [Signal](https://phayes.github.io/nibe/lib/signal.html) | Window functions, spectrum measurements, FIR filter design, 1D convolution and correlation, recursive (biquad) filters, and single-frequency (Goertzel) measurement. | 🚧 |
+| [Signal](https://phayes.github.io/nibe/lib/signal.html) | Window functions, spectrum measurements, FIR filter design, 1D convolution and correlation with short or long kernels, recursive (biquad) filters, and single-frequency (Goertzel) measurement. | 🚧 |
 | [Spatial](https://phayes.github.io/nibe/lib/spatial.html) | Grid cells, spatial hashing, Morton codes, neighbourhood offsets and queries, and bounding volume hierarchies. | 🚧 |
 | [Stats](https://phayes.github.io/nibe/lib/stats.html) | Statistical moments (mean, variance, covariance, skewness, and kurtosis) as online statistics, with merging and workgroup-wide combination. | ✅ |
 | [Transforms](https://phayes.github.io/nibe/lib/transforms.html) | Quaternions, rotations, frames, affine and similarity transforms, projections, depth, and coordinate systems. | ✅ |

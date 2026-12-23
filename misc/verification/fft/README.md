@@ -89,3 +89,84 @@ samples named.
 `of_peak` stays below 1 for every kind of input, so all four functions document
 their error relative to the largest result. `of_norm` stays small only when no
 single result stands out.
+
+# Timing convolution with long kernels
+
+A second program compares `fft_convolve` with the direct `convolve_f32` on the
+same signal and weights:
+
+```sh
+cargo run --release --locked --manifest-path misc/verification/fft/Cargo.toml --bin convolution-timing
+```
+
+It uses the variables above, except that `LANES` affects only the error part and
+can be any power of two. Set `TAPS` to a comma-separated list to choose the kernel
+lengths to time. By default they are those of the table below.
+
+- **Error** compares both versions with double-precision sums, for several
+  signals, weights, block sizes and kernel lengths. It prints the largest error
+  in units of 2^-20 times the largest sample times the sum of the weights'
+  magnitudes.
+- **Time** filters 2,097,152 samples per dispatch. The direct version runs with
+  64 and 256 lanes. The Fourier version runs with 64, 128 and 256 lanes, at
+  every block size from 256 samples up that is at least about twice the
+  kernel's length. The kernel's spectrum is computed beforehand and not timed.
+  `speedup` is the faster direct median divided by the variant's.
+
+## Time of convolution on an M1 Max
+
+Apple M1 Max, Metal, macOS 26.7.3, 23 December 2026, with subgroups off. NVIDIA
+GPUs have not been measured. Other GPU programs were stopped, and the GPU was at
+0 to 8% before each run. Backup and antivirus programs were using about two CPU
+cores.
+
+```sh
+REQUIRE_GPU=M1 ONLY=time ROUNDS=15 TAPS=9,13,17,21,25,29,33,49,65,129,257,513,1025 \
+  cargo run --release --locked --manifest-path misc/verification/fft/Cargo.toml --bin convolution-timing
+```
+
+Each time is for one dispatch over 2,097,152 samples, in milliseconds. It is the
+median of 15 passes with four dispatches each.
+The direct column has the faster of 64 and 256 lanes, which were within 1% of
+each other. The Fourier columns have the fastest block size for that many lanes.
+
+| Weights | Direct | Fourier, 64 lanes | Fourier, 256 lanes | Fastest Fourier speedup |
+| --- | --- | --- | --- | --- |
+| 9 | 0.159 | 0.289 | 0.336 | 0.55 |
+| 13 | 0.216 | 0.290 | 0.332 | 0.74 |
+| 17 | 0.272 | 0.300 | 0.340 | 0.91 |
+| 21 | 0.329 | 0.297 | 0.345 | 1.11 |
+| 25 | 0.385 | 0.299 | 0.343 | 1.29 |
+| 29 | 0.441 | 0.302 | 0.345 | 1.46 |
+| 33 | 0.498 | 0.304 | 0.353 | 1.64 |
+| 49 | 0.724 | 0.315 | 0.362 | 2.30 |
+| 65 | 0.949 | 0.321 | 0.371 | 2.96 |
+| 129 | 1.851 | 0.368 | 0.384 | 5.03 |
+| 257 | 3.806 | 0.548 | 0.411 | 9.26 |
+| 513 | 7.581 | does not fit | 0.473 | 16.03 |
+| 1025 | 15.198 | does not fit | 0.688 | 22.09 |
+
+- The versions tie between 17 and 21 weights. With 256 lanes, they tie between
+  21 and 25.
+- Up to 129 weights, 64 lanes with blocks of 512 samples were fastest. From 257
+  weights, 256 lanes with blocks of 2,048 samples were.
+- A second run gave the same medians to within 1%, except at 1,025 weights. There
+  the direct version took about 15% longer and the Fourier version 5%, so the
+  speedup was 24.
+
+## Error of convolution
+
+Largest error of `fft_convolve` and `convolve_f32`, with subgroups off. The
+correlation functions were not measured here.
+
+| GPU | Lanes | Block sizes | Direct | Fourier |
+| --- | --- | --- | --- | --- |
+| M1 Max (Metal) | 256 | 8 to 2,048 | 0.97 | 0.64 |
+| RTX 3050 Laptop (Vulkan) | 128 | 8 to 1,024 | 0.94 | 0.71 |
+
+The Fourier version's error was largest for kernels of one weight. The direct
+version's grew with the length of the kernel.
+
+All of these are below 1, so `fft_convolve` and `fft_correlate` document an error
+of about 2^-20 in the same units. That is an estimate from these measurements,
+not a proven limit.

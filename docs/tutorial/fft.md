@@ -74,10 +74,10 @@ fn filter_blocks(ctx: WorkgroupContext, @builtin(workgroup_id) id: vec3u) {
 blocks and dispatch one workgroup per block.
 
 The transform treats a block as if it repeated forever, so a filter mixes the
-end of a block into its start. To filter a long signal with a filter of `M`
-samples, end each block with at least `M - 1` zeros and add the overlapping
-tails. To look at a spectrum, multiply the
-samples by a [window](../lib/signal.md#module-signalwindow) first.
+end of a block into its start. To filter a long signal of real samples, use
+[`fft_convolve`](../lib/signal.md#signal-fft_convolution--fn-fft_convolve). It
+overlaps the blocks for you, so the result has no seams. To look at a spectrum,
+multiply the samples by a [window](../lib/signal.md#module-signalwindow) first.
 
 ## Transform real samples
 

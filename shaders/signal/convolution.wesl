@@ -56,9 +56,11 @@
 //! filter fades in and out there. A causal convolution has a tail after the
 //! last sample. To keep it, compute outputs up to index `signal.length + kernel.length - 2`.
 //!
-//! Each output reads up to `kernel.length` samples. For long kernels, a
-//! [recursive filter](signal.md#module-signalbiquad) or a
-//! [Fourier transform](collectives.md#module-collectivesfft) needs less work.
+//! Each output reads up to `kernel.length` samples, so long kernels are slow.
+//! For `f32` samples, [`signal::fft_convolution`](signal.md#module-signalfft_convolution)
+//! gives the same results apart from rounding, and was faster from about 20 weights on
+//! an Apple M1 Max. A [recursive filter](signal.md#module-signalbiquad) can need
+//! even less work.
 //!
 //! For images and volumes, see [`filtering::convolution`](filtering.md#module-filteringconvolution).
 //!
