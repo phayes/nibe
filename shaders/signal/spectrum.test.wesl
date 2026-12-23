@@ -130,55 +130,87 @@ fn transform(f: u32, windowed: bool) -> vec2f {
 // An amplitude is up to twice their mean, so its error is up to 6 * 6.5 * 2^-21.
 const amplitude_tolerance = 39.0 / 2097152.0;
 
-// Elements 0, 2, 5 and 8 hold the parts of the signal. Element 3 is empty
-// and elements 11 and 14 mirror 5 and 2.
-@expects(array<bool, 7>(true, true, true, true, true, true, true))
-fn test_spectrum_amplitude() -> array<bool, 7> {
-    return array(
-            approx_eq_abs_f32(
-                spectrum_amplitude(transform(0u, false), 0u, 16u, 1.0),
-                3.0,
-                amplitude_tolerance,
-            ),
-            approx_eq_abs_f32(
-                spectrum_amplitude(transform(2u, false), 2u, 16u, 1.0),
-                2.0,
-                amplitude_tolerance,
-            ),
-            approx_eq_abs_f32(
-                spectrum_amplitude(transform(3u, false), 3u, 16u, 1.0),
-                0.0,
-                amplitude_tolerance,
-            ),
-            approx_eq_abs_f32(
-                spectrum_amplitude(transform(5u, false), 5u, 16u, 1.0),
-                1.0,
-                amplitude_tolerance,
-            ),
-            approx_eq_abs_f32(
-                spectrum_amplitude(transform(8u, false), 8u, 16u, 1.0),
-                0.5,
-                amplitude_tolerance,
-            ),
-            spectrum_amplitude(transform(11u, false), 11u, 16u, 1.0) == 0.0,
-            spectrum_amplitude(transform(14u, false), 14u, 16u, 1.0) == 0.0,
+// Each test below calls `transform` from one place, because Apple GPUs can give
+// wrong results when one shader calls a looping function several times. See
+// "Repeated calls to a looping function on Apple Silicon" in
+// `docs/known_issues.md`.
+
+// Elements 0, 2, 5 and 8 hold the parts of the signal and element 3 is empty.
+
+@expects(true)
+fn test_spectrum_amplitude_element_0() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_amplitude(transform(0u, false), 0u, 16u, 1.0),
+            3.0,
+            amplitude_tolerance,
         );
 }
 
+@expects(true)
+fn test_spectrum_amplitude_element_2() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_amplitude(transform(2u, false), 2u, 16u, 1.0),
+            2.0,
+            amplitude_tolerance,
+        );
+}
+
+@expects(true)
+fn test_spectrum_amplitude_element_3() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_amplitude(transform(3u, false), 3u, 16u, 1.0),
+            0.0,
+            amplitude_tolerance,
+        );
+}
+
+@expects(true)
+fn test_spectrum_amplitude_element_5() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_amplitude(transform(5u, false), 5u, 16u, 1.0),
+            1.0,
+            amplitude_tolerance,
+        );
+}
+
+@expects(true)
+fn test_spectrum_amplitude_element_8() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_amplitude(transform(8u, false), 8u, 16u, 1.0),
+            0.5,
+            amplitude_tolerance,
+        );
+}
+
+// Elements 11 and 14 mirror 5 and 2.
+
+@expects(true)
+fn test_spectrum_amplitude_mirrored_element_11() -> bool {
+    return spectrum_amplitude(transform(11u, false), 11u, 16u, 1.0) == 0.0;
+}
+
+@expects(true)
+fn test_spectrum_amplitude_mirrored_element_14() -> bool {
+    return spectrum_amplitude(transform(14u, false), 14u, 16u, 1.0) == 0.0;
+}
+
 // A Hann window has a coherent gain of 1/2.
-@expects(vec2<bool>(true))
-fn test_spectrum_amplitude_windowed() -> vec2<bool> {
-    return vec2(
-            approx_eq_abs_f32(
-                spectrum_amplitude(transform(5u, true), 5u, 16u, 0.5),
-                1.0,
-                amplitude_tolerance,
-            ),
-            approx_eq_abs_f32(
-                spectrum_amplitude(transform(8u, true), 8u, 16u, 0.5),
-                0.5,
-                amplitude_tolerance,
-            ),
+
+@expects(true)
+fn test_spectrum_amplitude_windowed_element_5() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_amplitude(transform(5u, true), 5u, 16u, 0.5),
+            1.0,
+            amplitude_tolerance,
+        );
+}
+
+@expects(true)
+fn test_spectrum_amplitude_windowed_element_8() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_amplitude(transform(8u, true), 8u, 16u, 0.5),
+            0.5,
+            amplitude_tolerance,
         );
 }
 
@@ -196,35 +228,50 @@ fn test_spectrum_amplitude_odd_size() -> vec3f {
 // 9 for the constant, 2²/2 and 1²/2 for the sinusoids and 0.5² for the
 // alternating part. Together they are the mean square of the samples. Squaring
 // `a` multiplies its error by `2 a`, which is 6 for the largest and 13 in all.
-@expects(array<bool, 5>(true, true, true, true, true))
-fn test_spectrum_power() -> array<bool, 5> {
+
+@expects(true)
+fn test_spectrum_power_element_0() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_power(transform(0u, false), 0u, 16u, 1.0),
+            9.0,
+            6.0 * amplitude_tolerance,
+        );
+}
+
+@expects(true)
+fn test_spectrum_power_element_2() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_power(transform(2u, false), 2u, 16u, 1.0),
+            2.0,
+            6.0 * amplitude_tolerance,
+        );
+}
+
+@expects(true)
+fn test_spectrum_power_element_5() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_power(transform(5u, true), 5u, 16u, 0.5),
+            0.5,
+            6.0 * amplitude_tolerance,
+        );
+}
+
+@expects(true)
+fn test_spectrum_power_element_8() -> bool {
+    return approx_eq_abs_f32(
+            spectrum_power(transform(8u, false), 8u, 16u, 1.0),
+            0.25,
+            6.0 * amplitude_tolerance,
+        );
+}
+
+@expects(true)
+fn test_spectrum_power_total() -> bool {
     var total = 0.0;
     for(var f = 0u; f < 16u; f++) {
         total += spectrum_power(transform(f, false), f, 16u, 1.0);
     }
-    return array(
-            approx_eq_abs_f32(
-                spectrum_power(transform(0u, false), 0u, 16u, 1.0),
-                9.0,
-                6.0 * amplitude_tolerance,
-            ),
-            approx_eq_abs_f32(
-                spectrum_power(transform(2u, false), 2u, 16u, 1.0),
-                2.0,
-                6.0 * amplitude_tolerance,
-            ),
-            approx_eq_abs_f32(
-                spectrum_power(transform(5u, true), 5u, 16u, 0.5),
-                0.5,
-                6.0 * amplitude_tolerance,
-            ),
-            approx_eq_abs_f32(
-                spectrum_power(transform(8u, false), 8u, 16u, 1.0),
-                0.25,
-                6.0 * amplitude_tolerance,
-            ),
-            approx_eq_abs_f32(total, 11.75, 13.0 * amplitude_tolerance),
-        );
+    return approx_eq_abs_f32(total, 11.75, 13.0 * amplitude_tolerance);
 }
 
 // The power is `2 (4 / (16 / 2))² = 0.5` for element 3 and half that for element
