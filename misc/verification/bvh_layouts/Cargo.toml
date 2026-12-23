@@ -1,0 +1,24 @@
+[workspace]
+
+[package]
+name = "bvh-layouts"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "bvh-layouts"
+path = "main.rs"
+
+[dependencies]
+nibe_gpu = { path = "../../../crates/nibe_gpu" }
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "1"
+wesl = "=0.6.0"
+workgroup = "0.1"
+# Same unrestricted pointer support as niffer.
+wgpu = { git = "https://github.com/phayes/wgpu", rev = "ba116ff27b49ae2f2a50069fc5096b26d9cca651" }
+
+[profile.dev]
+opt-level = 2
