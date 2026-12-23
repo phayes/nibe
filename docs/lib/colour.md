@@ -200,9 +200,9 @@ public fn tint_preserve_luminance(rgb: vec3f, tint: vec3f, amount: f32) -> vec3f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl" title="View shaders/colour/blend.wesl on GitHub">Source</a></p>
 
-Combine two layers with a blend mode or draw one over the other using
-alpha. Pass the top layer as `source` and the layer beneath as `backdrop`,
-in that order.
+Combine two layers with a blend mode, or composite them using alpha. Pass
+the top layer as `source` and the layer beneath as `backdrop`, in that
+order.
 
 
 <h3 id="colour-blend-blend-modes">Blend modes</h3>
@@ -228,22 +228,45 @@ Use [`blend_difference`](colour.md#colour-blend--fn-family-blend_difference) to 
 colours turn black. [`blend_exclusion`](colour.md#colour-blend--fn-family-blend_exclusion) gives a lower-contrast effect
 that keeps mid-grey areas grey.
 
+Four modes treat the colour as a whole instead of blending each channel,
+so they take only `vec3f`. Each takes some properties from the source and
+keeps the rest from the backdrop:
+
+- [`blend_hue`](colour.md#colour-blend--fn-blend_hue) takes the hue.
+- [`blend_saturation`](colour.md#colour-blend--fn-blend_saturation) takes the saturation.
+- [`blend_colour`](colour.md#colour-blend--fn-blend_colour) takes the hue and saturation, which suits tinting.
+- [`blend_luminosity`](colour.md#colour-blend--fn-blend_luminosity) takes the brightness.
+
 The modes blend the values you pass without converting them. To match
 CSS or a design tool that blends in sRGB, pass sRGB-encoded colours.
 Linear-light colours give a different look.
 
 For partial opacity over an opaque backdrop, blend first, then use
 `mix(backdrop, blended, opacity)`. An opacity of `0` keeps the backdrop
-and `1` gives the full blend.
+and `1` gives the full blend. If the backdrop is translucent too, use
+[`source_over_blended`](colour.md#colour-blend--fn-source_over_blended).
 
 
 <h3 id="colour-blend-compositing">Compositing</h3>
 
 
-Use [`source_over`](colour.md#colour-blend--fn-source_over) when alpha controls how much of the backdrop shows
-through. Premultiply both colours first by multiplying their RGB channels
-by their own alpha. Use linear-light colours for physically correct
-compositing.
+Compositing functions use alpha to decide how much of each layer to keep.
+They take and return premultiplied colours: red, green, and blue already
+multiplied by alpha. To premultiply a straight colour `c`, use
+`vec4f(c.rgb * c.a, c.a)`. Use [`unpremultiply`](colour.md#colour-blend--fn-unpremultiply) to convert back. Use
+linear-light colours for physically correct compositing.
+
+- [`source_over`](colour.md#colour-blend--fn-source_over) draws the source on top of the backdrop.
+- [`source_in`](colour.md#colour-blend--fn-source_in) keeps the source only where the backdrop is.
+- [`source_out`](colour.md#colour-blend--fn-source_out) keeps the source only where the backdrop is not.
+- [`source_atop`](colour.md#colour-blend--fn-source_atop) draws the source on top, but only where the backdrop is.
+- [`source_xor`](colour.md#colour-blend--fn-source_xor) keeps each layer only where the other is not.
+- [`plus_lighter`](colour.md#colour-blend--fn-plus_lighter) adds the layers.
+
+For the destination operators, swap the arguments. For example,
+destination-over is `source_over(backdrop, source)` and destination-in
+is `source_in(backdrop, source)`. Destination-out and destination-atop
+work the same way.
 
 This example uses overlay to add detail to an opaque base, then draws
 a label on top. Pass `label` premultiplied by its alpha.
@@ -257,11 +280,84 @@ fn layered_colour(base: vec3f, detail: vec3f, label: vec4f) -> vec4f {
 }
 ```
 
+
+<h3 id="colour-blend-blending-translucent-layers">Blending translucent layers</h3>
+
+
+Blend modes take straight colours, not premultiplied ones. To blend two
+translucent layers, unpremultiply both, apply any `blend_*` mode to their
+RGB, then pass the result to [`source_over_blended`](colour.md#colour-blend--fn-source_over_blended). Unpremultiplying can
+round slightly above `1`, so apply `saturate` before blending:
+
+```wesl
+import nibe_gpu::colour::blend::{
+    blend_multiply_vec3f,
+    source_over_blended,
+    unpremultiply,
+};
+
+// `layer`, `base`, and the result are premultiplied.
+fn multiply_layer(layer: vec4f, base: vec4f) -> vec4f {
+    let source = saturate(unpremultiply(layer).rgb);
+    let backdrop = saturate(unpremultiply(base).rgb);
+    return source_over_blended(layer, base, blend_multiply_vec3f(source, backdrop));
+}
+```
+
+<div id="colour-blend--fn-blend_colour"></div>
+
+### blend_colour
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L824" title="View the first implementation of blend_colour on GitHub">Source</a></p>
+
+Returns the hue and saturation of `source` with the brightness of
+`backdrop`.
+
+Use this to colour a grey image, or to tint a coloured one while keeping its
+light and dark detail. A grey source removes the colour from the backdrop. A
+black or white backdrop stays unchanged within the error below.
+
+To take the brightness from the source instead, use [`blend_luminosity`](colour.md#colour-blend--fn-blend_luminosity). To
+tint linear-light colours, see
+[`tint_preserve_luminance`](colour.md#colour-adjust--fn-tint_preserve_luminance).
+
+Uses the W3C Compositing and Blending formula, so sRGB-encoded inputs match
+CSS. Brightness is the specification's luminosity,
+$`0.3 r + 0.59 g + 0.11 b`$. These weights are meant for encoded colours and
+differ from those of [`luminance`](colour.md#colour-luminance--fn-luminance),
+which measures linear light.
+
+Where the combination falls outside [0, 1], the colour moves towards grey
+until it fits. This keeps the brightness but lowers the saturation.
+
+Pass straight colours, not premultiplied by alpha. Components of `source`
+and `backdrop` outside [0, 1] are clamped first, and the result is clamped
+to [0, 1].
+
+Each component of the result has an absolute error of at most `8e-6`.
+
+<div class="nibe-variants" data-family="blend_colour" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::blend_colour">
+
+#### `nibe_gpu::colour::blend::blend_colour`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L824" title="View blend_colour on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_colour(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
 <div id="colour-blend--fn-family-blend_colour_burn"></div>
 
 ### blend_colour_burn
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L512" title="View the first implementation of blend_colour_burn on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L561" title="View the first implementation of blend_colour_burn on GitHub">Source</a></p>
 
 Returns `backdrop` darkened towards black as `source` gets darker.
 
@@ -291,7 +387,7 @@ Each result has an absolute error of at most `5e-7`.
 
 #### `nibe_gpu::colour::blend::blend_colour_burn_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L512" title="View blend_colour_burn_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L561" title="View blend_colour_burn_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -304,7 +400,7 @@ public fn blend_colour_burn_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_colour_burn_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L544" title="View blend_colour_burn_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L593" title="View blend_colour_burn_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -321,7 +417,7 @@ Blends each RGB channel independently.
 
 ### blend_colour_dodge
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L450" title="View the first implementation of blend_colour_dodge on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L499" title="View the first implementation of blend_colour_dodge on GitHub">Source</a></p>
 
 Returns `backdrop` brightened towards white as `source` gets lighter.
 
@@ -351,7 +447,7 @@ Each result has an absolute error of at most `5e-7`.
 
 #### `nibe_gpu::colour::blend::blend_colour_dodge_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L450" title="View blend_colour_dodge_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L499" title="View blend_colour_dodge_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -364,7 +460,7 @@ public fn blend_colour_dodge_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_colour_dodge_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L482" title="View blend_colour_dodge_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L531" title="View blend_colour_dodge_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -381,7 +477,7 @@ Blends each RGB channel independently.
 
 ### blend_darken
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L171" title="View the first implementation of blend_darken on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L220" title="View the first implementation of blend_darken on GitHub">Source</a></p>
 
 Returns the darker of `source` and `backdrop`.
 
@@ -394,7 +490,7 @@ one or both values fall outside [0, 1].
 
 #### `nibe_gpu::colour::blend::blend_darken_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L171" title="View blend_darken_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L220" title="View blend_darken_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -407,7 +503,7 @@ public fn blend_darken_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_darken_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L184" title="View blend_darken_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L233" title="View blend_darken_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -424,7 +520,7 @@ Each RGB channel can take its value from a different layer.
 
 ### blend_difference
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L564" title="View the first implementation of blend_difference on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L613" title="View the first implementation of blend_difference on GitHub">Source</a></p>
 
 Returns the magnitude of the difference between `source` and `backdrop`.
 
@@ -444,7 +540,7 @@ Each result has a relative error of at most `1.2e-7`.
 
 #### `nibe_gpu::colour::blend::blend_difference_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L564" title="View blend_difference_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L613" title="View blend_difference_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -457,7 +553,7 @@ public fn blend_difference_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_difference_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L584" title="View blend_difference_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L633" title="View blend_difference_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -474,7 +570,7 @@ Blends each RGB channel independently.
 
 ### blend_exclusion
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L610" title="View the first implementation of blend_exclusion on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L659" title="View the first implementation of blend_exclusion on GitHub">Source</a></p>
 
 Returns a lower-contrast version of [`blend_difference`](colour.md#colour-blend--fn-family-blend_difference).
 
@@ -502,7 +598,7 @@ Each result has an absolute error of at most `3e-7`.
 
 #### `nibe_gpu::colour::blend::blend_exclusion_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L610" title="View blend_exclusion_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L659" title="View blend_exclusion_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -515,7 +611,7 @@ public fn blend_exclusion_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_exclusion_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L640" title="View blend_exclusion_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L689" title="View blend_exclusion_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -532,7 +628,7 @@ Blends each RGB channel independently.
 
 ### blend_hard_light
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L232" title="View the first implementation of blend_hard_light on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L281" title="View the first implementation of blend_hard_light on GitHub">Source</a></p>
 
 Returns `backdrop` blended using multiply when `source` is dark and
 screen when `source` is light.
@@ -558,7 +654,7 @@ Each result has an absolute error of at most `3e-7`.
 
 #### `nibe_gpu::colour::blend::blend_hard_light_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L232" title="View blend_hard_light_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L281" title="View blend_hard_light_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -571,7 +667,7 @@ public fn blend_hard_light_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_hard_light_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L262" title="View blend_hard_light_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L311" title="View blend_hard_light_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -584,11 +680,57 @@ Each RGB channel chooses between multiply and screen independently.
 
 </div>
 
+<div id="colour-blend--fn-blend_hue"></div>
+
+### blend_hue
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L763" title="View the first implementation of blend_hue on GitHub">Source</a></p>
+
+Returns the hue of `source` with the saturation and brightness of
+`backdrop`.
+
+Saturation here is the largest component minus the smallest. A grey in
+either layer gives a grey with the brightness of the backdrop. A source that
+is only nearly grey still sets the hue at full strength, so noise in such a
+source can show up as strong colour.
+
+Uses the W3C Compositing and Blending formula, so sRGB-encoded inputs match
+CSS. Brightness is the specification's luminosity,
+$`0.3 r + 0.59 g + 0.11 b`$. These weights are meant for encoded colours and
+differ from those of [`luminance`](colour.md#colour-luminance--fn-luminance),
+which measures linear light.
+
+Where the combination falls outside [0, 1], the colour moves towards grey
+until it fits. This keeps the brightness but lowers the saturation.
+
+Pass straight colours, not premultiplied by alpha. Components of `source`
+and `backdrop` outside [0, 1] are clamped first, and the result is clamped
+to [0, 1].
+
+Each component of the result has an absolute error of at most `8e-6`.
+
+<div class="nibe-variants" data-family="blend_hue" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::blend_hue">
+
+#### `nibe_gpu::colour::blend::blend_hue`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L763" title="View blend_hue on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_hue(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
 <div id="colour-blend--fn-family-blend_lighten"></div>
 
 ### blend_lighten
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L195" title="View the first implementation of blend_lighten on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L244" title="View the first implementation of blend_lighten on GitHub">Source</a></p>
 
 Returns the lighter of `source` and `backdrop`.
 
@@ -601,7 +743,7 @@ one or both values fall outside [0, 1].
 
 #### `nibe_gpu::colour::blend::blend_lighten_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L195" title="View blend_lighten_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L244" title="View blend_lighten_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -614,7 +756,7 @@ public fn blend_lighten_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_lighten_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L208" title="View blend_lighten_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L257" title="View blend_lighten_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -627,11 +769,56 @@ Each RGB channel can take its value from a different layer.
 
 </div>
 
+<div id="colour-blend--fn-blend_luminosity"></div>
+
+### blend_luminosity
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L849" title="View the first implementation of blend_luminosity on GitHub">Source</a></p>
+
+Returns the brightness of `source` with the hue and saturation of
+`backdrop`.
+
+This is [`blend_colour`](colour.md#colour-blend--fn-blend_colour) with the roles of the layers swapped. A black or
+white source gives black or white within the error below. A grey backdrop
+gives a grey with the brightness of the source.
+
+Uses the W3C Compositing and Blending formula, so sRGB-encoded inputs match
+CSS. Brightness is the specification's luminosity,
+$`0.3 r + 0.59 g + 0.11 b`$. These weights are meant for encoded colours and
+differ from those of [`luminance`](colour.md#colour-luminance--fn-luminance),
+which measures linear light.
+
+Where the combination falls outside [0, 1], the colour moves towards grey
+until it fits. This keeps the brightness but lowers the saturation.
+
+Pass straight colours, not premultiplied by alpha. Components of `source`
+and `backdrop` outside [0, 1] are clamped first, and the result is clamped
+to [0, 1].
+
+Each component of the result has an absolute error of at most `8e-6`.
+
+<div class="nibe-variants" data-family="blend_luminosity" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::blend_luminosity">
+
+#### `nibe_gpu::colour::blend::blend_luminosity`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L849" title="View blend_luminosity on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_luminosity(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
 <div id="colour-blend--fn-family-blend_multiply"></div>
 
 ### blend_multiply
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L76" title="View the first implementation of blend_multiply on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L125" title="View the first implementation of blend_multiply on GitHub">Source</a></p>
 
 Returns the product of `source` and `backdrop`.
 
@@ -651,7 +838,7 @@ relative error of at most `1.2e-7`.
 
 #### `nibe_gpu::colour::blend::blend_multiply_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L76" title="View blend_multiply_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L125" title="View blend_multiply_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -664,7 +851,7 @@ public fn blend_multiply_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_multiply_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L96" title="View blend_multiply_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L145" title="View blend_multiply_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -681,7 +868,7 @@ Blends each RGB channel independently.
 
 ### blend_overlay
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L295" title="View the first implementation of blend_overlay on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L344" title="View the first implementation of blend_overlay on GitHub">Source</a></p>
 
 Returns `source` blended with `backdrop` using multiply in the shadows
 of the backdrop and screen in its highlights.
@@ -712,7 +899,7 @@ Each result has an absolute error of at most `3e-7`.
 
 #### `nibe_gpu::colour::blend::blend_overlay_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L295" title="View blend_overlay_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L344" title="View blend_overlay_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -725,7 +912,7 @@ public fn blend_overlay_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_overlay_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L326" title="View blend_overlay_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L375" title="View blend_overlay_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -738,11 +925,57 @@ Each RGB channel chooses between multiply and screen independently.
 
 </div>
 
+<div id="colour-blend--fn-blend_saturation"></div>
+
+### blend_saturation
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L793" title="View the first implementation of blend_saturation on GitHub">Source</a></p>
+
+Returns the saturation of `source` with the hue and brightness of
+`backdrop`.
+
+Saturation here is the largest component minus the smallest. A grey source
+removes the colour from the backdrop. A grey backdrop has no hue to
+strengthen, so it stays unchanged within the error below. A backdrop that is
+only nearly grey can become strongly coloured.
+
+Uses the W3C Compositing and Blending formula, so sRGB-encoded inputs match
+CSS. Brightness is the specification's luminosity,
+$`0.3 r + 0.59 g + 0.11 b`$. These weights are meant for encoded colours and
+differ from those of [`luminance`](colour.md#colour-luminance--fn-luminance),
+which measures linear light.
+
+Where the combination falls outside [0, 1], the colour moves towards grey
+until it fits. This keeps the brightness but lowers the saturation.
+
+Pass straight colours, not premultiplied by alpha. Components of `source`
+and `backdrop` outside [0, 1] are clamped first, and the result is clamped
+to [0, 1].
+
+Each component of the result has an absolute error of at most `8e-6`.
+
+<div class="nibe-variants" data-family="blend_saturation" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::blend_saturation">
+
+#### `nibe_gpu::colour::blend::blend_saturation`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L793" title="View blend_saturation on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn blend_saturation(source: vec3f, backdrop: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
 <div id="colour-blend--fn-family-blend_screen"></div>
 
 ### blend_screen
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L125" title="View the first implementation of blend_screen on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L174" title="View the first implementation of blend_screen on GitHub">Source</a></p>
 
 Returns a screen blend of `source` and `backdrop` that is at least as
 light as either input, apart from rounding.
@@ -773,7 +1006,7 @@ Each result has an absolute error of at most `3e-7`.
 
 #### `nibe_gpu::colour::blend::blend_screen_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L125" title="View blend_screen_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L174" title="View blend_screen_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -786,7 +1019,7 @@ public fn blend_screen_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_screen_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L158" title="View blend_screen_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L207" title="View blend_screen_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -803,7 +1036,7 @@ Blends each RGB channel independently.
 
 ### blend_soft_light
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L360" title="View the first implementation of blend_soft_light on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L409" title="View the first implementation of blend_soft_light on GitHub">Source</a></p>
 
 Returns a soft light blend that gently darkens `backdrop` when `source`
 is below `0.5` and lightens it when `source` is above `0.5`, though
@@ -839,7 +1072,7 @@ relative error of at most `1e-6`.
 
 #### `nibe_gpu::colour::blend::blend_soft_light_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L360" title="View blend_soft_light_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L409" title="View blend_soft_light_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -852,7 +1085,7 @@ public fn blend_soft_light_f32(source: f32, backdrop: f32) -> f32
 
 #### `nibe_gpu::colour::blend::blend_soft_light_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L409" title="View blend_soft_light_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L458" title="View blend_soft_light_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -865,11 +1098,178 @@ Blends each RGB channel independently.
 
 </div>
 
+<div id="colour-blend--fn-plus_lighter"></div>
+
+### plus_lighter
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L991" title="View the first implementation of plus_lighter on GitHub">Source</a></p>
+
+Returns the sum of `source` and `backdrop`, with each component limited to
+`1`.
+
+Use this for glows and other added light, or to cross-fade two layers. When
+one premultiplied layer is scaled by `t` and the other by `1 - t`, areas
+where both are opaque stay opaque. This is `plus-lighter` in CSS. Swapping
+the inputs gives the same result.
+
+Both inputs and the result are premultiplied. The sum and the limit apply
+to all four components, including alpha. A source with alpha `0` and a
+nonzero RGB colour brightens the backdrop without adding coverage.
+
+To keep HDR colours above `1`, limit only alpha:
+`vec4f(source.rgb + backdrop.rgb, min(source.a + backdrop.a, 1.0))`.
+
+For nonnegative components, each component of the result has an absolute
+error of at most `1.2e-7`.
+
+<div class="nibe-variants" data-family="plus_lighter" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::plus_lighter">
+
+#### `nibe_gpu::colour::blend::plus_lighter`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L991" title="View plus_lighter on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn plus_lighter(source: vec4f, backdrop: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-source_atop"></div>
+
+### source_atop
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L944" title="View the first implementation of source_atop on GitHub">Source</a></p>
+
+Returns `source` drawn over `backdrop`, but only where the backdrop already
+is.
+
+Use Porter-Duff source-atop to paint shading or a decal onto a shape
+without spilling past its edges. For destination-atop, swap the arguments.
+
+Both inputs and the result are premultiplied. With $`s`$ for `source`,
+$`b`$ for `backdrop`, and $`s_a`$ and $`b_a`$ for their alphas, the red,
+green, and blue of the result are
+
+```math
+s \cdot b_a + b \cdot (1 - s_a)
+```
+
+The result's alpha is exactly `backdrop.a`. An all-zero source returns
+`backdrop` exactly. An all-zero backdrop gives all zeros.
+
+Requires both alphas in [0, 1]. Red, green, and blue may exceed `1`. The
+result is not clamped.
+
+When every colour component lies between `0` and its own alpha, each
+component of the result has an absolute error of at most `3e-7`.
+
+<div class="nibe-variants" data-family="source_atop" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::source_atop">
+
+#### `nibe_gpu::colour::blend::source_atop`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L944" title="View source_atop on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn source_atop(source: vec4f, backdrop: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-source_in"></div>
+
+### source_in
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L897" title="View the first implementation of source_in on GitHub">Source</a></p>
+
+Returns the part of `source` that lies inside `backdrop`.
+
+Use Porter-Duff source-in to mask the source with the backdrop's alpha.
+The backdrop's colour does not appear in the result. For destination-in,
+which masks the backdrop with the source, swap the arguments.
+
+`source` and the result are premultiplied. The result is
+`source * backdrop.a`, for all four components. Where `backdrop.a` is `0`,
+the result is all zeros. Where it is `1`, the result is exactly `source`.
+
+Requires `backdrop.a` in [0, 1]. Red, green, and blue may exceed `1`. The
+result is not clamped.
+
+Each result component whose magnitude is at least $`2^{-126}`$ (a normal `f32`)
+has a relative error of at most `1.2e-7`.
+
+<div class="nibe-variants" data-family="source_in" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::source_in">
+
+#### `nibe_gpu::colour::blend::source_in`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L897" title="View source_in on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn source_in(source: vec4f, backdrop: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-source_out"></div>
+
+### source_out
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L918" title="View the first implementation of source_out on GitHub">Source</a></p>
+
+Returns the part of `source` that lies outside `backdrop`.
+
+Use Porter-Duff source-out to cut the shape of the backdrop out of the
+source. The backdrop's colour does not appear in the result. For
+destination-out, which erases the backdrop with the source, swap the
+arguments.
+
+`source` and the result are premultiplied. The result is
+`source * (1 - backdrop.a)`, for all four components. Where `backdrop.a` is
+`0`, the result is exactly `source`. Where it is `1`, the result is all
+zeros.
+
+Requires `backdrop.a` in [0, 1]. Red, green, and blue may exceed `1`. The
+result is not clamped.
+
+Each result component whose magnitude is at least $`2^{-126}`$ (a normal `f32`)
+has a relative error of at most `3e-7`.
+
+<div class="nibe-variants" data-family="source_out" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::source_out">
+
+#### `nibe_gpu::colour::blend::source_out`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L918" title="View source_out on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn source_out(source: vec4f, backdrop: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
 <div id="colour-blend--fn-source_over"></div>
 
 ### source_over
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L671" title="View the first implementation of source_over on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L878" title="View the first implementation of source_over on GitHub">Source</a></p>
 
 Returns the premultiplied colour of `source` drawn over `backdrop`.
 
@@ -903,11 +1303,156 @@ error of at most `3e-7`.
 
 #### `nibe_gpu::colour::blend::source_over`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L671" title="View source_over on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L878" title="View source_over on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn source_over(source: vec4f, backdrop: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-source_over_blended"></div>
+
+### source_over_blended
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L1028" title="View the first implementation of source_over_blended on GitHub">Source</a></p>
+
+Returns `source` drawn over `backdrop`, showing `blended` where the two
+overlap.
+
+Use this to apply a blend mode when either layer is translucent. For
+`blended`, pass the result of any `blend_*` mode on the two layers' straight
+colours. [`unpremultiply`](colour.md#colour-blend--fn-unpremultiply) gives these. Apply `saturate` to its RGB, since it
+can round slightly above `1` and many modes require [0, 1].
+
+`source`, `backdrop`, and the result are premultiplied by alpha. `blended`
+is not. With $`s`$ for `source`, $`b`$ for `backdrop`, $`s_a`$ and $`b_a`$
+for their alphas, and $`m`$ for `blended`, the red, green, and blue of the
+result are
+
+```math
+s \cdot (1 - b_a) + b \cdot (1 - s_a) + s_a \cdot b_a \cdot m
+```
+
+The resulting alpha is $`s_a + b_a - s_a \cdot b_a`$, as for
+[`source_over`](colour.md#colour-blend--fn-source_over).
+
+- Two opaque layers give exactly `blended`.
+- If one layer is all zeros, the result is exactly the other layer, whatever
+  `blended` is.
+- If the source has alpha `0` and a nonzero RGB colour, it adds light only
+  where the backdrop is not opaque. Use [`source_over`](colour.md#colour-blend--fn-source_over) or [`plus_lighter`](colour.md#colour-blend--fn-plus_lighter)
+  to add light everywhere.
+
+Requires both alphas in [0, 1]. Red, green, and blue may exceed `1`, though
+most blend modes do not accept such colours. The result is not clamped.
+
+When every premultiplied component lies between `0` and its own alpha, and
+`blended` lies in [0, 1], each component of the result has an absolute
+error of at most `5e-7`, plus any error in `blended`.
+
+<div class="nibe-variants" data-family="source_over_blended" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::source_over_blended">
+
+#### `nibe_gpu::colour::blend::source_over_blended`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L1028" title="View source_over_blended on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn source_over_blended(source: vec4f, backdrop: vec4f, blended: vec3f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-source_xor"></div>
+
+### source_xor
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L970" title="View the first implementation of source_xor on GitHub">Source</a></p>
+
+Returns each layer only where the other one is absent.
+
+Use Porter-Duff XOR to combine two shapes and cut out their overlap.
+Swapping the inputs gives the same result.
+
+Both inputs and the result are premultiplied. With $`s`$ for `source`,
+$`b`$ for `backdrop`, and $`s_a`$ and $`b_a`$ for their alphas, the result
+is
+
+```math
+s \cdot (1 - b_a) + b \cdot (1 - s_a)
+```
+
+The formula applies to all four components. Two opaque layers give all
+zeros. If one layer is all zeros, the result is exactly the other layer.
+
+Requires both alphas in [0, 1]. Red, green, and blue may exceed `1`. The
+result is not clamped.
+
+When every colour component lies between `0` and its own alpha, each
+component of the result has an absolute error of at most `3e-7`.
+
+<div class="nibe-variants" data-family="source_xor" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::source_xor">
+
+#### `nibe_gpu::colour::blend::source_xor`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L970" title="View source_xor on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn source_xor(source: vec4f, backdrop: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="colour-blend--fn-unpremultiply"></div>
+
+### unpremultiply
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L1053" title="View the first implementation of unpremultiply on GitHub">Source</a></p>
+
+Returns `colour` with its red, green, and blue divided by its alpha.
+
+Use this to turn a premultiplied colour into a straight one, for example
+before applying a blend mode. Alpha is returned unchanged.
+
+With alpha `0`, there is no straight colour to recover, so `colour` is
+returned unchanged. A fully transparent colour (all zeros) stays all zeros.
+
+Requires `colour.a` to be zero or positive. The result is not clamped.
+Rounding can leave a component slightly above `1`, and a component larger
+than alpha gives a result above `1`. Apply `saturate` if you need [0, 1].
+
+A low alpha magnifies any rounding already in `colour`. For example, a soft
+tint stored at low alpha with 8 bits per channel can come back as a strong
+one, and [`blend_hue`](colour.md#colour-blend--fn-blend_hue) would treat it as a real hue. Store
+premultiplied layers with more bits, such as `rgba16float`, to avoid this.
+
+Each result component whose magnitude is at least $`2^{-126}`$ (a normal `f32`)
+has a relative error of at most `3e-7`.
+
+<div class="nibe-variants" data-family="unpremultiply" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::colour::blend::unpremultiply">
+
+#### `nibe_gpu::colour::blend::unpremultiply`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/blend.wesl#L1053" title="View unpremultiply on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn unpremultiply(colour: vec4f) -> vec4f
 ```
 
 </div>
@@ -1935,18 +2480,38 @@ The operators differ in shape:
   saturation. A saturated colour can then keep components above `1`.
 - [`tone_map_aces_narkowicz`](colour.md#colour-tone_map--fn-family-tone_map_aces_narkowicz) is a fitted filmic curve with a toe and a
   shoulder that reaches `1` at a finite input.
+- [`tone_map_aces_hill`](colour.md#colour-tone_map--fn-family-tone_map_aces_hill) is another fit of the ACES filmic curve. It also
+  models how ACES mixes the channels.
 - [`tone_map_hable`](colour.md#colour-tone_map--fn-family-tone_map_hable) is John Hable's filmic curve, scaled so that a white
   point maps to `1`.
 - [`tone_map_exponential`](colour.md#colour-tone_map--fn-family-tone_map_exponential) returns $`1 - e^{-x}`$, which approaches `1`
   faster than Reinhard.
+- [`tone_map_agx`](colour.md#colour-tone_map--fn-family-tone_map_agx) is AgX, a filmic operator with lower contrast than the
+  ACES fits. [`tone_map_agx_look`](colour.md#colour-tone_map--fn-family-tone_map_agx_look) adds contrast, saturation and tint
+  controls.
 
-The per-channel operators map red, green, and blue separately, so bright
-saturated colours shift toward white. The `vec4f` variants return alpha
-unchanged.
+They also differ in how they treat the channels:
 
-Only [`tone_map_aces_narkowicz`](colour.md#colour-tone_map--fn-family-tone_map_aces_narkowicz) clamps its result. The operators with a
-white point, and the luminance forms, can return components above `1`.
-Apply `saturate` to the result when you need it in [0, 1].
+| Operator | Channels | Result in [0, 1] | Input primaries |
+| --- | --- | --- | --- |
+| [`tone_map_reinhard`](colour.md#colour-tone_map--fn-family-tone_map_reinhard) | separate | yes | any |
+| [`tone_map_reinhard_extended`](colour.md#colour-tone_map--fn-family-tone_map_reinhard_extended) | separate | for inputs up to `white` | any |
+| [`tone_map_reinhard_luminance`](colour.md#colour-tone_map--fn-family-tone_map_reinhard_luminance) | scaled together | no | sRGB |
+| [`tone_map_reinhard_extended_luminance`](colour.md#colour-tone_map--fn-family-tone_map_reinhard_extended_luminance) | scaled together | no | sRGB |
+| [`tone_map_aces_narkowicz`](colour.md#colour-tone_map--fn-family-tone_map_aces_narkowicz) | separate | clamped | any |
+| [`tone_map_aces_hill`](colour.md#colour-tone_map--fn-family-tone_map_aces_hill) | mixed | clamped | sRGB |
+| [`tone_map_hable`](colour.md#colour-tone_map--fn-family-tone_map_hable) | separate | for inputs up to `white` | any |
+| [`tone_map_exponential`](colour.md#colour-tone_map--fn-family-tone_map_exponential) | separate | yes, within rounding | any |
+| [`tone_map_agx`](colour.md#colour-tone_map--fn-family-tone_map_agx) | mixed | clamped | sRGB |
+| [`tone_map_agx_look`](colour.md#colour-tone_map--fn-family-tone_map_agx_look) | mixed | clamped | sRGB |
+
+Bright saturated colours shift toward white when the channels are separate
+or mixed, and keep their hue when scaled together. sRGB primaries are the
+same as Rec. 709's. Where the table doesn't promise [0, 1], apply `saturate`
+to the result if you need that range.
+
+Every function returns linear light, never display-encoded colour. The
+`vec4f` variants return alpha unchanged.
 
 This example tone maps a lit HDR colour for an sRGB display.
 
@@ -1960,11 +2525,75 @@ fn display_colour(hdr: vec4f, exposure: f32) -> vec4f {
 }
 ```
 
+<div id="colour-tone_map--fn-family-tone_map_aces_hill"></div>
+
+### tone_map_aces_hill
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L595" title="View the first implementation of tone_map_aces_hill on GitHub">Source</a></p>
+
+Returns `value` tone mapped with Stephen Hill's fit of the ACES filmic
+look, which desaturates bright colours as ACES does.
+
+ACES is the film industry's standard colour pipeline. This fit covers its
+reference rendering transform (RRT) and its output transform (ODT) for
+standard displays. It mixes the channels before and after its curve, so
+each result depends on all three.
+
+Takes and returns linear-light colours with sRGB (Rec. 709) primaries. The
+result is clamped to [0, 1] and is not display-encoded: pass it to
+[`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode).
+
+A grey of `1` maps to about `0.619`, and greys above about `25.7` map to
+`1`. Greys below about `0.0032` map to `0`, so the darkest shadows are
+lost.
+
+The result is darker than [`tone_map_aces_narkowicz`](colour.md#colour-tone_map--fn-family-tone_map_aces_narkowicz), which brightens its
+input. Dividing the input by `0.6` first brings them closer: the result is
+then about 20% darker for a grey of `0.18` and 5% darker for a grey of `1`.
+
+Requires nonnegative components.
+
+Each component has an absolute error of at most `2e-6` from the published
+fit.
+
+<div class="nibe-variants" data-family="tone_map_aces_hill" data-axes="type">
+
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_aces_hill_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_aces_hill_vec3f">
+
+#### `nibe_gpu::colour::tone_map::tone_map_aces_hill_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L595" title="View tone_map_aces_hill_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn tone_map_aces_hill_vec3f(value: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_aces_hill_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_aces_hill_vec4f">
+
+#### `nibe_gpu::colour::tone_map::tone_map_aces_hill_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L637" title="View tone_map_aces_hill_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn tone_map_aces_hill_vec4f(value: vec4f) -> vec4f
+```
+
+Returns alpha unchanged, whatever its value. The requirements and error
+bound below apply to red, green, and blue.
+
+</div>
+
+</div>
+
 <div id="colour-tone_map--fn-family-tone_map_aces_narkowicz"></div>
 
 ### tone_map_aces_narkowicz
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L366" title="View the first implementation of tone_map_aces_narkowicz on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L491" title="View the first implementation of tone_map_aces_narkowicz on GitHub">Source</a></p>
 
 Returns `value` tone mapped with Krzysztof Narkowicz's rational fit of the
 ACES filmic curve.
@@ -1997,7 +2626,7 @@ a relative error of at most `2e-6`.
 
 #### `nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L366" title="View tone_map_aces_narkowicz_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L491" title="View tone_map_aces_narkowicz_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2010,7 +2639,7 @@ public fn tone_map_aces_narkowicz_f32(value: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L401" title="View tone_map_aces_narkowicz_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L526" title="View tone_map_aces_narkowicz_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2025,7 +2654,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_aces_narkowicz_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L439" title="View tone_map_aces_narkowicz_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L564" title="View tone_map_aces_narkowicz_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2041,11 +2670,152 @@ bound below apply to red, green, and blue.
 
 </div>
 
+<div id="colour-tone_map--fn-family-tone_map_agx"></div>
+
+### tone_map_agx
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L825" title="View the first implementation of tone_map_agx on GitHub">Source</a></p>
+
+Returns `value` tone mapped with AgX, a low-contrast filmic operator that
+fades bright saturated colours smoothly toward white.
+
+Use [`tone_map_agx_look`](colour.md#colour-tone_map--fn-family-tone_map_agx_look) for more contrast or saturation.
+
+AgX has several versions that give different colours. This one is Benjamin
+Wrensch's minimal AgX, a fit of Troy Sobotka's original. It undoes the
+original's channel mixing after the curve, which makes colours more
+saturated. Blender's AgX, which several game engines follow, uses other
+matrices, based on Rec. 2020 primaries.
+
+Takes and returns linear-light colours with sRGB (Rec. 709) primaries. The
+result is clamped to [0, 1] and is not display-encoded: pass it to
+[`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode). Some other AgX
+code returns display-encoded colours instead.
+
+The curve covers 10 stops below and 6.5 stops above a middle grey of
+`0.18`, which maps to about `0.215`. A grey of `1` maps to about `0.59`,
+and greys above about `16.3` all map to about `0.997`, just short of
+white. Black maps to `0`, as do greys below about `0.0002`. Greys come
+out with channels up to `0.0006` apart.
+
+Negative components are treated as `0`.
+
+Each component has an absolute error of at most `5e-5` from the published
+approximation.
+
+<div class="nibe-variants" data-family="tone_map_agx" data-axes="type">
+
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_agx_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_agx_vec3f">
+
+#### `nibe_gpu::colour::tone_map::tone_map_agx_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L825" title="View tone_map_agx_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn tone_map_agx_vec3f(value: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_agx_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_agx_vec4f">
+
+#### `nibe_gpu::colour::tone_map::tone_map_agx_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L861" title="View tone_map_agx_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn tone_map_agx_vec4f(value: vec4f) -> vec4f
+```
+
+Returns alpha unchanged, whatever its value. The requirements and error
+bound below apply to red, green, and blue.
+
+</div>
+
+</div>
+
+<div id="colour-tone_map--fn-family-tone_map_agx_look"></div>
+
+### tone_map_agx_look
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L903" title="View the first implementation of tone_map_agx_look on GitHub">Source</a></p>
+
+Returns `value` tone mapped with AgX and graded with a look: a
+`slope`, `power` and `saturation` that adjust its colour and contrast.
+
+AgX applies a look partway through, to its display-encoded colours, so
+grading the result of [`tone_map_agx`](colour.md#colour-tone_map--fn-family-tone_map_agx) is not equivalent.
+
+- `slope` multiplies each channel. Values above `1` brighten it.
+- `power` is then the exponent of each channel. Values above `1` darken
+  the mid-tones and add contrast.
+- `saturation` then scales each channel's distance from the colour's luma.
+  `0` gives grey and values above `1` give stronger colours.
+
+These are the steps of the ASC CDL, a standard for exchanging colour
+grades, without its offset. With all three at `1`, the result matches
+[`tone_map_agx`](colour.md#colour-tone_map--fn-family-tone_map_agx) within the error bounds.
+
+Troy Sobotka's original AgX defines two looks. They come out more saturated
+here, because [`tone_map_agx`](colour.md#colour-tone_map--fn-family-tone_map_agx) undoes the original's channel mixing:
+
+| Look | `slope` | `power` | `saturation` |
+| --- | --- | --- | --- |
+| Punchy | `vec3f(1.0)` | `vec3f(1.35)` | `1.4` |
+| Golden | `vec3f(1.0, 0.9, 0.5)` | `vec3f(0.8)` | `1.3` |
+
+Takes and returns linear-light colours with sRGB (Rec. 709) primaries. The
+result is clamped to [0, 1] and is not display-encoded: pass it to
+[`srgb_encode`](colour.md#colour-transfer--fn-family-srgb_encode).
+
+Negative components of `value` are treated as `0`. Requires nonnegative
+components in `slope`, positive components in `power`, and a nonnegative
+`saturation`. In each channel, $`slope^{power}`$ must be at most $`2^{60}`$, or
+the result can overflow. A `slope` of at most `1` always meets that.
+
+For `slope` and `saturation` up to `2` and `power` from `0.5` to `2`, each
+component has an absolute error of at most `5e-4`.
+
+<div class="nibe-variants" data-family="tone_map_agx_look" data-axes="type">
+
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_agx_look_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_agx_look_vec3f">
+
+#### `nibe_gpu::colour::tone_map::tone_map_agx_look_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L903" title="View tone_map_agx_look_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn tone_map_agx_look_vec3f(value: vec3f, slope: vec3f, power: vec3f, saturation: f32) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="colour-tone_map--fn-tone_map_agx_look_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::colour::tone_map::tone_map_agx_look_vec4f">
+
+#### `nibe_gpu::colour::tone_map::tone_map_agx_look_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L959" title="View tone_map_agx_look_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn tone_map_agx_look_vec4f(value: vec4f, slope: vec3f, power: vec3f, saturation: f32) -> vec4f
+```
+
+Returns alpha unchanged, whatever its value. The requirements and error
+bound below apply to red, green, and blue.
+
+</div>
+
+</div>
+
 <div id="colour-tone_map--fn-family-tone_map_exponential"></div>
 
 ### tone_map_exponential
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L551" title="View the first implementation of tone_map_exponential on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L749" title="View the first implementation of tone_map_exponential on GitHub">Source</a></p>
 
 Returns `value` tone mapped with the exponential curve, $`1 - e^{-x}`$.
 
@@ -2065,7 +2835,7 @@ relative error.
 
 #### `nibe_gpu::colour::tone_map::tone_map_exponential_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L551" title="View tone_map_exponential_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L749" title="View tone_map_exponential_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2078,7 +2848,7 @@ public fn tone_map_exponential_f32(value: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_exponential_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L571" title="View tone_map_exponential_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L769" title="View tone_map_exponential_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2093,7 +2863,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_exponential_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L594" title="View tone_map_exponential_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L792" title="View tone_map_exponential_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2113,7 +2883,7 @@ bound below apply to red, green, and blue.
 
 ### tone_map_hable
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L468" title="View the first implementation of tone_map_hable on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L666" title="View the first implementation of tone_map_hable on GitHub">Source</a></p>
 
 Returns `value` tone mapped with John Hable's filmic curve, scaled so
 that `white` maps to `1`.
@@ -2144,7 +2914,7 @@ a relative error of at most `4e-6`.
 
 #### `nibe_gpu::colour::tone_map::tone_map_hable_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L468" title="View tone_map_hable_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L666" title="View tone_map_hable_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2157,7 +2927,7 @@ public fn tone_map_hable_f32(value: f32, white: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_hable_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L499" title="View tone_map_hable_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L697" title="View tone_map_hable_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2172,7 +2942,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_hable_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L533" title="View tone_map_hable_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L731" title="View tone_map_hable_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2192,7 +2962,7 @@ bound below apply to red, green, and blue.
 
 ### tone_map_reinhard
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L92" title="View the first implementation of tone_map_reinhard on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L217" title="View the first implementation of tone_map_reinhard on GitHub">Source</a></p>
 
 Returns `value` tone mapped with the Reinhard operator, $`x / (1 + x)`$.
 
@@ -2211,7 +2981,7 @@ a relative error of at most `1e-6`.
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L92" title="View tone_map_reinhard_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L217" title="View tone_map_reinhard_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2224,7 +2994,7 @@ public fn tone_map_reinhard_f32(value: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L111" title="View tone_map_reinhard_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L236" title="View tone_map_reinhard_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2239,7 +3009,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L133" title="View tone_map_reinhard_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L258" title="View tone_map_reinhard_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2259,7 +3029,7 @@ bound below apply to red, green, and blue.
 
 ### tone_map_reinhard_extended
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L160" title="View the first implementation of tone_map_reinhard_extended on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L285" title="View the first implementation of tone_map_reinhard_extended on GitHub">Source</a></p>
 
 Returns `value` tone mapped with the extended Reinhard operator, which
 maps `white` to `1`.
@@ -2288,7 +3058,7 @@ a relative error of at most `2e-6`.
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L160" title="View tone_map_reinhard_extended_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L285" title="View tone_map_reinhard_extended_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2301,7 +3071,7 @@ public fn tone_map_reinhard_extended_f32(value: f32, white: f32) -> f32
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L191" title="View tone_map_reinhard_extended_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L316" title="View tone_map_reinhard_extended_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2316,7 +3086,7 @@ Maps red, green, and blue separately.
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L225" title="View tone_map_reinhard_extended_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L350" title="View tone_map_reinhard_extended_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2336,7 +3106,7 @@ bound below apply to red, green, and blue.
 
 ### tone_map_reinhard_extended_luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L300" title="View the first implementation of tone_map_reinhard_extended_luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L425" title="View the first implementation of tone_map_reinhard_extended_luminance on GitHub">Source</a></p>
 
 Returns `value` scaled so that its luminance is tone mapped with the
 extended Reinhard operator, keeping its hue and saturation.
@@ -2368,7 +3138,7 @@ Each component of the result whose magnitude is at least $`2^{-126}`$ (a normal
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L300" title="View tone_map_reinhard_extended_luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L425" title="View tone_map_reinhard_extended_luminance_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2381,7 +3151,7 @@ public fn tone_map_reinhard_extended_luminance_vec3f(value: vec3f, white: f32) -
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_extended_luminance_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L335" title="View tone_map_reinhard_extended_luminance_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L460" title="View tone_map_reinhard_extended_luminance_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2399,7 +3169,7 @@ bound below apply to red, green, and blue.
 
 ### tone_map_reinhard_luminance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L246" title="View the first implementation of tone_map_reinhard_luminance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L371" title="View the first implementation of tone_map_reinhard_luminance on GitHub">Source</a></p>
 
 Returns `value` scaled so that its luminance is tone mapped with the
 Reinhard operator, keeping its hue and saturation.
@@ -2422,7 +3192,7 @@ Each component of the result whose magnitude is at least $`2^{-126}`$ (a normal
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L246" title="View tone_map_reinhard_luminance_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L371" title="View tone_map_reinhard_luminance_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2435,7 +3205,7 @@ public fn tone_map_reinhard_luminance_vec3f(value: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::tone_map::tone_map_reinhard_luminance_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L270" title="View tone_map_reinhard_luminance_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/tone_map.wesl#L395" title="View tone_map_reinhard_luminance_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

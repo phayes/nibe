@@ -270,7 +270,7 @@ fn test_{{ kind }}_closest_point_is_exact_at_both_ends(lane: u32) -> vec2f {
     var largest = vec2f(0.0);
     for (var i = 0u; i < 64u; i++) {
         let n = 64u * lane + i;
-        var curve ={{ "Quadratic" if n == 2 else "Cubic" }}Bezier_vec2f({% for i in range(n + 1) %}{{ ", " if i > 0 else "" }}random_vector(n, {{ i }}u){% endfor %});
+        var curve = {{ "Quadratic" if n == 2 else "Cubic" }}Bezier_vec2f({% for i in range(n + 1) %}{{ ", " if i > 0 else "" }}random_vector(n, {{ i }}u){% endfor %});
         if (n % 3u == 1u) {
             curve.p{{ n }} = curve.p0 + 0.0000005 * random_vector(n, 8u);
         }

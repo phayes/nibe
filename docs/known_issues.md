@@ -253,6 +253,7 @@ arithmetic, and those functions pass their tests on that adapter as written.
 | `box_ray_interval_conservative`, `box_ray_interval_conservative_prepared`, `bvh_ray` | `geom::box`, `spatial::bvh` | The widening accounts for rounding in the slab arithmetic as written, including the cached reciprocal in the prepared test. If the compiler reorders the arithmetic or uses a less accurate reciprocal, the error can exceed the widening. A ray that touches an edge or corner can then miss the box, and a BVH query could skip the objects inside. The box tests pass on an Apple M1 Max. |
 | `rgb_to_hsl` | `colour::hsl_hsv` | Saturation divides the chroma by `chroma + 2 * min(lo, 1 - hi)`, a sum without cancellation. Regrouped into `2 - hi - lo`, it cancels near white, so for colours whose components are all within a few ULP of `1` the saturation can be far outside the documented bound. An earlier form of the divisor returned `0.75` for an expected value of `1` on an Apple M1 Max; the current form passes its tests there. |
 | `sdf_repeat_polar` | `sdf::operators` | The sector is chosen from `complex_arg`, whose error bound is not guaranteed. A point near a sector boundary can get a different `index`, with `local` in the matching sector. |
+| `sdf_repeat_polar_candidate` | `sdf::operators` | The sectors are chosen from `complex_arg`, whose error bound is not guaranteed. If its error exceeds half a sector, both candidates can miss the closest copy, and the distance is then too large. Narrow sectors are most at risk. At 8192 sectors, all 16,384 pairs checked on an Apple M1 Max were correct. |
 | `cartesian_to_spherical`, `cartesian_to_cylindrical` | `transforms::coordinates` | The angles come from `complex_arg`, whose error bound is not guaranteed. For points within rounding of the seam at an azimuth of π, the azimuth can come out as π or -π. |
 | `segment_intersection` | `geom::segment` | `hit` can change for nearly parallel segments and for crossings within a few ULP of an endpoint. `segments_intersect_grid` uses integer arithmetic and is not affected. |
 | `marching_crossing`, `marching_vertex_2d`, `marching_vertex_3d` | `geom::marching` | The crossing on an edge shared by several cells can be evaluated differently for each cell, so copies of one vertex can differ in their last bits and leave hairline cracks. Store each shared vertex once, by its integer id. Case numbers, edges and ids use no float arithmetic and are not affected. The tests pass on an Apple M1 Max. |
@@ -497,6 +498,36 @@ avoided the problem in Nibe's tests.
 
 The [investigation](dev/issues/metal-repeated-loop-calls/README.md) has the
 reproducer, the counts and what remains unexplained.
+
+## Early returns in loops on Apple Silicon
+
+**Platforms:** Metal on Apple Silicon, with fast math on, which is wgpu's default.
+Observed on one Apple M1 Max running macOS 26.7.3 (25G342), with and without wgpu.
+Not tested on other machines.
+
+**Status:** open, cause unknown. Not reported to Apple.
+
+A shader can compute wrong results when all of these hold:
+
+- a helper function has an early `return`, even one that is never taken;
+- a loop calls the helper;
+- the loop stores the results in a small function-local or `var<private>` array.
+  Arrays of 16 to 128 bytes failed, and one of 256 bytes did not.
+
+The results are the same on every dispatch, and there is no error. In the
+reproducer, one of them is 15.77 where 26.94 is right.
+
+No Nibe function is known to be affected. Every `sdf` function with an early
+return gave correct results in this kind of loop. Other modules were not checked.
+
+**What callers can do.** Any one of these avoided the problem in the reproducer:
+
+- write each result straight to a storage buffer;
+- remove the early `return`, so that every call runs the whole function;
+- compile the shader without fast math, if your host allows it.
+
+The [investigation](dev/issues/metal-early-return-in-loop/README.md) has the
+reproducer and the variants that were tried.
 
 ## Hexadecimal float literals in WESL
 

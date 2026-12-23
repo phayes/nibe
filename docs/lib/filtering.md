@@ -273,7 +273,8 @@ Use [`convolve`](filtering.md#filtering-convolution--fn-family-convolve) to reve
 [`correlate`](filtering.md#filtering-convolution--fn-family-correlate) to preserve it. They agree for symmetric kernels.
 For a seven-tap binomial blur, use the
 [separate axis passes](../tutorial/texture_filtering.md) to reduce
-the number of texture reads.
+the number of texture reads. For a one-dimensional signal in a buffer, see
+[`signal::convolution`](signal.md#module-signalconvolution).
 
 The caller supplies coefficients in x-fastest order. For example,
 `vec2u(3, 1)` with weights `[-0.5, 0, 0.5]` gives the centred X
@@ -301,7 +302,7 @@ preserve constants.
 
 ### convolve
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L50" title="View the first implementation of convolve on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L51" title="View the first implementation of convolve on GitHub">Source</a></p>
 
 Returns the sum of the texels at `coord - offset` times the
 corresponding weights, independently per channel. Clamp each read
@@ -319,7 +320,7 @@ Cancellation can leave a large relative error.
 
 #### `nibe_gpu::filtering::convolution::convolve_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L50" title="View convolve_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L51" title="View convolve_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -338,7 +339,7 @@ down. All sizes and displaced coordinates must fit in `i32`.
 
 #### `nibe_gpu::filtering::convolution::convolve_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L130" title="View convolve_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L131" title="View convolve_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -359,7 +360,7 @@ down. All sizes and displaced coordinates must fit in `i32`.
 
 ### correlate
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L90" title="View the first implementation of correlate on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L91" title="View the first implementation of correlate on GitHub">Source</a></p>
 
 Returns the sum of the texels at `coord + offset` times the
 corresponding weights, independently per channel. Clamp each read
@@ -377,7 +378,7 @@ Cancellation can leave a large relative error.
 
 #### `nibe_gpu::filtering::convolution::correlate_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L90" title="View correlate_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L91" title="View correlate_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -396,7 +397,7 @@ down. All sizes and displaced coordinates must fit in `i32`.
 
 #### `nibe_gpu::filtering::convolution::correlate_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L172" title="View correlate_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/convolution.wesl#L173" title="View correlate_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

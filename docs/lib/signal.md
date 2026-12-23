@@ -2,6 +2,2333 @@
 
 # signal
 
+## Module `signal/biquad`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl" title="View shaders/signal/biquad.wesl on GitHub">Source</a></p>
+
+Second-order recursive filters, often called [biquads](https://en.wikipedia.org/wiki/Digital_biquad_filter): low, high and
+band pass, notch, all pass, peaking and shelving.
+
+A recursive filter computes each output from the current sample and a small
+state that it carries along. It needs only a few operations per sample, even for
+a very low cutoff where an [FIR filter](signal.md#module-signalfir) would need
+thousands of weights. In return, samples must be processed in order, and
+different frequencies are delayed by different amounts.
+
+Design a filter once, then step it through the samples. Keep one state per
+signal:
+
+```wesl
+import nibe_gpu::signal::biquad::{BiquadState_f32, biquad_low_pass, biquad_step_f32};
+
+@group(0) @binding(0) var<storage, read_write> samples: array<f32>;
+
+// Removes frequencies above 200 Hz from audio at 48000 samples per second.
+fn remove_treble() {
+    let low_pass = biquad_low_pass(200.0 / 48000.0, 0.70710678);
+    var state = BiquadState_f32();
+    for (var i = 0u; i < arrayLength(&samples); i++) {
+        samples[i] = biquad_step_f32(low_pass, &state, samples[i]);
+    }
+}
+```
+
+To filter a stream in blocks, store the state at the end of each block and
+load it at the start of the next.
+
+
+<h3 id="signal-biquad-choosing-frequency-and-q">Choosing <code>frequency</code> and <code>q</code></h3>
+
+
+`frequency` is in cycles per sample: divide a frequency in hertz by the
+sample rate. The highest frequency a sampled signal can hold is `0.5`.
+Choose one from `1e-7` to `0.4999999`.
+
+`q` sets how sharp the filter is. Choose one from `0.001` to `1000`:
+
+- For low- and high-pass filters, `0.70710678` ([`frac_1_sqrt_2`](math.md#math-consts--const-frac_1_sqrt_2)) is
+  the sharpest without a bump. Larger values add a bump
+  near `frequency`, of about `q` times the amplitude.
+- For band-pass, notch and peaking filters, `q` is `frequency` divided by
+  the width of the affected band. Larger values affect a narrower band.
+
+For a steeper low- or high-pass filter, run several in a row, each with its
+own state. [`butterworth_q`](signal.md#signal-biquad--fn-butterworth_q) gives their `q` values.
+
+
+<h3 id="signal-biquad-accuracy-and-stability">Accuracy and stability</h3>
+
+
+The usual way to run a biquad, from five coefficients called `b0` to `a2`,
+fails in `f32` for low frequencies. These filters have the same response but
+keep their accuracy at both ends of the range.
+
+This table gives the largest errors of a low-pass filter in tests, for
+samples up to 1 in size. The first two columns are for noise and a `q` of
+`0.70710678`. The last is this module's error for a constant signal of 1, for the
+worst `q` from 0.5 to 2:
+
+| `frequency` | Noise | Noise, five coefficients | Constant |
+| --- | --- | --- | --- |
+| 0.00001 | $`2 \times 10^{-4}`$ | unstable | $`1 \times 10^{-3}`$ |
+| 0.0001 | $`4 \times 10^{-6}`$ | 0.04 | $`1 \times 10^{-4}`$ |
+| 0.001 | $`2 \times 10^{-6}`$ | $`7 \times 10^{-4}`$ | $`1 \times 10^{-5}`$ |
+| 0.01 | $`6 \times 10^{-7}`$ | $`1 \times 10^{-5}`$ | $`2 \times 10^{-6}`$ |
+| 0.1 to 0.4 | $`4 \times 10^{-7}`$ | $`4 \times 10^{-7}`$ | $`2 \times 10^{-7}`$ |
+| 0.499 | $`2 \times 10^{-7}`$ | $`2 \times 10^{-4}`$ | $`2 \times 10^{-7}`$ |
+| 0.49999 | $`2 \times 10^{-7}`$ | unstable | $`2 \times 10^{-7}`$ |
+
+At a low `frequency`, the output stops slightly short of a constant level,
+because the last steps towards it are too small for an `f32` to add. Near
+`0.5` the same happens to a signal that alternates between two values: the
+error is about $`1 \times 10^{-5}`$ at `0.499` and $`5 \times 10^{-4}`$ at `0.49999`.
+
+For a large `q`, errors near `frequency` grow in proportion to `q`, as the
+output does.
+
+The filters stayed stable in tests of up to 400,000 samples across the whole
+range of `frequency` and `q`, and when switching filters between samples.
+
+
+<h3 id="signal-biquad-differences-from-an-analog-filter">Differences from an analog filter</h3>
+
+
+Responses match their analog counterparts exactly at `frequency`, but are
+squeezed towards the top, so that what an analog filter does at infinite
+frequency happens at `0.5`. A band near `0.5` is therefore narrower than `q` suggests.
+
+<div id="signal-biquad--struct-biquad"></div>
+
+### Biquad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L124" title="View the first implementation of Biquad on GitHub">Source</a></p>
+
+A designed filter. Create it with a function such as [`biquad_low_pass`](signal.md#signal-biquad--fn-biquad_low_pass),
+and run it with [`biquad_step`](signal.md#signal-biquad--fn-family-biquad_step).
+
+One filter can serve any number of signals. It holds six `f32` values and a
+`u32`, and can be stored in a buffer.
+
+<div class="nibe-variants" data-family="Biquad" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::Biquad">
+
+#### `nibe_gpu::signal::biquad::Biquad`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L124" title="View Biquad on GitHub">Source</a></p>
+
+```wgsl
+public struct Biquad {
+    step: f32,
+    inverted: u32,
+    damping: f32,
+    normalization: f32,
+    low: f32,
+    band: f32,
+    high: f32,
+}
+```
+
+Fields:
+
+- `step: f32`
+
+  How far the state moves per sample, from 0 to 1. It is
+  $`\tan(\pi f)`$ for a filter's frequency $`f`$, or the reciprocal of
+  that where `inverted` is 1. Shelving filters scale it by their gain.
+
+- `inverted: u32`
+
+  1 if `step` holds a reciprocal, which it does for frequencies above
+  about 0.25, otherwise 0.
+
+- `damping: f32`
+
+  How quickly the filter settles. It is the reciprocal of `q` for most designs.
+
+- `normalization: f32`
+
+  Reciprocal of $`1 + s(s + d)`$ for a `step` of $`s`$ and a `damping` of $`d`$.
+
+- `low: f32`
+
+  Amount of the low-pass output in the result.
+
+- `band: f32`
+
+  Amount of the band-pass output in the result.
+
+- `high: f32`
+
+  Amount of the high-pass output in the result.
+
+</div>
+
+</div>
+
+<div id="signal-biquad--struct-family-biquadstate"></div>
+
+### BiquadState
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L326" title="View the first implementation of BiquadState on GitHub">Source</a></p>
+
+Start with zeros for a signal that begins from silence. To start as
+if the signal had always been `x`, set `low` to `x` and `band` to zero.
+
+<div class="nibe-variants" data-family="BiquadState" data-axes="type">
+
+<div class="nibe-variant" id="signal-biquad--struct-biquadstate_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::biquad::BiquadState_f32">
+
+#### `nibe_gpu::signal::biquad::BiquadState_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L326" title="View BiquadState_f32 on GitHub">Source</a></p>
+
+```wgsl
+public struct BiquadState_f32 {
+    band: f32,
+    low: f32,
+}
+```
+
+The memory of a running filter for one signal, updated by
+[`biquad_step`](signal.md#signal-biquad--fn-family-biquad_step).
+
+Fields:
+
+- `band: f32`
+
+  State of the first integrator.
+
+- `low: f32`
+
+  State of the second integrator.
+
+</div>
+
+<div class="nibe-variant" id="signal-biquad--struct-biquadstate_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::biquad::BiquadState_vec2f">
+
+#### `nibe_gpu::signal::biquad::BiquadState_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L342" title="View BiquadState_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public struct BiquadState_vec2f {
+    band: vec2f,
+    low: vec2f,
+}
+```
+
+The memory of a running filter for one 2-channel signal, updated by
+[`biquad_step`](signal.md#signal-biquad--fn-family-biquad_step).
+
+Fields:
+
+- `band: vec2f`
+
+  State of the first integrator.
+
+- `low: vec2f`
+
+  State of the second integrator.
+
+</div>
+
+<div class="nibe-variant" id="signal-biquad--struct-biquadstate_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::biquad::BiquadState_vec3f">
+
+#### `nibe_gpu::signal::biquad::BiquadState_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L358" title="View BiquadState_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public struct BiquadState_vec3f {
+    band: vec3f,
+    low: vec3f,
+}
+```
+
+The memory of a running filter for one 3-channel signal, updated by
+[`biquad_step`](signal.md#signal-biquad--fn-family-biquad_step).
+
+Fields:
+
+- `band: vec3f`
+
+  State of the first integrator.
+
+- `low: vec3f`
+
+  State of the second integrator.
+
+</div>
+
+<div class="nibe-variant" id="signal-biquad--struct-biquadstate_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::biquad::BiquadState_vec4f">
+
+#### `nibe_gpu::signal::biquad::BiquadState_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L374" title="View BiquadState_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public struct BiquadState_vec4f {
+    band: vec4f,
+    low: vec4f,
+}
+```
+
+The memory of a running filter for one 4-channel signal, updated by
+[`biquad_step`](signal.md#signal-biquad--fn-family-biquad_step).
+
+Fields:
+
+- `band: vec4f`
+
+  State of the first integrator.
+
+- `low: vec4f`
+
+  State of the second integrator.
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-biquad_all_pass"></div>
+
+### biquad_all_pass
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L222" title="View the first implementation of biquad_all_pass on GitHub">Source</a></p>
+
+Returns a filter that keeps every amplitude but shifts the phase, by half a turn at
+`frequency` and by a full turn well above it. Mix its output with the
+original for a phaser effect.
+
+`frequency` is in cycles per sample, from `1e-7` to `0.4999999`.
+`q` is from `0.001` to `1000`. Larger values make the change around `frequency`
+more sudden.
+
+<div class="nibe-variants" data-family="biquad_all_pass" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::biquad_all_pass">
+
+#### `nibe_gpu::signal::biquad::biquad_all_pass`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L222" title="View biquad_all_pass on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn biquad_all_pass(frequency: f32, q: f32) -> Biquad
+```
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-biquad_band_pass"></div>
+
+### biquad_band_pass
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L201" title="View the first implementation of biquad_band_pass on GitHub">Source</a></p>
+
+Returns a filter that keeps frequencies near `frequency` and removes those
+further away. The amplitude at `frequency` is unchanged.
+
+`frequency` is in cycles per sample, from `1e-7` to `0.4999999`.
+`q` is `frequency` divided by the width of the band, measured between the
+points where the amplitude has fallen by 3 dB. It is from `0.001` to `1000`.
+
+<div class="nibe-variants" data-family="biquad_band_pass" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::biquad_band_pass">
+
+#### `nibe_gpu::signal::biquad::biquad_band_pass`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L201" title="View biquad_band_pass on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn biquad_band_pass(frequency: f32, q: f32) -> Biquad
+```
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-biquad_high_pass"></div>
+
+### biquad_high_pass
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L191" title="View the first implementation of biquad_high_pass on GitHub">Source</a></p>
+
+Returns a filter that keeps frequencies above `frequency` and removes those
+below it, falling by 12 dB per octave. A constant signal becomes zero.
+
+`frequency` is in cycles per sample, from `1e-7` to `0.4999999`.
+The amplitude there is `q` times the original.
+`q` is from `0.001` to `1000`. See the module introduction for how to choose it.
+
+<div class="nibe-variants" data-family="biquad_high_pass" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::biquad_high_pass">
+
+#### `nibe_gpu::signal::biquad::biquad_high_pass`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L191" title="View biquad_high_pass on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn biquad_high_pass(frequency: f32, q: f32) -> Biquad
+```
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-biquad_high_shelf"></div>
+
+### biquad_high_shelf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L266" title="View the first implementation of biquad_high_shelf on GitHub">Source</a></p>
+
+Returns a filter that raises or lowers the frequencies above `frequency` by
+`gain_db` decibels and leaves those below it unchanged. At `frequency`
+the change is half of `gain_db`.
+
+`frequency` is in cycles per sample, from `1e-7` to `0.4999999`.
+`gain_db` can be negative, and is from `-60` to `60`. Two filters
+with opposite gains cancel.
+
+`q` is from `0.001` to `1000`. At `0.70710678` the change is as steep as it can
+be without a bump on either side.
+
+<div class="nibe-variants" data-family="biquad_high_shelf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::biquad_high_shelf">
+
+#### `nibe_gpu::signal::biquad::biquad_high_shelf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L266" title="View biquad_high_shelf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn biquad_high_shelf(frequency: f32, q: f32, gain_db: f32) -> Biquad
+```
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-biquad_low_pass"></div>
+
+### biquad_low_pass
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L181" title="View the first implementation of biquad_low_pass on GitHub">Source</a></p>
+
+Returns a filter that keeps frequencies below `frequency` and removes those
+above it, falling by 12 dB per octave.
+
+`frequency` is in cycles per sample, from `1e-7` to `0.4999999`.
+The amplitude there is `q` times the original.
+`q` is from `0.001` to `1000`. See the module introduction for how to choose it.
+
+<div class="nibe-variants" data-family="biquad_low_pass" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::biquad_low_pass">
+
+#### `nibe_gpu::signal::biquad::biquad_low_pass`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L181" title="View biquad_low_pass on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn biquad_low_pass(frequency: f32, q: f32) -> Biquad
+```
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-biquad_low_shelf"></div>
+
+### biquad_low_shelf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L249" title="View the first implementation of biquad_low_shelf on GitHub">Source</a></p>
+
+Returns a filter that raises or lowers the frequencies below `frequency` by
+`gain_db` decibels and leaves those above it unchanged. At `frequency`
+the change is half of `gain_db`.
+
+`frequency` is in cycles per sample, from `1e-7` to `0.4999999`.
+`gain_db` can be negative, and is from `-60` to `60`. Two filters
+with opposite gains cancel.
+
+`q` is from `0.001` to `1000`. At `0.70710678` the change is as steep as it can
+be without a bump on either side.
+
+<div class="nibe-variants" data-family="biquad_low_shelf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::biquad_low_shelf">
+
+#### `nibe_gpu::signal::biquad::biquad_low_shelf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L249" title="View biquad_low_shelf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn biquad_low_shelf(frequency: f32, q: f32, gain_db: f32) -> Biquad
+```
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-biquad_notch"></div>
+
+### biquad_notch
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L211" title="View the first implementation of biquad_notch on GitHub">Source</a></p>
+
+Returns a filter that removes `frequency` and leaves frequencies further
+away unchanged. Use it to remove a hum.
+
+`frequency` is in cycles per sample, from `1e-7` to `0.4999999`.
+`q` is `frequency` divided by the width of the notch, measured between the
+points where the amplitude has fallen by 3 dB. It is from `0.001` to `1000`.
+
+<div class="nibe-variants" data-family="biquad_notch" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::biquad_notch">
+
+#### `nibe_gpu::signal::biquad::biquad_notch`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L211" title="View biquad_notch on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn biquad_notch(frequency: f32, q: f32) -> Biquad
+```
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-biquad_peaking"></div>
+
+### biquad_peaking
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L234" title="View the first implementation of biquad_peaking on GitHub">Source</a></p>
+
+Returns a filter that raises or lowers the frequencies near `frequency` by
+`gain_db` decibels and leaves those further away unchanged.
+
+`frequency` is in cycles per sample, from `1e-7` to `0.4999999`.
+`q` is from `0.001` to `1000`. It is `frequency` divided by the width of the band,
+measured between the points with half of `gain_db`.
+`gain_db` can be negative, and is from `-60` to `60`. Two filters
+with opposite gains cancel.
+
+<div class="nibe-variants" data-family="biquad_peaking" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::biquad_peaking">
+
+#### `nibe_gpu::signal::biquad::biquad_peaking`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L234" title="View biquad_peaking on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn biquad_peaking(frequency: f32, q: f32, gain_db: f32) -> Biquad
+```
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-biquad_response"></div>
+
+### biquad_response
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L301" title="View the first implementation of biquad_response on GitHub">Source</a></p>
+
+Returns the response of a filter at `frequency`, as a complex number with
+the real part first.
+
+The [magnitude](math.md#math-complex--fn-complex_abs_vec2f) is the factor by which the filter scales
+the amplitude of a sinusoid. The
+[angle](math.md#math-complex--fn-complex_arg) is how far it moves the phase forward, in radians.
+Multiply the responses of filters that run in a row.
+
+`frequency` is in cycles per sample, from `0` to `0.5`.
+
+The absolute error is about $`1 \times 10^{-6}`$ times the largest magnitude of the
+response. For a `q` above 1, it can be up to `q` times that close to the filter's frequency.
+
+<div class="nibe-variants" data-family="biquad_response" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::biquad_response">
+
+#### `nibe_gpu::signal::biquad::biquad_response`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L301" title="View biquad_response on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn biquad_response(biquad: Biquad, frequency: f32) -> vec2f
+```
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-family-biquad_step"></div>
+
+### biquad_step
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L396" title="View the first implementation of biquad_step on GitHub">Source</a></p>
+
+Returns the filtered value of `sample` and updates `state` for the next one.
+
+Pass the samples of a signal in order, each with the state left by the
+one before. Use a separate state for each filter and each signal.
+
+You can switch to another filter between samples and keep the state. The
+output then settles to the new filter's. A filter near `0.5` can store large
+values for a signal that alternates between two values. Switching from it to
+a much lower frequency then releases them as a loud burst.
+
+The module introduction gives the accuracy at different frequencies.
+
+<div class="nibe-variants" data-family="biquad_step" data-axes="type">
+
+<div class="nibe-variant" id="signal-biquad--fn-biquad_step_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::biquad::biquad_step_f32">
+
+#### `nibe_gpu::signal::biquad::biquad_step_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L396" title="View biquad_step_f32 on GitHub">Source</a></p>
+
+```wgsl
+public fn biquad_step_f32(biquad: Biquad, state: ptr<function, BiquadState_f32>, sample: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="signal-biquad--fn-biquad_step_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::biquad::biquad_step_vec2f">
+
+#### `nibe_gpu::signal::biquad::biquad_step_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L445" title="View biquad_step_vec2f on GitHub">Source</a></p>
+
+```wgsl
+public fn biquad_step_vec2f(biquad: Biquad, state: ptr<function, BiquadState_vec2f>, sample: vec2f) -> vec2f
+```
+
+Filters each component separately with the same filter. Use it for stereo
+or for several signals at once.
+
+</div>
+
+<div class="nibe-variant" id="signal-biquad--fn-biquad_step_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::biquad::biquad_step_vec3f">
+
+#### `nibe_gpu::signal::biquad::biquad_step_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L494" title="View biquad_step_vec3f on GitHub">Source</a></p>
+
+```wgsl
+public fn biquad_step_vec3f(biquad: Biquad, state: ptr<function, BiquadState_vec3f>, sample: vec3f) -> vec3f
+```
+
+Filters each component separately with the same filter. Use it for stereo
+or for several signals at once.
+
+</div>
+
+<div class="nibe-variant" id="signal-biquad--fn-biquad_step_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::biquad::biquad_step_vec4f">
+
+#### `nibe_gpu::signal::biquad::biquad_step_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L543" title="View biquad_step_vec4f on GitHub">Source</a></p>
+
+```wgsl
+public fn biquad_step_vec4f(biquad: Biquad, state: ptr<function, BiquadState_vec4f>, sample: vec4f) -> vec4f
+```
+
+Filters each component separately with the same filter. Use it for stereo
+or for several signals at once.
+
+</div>
+
+</div>
+
+<div id="signal-biquad--fn-butterworth_q"></div>
+
+### butterworth_q
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L283" title="View the first implementation of butterworth_q on GitHub">Source</a></p>
+
+Returns the `q` of one filter in a chain that forms a
+[Butterworth filter](https://en.wikipedia.org/wiki/Butterworth_filter), the steepest without a bump for its order.
+
+`order` is even and at least 2. Use `order / 2` low-pass or high-pass
+filters in a row, all with the same frequency, and pass `section` from `0`
+to `order / 2 - 1` for their `q`. The chain falls by `6 * order` dB per
+octave and lowers the amplitude at that frequency by 3 dB.
+
+Values of `q` increase with `section`. Running them in this order keeps
+intermediate results small. The relative error is at most about $`2^{-19}`$.
+
+<div class="nibe-variants" data-family="butterworth_q" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::biquad::butterworth_q">
+
+#### `nibe_gpu::signal::biquad::butterworth_q`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/biquad.wesl#L283" title="View butterworth_q on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn butterworth_q(section: u32, order: u32) -> f32
+```
+
+</div>
+
+</div>
+
+## Module `signal/convolution`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl" title="View shaders/signal/convolution.wesl on GitHub">Source</a></p>
+
+Apply a kernel of weights to a signal in a storage buffer, one output
+sample at a time.
+
+Each output is a weighted sum of nearby samples. [`convolve`](signal.md#signal-convolution--fn-family-convolve) is the usual way to
+apply a filter, such as one designed with [`signal::fir`](signal.md#module-signalfir). [`correlate`](signal.md#signal-convolution--fn-family-correlate)
+measures how well a signal matches a pattern at each position. They differ
+only in direction: convolution reverses the kernel and correlation doesn't.
+For a symmetric kernel of odd length, centred, both give the same result.
+
+```wesl
+import nibe_gpu::signal::convolution::{SampleRange, convolve_f32};
+
+@group(0) @binding(0) var<storage, read> samples: array<f32>;
+@group(0) @binding(1) var<storage, read> weights: array<f32>;
+@group(0) @binding(2) var<storage, read_write> output: array<f32>;
+
+// Filters one signal that fills the buffer, without shifting it in time.
+@compute @workgroup_size(64)
+fn filter_signal(@builtin(global_invocation_id) id: vec3u) {
+    let signal = SampleRange(0u, arrayLength(&samples));
+    let kernel = SampleRange(0u, arrayLength(&weights));
+    if id.x < signal.length {
+        output[id.x] = convolve_f32(&samples, signal, i32(id.x), &weights, kernel, kernel.length / 2u);
+    }
+}
+```
+
+[`signal::fir`](signal.md#module-signalfir) shows how to compute the weights.
+
+
+<h3 id="signal-convolution-several-signals-in-one-buffer">Several signals in one buffer</h3>
+
+
+A [`SampleRange`](signal.md#signal-convolution--struct-samplerange) says where a signal lies in its buffer. Samples outside
+it count as zero and are never read, so neighbouring signals don't mix. The
+kernel has its own range, so one buffer can hold several filters.
+
+
+<h3 id="signal-convolution-alignment">Alignment</h3>
+
+
+`centre` is the element of the kernel that lines up with the output sample.
+For [`convolve`](signal.md#signal-convolution--fn-family-convolve):
+
+- `kernel.length / 2u` centres the kernel. A symmetric filter then doesn't
+  delay the signal. With an even length, the output falls half a sample
+  later than its index.
+- `0u` makes the filter causal: it uses only the current and
+  earlier samples, as a filter for live sound must. A symmetric filter then delays the signal by
+  half its length.
+
+For [`correlate`](signal.md#signal-convolution--fn-family-correlate), `kernel.length / 2u` also centres the kernel, but an even length
+puts the output half a sample earlier than its index. `0u` lines the start of the pattern up with
+the output sample.
+
+
+<h3 id="signal-convolution-edges">Edges</h3>
+
+
+Near the ends of a signal, part of the kernel covers zeros, so a
+filter fades in and out there. A causal convolution has a tail after the
+last sample. To keep it, compute outputs up to index `signal.length + kernel.length - 2`.
+
+Each output reads up to `kernel.length` samples. For long kernels, a
+[recursive filter](signal.md#module-signalbiquad) or a
+[Fourier transform](collectives.md#module-collectivesfft) needs less work.
+
+For images and volumes, see [`filtering::convolution`](filtering.md#module-filteringconvolution).
+
+
+<h3 id="signal-convolution-your-own-buffers">Your own buffers</h3>
+
+
+[`convolve`](signal.md#signal-convolution--fn-family-convolve) and [`correlate`](signal.md#signal-convolution--fn-family-correlate) need read-only storage buffers of `f32` or
+`vec2f`, and a compiler with
+[`unrestricted_pointer_parameters`](../workgroup.md#compiler-support). For any other
+storage or type, write the loop yourself. [`convolve_overlap`](signal.md#signal-convolution--fn-convolve_overlap) and
+[`correlate_overlap`](signal.md#signal-convolution--fn-correlate_overlap) give the elements to read, and work with every compiler:
+
+```wesl
+import nibe_gpu::signal::convolution::{SampleRange, convolve_overlap};
+
+@group(0) @binding(0) var<storage, read_write> frames: array<vec4f>;
+@group(0) @binding(1) var<storage, read> weights: array<f32>;
+
+fn filtered(signal: SampleRange, index: i32, kernel: SampleRange) -> vec4f {
+    let overlap = convolve_overlap(signal, index, kernel, 0u);
+    var sum = vec4f();
+    for (var k = 0u; k < overlap.count; k++) {
+        // Samples run backwards. With `correlate_overlap`, add `k` instead.
+        sum += weights[overlap.first_weight + k] * frames[overlap.first_sample - k];
+    }
+    return sum;
+}
+```
+
+<div id="signal-convolution--struct-kerneloverlap"></div>
+
+### KernelOverlap
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L251" title="View the first implementation of KernelOverlap on GitHub">Source</a></p>
+
+The part of a kernel that lies over a signal, from [`convolve_overlap`](signal.md#signal-convolution--fn-convolve_overlap) or
+[`correlate_overlap`](signal.md#signal-convolution--fn-correlate_overlap).
+
+Both indices count from the start of their buffer.
+
+<div class="nibe-variants" data-family="KernelOverlap" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::convolution::KernelOverlap">
+
+#### `nibe_gpu::signal::convolution::KernelOverlap`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L251" title="View KernelOverlap on GitHub">Source</a></p>
+
+```wgsl
+public struct KernelOverlap {
+    first_weight: u32,
+    first_sample: u32,
+    count: u32,
+}
+```
+
+Fields:
+
+- `first_weight: u32`
+
+  Index of the first weight to use. The others follow in order.
+
+- `first_sample: u32`
+
+  Index of the sample to multiply it by. The next samples come before it
+  for a convolution and after it for a correlation.
+
+- `count: u32`
+
+  Number of weights and samples to multiply. If it is zero, the kernel
+  misses the signal, the output is zero and the indices have no meaning.
+
+</div>
+
+</div>
+
+<div id="signal-convolution--struct-samplerange"></div>
+
+### SampleRange
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L93" title="View the first implementation of SampleRange on GitHub">Source</a></p>
+
+Where a signal or kernel lies in its buffer.
+
+<div class="nibe-variants" data-family="SampleRange" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::convolution::SampleRange">
+
+#### `nibe_gpu::signal::convolution::SampleRange`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L93" title="View SampleRange on GitHub">Source</a></p>
+
+```wgsl
+public struct SampleRange {
+    first: u32,
+    length: u32,
+}
+```
+
+Fields:
+
+- `first: u32`
+
+  Index of the first element in the buffer.
+
+- `length: u32`
+
+  Number of elements. Zero makes an empty range.
+
+</div>
+
+</div>
+
+<div id="signal-convolution--fn-family-convolve"></div>
+
+### convolve
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L119" title="View the first implementation of convolve on GitHub">Source</a></p>
+
+Returns one sample of a signal convolved with a kernel: the sum of the
+samples at `index - offset` times the corresponding weights. The offset
+of weight `j` is `j - centre`. No normalization is applied.
+
+`signal` and `kernel` are the ranges of `samples` and `weights` to use.
+Both must lie within their buffers. `index` and `centre` count from the start of
+their range, not of the buffer. See the module introduction for how to
+choose `centre`.
+
+`index` can be negative or past the end of the signal. Samples outside
+`signal` count as zero and are never read. An empty `signal` or `kernel` gives zero.
+
+Requires both lengths to be at most $`2^{30}`$ and `centre` to be below $`2^{31}`$.
+Rounding error grows with the number of weights and the sum of absolute
+products. Cancellation can leave a large relative error.
+
+<div class="nibe-variants" data-family="convolve" data-axes="type">
+
+<div class="nibe-variant" id="signal-convolution--fn-convolve_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::convolution::convolve_f32">
+
+#### `nibe_gpu::signal::convolution::convolve_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L119" title="View convolve_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn convolve_f32(samples: ptr<storage, array<f32>, read>, signal: SampleRange, index: i32, weights: ptr<storage, array<f32>, read>, kernel: SampleRange, centre: u32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="signal-convolution--fn-convolve_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::convolution::convolve_vec2f">
+
+#### `nibe_gpu::signal::convolution::convolve_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L192" title="View convolve_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn convolve_vec2f(samples: ptr<storage, array<vec2f>, read>, signal: SampleRange, index: i32, weights: ptr<storage, array<f32>, read>, kernel: SampleRange, centre: u32) -> vec2f
+```
+
+Applies the same weights to each component separately. Use it for stereo
+samples, or for complex samples with real weights.
+
+</div>
+
+</div>
+
+<div id="signal-convolution--fn-convolve_overlap"></div>
+
+### convolve_overlap
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L272" title="View the first implementation of convolve_overlap on GitHub">Source</a></p>
+
+Returns which weights and samples to multiply for one output of a
+convolution, for use in your own loop. [`convolve`](signal.md#signal-convolution--fn-family-convolve) runs that loop for you.
+
+For each `k` below `count`, multiply weight `first_weight + k` by sample
+`first_sample - k`. Both stay within their ranges.
+
+`signal`, `index`, `kernel` and `centre` have the same meaning and limits as for
+[`convolve`](signal.md#signal-convolution--fn-family-convolve). The ranges must not end past index $`2^{32} - 1`$.
+
+<div class="nibe-variants" data-family="convolve_overlap" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::convolution::convolve_overlap">
+
+#### `nibe_gpu::signal::convolution::convolve_overlap`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L272" title="View convolve_overlap on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn convolve_overlap(signal: SampleRange, index: i32, kernel: SampleRange, centre: u32) -> KernelOverlap
+```
+
+</div>
+
+</div>
+
+<div id="signal-convolution--fn-family-correlate"></div>
+
+### correlate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L154" title="View the first implementation of correlate on GitHub">Source</a></p>
+
+Returns one sample of a signal correlated with a kernel: the sum of the
+samples at `index + offset` times the corresponding weights. The offset
+of weight `j` is `j - centre`. No normalization is applied.
+
+`signal` and `kernel` are the ranges of `samples` and `weights` to use.
+Both must lie within their buffers. `index` and `centre` count from the start of
+their range, not of the buffer. See the module introduction for how to
+choose `centre`.
+
+`index` can be negative or past the end of the signal. Samples outside
+`signal` count as zero and are never read. An empty `signal` or `kernel` gives zero.
+
+Requires both lengths to be at most $`2^{30}`$ and `centre` to be below $`2^{31}`$.
+Rounding error grows with the number of weights and the sum of absolute
+products. Cancellation can leave a large relative error.
+
+<div class="nibe-variants" data-family="correlate" data-axes="type">
+
+<div class="nibe-variant" id="signal-convolution--fn-correlate_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::convolution::correlate_f32">
+
+#### `nibe_gpu::signal::convolution::correlate_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L154" title="View correlate_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn correlate_f32(samples: ptr<storage, array<f32>, read>, signal: SampleRange, index: i32, weights: ptr<storage, array<f32>, read>, kernel: SampleRange, centre: u32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="signal-convolution--fn-correlate_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::convolution::correlate_vec2f">
+
+#### `nibe_gpu::signal::convolution::correlate_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L230" title="View correlate_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn correlate_vec2f(samples: ptr<storage, array<vec2f>, read>, signal: SampleRange, index: i32, weights: ptr<storage, array<f32>, read>, kernel: SampleRange, centre: u32) -> vec2f
+```
+
+Applies the same weights to each component separately. Use it for stereo
+samples, or for complex samples with real weights.
+
+</div>
+
+</div>
+
+<div id="signal-convolution--fn-correlate_overlap"></div>
+
+### correlate_overlap
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L307" title="View the first implementation of correlate_overlap on GitHub">Source</a></p>
+
+Returns which weights and samples to multiply for one output of a
+correlation, for use in your own loop. [`correlate`](signal.md#signal-convolution--fn-family-correlate) runs that loop for you.
+
+For each `k` below `count`, multiply weight `first_weight + k` by sample
+`first_sample + k`. Both stay within their ranges.
+
+`signal`, `index`, `kernel` and `centre` have the same meaning and limits as for
+[`correlate`](signal.md#signal-convolution--fn-family-correlate). The ranges must not end past index $`2^{32} - 1`$.
+
+<div class="nibe-variants" data-family="correlate_overlap" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::convolution::correlate_overlap">
+
+#### `nibe_gpu::signal::convolution::correlate_overlap`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/convolution.wesl#L307" title="View correlate_overlap on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn correlate_overlap(signal: SampleRange, index: i32, kernel: SampleRange, centre: u32) -> KernelOverlap
+```
+
+</div>
+
+</div>
+
+## Module `signal/fir`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl" title="View shaders/signal/fir.wesl on GitHub">Source</a></p>
+
+Finite impulse response (FIR) filter design: the weights of
+[windowed-sinc](https://en.wikipedia.org/wiki/Sinc_filter) low-, high- and band-pass filters.
+
+An FIR filter replaces each sample with a weighted sum of its neighbours.
+The functions here give the weight of one neighbour from its `offset`,
+its distance in samples from the centre of the kernel. Multiply each
+weight by a [window](signal.md#signal-window--fn-family-kaiser_window) to end the kernel smoothly.
+
+Frequencies are in cycles per sample. Divide a frequency in hertz by the
+sample rate. The highest a sampled signal can hold is `0.5`.
+
+
+<h3 id="signal-fir-designing-a-filter">Designing a filter</h3>
+
+
+1. Choose how strongly to suppress unwanted frequencies, in decibels, and
+   how wide a band the filter may take to go from passing to suppressing.
+2. Pass both to [`kaiser_tap_count`](signal.md#signal-fir--fn-kaiser_tap_count) for the kernel's length and the first
+   to [`kaiser_beta`](signal.md#signal-fir--fn-kaiser_beta) for its window's shape.
+3. Compute the weights and divide them by the gain at a frequency the filter
+   should pass unchanged. Without this step the gain there is off by up to
+   the filter's ripple. Sum over the weights, each times:
+   - 1 for a low-pass filter, which normalizes at frequency 0.
+   - 1 and -1 in turn, with 1 at the centre, for a high-pass filter, which
+     normalizes at 0.5.
+   - `cos(2π * middle * offset)` for a band-pass filter, which normalizes at the
+     `middle` of its band.
+
+This example designs a filter with a cutoff of `0.1` cycles per sample that
+suppresses frequencies above `0.125` by about 60 dB. The first entry point
+stores the weights. The second applies them, in a later dispatch.
+
+```wesl
+import nibe_gpu::signal::convolution::{SampleRange, convolve_f32};
+import nibe_gpu::signal::fir::{kaiser_beta, kaiser_tap_count, sinc_low_pass};
+import nibe_gpu::signal::window::kaiser_window_f32;
+
+@group(0) @binding(0) var<storage, read_write> designed: array<f32>;
+
+// `designed` needs room for `kaiser_tap_count(60.0, 0.05) | 1u` weights, which is 75.
+@compute @workgroup_size(1)
+fn design() {
+    let taps = kaiser_tap_count(60.0, 0.05) | 1u;
+    let beta = kaiser_beta(60.0);
+    var total = 0.0;
+    for (var i = 0u; i < taps; i++) {
+        let offset = f32(i) - 0.5 * f32(taps - 1u);
+        let position = f32(i) / f32(taps - 1u);
+        designed[i] = sinc_low_pass(offset, 0.1) * kaiser_window_f32(position, beta);
+        total += designed[i];
+    }
+    for (var i = 0u; i < taps; i++) { designed[i] /= total; }
+}
+
+@group(0) @binding(1) var<storage, read> weights: array<f32>;
+@group(0) @binding(2) var<storage, read> samples: array<f32>;
+@group(0) @binding(3) var<storage, read_write> output: array<f32>;
+
+@compute @workgroup_size(64)
+fn apply(@builtin(global_invocation_id) id: vec3u) {
+    let signal = SampleRange(0u, arrayLength(&samples));
+    let kernel = SampleRange(0u, kaiser_tap_count(60.0, 0.05) | 1u);
+    if id.x < signal.length {
+        output[id.x] = convolve_f32(&samples, signal, i32(id.x), &weights, kernel, kernel.length / 2u);
+    }
+}
+```
+
+Bind the same buffer as `designed` and later as `weights`. See
+[`signal::convolution`](signal.md#module-signalconvolution) for signals that share a buffer and for
+filters that use only past samples.
+
+
+<h3 id="signal-fir-odd-and-even-lengths">Odd and even lengths</h3>
+
+
+A kernel with an odd number of weights is centred on a sample. With an even
+number, every offset ends in `.5` and the result falls halfway between two
+samples. High-pass filters, and band-pass filters that reach up to `0.5`,
+need an odd length.
+
+For fixed blur kernels, see [`filtering::binomial`](filtering.md#module-filteringbinomial). For recursive filters,
+which need far fewer operations for a low cutoff, see [`signal::biquad`](signal.md#module-signalbiquad).
+
+<div id="signal-fir--fn-kaiser_beta"></div>
+
+### kaiser_beta
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L295" title="View the first implementation of kaiser_beta on GitHub">Source</a></p>
+
+Returns the shape parameter for a [Kaiser window](signal.md#signal-window--fn-family-kaiser_window) that gives a
+windowed-sinc filter the requested `attenuation`.
+
+`attenuation` is how far the filter pushes down unwanted frequencies, in
+positive decibels. At 60, they keep about a thousandth of their amplitude.
+Wanted frequencies change by up to the same fraction of their amplitude.
+
+Returns `0`, a rectangular window, for `attenuation` of 21 or less. That is
+the least a windowed-sinc filter gives. The relative error in evaluating
+the formula is at most about $`2^{-19}`$. Pass the result to
+`kaiser_window` and the same `attenuation` to [`kaiser_tap_count`](signal.md#signal-fir--fn-kaiser_tap_count).
+
+<div class="nibe-variants" data-family="kaiser_beta" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::fir::kaiser_beta">
+
+#### `nibe_gpu::signal::fir::kaiser_beta`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L295" title="View kaiser_beta on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn kaiser_beta(attenuation: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="signal-fir--fn-kaiser_tap_count"></div>
+
+### kaiser_tap_count
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L315" title="View the first implementation of kaiser_tap_count on GitHub">Source</a></p>
+
+Returns the number of weights a Kaiser-windowed sinc filter needs to go from
+passing to suppressing frequencies within `transition_width`.
+
+`attenuation` is the suppression in positive decibels, as for
+[`kaiser_beta`](signal.md#signal-fir--fn-kaiser_beta). `transition_width` is in cycles per sample. The cutoff
+lies in the middle of it.
+
+The estimate usually gives the requested attenuation within about 1 dB.
+It can be an even number. Use `count | 1u` where an odd length is needed.
+
+Requires a `transition_width` greater than `0` and at most `0.5`, and a
+result below $`2^{24}`$.
+
+<div class="nibe-variants" data-family="kaiser_tap_count" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::fir::kaiser_tap_count">
+
+#### `nibe_gpu::signal::fir::kaiser_tap_count`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L315" title="View kaiser_tap_count on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn kaiser_tap_count(attenuation: f32, transition_width: f32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="signal-fir--fn-family-sinc"></div>
+
+### sinc
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L114" title="View the first implementation of sinc on GitHub">Source</a></p>
+
+Returns the normalized [sinc function](https://en.wikipedia.org/wiki/Sinc_function) of `x`:
+$`\sin(\pi x) / (\pi x)`$, and `1` at zero.
+
+It is exactly zero at every whole number except zero. Elsewhere the
+relative error is about $`2^{-21}`$ or less, including next to those zeros and
+for large `x`, where WGSL's `sin` has no such guarantee.
+
+<div class="nibe-variants" data-family="sinc" data-axes="type">
+
+<div class="nibe-variant" id="signal-fir--fn-sinc_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::fir::sinc_f32">
+
+#### `nibe_gpu::signal::fir::sinc_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L114" title="View sinc_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sinc_f32(x: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="signal-fir--fn-sinc_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::fir::sinc_vec2f">
+
+#### `nibe_gpu::signal::fir::sinc_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L144" title="View sinc_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sinc_vec2f(x: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-fir--fn-sinc_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::fir::sinc_vec3f">
+
+#### `nibe_gpu::signal::fir::sinc_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L174" title="View sinc_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sinc_vec3f(x: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-fir--fn-sinc_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::fir::sinc_vec4f">
+
+#### `nibe_gpu::signal::fir::sinc_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L204" title="View sinc_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sinc_vec4f(x: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="signal-fir--fn-sinc_band_pass"></div>
+
+### sinc_band_pass
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L271" title="View the first implementation of sinc_band_pass on GitHub">Source</a></p>
+
+Returns the weight at `offset` samples from the centre of an ideal
+band-pass filter, which keeps frequencies between `low` and `high`.
+
+`low` and `high` are in cycles per sample, with
+`0 <= low <= high <= 0.5`. After windowing, the filter halves the amplitude
+at each of them. For that, the band must be wider than the
+transition width of [`kaiser_tap_count`](signal.md#signal-fir--fn-kaiser_tap_count).
+
+For an offset of $`x`$, the absolute error is at most about
+$`(2 + |x|) \cdot 2^{-21}`$ times twice the width of the band.
+
+To remove a band instead, add the weights of a low-pass filter at `low`
+and a high-pass filter at `high`.
+
+<div class="nibe-variants" data-family="sinc_band_pass" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::fir::sinc_band_pass">
+
+#### `nibe_gpu::signal::fir::sinc_band_pass`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L271" title="View sinc_band_pass on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sinc_band_pass(offset: f32, low: f32, high: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="signal-fir--fn-sinc_high_pass"></div>
+
+### sinc_high_pass
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L254" title="View the first implementation of sinc_high_pass on GitHub">Source</a></p>
+
+Returns the weight at `offset` samples from the centre of an ideal
+high-pass filter, which keeps frequencies above `cutoff`.
+
+`cutoff` is in cycles per sample, from `0` to `0.5`. After windowing, the
+filter halves the amplitude at `cutoff`.
+
+Use an odd number of weights, so that each `offset` is a whole number. A
+kernel of even length always removes the highest frequency, `0.5`. The
+absolute error is at most about $`2^{-20}`$.
+
+The weights of a windowed kernel add up to nearly zero. To remove a
+constant signal exactly, subtract a [low-pass](signal.md#signal-fir--fn-sinc_low_pass)
+kernel whose weights add up to `1` from the original sample instead.
+
+<div class="nibe-variants" data-family="sinc_high_pass" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::fir::sinc_high_pass">
+
+#### `nibe_gpu::signal::fir::sinc_high_pass`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L254" title="View sinc_high_pass on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sinc_high_pass(offset: f32, cutoff: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="signal-fir--fn-sinc_low_pass"></div>
+
+### sinc_low_pass
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L237" title="View the first implementation of sinc_low_pass on GitHub">Source</a></p>
+
+Returns the weight at `offset` samples from the centre of an ideal
+low-pass filter, which keeps frequencies below `cutoff`:
+$`2 f \operatorname{sinc}(2 f x)`$ for a cutoff $`f`$ and offset $`x`$.
+
+`cutoff` is in cycles per sample, from `0` to `0.5`. After windowing, the
+filter halves the amplitude at `cutoff`.
+
+The weights of a windowed kernel add up to nearly `1`. Divide by their
+actual sum to pass a constant signal exactly.
+
+`offset` can be fractional, so the same function resamples a signal at
+positions between its samples. The absolute error is at most about $`2^{-20}`$
+times `2 * cutoff`. When reducing the sample rate, set `cutoff` to at most
+half the new rate divided by the old one.
+
+<div class="nibe-variants" data-family="sinc_low_pass" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::fir::sinc_low_pass">
+
+#### `nibe_gpu::signal::fir::sinc_low_pass`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/fir.wesl#L237" title="View sinc_low_pass on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sinc_low_pass(offset: f32, cutoff: f32) -> f32
+```
+
+</div>
+
+</div>
+
+## Module `signal/goertzel`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/goertzel.wesl" title="View shaders/signal/goertzel.wesl on GitHub">Source</a></p>
+
+Measure one frequency in a stream of samples, as the
+[Goertzel algorithm](https://en.wikipedia.org/wiki/Goertzel_algorithm) does.
+
+Use it to detect a few known tones, such as a dialled digit or mains hum. It
+needs only two numbers of state, works on blocks of any length, and can
+measure frequencies that fall between those of a Fourier transform. To
+measure many frequencies at once, use [`fft`](collectives.md#collectives-fft--fn-fft).
+
+Start from zero, add each sample in order, then take one more step with a
+sample of zero:
+
+```wesl
+import nibe_gpu::signal::goertzel::{goertzel_step, goertzel_tone};
+
+@group(0) @binding(0) var<storage, read> samples: array<f32>;
+
+// The amplitude of a sinusoid at `frequency` cycles per sample.
+fn tone_amplitude(frequency: f32) -> f32 {
+    let n = arrayLength(&samples);
+    let tone = goertzel_tone(frequency);
+    var sum = vec2f();
+    for (var i = 0u; i < n; i++) {
+        sum = goertzel_step(tone, sum, samples[i]);
+    }
+    return 2.0 * length(goertzel_step(tone, sum, 0.0)) / f32(n);
+}
+```
+
+Multiply the samples by a [window](signal.md#module-signalwindow) first to
+keep strong tones at other frequencies out of the result. Then also divide
+by the window's coherent gain.
+
+Each step needs the previous one, so one lane processes a block. To share a
+single tone's block between lanes, multiply each sample by
+[`complex_root_of_unity`](math.md#math-complex--fn-complex_root_of_unity)
+and add the products with a reduction.
+
+<div id="signal-goertzel--struct-goertzeltone"></div>
+
+### GoertzelTone
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/goertzel.wesl#L52" title="View the first implementation of GoertzelTone on GitHub">Source</a></p>
+
+A frequency prepared for [`goertzel_step`](signal.md#signal-goertzel--fn-goertzel_step). Create it with [`goertzel_tone`](signal.md#signal-goertzel--fn-goertzel_tone).
+
+<div class="nibe-variants" data-family="GoertzelTone" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::goertzel::GoertzelTone">
+
+#### `nibe_gpu::signal::goertzel::GoertzelTone`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/goertzel.wesl#L52" title="View GoertzelTone on GitHub">Source</a></p>
+
+```wgsl
+public struct GoertzelTone {
+    sine: f32,
+    half_tangent: f32,
+    quarter: u32,
+}
+```
+
+Fields:
+
+- `sine: f32`
+
+  Sine of the rotation left after `quarter` quarter turns.
+
+- `half_tangent: f32`
+
+  Tangent of half that rotation.
+
+- `quarter: u32`
+
+  Whole quarter turns per sample: 0, 1 or 2.
+
+</div>
+
+</div>
+
+<div id="signal-goertzel--fn-goertzel_step"></div>
+
+### goertzel_step
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/goertzel.wesl#L106" title="View the first implementation of goertzel_step on GitHub">Source</a></p>
+
+Returns `sum` after adding the next `sample`.
+
+Start with a `sum` of zero and pass the samples in order. After the last,
+call once more with a `sample` of zero. For a `tone` that completes a whole
+number of cycles in the block, the result is then the
+complex number that [`fft`](collectives.md#collectives-fft--fn-fft) gives for that frequency. For any other tone
+the magnitude is right, but the phase is measured from the end of the block.
+
+For `n` samples of a sinusoid at a frequency above 0 and below 0.5, the
+amplitude is `2 / n` times the magnitude of the result.
+[`spectrum_amplitude`](signal.md#signal-spectrum--fn-spectrum_amplitude) also handles the two end frequencies.
+
+Rounding affects the two parts of the result differently. For a sinusoid at
+the measured frequency:
+
+- The magnitude is accurate. In tests its relative error was at most $`1 \times 10^{-5}`$ for
+  1024 samples and $`5 \times 10^{-5}`$ for 16384.
+- The phase drifts by up to about $`2 \times 10^{-7}`$ radians per sample, so by up to
+  0.003 radians for 16384 samples. Tests showed about a quarter of that.
+
+For a weak or missing tone, the rest of the signal also leaves an error. In
+tests it was below $`2^{-15}`$ times the square root of the sum of the squared
+samples for 1024 samples, and $`2^{-11}`$ times that for 16384.
+
+<div class="nibe-variants" data-family="goertzel_step" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::goertzel::goertzel_step">
+
+#### `nibe_gpu::signal::goertzel::goertzel_step`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/goertzel.wesl#L106" title="View goertzel_step on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn goertzel_step(tone: GoertzelTone, sum: vec2f, sample: f32) -> vec2f
+```
+
+</div>
+
+</div>
+
+<div id="signal-goertzel--fn-goertzel_tone"></div>
+
+### goertzel_tone
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/goertzel.wesl#L71" title="View the first implementation of goertzel_tone on GitHub">Source</a></p>
+
+Prepares to measure `frequency`, in cycles per sample.
+
+`frequency` is from `0` to `0.5`, the highest a sampled signal can hold. For
+a frequency in hertz, divide by the sample rate. For frequency `k` of an
+`n`-point Fourier transform, pass `f32(k) / f32(n)`.
+
+An `f32` rounds most frequencies slightly, by up to $`2^{-26}`$. Over a million
+samples that is less than a tenth of a turn.
+
+<div class="nibe-variants" data-family="goertzel_tone" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::goertzel::goertzel_tone">
+
+#### `nibe_gpu::signal::goertzel::goertzel_tone`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/goertzel.wesl#L71" title="View goertzel_tone on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn goertzel_tone(frequency: f32) -> GoertzelTone
+```
+
+</div>
+
+</div>
+
+## Module `signal/spectrum`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl" title="View shaders/signal/spectrum.wesl on GitHub">Source</a></p>
+
+Read the result of a Fourier transform: which frequency each element
+stands for, how strong it is, and where a peak lies between two elements.
+
+These functions work on one element at a time, such as a column of
+[`fft`](collectives.md#collectives-fft--fn-fft). They expect an unscaled forward transform, where frequency 0 is
+the sum of the samples.
+
+
+<h3 id="signal-spectrum-strength-of-a-real-signal">Strength of a real signal</h3>
+
+
+A real signal splits each frequency between two elements, `f` and
+`points - f`. The functions here report the total in the first of them:
+
+| Element | Factor |
+| --- | --- |
+| 0, the constant part | 1 |
+| 1 up to just below `points / 2` | 2 |
+| `points / 2` for even `points` | 1 |
+| Above `points / 2`, already counted | 0 |
+
+Adding up all elements therefore counts everything once.
+
+Choose by what you want to measure:
+
+- [`spectrum_amplitude`](signal.md#signal-spectrum--fn-spectrum_amplitude) gives the height of a sinusoid, in the units of the samples.
+- [`spectrum_power`](signal.md#signal-spectrum--fn-spectrum_power) gives the mean square of a sinusoid.
+- [`spectrum_density`](signal.md#signal-spectrum--fn-spectrum_density) gives the power per hertz of noise and other broad
+  signals. It doesn't depend on the block length.
+
+Each takes the correction factors of the
+[window](signal.md#module-signalwindow) the samples were multiplied by. Pass
+`1.0` for them if you used none.
+
+```wesl
+import nibe_gpu::signal::spectrum::{amplitude_to_db_f32, spectrum_amplitude};
+import nibe_gpu::signal::window::hann_coherent_gain;
+
+// The level to draw for element `index` of a Hann-windowed spectrum. A
+// sinusoid of amplitude 1 is at 0 dB.
+fn level(value: vec2f, index: u32, points: u32) -> f32 {
+    let amplitude = spectrum_amplitude(value, index, points, hann_coherent_gain);
+    return amplitude_to_db_f32(amplitude, -120.0);
+}
+```
+
+
+<h3 id="signal-spectrum-decibels">Decibels</h3>
+
+
+Decibels measure ratios on a logarithmic scale. Ten times the power is
+10 dB more, and ten times the amplitude is 20 dB more, because power grows
+with the square of the amplitude. Use the function that matches your value.
+
+<div id="signal-spectrum--struct-spectralpeak"></div>
+
+### SpectralPeak
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L585" title="View the first implementation of SpectralPeak on GitHub">Source</a></p>
+
+The top of a peak that lies between elements of a spectrum, from
+[`spectral_peak_amplitude`](signal.md#signal-spectrum--fn-spectral_peak_amplitude) or [`spectral_peak_db`](signal.md#signal-spectrum--fn-spectral_peak_db).
+
+<div class="nibe-variants" data-family="SpectralPeak" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::spectrum::SpectralPeak">
+
+#### `nibe_gpu::signal::spectrum::SpectralPeak`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L585" title="View SpectralPeak on GitHub">Source</a></p>
+
+```wgsl
+public struct SpectralPeak {
+    offset: f32,
+    height: f32,
+}
+```
+
+Fields:
+
+- `offset: f32`
+
+  Position relative to the centre element, from -0.5 to 0.5. Add it to
+  the element's index or frequency.
+
+- `height: f32`
+
+  Estimated height at that position, in the units of the inputs.
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-family-amplitude_to_db"></div>
+
+### amplitude_to_db
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L285" title="View the first implementation of amplitude_to_db on GitHub">Source</a></p>
+
+Returns an `amplitude` in decibels relative to `1`:
+$`20\log_{10}(a)`$, but no lower than `floor`.
+
+Zero has no finite level in decibels, so it gives `floor`, as does any
+negative input. A `floor` of `-120.0` suits most plots.
+
+For a level relative to another amplitude, divide by it first.
+For a power, use [`power_to_db`](signal.md#signal-spectrum--fn-family-power_to_db).
+
+For an input from 0.5 to 2, the error is at most about $`3 \times 10^{-6}`$ dB. Elsewhere the
+relative error is at most about $`2^{-20}`$.
+
+<div class="nibe-variants" data-family="amplitude_to_db" data-axes="type">
+
+<div class="nibe-variant" id="signal-spectrum--fn-amplitude_to_db_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::spectrum::amplitude_to_db_f32">
+
+#### `nibe_gpu::signal::spectrum::amplitude_to_db_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L285" title="View amplitude_to_db_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn amplitude_to_db_f32(amplitude: f32, floor: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-amplitude_to_db_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::spectrum::amplitude_to_db_vec2f">
+
+#### `nibe_gpu::signal::spectrum::amplitude_to_db_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L323" title="View amplitude_to_db_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn amplitude_to_db_vec2f(amplitude: vec2f, floor: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-amplitude_to_db_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::spectrum::amplitude_to_db_vec3f">
+
+#### `nibe_gpu::signal::spectrum::amplitude_to_db_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L363" title="View amplitude_to_db_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn amplitude_to_db_vec3f(amplitude: vec3f, floor: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-amplitude_to_db_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::spectrum::amplitude_to_db_vec4f">
+
+#### `nibe_gpu::signal::spectrum::amplitude_to_db_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L403" title="View amplitude_to_db_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn amplitude_to_db_vec4f(amplitude: vec4f, floor: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-family-db_to_amplitude"></div>
+
+### db_to_amplitude
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L302" title="View the first implementation of db_to_amplitude on GitHub">Source</a></p>
+
+Returns the amplitude at a level of `db` decibels relative to `1`:
+$`10^{d / 20}`$ for a level $`d`$.
+
+Undoes [`amplitude_to_db`](signal.md#signal-spectrum--fn-family-amplitude_to_db), except that a level at its `floor` gives a small
+amplitude and not zero.
+
+Requires `db` from -750 to 750. The relative error is at most about
+$`(4 + |d| / 2) \cdot 2^{-23}`$.
+
+<div class="nibe-variants" data-family="db_to_amplitude" data-axes="type">
+
+<div class="nibe-variant" id="signal-spectrum--fn-db_to_amplitude_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::spectrum::db_to_amplitude_f32">
+
+#### `nibe_gpu::signal::spectrum::db_to_amplitude_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L302" title="View db_to_amplitude_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn db_to_amplitude_f32(db: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-db_to_amplitude_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::spectrum::db_to_amplitude_vec2f">
+
+#### `nibe_gpu::signal::spectrum::db_to_amplitude_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L342" title="View db_to_amplitude_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn db_to_amplitude_vec2f(db: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-db_to_amplitude_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::spectrum::db_to_amplitude_vec3f">
+
+#### `nibe_gpu::signal::spectrum::db_to_amplitude_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L382" title="View db_to_amplitude_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn db_to_amplitude_vec3f(db: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-db_to_amplitude_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::spectrum::db_to_amplitude_vec4f">
+
+#### `nibe_gpu::signal::spectrum::db_to_amplitude_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L422" title="View db_to_amplitude_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn db_to_amplitude_vec4f(db: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-family-db_to_power"></div>
+
+### db_to_power
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L458" title="View the first implementation of db_to_power on GitHub">Source</a></p>
+
+Returns the power at a level of `db` decibels relative to `1`:
+$`10^{d / 10}`$ for a level $`d`$.
+
+Undoes [`power_to_db`](signal.md#signal-spectrum--fn-family-power_to_db), except that a level at its `floor` gives a small
+power and not zero.
+
+Requires `db` from -375 to 375. The relative error is at most about
+$`(4 + |d|) \cdot 2^{-23}`$.
+
+<div class="nibe-variants" data-family="db_to_power" data-axes="type">
+
+<div class="nibe-variant" id="signal-spectrum--fn-db_to_power_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::spectrum::db_to_power_f32">
+
+#### `nibe_gpu::signal::spectrum::db_to_power_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L458" title="View db_to_power_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn db_to_power_f32(db: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-db_to_power_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::spectrum::db_to_power_vec2f">
+
+#### `nibe_gpu::signal::spectrum::db_to_power_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L498" title="View db_to_power_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn db_to_power_vec2f(db: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-db_to_power_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::spectrum::db_to_power_vec3f">
+
+#### `nibe_gpu::signal::spectrum::db_to_power_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L538" title="View db_to_power_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn db_to_power_vec3f(db: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-db_to_power_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::spectrum::db_to_power_vec4f">
+
+#### `nibe_gpu::signal::spectrum::db_to_power_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L578" title="View db_to_power_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn db_to_power_vec4f(db: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-family-fft_frequency"></div>
+
+### fft_frequency
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L74" title="View the first implementation of fft_frequency on GitHub">Source</a></p>
+
+Returns the signed frequency of element `index` of a Fourier transform with
+`points` elements, in cycles per block.
+
+Elements up to `points / 2` hold frequencies from zero upwards. Those above
+hold the negative frequencies, ending with `-1`. For even
+`points`, element `points / 2` could be either sign. This returns it as
+positive.
+
+To go back, add `points` to a negative frequency.
+
+<div class="nibe-variants" data-family="fft_frequency" data-axes="dim">
+
+<div class="nibe-variant" id="signal-spectrum--fn-fft_frequency_1d" data-dim="1d" data-qualified-name="nibe_gpu::signal::spectrum::fft_frequency_1d">
+
+#### `nibe_gpu::signal::spectrum::fft_frequency_1d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L74" title="View fft_frequency_1d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fft_frequency_1d(index: u32, points: u32) -> i32
+```
+
+Requires `index < points`.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-fft_frequency_2d" data-dim="2d" data-qualified-name="nibe_gpu::signal::spectrum::fft_frequency_2d">
+
+#### `nibe_gpu::signal::spectrum::fft_frequency_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L114" title="View fft_frequency_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fft_frequency_2d(index: vec2u, points: vec2u) -> vec2i
+```
+
+Each axis has its own index, size and result.
+
+Requires `index < points` on every axis.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-fft_frequency_3d" data-dim="3d" data-qualified-name="nibe_gpu::signal::spectrum::fft_frequency_3d">
+
+#### `nibe_gpu::signal::spectrum::fft_frequency_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L157" title="View fft_frequency_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fft_frequency_3d(index: vec3u, points: vec3u) -> vec3i
+```
+
+Each axis has its own index, size and result.
+
+Requires `index < points` on every axis.
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-family-fft_frequency_per_unit"></div>
+
+### fft_frequency_per_unit
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L94" title="View the first implementation of fft_frequency_per_unit on GitHub">Source</a></p>
+
+Returns the signed frequency of element `index` of a Fourier transform with
+`points` elements, in cycles per unit of time or length.
+
+`sample_rate` is the number of samples per unit. For audio at 48000 samples
+per second the result is in hertz. For an image at 10 pixels per
+millimetre, it is in cycles per millimetre. Pass `1.0` for
+cycles per sample.
+
+The highest frequency, at element `points / 2`, is positive as in [`fft_frequency`](signal.md#signal-spectrum--fn-family-fft_frequency).
+
+<div class="nibe-variants" data-family="fft_frequency_per_unit" data-axes="dim">
+
+<div class="nibe-variant" id="signal-spectrum--fn-fft_frequency_per_unit_1d" data-dim="1d" data-qualified-name="nibe_gpu::signal::spectrum::fft_frequency_per_unit_1d">
+
+#### `nibe_gpu::signal::spectrum::fft_frequency_per_unit_1d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L94" title="View fft_frequency_per_unit_1d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fft_frequency_per_unit_1d(index: u32, points: u32, sample_rate: f32) -> f32
+```
+
+Requires `index < points`.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-fft_frequency_per_unit_2d" data-dim="2d" data-qualified-name="nibe_gpu::signal::spectrum::fft_frequency_per_unit_2d">
+
+#### `nibe_gpu::signal::spectrum::fft_frequency_per_unit_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L136" title="View fft_frequency_per_unit_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fft_frequency_per_unit_2d(index: vec2u, points: vec2u, sample_rate: vec2f) -> vec2f
+```
+
+Each axis has its own index, size, sample rate and result.
+
+Requires `index < points` on every axis.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-fft_frequency_per_unit_3d" data-dim="3d" data-qualified-name="nibe_gpu::signal::spectrum::fft_frequency_per_unit_3d">
+
+#### `nibe_gpu::signal::spectrum::fft_frequency_per_unit_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L179" title="View fft_frequency_per_unit_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn fft_frequency_per_unit_3d(index: vec3u, points: vec3u, sample_rate: vec3f) -> vec3f
+```
+
+Each axis has its own index, size, sample rate and result.
+
+Requires `index < points` on every axis.
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-family-power_to_db"></div>
+
+### power_to_db
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L441" title="View the first implementation of power_to_db on GitHub">Source</a></p>
+
+Returns a `power` in decibels relative to `1`:
+$`10\log_{10}(p)`$, but no lower than `floor`.
+
+Zero has no finite level in decibels, so it gives `floor`, as does any
+negative input. A `floor` of `-120.0` suits most plots.
+
+For a level relative to another power, divide by it first.
+For an amplitude, use [`amplitude_to_db`](signal.md#signal-spectrum--fn-family-amplitude_to_db).
+
+For an input from 0.5 to 2, the error is at most about $`1.5 \times 10^{-6}`$ dB. Elsewhere the
+relative error is at most about $`2^{-20}`$.
+
+<div class="nibe-variants" data-family="power_to_db" data-axes="type">
+
+<div class="nibe-variant" id="signal-spectrum--fn-power_to_db_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::spectrum::power_to_db_f32">
+
+#### `nibe_gpu::signal::spectrum::power_to_db_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L441" title="View power_to_db_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn power_to_db_f32(power: f32, floor: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-power_to_db_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::spectrum::power_to_db_vec2f">
+
+#### `nibe_gpu::signal::spectrum::power_to_db_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L479" title="View power_to_db_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn power_to_db_vec2f(power: vec2f, floor: vec2f) -> vec2f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-power_to_db_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::spectrum::power_to_db_vec3f">
+
+#### `nibe_gpu::signal::spectrum::power_to_db_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L519" title="View power_to_db_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn power_to_db_vec3f(power: vec3f, floor: vec3f) -> vec3f
+```
+
+Works on each component separately.
+
+</div>
+
+<div class="nibe-variant" id="signal-spectrum--fn-power_to_db_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::spectrum::power_to_db_vec4f">
+
+#### `nibe_gpu::signal::spectrum::power_to_db_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L559" title="View power_to_db_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn power_to_db_vec4f(power: vec4f, floor: vec4f) -> vec4f
+```
+
+Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-spectral_peak_amplitude"></div>
+
+### spectral_peak_amplitude
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L620" title="View the first implementation of spectral_peak_amplitude on GitHub">Source</a></p>
+
+Estimates where a peak lies between elements, and its height, from the
+amplitudes of three neighbouring elements.
+
+`centre` is the largest element of the peak, `left` the element before it
+and `right` the one after. If a neighbour is larger, `centre` is not the
+peak and the result stays within half an element of it. Three equal inputs
+give an offset of `0`.
+
+`exponent` depends on the window. Use the constant for yours, such as
+[`hann_peak_exponent`](signal.md#signal-window--const-hann_peak_exponent). This is the most accurate choice for those
+windows. For any other, use [`spectral_peak_db`](signal.md#signal-spectrum--fn-spectral_peak_db).
+
+The largest errors for a single sinusoid:
+
+| Window | Position, in elements | Height |
+| --- | --- | --- |
+| Hann, Hamming | 0.0003 | 0.01 dB |
+| Blackman | 0.00004 | 0.0005 dB |
+| Blackman–Harris, Nuttall, Blackman–Nuttall | 0.00003 | 0.0002 dB |
+
+Noise and other sinusoids within a few elements add to these. So does the
+mirror image of a real signal, within a few elements of either end of the
+spectrum.
+
+The amplitudes can have any scale and must not be negative. The result is
+zero if `centre` is. Requires an `exponent` from `0.05` to `1`.
+
+<div class="nibe-variants" data-family="spectral_peak_amplitude" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::spectrum::spectral_peak_amplitude">
+
+#### `nibe_gpu::signal::spectrum::spectral_peak_amplitude`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L620" title="View spectral_peak_amplitude on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn spectral_peak_amplitude(left: f32, centre: f32, right: f32, exponent: f32) -> SpectralPeak
+```
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-spectral_peak_db"></div>
+
+### spectral_peak_db
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L671" title="View the first implementation of spectral_peak_db on GitHub">Source</a></p>
+
+Estimates where a peak lies between elements, and its height, from the
+levels of three neighbouring elements in decibels.
+
+`centre` is the largest element of the peak, `left` the element before it
+and `right` the one after. If a neighbour is larger, `centre` is not the
+peak and the result stays within half an element of it. Three equal inputs
+give an offset of `0`.
+
+Use it for windows without a peak exponent, or when only levels are at hand. For
+a Hann or Blackman window, [`spectral_peak_amplitude`](signal.md#signal-spectrum--fn-spectral_peak_amplitude) is about 60 or 200 times
+more accurate. Pass levels from [`amplitude_to_db`](signal.md#signal-spectrum--fn-family-amplitude_to_db) or [`power_to_db`](signal.md#signal-spectrum--fn-family-power_to_db). Plain
+amplitudes give a poor result here.
+
+The largest errors for a single sinusoid:
+
+| Window | Position, in elements | Height |
+| --- | --- | --- |
+| None | 0.17 | 2.7 dB |
+| Hann | 0.016 | 0.33 dB |
+| Kaiser, `beta` of 9 | 0.006 | 0.08 dB |
+| Gaussian, `sigma` of 1/8 | 0.0002 | 0.001 dB |
+
+Noise and other sinusoids within a few elements add to these.
+
+<div class="nibe-variants" data-family="spectral_peak_db" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::spectrum::spectral_peak_db">
+
+#### `nibe_gpu::signal::spectrum::spectral_peak_db`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L671" title="View spectral_peak_db on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn spectral_peak_db(left: f32, centre: f32, right: f32) -> SpectralPeak
+```
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-spectrum_amplitude"></div>
+
+### spectrum_amplitude
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L213" title="View the first implementation of spectrum_amplitude on GitHub">Source</a></p>
+
+Returns the amplitude of the sinusoid at one element of a real signal's
+spectrum, in the units of the samples.
+
+`value` is element `index` of an unscaled forward transform of `points`
+real samples. Returns `0` for an `index` above `points / 2`, whose share
+is already counted in its mirror image.
+At element 0 the result is the magnitude of the mean.
+
+`coherent_gain` is the mean weight of the window, such as
+[`hann_coherent_gain`](signal.md#signal-window--const-hann_coherent_gain). Pass `1.0` without a window.
+
+The amplitude is right for a sinusoid that completes a whole number of
+cycles in the block. In between, it reads low, by up to 1.4 dB with a Hann
+window. [`spectral_peak_amplitude`](signal.md#signal-spectrum--fn-spectral_peak_amplitude) or a [flat top window](signal.md#signal-window--fn-family-flat_top_window) reduces this.
+
+A window spreads the constant part of a signal into the first few elements.
+With a Hann window, a constant of 3 reads as 3 in element 0 and as another 3
+in element 1. Subtract the mean from the samples first to measure low
+frequencies.
+
+Requires nonzero `points` and `coherent_gain`.
+
+<div class="nibe-variants" data-family="spectrum_amplitude" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::spectrum::spectrum_amplitude">
+
+#### `nibe_gpu::signal::spectrum::spectrum_amplitude`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L213" title="View spectrum_amplitude on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn spectrum_amplitude(value: vec2f, index: u32, points: u32, coherent_gain: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-spectrum_density"></div>
+
+### spectrum_density
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L258" title="View the first implementation of spectrum_density on GitHub">Source</a></p>
+
+Returns the power spectral density at one element of a real signal's
+spectrum: the power per unit of frequency, in squared units of the samples
+per hertz for a `sample_rate` in samples per second.
+
+Use it for noise. Its level stays the same for any block length and window.
+Average the results of several blocks for a steady estimate.
+For a sinusoid, use [`spectrum_power`](signal.md#signal-spectrum--fn-spectrum_power).
+
+`value` is element `index` of an unscaled forward transform of `points`
+real samples. Returns `0` for an `index` above `points / 2`, whose share
+is already counted in its mirror image.
+
+`coherent_gain` and `noise_bandwidth` describe the window, such as
+[`hann_coherent_gain`](signal.md#signal-window--const-hann_coherent_gain) and
+[`hann_noise_bandwidth`](signal.md#signal-window--const-hann_noise_bandwidth). Pass `1.0` for both without a window.
+
+Requires `points`, `sample_rate`, `coherent_gain` and `noise_bandwidth` to
+be nonzero.
+
+<div class="nibe-variants" data-family="spectrum_density" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::spectrum::spectrum_density">
+
+#### `nibe_gpu::signal::spectrum::spectrum_density`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L258" title="View spectrum_density on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn spectrum_density(value: vec2f, index: u32, points: u32, sample_rate: f32, coherent_gain: f32, noise_bandwidth: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="signal-spectrum--fn-spectrum_power"></div>
+
+### spectrum_power
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L234" title="View the first implementation of spectrum_power on GitHub">Source</a></p>
+
+Returns the power of the sinusoid at one element of a real signal's
+spectrum: its mean square, in squared units of the samples.
+
+`value` is element `index` of an unscaled forward transform of `points`
+real samples. Returns `0` for an `index` above `points / 2`, whose share
+is already counted in its mirror image.
+A sinusoid of amplitude `a` gives `a * a / 2`. A constant `c` gives `c * c`.
+
+`coherent_gain` is the mean weight of the window, such as
+[`hann_coherent_gain`](signal.md#signal-window--const-hann_coherent_gain). Pass `1.0` without a window.
+
+Without a window, the powers of all elements add up to the mean square of the
+samples. With one, they add up to about the window's noise bandwidth times as much.
+
+Requires nonzero `points` and `coherent_gain`.
+
+<div class="nibe-variants" data-family="spectrum_power" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::spectrum::spectrum_power">
+
+#### `nibe_gpu::signal::spectrum::spectrum_power`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/spectrum.wesl#L234" title="View spectrum_power on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn spectrum_power(value: vec2f, index: u32, points: u32, coherent_gain: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ## Module `signal/window`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl" title="View shaders/signal/window.wesl on GitHub">Source</a></p>
@@ -78,6 +2405,8 @@ their sum to preserve a constant signal.
   together. It dips below zero near its ends.
 - [`tukey_window`](signal.md#signal-window--fn-family-tukey_window) keeps the middle flat and tapers only the ends, so it
   changes less of the signal.
+- [`kaiser_window`](signal.md#signal-window--fn-family-kaiser_window) has a parameter that trades a narrower peak against
+  lower side lobes. [`kaiser_beta`](signal.md#signal-fir--fn-kaiser_beta) picks it for a filter.
 - [`sine_window`](signal.md#signal-window--fn-family-sine_window), [`triangular_window`](signal.md#signal-window--fn-family-triangular_window), [`welch_window`](signal.md#signal-window--fn-family-welch_window),
   [`gaussian_window`](signal.md#signal-window--fn-family-gaussian_window) and [`lanczos_window`](signal.md#signal-window--fn-family-lanczos_window) are other common shapes.
 
@@ -95,11 +2424,318 @@ fn apply_window(i: u32) {
 }
 ```
 
+
+<h3 id="signal-window-correcting-a-spectrum-for-its-window">Correcting a spectrum for its window</h3>
+
+
+A window lowers every value of the spectrum. Two numbers undo this:
+
+- The coherent gain is the mean of the weights. Divide by it to get the
+  amplitude of a sinusoid.
+- The noise bandwidth is how many frequencies' worth of noise each value of
+  the spectrum collects. Divide a power by it to measure noise.
+
+[`signal::spectrum`](signal.md#module-signalspectrum) takes both. For
+periodic cosine windows they are constants, such as
+[`hann_coherent_gain`](signal.md#signal-window--const-hann_coherent_gain) and [`hann_noise_bandwidth`](signal.md#signal-window--const-hann_noise_bandwidth). They hold at any block length above the
+minimum given with each constant.
+
+For any other window, and for symmetric positions, add up the weights and
+their squares over the block. The coherent gain is `sum / f32(points)`, and
+[`window_noise_bandwidth`](signal.md#signal-window--fn-window_noise_bandwidth) gives the other. Both depend only on the window
+and the block length, so compute them once. Without a window, both are `1`.
+
+### Constants
+
+Module: `nibe_gpu::signal::window`
+
+<div id="signal-window--const-hann_coherent_gain"></div>
+
+#### `hann_coherent_gain`
+
+```wgsl
+public const hann_coherent_gain = 1.0 / 2.0;
+```
+
+The mean weight of a periodic Hann window, 0.5.
+
+Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+Exact for blocks of 3 samples or more, positioned at
+`i / n`. See [`hann_window`](signal.md#signal-window--fn-family-hann_window).
+
+<div id="signal-window--const-hann_noise_bandwidth"></div>
+
+#### `hann_noise_bandwidth`
+
+```wgsl
+public const hann_noise_bandwidth = 1.0 + 0.5 * (1.0 * 1.0) / (1.0 * 1.0);
+```
+
+The noise bandwidth of a periodic Hann window, 1.5
+times the spacing between frequencies.
+
+Divide the power of a windowed spectrum by it to measure noise. Exact
+for blocks of 3 samples or more, positioned at `i / n`. See
+[`hann_window`](signal.md#signal-window--fn-family-hann_window).
+
+<div id="signal-window--const-hann_peak_exponent"></div>
+
+#### `hann_peak_exponent`
+
+```wgsl
+public const hann_peak_exponent = 0.231;
+```
+
+The `exponent` to pass to
+[`spectral_peak_amplitude`](signal.md#signal-spectrum--fn-spectral_peak_amplitude) for a spectrum
+windowed with a periodic [`hann_window`](signal.md#signal-window--fn-family-hann_window).
+
+<div id="signal-window--const-hamming_coherent_gain"></div>
+
+#### `hamming_coherent_gain`
+
+```wgsl
+public const hamming_coherent_gain = 54.0 / 100.0;
+```
+
+The mean weight of a periodic Hamming window, 0.54.
+
+Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+Exact for blocks of 3 samples or more, positioned at
+`i / n`. See [`hamming_window`](signal.md#signal-window--fn-family-hamming_window).
+
+<div id="signal-window--const-hamming_noise_bandwidth"></div>
+
+#### `hamming_noise_bandwidth`
+
+```wgsl
+public const hamming_noise_bandwidth = 1.0 + 0.5 * (46.0 * 46.0) / (54.0 * 54.0);
+```
+
+The noise bandwidth of a periodic Hamming window, about 1.3628
+times the spacing between frequencies.
+
+Divide the power of a windowed spectrum by it to measure noise. Exact
+for blocks of 3 samples or more, positioned at `i / n`. See
+[`hamming_window`](signal.md#signal-window--fn-family-hamming_window).
+
+<div id="signal-window--const-hamming_peak_exponent"></div>
+
+#### `hamming_peak_exponent`
+
+```wgsl
+public const hamming_peak_exponent = 0.188;
+```
+
+The `exponent` to pass to
+[`spectral_peak_amplitude`](signal.md#signal-spectrum--fn-spectral_peak_amplitude) for a spectrum
+windowed with a periodic [`hamming_window`](signal.md#signal-window--fn-family-hamming_window).
+
+<div id="signal-window--const-blackman_coherent_gain"></div>
+
+#### `blackman_coherent_gain`
+
+```wgsl
+public const blackman_coherent_gain = 42.0 / 100.0;
+```
+
+The mean weight of a periodic Blackman window, 0.42.
+
+Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+Exact for blocks of 5 samples or more, positioned at
+`i / n`. See [`blackman_window`](signal.md#signal-window--fn-family-blackman_window).
+
+<div id="signal-window--const-blackman_noise_bandwidth"></div>
+
+#### `blackman_noise_bandwidth`
+
+```wgsl
+public const blackman_noise_bandwidth = 1.0 + 0.5 * (50.0 * 50.0 + 8.0 * 8.0) / (42.0 * 42.0);
+```
+
+The noise bandwidth of a periodic Blackman window, about 1.7268
+times the spacing between frequencies.
+
+Divide the power of a windowed spectrum by it to measure noise. Exact
+for blocks of 5 samples or more, positioned at `i / n`. See
+[`blackman_window`](signal.md#signal-window--fn-family-blackman_window).
+
+<div id="signal-window--const-blackman_peak_exponent"></div>
+
+#### `blackman_peak_exponent`
+
+```wgsl
+public const blackman_peak_exponent = 0.131;
+```
+
+The `exponent` to pass to
+[`spectral_peak_amplitude`](signal.md#signal-spectrum--fn-spectral_peak_amplitude) for a spectrum
+windowed with a periodic [`blackman_window`](signal.md#signal-window--fn-family-blackman_window).
+
+<div id="signal-window--const-blackman_harris_coherent_gain"></div>
+
+#### `blackman_harris_coherent_gain`
+
+```wgsl
+public const blackman_harris_coherent_gain = 35875.0 / 100000.0;
+```
+
+The mean weight of a periodic Blackman–Harris window, 0.35875.
+
+Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+Exact for blocks of 7 samples or more, positioned at
+`i / n`. See [`blackman_harris_window`](signal.md#signal-window--fn-family-blackman_harris_window).
+
+<div id="signal-window--const-blackman_harris_noise_bandwidth"></div>
+
+#### `blackman_harris_noise_bandwidth`
+
+```wgsl
+public const blackman_harris_noise_bandwidth = 1.0
+    + 0.5 * (48829.0 * 48829.0 + 14128.0 * 14128.0 + 1168.0 * 1168.0) / (35875.0 * 35875.0);
+```
+
+The noise bandwidth of a periodic Blackman–Harris window, about 2.0044
+times the spacing between frequencies.
+
+Divide the power of a windowed spectrum by it to measure noise. Exact
+for blocks of 7 samples or more, positioned at `i / n`. See
+[`blackman_harris_window`](signal.md#signal-window--fn-family-blackman_harris_window).
+
+<div id="signal-window--const-blackman_harris_peak_exponent"></div>
+
+#### `blackman_harris_peak_exponent`
+
+```wgsl
+public const blackman_harris_peak_exponent = 0.086;
+```
+
+The `exponent` to pass to
+[`spectral_peak_amplitude`](signal.md#signal-spectrum--fn-spectral_peak_amplitude) for a spectrum
+windowed with a periodic [`blackman_harris_window`](signal.md#signal-window--fn-family-blackman_harris_window).
+
+<div id="signal-window--const-nuttall_coherent_gain"></div>
+
+#### `nuttall_coherent_gain`
+
+```wgsl
+public const nuttall_coherent_gain = 355768.0 / 1000000.0;
+```
+
+The mean weight of a periodic Nuttall window, 0.355768.
+
+Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+Exact for blocks of 7 samples or more, positioned at
+`i / n`. See [`nuttall_window`](signal.md#signal-window--fn-family-nuttall_window).
+
+<div id="signal-window--const-nuttall_noise_bandwidth"></div>
+
+#### `nuttall_noise_bandwidth`
+
+```wgsl
+public const nuttall_noise_bandwidth = 1.0
+    + 0.5 * (487396.0 * 487396.0 + 144232.0 * 144232.0 + 12604.0 * 12604.0) / (355768.0 * 355768.0);
+```
+
+The noise bandwidth of a periodic Nuttall window, about 2.0212
+times the spacing between frequencies.
+
+Divide the power of a windowed spectrum by it to measure noise. Exact
+for blocks of 7 samples or more, positioned at `i / n`. See
+[`nuttall_window`](signal.md#signal-window--fn-family-nuttall_window).
+
+<div id="signal-window--const-nuttall_peak_exponent"></div>
+
+#### `nuttall_peak_exponent`
+
+```wgsl
+public const nuttall_peak_exponent = 0.086;
+```
+
+The `exponent` to pass to
+[`spectral_peak_amplitude`](signal.md#signal-spectrum--fn-spectral_peak_amplitude) for a spectrum
+windowed with a periodic [`nuttall_window`](signal.md#signal-window--fn-family-nuttall_window).
+
+<div id="signal-window--const-blackman_nuttall_coherent_gain"></div>
+
+#### `blackman_nuttall_coherent_gain`
+
+```wgsl
+public const blackman_nuttall_coherent_gain = 3635819.0 / 10000000.0;
+```
+
+The mean weight of a periodic Blackman–Nuttall window, 0.3635819.
+
+Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+Exact for blocks of 7 samples or more, positioned at
+`i / n`. See [`blackman_nuttall_window`](signal.md#signal-window--fn-family-blackman_nuttall_window).
+
+<div id="signal-window--const-blackman_nuttall_noise_bandwidth"></div>
+
+#### `blackman_nuttall_noise_bandwidth`
+
+```wgsl
+public const blackman_nuttall_noise_bandwidth = 1.0
+    + 0.5 * (4891775.0 * 4891775.0 + 1365995.0 * 1365995.0 + 106411.0 * 106411.0)
+    / (3635819.0 * 3635819.0);
+```
+
+The noise bandwidth of a periodic Blackman–Nuttall window, about 1.9761
+times the spacing between frequencies.
+
+Divide the power of a windowed spectrum by it to measure noise. Exact
+for blocks of 7 samples or more, positioned at `i / n`. See
+[`blackman_nuttall_window`](signal.md#signal-window--fn-family-blackman_nuttall_window).
+
+<div id="signal-window--const-blackman_nuttall_peak_exponent"></div>
+
+#### `blackman_nuttall_peak_exponent`
+
+```wgsl
+public const blackman_nuttall_peak_exponent = 0.082;
+```
+
+The `exponent` to pass to
+[`spectral_peak_amplitude`](signal.md#signal-spectrum--fn-spectral_peak_amplitude) for a spectrum
+windowed with a periodic [`blackman_nuttall_window`](signal.md#signal-window--fn-family-blackman_nuttall_window).
+
+<div id="signal-window--const-flat_top_coherent_gain"></div>
+
+#### `flat_top_coherent_gain`
+
+```wgsl
+public const flat_top_coherent_gain = 215578950.0 / 1000000000.0;
+```
+
+The mean weight of a periodic flat top window, 0.21557895.
+
+Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+Exact for blocks of 9 samples or more, positioned at
+`i / n`. See [`flat_top_window`](signal.md#signal-window--fn-family-flat_top_window).
+
+<div id="signal-window--const-flat_top_noise_bandwidth"></div>
+
+#### `flat_top_noise_bandwidth`
+
+```wgsl
+public const flat_top_noise_bandwidth = 1.0
+    + 0.5
+    * (416631580.0 * 416631580.0 + 277263158.0 * 277263158.0 + 83578947.0 * 83578947.0
+        + 6947368.0 * 6947368.0) / (215578950.0 * 215578950.0);
+```
+
+The noise bandwidth of a periodic flat top window, about 3.7702
+times the spacing between frequencies.
+
+Divide the power of a windowed spectrum by it to measure noise. Exact
+for blocks of 9 samples or more, positioned at `i / n`. See
+[`flat_top_window`](signal.md#signal-window--fn-family-flat_top_window).
+
 <div id="signal-window--fn-family-blackman_harris_window"></div>
 
 ### blackman_harris_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L296" title="View the first implementation of blackman_harris_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L581" title="View the first implementation of blackman_harris_window on GitHub">Source</a></p>
 
 Returns the four-term Blackman–Harris window at `position`, for a
 `position` of $`p`$:
@@ -128,7 +2764,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::blackman_harris_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L296" title="View blackman_harris_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L581" title="View blackman_harris_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -141,7 +2777,7 @@ public fn blackman_harris_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::blackman_harris_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L663" title="View blackman_harris_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L991" title="View blackman_harris_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -156,7 +2792,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_harris_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1048" title="View blackman_harris_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1422" title="View blackman_harris_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -171,7 +2807,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_harris_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1433" title="View blackman_harris_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1853" title="View blackman_harris_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -188,7 +2824,7 @@ Works on each component separately.
 
 ### blackman_nuttall_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L364" title="View the first implementation of blackman_nuttall_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L649" title="View the first implementation of blackman_nuttall_window on GitHub">Source</a></p>
 
 Returns the four-term Blackman–Nuttall window at `position`, for a
 `position` of $`p`$:
@@ -219,7 +2855,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L364" title="View blackman_nuttall_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L649" title="View blackman_nuttall_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -232,7 +2868,7 @@ public fn blackman_nuttall_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L735" title="View blackman_nuttall_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1063" title="View blackman_nuttall_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -247,7 +2883,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1120" title="View blackman_nuttall_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1494" title="View blackman_nuttall_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -262,7 +2898,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_nuttall_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1505" title="View blackman_nuttall_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1925" title="View blackman_nuttall_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -279,7 +2915,7 @@ Works on each component separately.
 
 ### blackman_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L265" title="View the first implementation of blackman_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L550" title="View the first implementation of blackman_window on GitHub">Source</a></p>
 
 Returns the Blackman window at `position`:
 $`0.42 - 0.5\cos(2\pi p) + 0.08\cos(4\pi p)`$ for a `position` of
@@ -303,7 +2939,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::blackman_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L265" title="View blackman_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L550" title="View blackman_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -316,7 +2952,7 @@ public fn blackman_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::blackman_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L630" title="View blackman_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L958" title="View blackman_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -331,7 +2967,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1015" title="View blackman_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1389" title="View blackman_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -346,7 +2982,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::blackman_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1400" title="View blackman_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1820" title="View blackman_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -363,7 +2999,7 @@ Works on each component separately.
 
 ### flat_top_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L399" title="View the first implementation of flat_top_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L684" title="View the first implementation of flat_top_window on GitHub">Source</a></p>
 
 Returns the five-term flat top window of D'Antona and Ferrero (2006), as in
 MATLAB's `flattopwin` and SciPy's `flattop`, at `position`, for a
@@ -395,7 +3031,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::flat_top_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L399" title="View flat_top_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L684" title="View flat_top_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -408,7 +3044,7 @@ public fn flat_top_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::flat_top_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L772" title="View flat_top_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1100" title="View flat_top_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -423,7 +3059,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::flat_top_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1157" title="View flat_top_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1531" title="View flat_top_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -438,7 +3074,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::flat_top_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1542" title="View flat_top_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1962" title="View flat_top_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -455,7 +3091,7 @@ Works on each component separately.
 
 ### gaussian_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L488" title="View the first implementation of gaussian_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L773" title="View the first implementation of gaussian_window on GitHub">Source</a></p>
 
 Returns the Gaussian window at `position`, for a `position` of $`p`$ and
 a width `sigma` of $`\sigma`$:
@@ -482,7 +3118,7 @@ Requires `position` from `0` to `1`, and `sigma` greater than `0`.
 
 #### `nibe_gpu::signal::window::gaussian_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L488" title="View gaussian_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L773" title="View gaussian_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -495,7 +3131,7 @@ public fn gaussian_window_f32(position: f32, sigma: f32) -> f32
 
 #### `nibe_gpu::signal::window::gaussian_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L871" title="View gaussian_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1199" title="View gaussian_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -511,7 +3147,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::signal::window::gaussian_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1256" title="View gaussian_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1630" title="View gaussian_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -527,7 +3163,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::signal::window::gaussian_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1641" title="View gaussian_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2061" title="View gaussian_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -545,7 +3181,7 @@ Works on each component separately, with the matching component of
 
 ### hamming_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L239" title="View the first implementation of hamming_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L524" title="View the first implementation of hamming_window on GitHub">Source</a></p>
 
 Returns the Hamming window at `position`: $`0.54 - 0.46\cos(2\pi p)`$ for
 a `position` of $`p`$. It is `0.08` at both ends and `1` at the centre.
@@ -567,7 +3203,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::hamming_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L239" title="View hamming_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L524" title="View hamming_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -580,7 +3216,7 @@ public fn hamming_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::hamming_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L602" title="View hamming_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L930" title="View hamming_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -595,7 +3231,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::hamming_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L987" title="View hamming_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1361" title="View hamming_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -610,7 +3246,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::hamming_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1372" title="View hamming_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1792" title="View hamming_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -627,7 +3263,7 @@ Works on each component separately.
 
 ### hann_radial
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1737" title="View the first implementation of hann_radial on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2203" title="View the first implementation of hann_radial on GitHub">Source</a></p>
 
 Returns a Hann weight at `displacement` from the centre in units
 of the radius. The weight falls from one at the centre to zero at
@@ -642,7 +3278,7 @@ The absolute error is about $`2^{-10}`$ or less, plus rounding in the distance.
 
 #### `nibe_gpu::signal::window::hann_radial_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1737" title="View hann_radial_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2203" title="View hann_radial_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -655,7 +3291,7 @@ public fn hann_radial_2d(displacement: vec2f) -> f32
 
 #### `nibe_gpu::signal::window::hann_radial_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1792" title="View hann_radial_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2258" title="View hann_radial_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -670,7 +3306,7 @@ public fn hann_radial_3d(displacement: vec3f) -> f32
 
 ### hann_separable
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1724" title="View the first implementation of hann_separable on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2190" title="View the first implementation of hann_separable on GitHub">Source</a></p>
 
 Returns the product of the Hann weights on all axes at `position`.
 Each position must be between zero and one. The absolute error is
@@ -682,7 +3318,7 @@ about $`2^{-10}`$ per axis or less, plus rounding.
 
 #### `nibe_gpu::signal::window::hann_separable_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1724" title="View hann_separable_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2190" title="View hann_separable_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -695,7 +3331,7 @@ public fn hann_separable_2d(position: vec2f) -> f32
 
 #### `nibe_gpu::signal::window::hann_separable_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1779" title="View hann_separable_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2245" title="View hann_separable_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -710,7 +3346,7 @@ public fn hann_separable_3d(position: vec3f) -> f32
 
 ### hann_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L215" title="View the first implementation of hann_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L500" title="View the first implementation of hann_window on GitHub">Source</a></p>
 
 Returns the Hann window at `position`:
 $`\frac{1}{2} - \frac{1}{2}\cos(2\pi p) = \sin^2(\pi p)`$ for a `position`
@@ -733,7 +3369,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::hann_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L215" title="View hann_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L500" title="View hann_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -746,7 +3382,7 @@ public fn hann_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::hann_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L576" title="View hann_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L904" title="View hann_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -761,7 +3397,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::hann_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L961" title="View hann_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1335" title="View hann_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -776,7 +3412,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::hann_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1346" title="View hann_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1766" title="View hann_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -789,11 +3425,109 @@ Works on each component separately.
 
 </div>
 
+<div id="signal-window--fn-family-kaiser_window"></div>
+
+### kaiser_window
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L807" title="View the first implementation of kaiser_window on GitHub">Source</a></p>
+
+Returns the Kaiser window at `position`, for a `position` of $`p`$, a
+shape `beta` of $`\beta`$ and the modified Bessel function $`I_0`$:
+
+```math
+\frac{I_0\left(\beta\sqrt{1 - (2p - 1)^2}\right)}{I_0(\beta)}
+```
+
+It is `1` at the centre and falls evenly towards both ends, where it is
+$`1 / I_0(\beta)`$.
+
+Larger values of `beta` suppress leakage further, at the cost of a wider
+peak in the spectrum:
+
+- `0` is a rectangle, `1` everywhere.
+- `5` is similar to a Hamming window.
+- `6` is similar to a Hann window.
+- `8.6` is similar to a Blackman window.
+
+To choose `beta` for a filter, use
+[`kaiser_beta`](signal.md#signal-fir--fn-kaiser_beta). Some references write
+$`\pi\alpha`$ for `beta`.
+
+Requires `position` from `0` to `1`, and `beta` of `0` or more. The
+relative error is at most about $`(8 + \beta) \cdot 2^{-22}`$. Results below
+$`2^{-126}`$ may be flushed to zero, which happens near the ends for a `beta`
+above about 87.
+
+<div class="nibe-variants" data-family="kaiser_window" data-axes="type">
+
+<div class="nibe-variant" id="signal-window--fn-kaiser_window_f32" data-type="f32" data-qualified-name="nibe_gpu::signal::window::kaiser_window_f32">
+
+#### `nibe_gpu::signal::window::kaiser_window_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L807" title="View kaiser_window_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn kaiser_window_f32(position: f32, beta: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="signal-window--fn-kaiser_window_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::signal::window::kaiser_window_vec2f">
+
+#### `nibe_gpu::signal::window::kaiser_window_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1236" title="View kaiser_window_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn kaiser_window_vec2f(position: vec2f, beta: vec2f) -> vec2f
+```
+
+Works on each component separately, with the matching component of
+`beta`.
+
+</div>
+
+<div class="nibe-variant" id="signal-window--fn-kaiser_window_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::signal::window::kaiser_window_vec3f">
+
+#### `nibe_gpu::signal::window::kaiser_window_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1667" title="View kaiser_window_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn kaiser_window_vec3f(position: vec3f, beta: vec3f) -> vec3f
+```
+
+Works on each component separately, with the matching component of
+`beta`.
+
+</div>
+
+<div class="nibe-variant" id="signal-window--fn-kaiser_window_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::signal::window::kaiser_window_vec4f">
+
+#### `nibe_gpu::signal::window::kaiser_window_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2098" title="View kaiser_window_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn kaiser_window_vec4f(position: vec4f, beta: vec4f) -> vec4f
+```
+
+Works on each component separately, with the matching component of
+`beta`.
+
+</div>
+
+</div>
+
 <div id="signal-window--fn-family-lanczos_window"></div>
 
 ### lanczos_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L514" title="View the first implementation of lanczos_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L842" title="View the first implementation of lanczos_window on GitHub">Source</a></p>
 
 Returns the Lanczos window at `position`, the central lobe of the
 normalized sinc function, for a `position` of $`p`$:
@@ -820,7 +3554,7 @@ Requires `position` from `0` to `1`.
 
 #### `nibe_gpu::signal::window::lanczos_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L514" title="View lanczos_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L842" title="View lanczos_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -833,7 +3567,7 @@ public fn lanczos_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::lanczos_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L899" title="View lanczos_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1273" title="View lanczos_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -848,7 +3582,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::lanczos_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1284" title="View lanczos_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1704" title="View lanczos_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -863,7 +3597,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::lanczos_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1669" title="View lanczos_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2135" title="View lanczos_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -880,7 +3614,7 @@ Works on each component separately.
 
 ### nuttall_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L331" title="View the first implementation of nuttall_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L616" title="View the first implementation of nuttall_window on GitHub">Source</a></p>
 
 Returns the four-term Nuttall window at `position`, for a `position` of
 $`p`$:
@@ -912,7 +3646,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::nuttall_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L331" title="View nuttall_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L616" title="View nuttall_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -925,7 +3659,7 @@ public fn nuttall_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::nuttall_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L700" title="View nuttall_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1028" title="View nuttall_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -940,7 +3674,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::nuttall_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1085" title="View nuttall_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1459" title="View nuttall_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -955,7 +3689,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::nuttall_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1470" title="View nuttall_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1890" title="View nuttall_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -972,7 +3706,7 @@ Works on each component separately.
 
 ### periodic_window_position
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1714" title="View the first implementation of periodic_window_position on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2180" title="View the first implementation of periodic_window_position on GitHub">Source</a></p>
 
 Returns the periodic window position of sample `i` on a grid of size
 `dims`. Requires positive extents and `i < dims` on every axis.
@@ -987,7 +3721,7 @@ Large indices can round to the same position above $`2^{24}`$.
 
 #### `nibe_gpu::signal::window::periodic_window_position_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1714" title="View periodic_window_position_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2180" title="View periodic_window_position_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1000,7 +3734,7 @@ public fn periodic_window_position_2d(i: vec2u, dims: vec2u) -> vec2f
 
 #### `nibe_gpu::signal::window::periodic_window_position_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1769" title="View periodic_window_position_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2235" title="View periodic_window_position_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1015,7 +3749,7 @@ public fn periodic_window_position_3d(i: vec3u, dims: vec3u) -> vec3f
 
 ### sine_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L191" title="View the first implementation of sine_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L476" title="View the first implementation of sine_window on GitHub">Source</a></p>
 
 Returns the sine window at `position`: $`\sin(\pi p)`$ for a `position`
 of $`p`$. It is `0` at both ends and `1` at the centre.
@@ -1034,7 +3768,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::sine_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L191" title="View sine_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L476" title="View sine_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1047,7 +3781,7 @@ public fn sine_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::sine_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L550" title="View sine_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L878" title="View sine_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1062,7 +3796,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::sine_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L935" title="View sine_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1309" title="View sine_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1077,7 +3811,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::sine_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1320" title="View sine_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1740" title="View sine_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1094,7 +3828,7 @@ Works on each component separately.
 
 ### symmetric_window_position
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1700" title="View the first implementation of symmetric_window_position on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2166" title="View the first implementation of symmetric_window_position on GitHub">Source</a></p>
 
 Returns the symmetric window position of sample `i` on a grid of size
 `dims`. Requires positive extents and `i < dims` on every axis.
@@ -1110,7 +3844,7 @@ Both samples of a length-two axis land at the ends, where Hann is zero.
 
 #### `nibe_gpu::signal::window::symmetric_window_position_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1700" title="View symmetric_window_position_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2166" title="View symmetric_window_position_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1123,7 +3857,7 @@ public fn symmetric_window_position_2d(i: vec2u, dims: vec2u) -> vec2f
 
 #### `nibe_gpu::signal::window::symmetric_window_position_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1755" title="View symmetric_window_position_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2221" title="View symmetric_window_position_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1138,7 +3872,7 @@ public fn symmetric_window_position_3d(i: vec3u, dims: vec3u) -> vec3f
 
 ### triangular_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L447" title="View the first implementation of triangular_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L732" title="View the first implementation of triangular_window on GitHub">Source</a></p>
 
 Returns the triangular window at `position`: $`1 - |2p - 1|`$ for a
 `position` of $`p`$. It rises in a straight line from `0` at both ends to
@@ -1155,7 +3889,7 @@ Requires `position` from `0` to `1`.
 
 #### `nibe_gpu::signal::window::triangular_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L447" title="View triangular_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L732" title="View triangular_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1168,7 +3902,7 @@ public fn triangular_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::triangular_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L825" title="View triangular_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1153" title="View triangular_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1183,7 +3917,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::triangular_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1210" title="View triangular_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1584" title="View triangular_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1198,7 +3932,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::triangular_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1595" title="View triangular_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2015" title="View triangular_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1215,7 +3949,7 @@ Works on each component separately.
 
 ### tukey_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L427" title="View the first implementation of tukey_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L712" title="View the first implementation of tukey_window on GitHub">Source</a></p>
 
 Returns the Tukey window at `position`: `1` across the middle, with a
 Hann taper on each end.
@@ -1240,7 +3974,7 @@ window, plus rounding error. This bound accounts for the error WGSL permits in
 
 #### `nibe_gpu::signal::window::tukey_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L427" title="View tukey_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L712" title="View tukey_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1253,7 +3987,7 @@ public fn tukey_window_f32(position: f32, taper: f32) -> f32
 
 #### `nibe_gpu::signal::window::tukey_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L803" title="View tukey_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1131" title="View tukey_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1269,7 +4003,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::signal::window::tukey_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1188" title="View tukey_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1562" title="View tukey_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1285,7 +4019,7 @@ Works on each component separately, with the matching component of
 
 #### `nibe_gpu::signal::window::tukey_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1573" title="View tukey_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1993" title="View tukey_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1303,7 +4037,7 @@ Works on each component separately, with the matching component of
 
 ### welch_window
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L461" title="View the first implementation of welch_window on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L746" title="View the first implementation of welch_window on GitHub">Source</a></p>
 
 Returns the Welch window at `position`: $`1 - (2p - 1)^2 = 4p(1 - p)`$
 for a `position` of $`p`$. It is a parabola, `0` at both ends and `1` at
@@ -1319,7 +4053,7 @@ Requires `position` from `0` to `1`.
 
 #### `nibe_gpu::signal::window::welch_window_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L461" title="View welch_window_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L746" title="View welch_window_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1332,7 +4066,7 @@ public fn welch_window_f32(position: f32) -> f32
 
 #### `nibe_gpu::signal::window::welch_window_vec2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L841" title="View welch_window_vec2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1169" title="View welch_window_vec2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1347,7 +4081,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::welch_window_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1226" title="View welch_window_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1600" title="View welch_window_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1362,7 +4096,7 @@ Works on each component separately.
 
 #### `nibe_gpu::signal::window::welch_window_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L1611" title="View welch_window_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2031" title="View welch_window_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1370,6 +4104,44 @@ public fn welch_window_vec4f(position: vec4f) -> vec4f
 ```
 
 Works on each component separately.
+
+</div>
+
+</div>
+
+<div id="signal-window--fn-window_noise_bandwidth"></div>
+
+### window_noise_bandwidth
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2280" title="View the first implementation of window_noise_bandwidth on GitHub">Source</a></p>
+
+Returns the equivalent noise bandwidth of a window, in multiples of the
+spacing between frequencies.
+
+Pass the `sum` of the window's weights over a block of `points` samples and
+the `sum_of_squares` of those weights. The result is `1` for a rectangular
+window and larger for any other.
+
+It is the factor by which the window overstates the power of noise once
+amplitudes are corrected. Pass it to
+[`spectrum_density`](signal.md#signal-spectrum--fn-spectrum_density). For periodic cosine windows,
+constants such as [`hann_noise_bandwidth`](signal.md#signal-window--const-hann_noise_bandwidth) save the sums.
+
+Requires at least one point and a nonzero `sum`. The result is as accurate
+as the sums.
+
+<div class="nibe-variants" data-family="window_noise_bandwidth" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::signal::window::window_noise_bandwidth">
+
+#### `nibe_gpu::signal::window::window_noise_bandwidth`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/signal/window.wesl#L2280" title="View window_noise_bandwidth on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn window_noise_bandwidth(sum: f32, sum_of_squares: f32, points: u32) -> f32
+```
 
 </div>
 

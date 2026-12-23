@@ -5,10 +5,10 @@
 | [Animation](animation.md) | Easing curves and analytic damped springs. |
 | [Bits](bits.md) | Bit manipulation, masks, packing, alignment, and interleaving. |
 | [Collections](collections.md) | Bitsets, bit-packed and sparse arrays, brick grids, queues, hash maps and sets, ID counters, sorted searches and CSR structures. |
-| [Collectives](collectives.md) | Workgroup reductions, scans, votes, broadcasts, sorting, histograms, and compaction. |
-| [Colour](colour.md) | sRGB transfer curves, luminance, HSL, HSV, Oklab and OKLCh, hue rotation, blend modes, tone mapping, and colour palettes. |
+| [Collectives](collectives.md) | Workgroup reductions, scans, votes, broadcasts, sorting, histograms, compaction, and complex and real Fourier transforms. |
+| [Colour](colour.md) | sRGB transfer curves, luminance, HSL, HSV, Oklab and OKLCh, hue rotation, blend modes, compositing, tone mapping, and colour palettes. |
 | [Device](device.md) | Scans, reductions, sorting, histograms, compaction and weight-capped runs across workgroups. |
-| [Curve](curve.md) | Bézier, Hermite, and Catmull–Rom curves, arc lengths, and parametric surfaces. |
+| [Curve](curve.md) | Bézier, Hermite, Catmull–Rom, and B-spline curves, arc lengths, curvature, bounding boxes, closest points, and parametric surfaces. |
 | [Diff](diff.md) | Finite differences on regular grids, including gradients, Jacobians, Hessians and derivatives at grid edges. |
 | [Dispatch](dispatch.md) | Workgroup counts, invocation indices, and grid-stride loops for compute dispatches. |
 | [Encoding](encoding.md) | Quantization, normalized integers, octahedral encoding, and compact numeric formats. |
@@ -24,7 +24,7 @@
 | [Rand](rand.md) | Pseudorandom generators, probability distributions, shape sampling, and low-discrepancy sequences. |
 | [Sampling](sampling.md) | Boundary-aware texel loads, reconstruction weights, triplanar projection and blending. |
 | [SDF](sdf.md) | Signed distances to basic shapes, and operators that combine, round, repeat, and mirror them. |
-| [Signal](signal.md) | Window functions for sample blocks, including separable and radial Hann windows for images and volumes. |
+| [Signal](signal.md) | Window functions, including separable and radial Hann windows for images and volumes; spectrum measurements, FIR filter design, 1D convolution and correlation, recursive filters, and single-frequency measurement. |
 | [Spatial](spatial.md) | Morton codes, spatial hashing, grids, bounding volume hierarchies, and neighbourhood queries. |
 | [Stats](stats.md) | Statistical moments, mean, variance, covariance, and online statistics. |
 | [Transforms](transforms.md) | Quaternions, rotations, projections, affine transformations, and coordinate systems. |

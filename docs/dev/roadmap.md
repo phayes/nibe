@@ -158,9 +158,12 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [x] Add [Jacobians, higher-order differences and one-sided differences](../lib/diff.md#module-diffstencil).
 - [ ] Add root finding and numerical integration.
 - [x] Add [dense convolution and correlation](../lib/filtering.md#module-filteringconvolution) on sampled images and volumes.
-- [x] Add [Fourier transforms within one workgroup](../tutorial/fft.md).
-- [ ] Add device-wide Fourier transforms, a packed transform for real input,
-  and one-dimensional convolution and correlation.
+- [x] Add [Fourier transforms within one workgroup](../tutorial/fft.md), with a
+  [packed transform for real samples](../lib/collectives.md#collectives-fft--fn-real_fft).
+- [x] Add direct [one-dimensional convolution and correlation](../lib/signal.md#module-signalconvolution),
+  [filter design](../lib/signal.md#module-signalfir), [recursive filters](../lib/signal.md#module-signalbiquad)
+  and [spectrum measurements](../lib/signal.md#module-signalspectrum).
+- [ ] Add device-wide Fourier transforms.
 - [ ] Add **workgroup tile linear algebra** using shared workgroup arenas:
   tile loads and stores, matrix multiply, Cholesky and triangular solves.
   Define tile shapes and scratch requirements in the function contracts.
@@ -183,22 +186,28 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [x] Add [GGX importance sampling](../lib/light.md#module-lightggx_sampling).
 - [ ] Add complete physically based shading models.
 - [x] Add [Oklab and OKLCh conversions](../lib/colour.md#module-colouroklab)
-  and [separable blend modes with source-over compositing](../lib/colour.md#module-colourblend).
-- [ ] Blend translucent layers and add the remaining compositing operators.
-  Add Hill’s ACES fit and AgX.
+  and [blend modes and compositing operators](../lib/colour.md#module-colourblend),
+  including blends of translucent layers.
+- [x] Add [Hill’s ACES fit and AgX](../lib/colour.md#module-colourtone_map).
 - [x] Add [cosine palettes averaged over an interval](../lib/colour.md#colour-palette--fn-cosine_palette_filtered)
   to reduce aliasing. Past one cycle, a small residual can remain.
 - [ ] Evaluate a cosine palette that fades fully to its centre colour past
   one cycle per sample.
 - [ ] Benchmark faster sRGB conversions.
-- [ ] Add exact signed distances for ellipses and spheroids.
+- [x] Add exact signed distances for [ellipses](../lib/sdf.md#sdf-primitives--fn-sdf_ellipse),
+  [spheroids](../lib/sdf.md#sdf-primitives--fn-sdf_spheroid) and a regular
+  [dodecahedron](../lib/sdf.md#sdf-polyhedra--fn-sdf_dodecahedron).
 - [x] Add an exact signed distance function for a regular
   [tetrahedron](../lib/sdf.md#sdf-polyhedra--fn-sdf_tetrahedron).
 - [x] Add an exact signed distance function for a regular
   [icosahedron](../lib/sdf.md#sdf-polyhedra--fn-sdf_icosahedron).
-- [ ] Check neighbouring cells when repeating asymmetric shapes.
-- [ ] Test that exact signed distances have unit gradients where smooth
+- [x] Check [neighbouring cells](../lib/sdf.md#module-sdfoperators) when
+  repeating asymmetric shapes.
+- [x] Test that exact signed distances have unit gradients where smooth
   and change by at most the distance between sample points.
+- [x] Add [B-splines](../lib/curve.md#module-curvebspline),
+  [curvature](../lib/curve.md#module-curvecurvature), [bounding boxes](../lib/curve.md#module-curvebounds)
+  and [closest points](../lib/curve.md#module-curveclosest_point) for curves.
 - [x] Add an [analytic damped spring solver](../lib/animation.md#module-animationspring)
   that stays accurate near critical damping.
 - [ ] Add spline interpolation and skinning.
