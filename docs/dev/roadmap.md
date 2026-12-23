@@ -163,6 +163,8 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [x] Add direct [one-dimensional convolution and correlation](../lib/signal.md#module-signalconvolution),
   [filter design](../lib/signal.md#module-signalfir), [recursive filters](../lib/signal.md#module-signalbiquad)
   and [spectrum measurements](../lib/signal.md#module-signalspectrum).
+- [x] Add [one-dimensional convolution with long kernels](../lib/signal.md#module-signalfft_convolution)
+  through Fourier transforms within one workgroup.
 - [ ] Add device-wide Fourier transforms.
 - [ ] Add **workgroup tile linear algebra** using shared workgroup arenas:
   tile loads and stores, matrix multiply, Cholesky and triangular solves.
