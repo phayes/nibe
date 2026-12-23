@@ -64,25 +64,42 @@ rename the colliding helper parameter. The
 includes valid WGSL, generated MSL, a working control and a compile-only Metal
 check.
 
-## Naga Metal matrix times a packed vector sum
+## Naga Metal matrix times packed vector arithmetic
 
 **Platforms:** Naga 31.0.0 and the Naga in niffer's wgpu fork at `ba116ff`
 (MSL backend). Reproduced on Apple M1 Max, macOS 26.7.3 (25G342).
 
 **Status:** open; no matching upstream report found on 2026-12-22.
 
-A shader can fail Metal compilation if it multiplies a matrix by a sum that
-includes a `vec3f` struct member followed by an `f32` member, as in
-`m * (sphere.centre + sphere.radius * direction)`. Metal reports
-`cannot convert between vector and non-scalar values`. The WGSL is valid.
+A shader can fail Metal compilation if it multiplies a matrix by the result of
+arithmetic on a `vec3f` struct member that is followed by an `f32` member.
+Metal reports `cannot convert between vector and non-scalar values`. The WGSL
+is valid. For example, all of these can fail:
 
-No Nibe function contains such an expression, but your own shader might, for
+```wgsl
+m * (sphere.centre + offset)
+m * (sphere.centre * scale)
+m * (0.5 * sphere.centre)
+m * -sphere.centre
+(sphere.centre * scale) * m
+```
+
+Multiplying the matrix by the member itself, as in `m * sphere.centre`, works.
+
+No Nibe function contains a failing expression, but your own shader might, for
 example with the `normal` of a
 [`Plane`](lib/geom.md#geom-plane--struct-plane) or the `axis` of an
 [`AxisAngle`](lib/transforms.md#transforms-quaternion--struct-axisangle).
-Store the sum in a `let`, then multiply that. The
-[standalone reproducer](dev/issues/naga-msl-packed-vec3-matrix/README.md)
-includes the failing shader, the working form and the generated Metal source.
+Store the result of the arithmetic in a `let`, then multiply that:
+
+```wgsl
+let scaled = sphere.centre * scale;
+return m * scaled;
+```
+
+The [standalone reproducer](dev/issues/naga-msl-packed-vec3-matrix/README.md)
+lists the forms that fail and includes failing shaders, a working one and the
+generated Metal source.
 
 ## Naga DX12 subgroup inputs in a struct
 
