@@ -137,47 +137,51 @@ fn lattice_gradient_vec3f(cell: vec3i, seed: u32) -> vec3f {
         );
 }
 
-// Wraps `cell` into `[0, period)` in each component. Accepts every `i32` cell
-// and every `period` of at least 1. Unlike `rem_euclid`, it avoids whole-number
-// division, which is slow on many GPUs.
+// Returns the matching cell in the first copy of the pattern. On each axis,
+// `cell` can be any `i32` and `period` must be positive. The result runs from
+// 0 through `period - 1`. For example, cell -1 wraps to 3 for a period of 4.
 fn wrap_cell_vec2i(cell: vec2i, period: vec2i) -> vec2i {
-    // Shrink the reciprocal by more than the worst rounding error of the
-    // products below. The quotients then never overshoot, so `rest` never
-    // overflows.
+    // Estimate how many whole periods fit using floating-point multiplication.
+    // Use a slightly smaller reciprocal so rounding can't make us subtract
+    // too many periods and overflow the integer product.
     let per_period = 0.99999905 / vec2f(period);
 
-    // The first round leaves at most one period plus a few thousand. The second
-    // leaves less than two periods, on the same side of zero as `cell`.
+    // Large cell numbers can lose precision in `f32`. Repeat the estimate
+    // on the smaller remainder to bring it within two periods of zero.
+    // Add one period to negative results to move them toward the target range.
     var rest = cell;
     rest -= vec2i(vec2f(rest) * per_period) * period;
     rest -= vec2i(vec2f(rest) * per_period) * period;
     rest += select(vec2i(0), period, rest < vec2i(0));
 
-    // The answer is `rest` or one period to either side. As unsigned numbers,
-    // the one inside `[0, period)` is the smallest, even if the others wrap.
+    // At most one more period needs to be added or subtracted. Compare the
+    // three candidates as unsigned integers so negative values sort after
+    // the exact remainder, even if a candidate overflows `i32`.
     let below = bitcast<vec2u>(rest - period);
     let above = bitcast<vec2u>(rest + period);
     return bitcast<vec2i>(min(bitcast<vec2u>(rest), min(below, above)));
 }
 
-// Wraps `cell` into `[0, period)` in each component. Accepts every `i32` cell
-// and every `period` of at least 1. Unlike `rem_euclid`, it avoids whole-number
-// division, which is slow on many GPUs.
+// Returns the matching cell in the first copy of the pattern. On each axis,
+// `cell` can be any `i32` and `period` must be positive. The result runs from
+// 0 through `period - 1`. For example, cell -1 wraps to 3 for a period of 4.
 fn wrap_cell_vec3i(cell: vec3i, period: vec3i) -> vec3i {
-    // Shrink the reciprocal by more than the worst rounding error of the
-    // products below. The quotients then never overshoot, so `rest` never
-    // overflows.
+    // Estimate how many whole periods fit using floating-point multiplication.
+    // Use a slightly smaller reciprocal so rounding can't make us subtract
+    // too many periods and overflow the integer product.
     let per_period = 0.99999905 / vec3f(period);
 
-    // The first round leaves at most one period plus a few thousand. The second
-    // leaves less than two periods, on the same side of zero as `cell`.
+    // Large cell numbers can lose precision in `f32`. Repeat the estimate
+    // on the smaller remainder to bring it within two periods of zero.
+    // Add one period to negative results to move them toward the target range.
     var rest = cell;
     rest -= vec3i(vec3f(rest) * per_period) * period;
     rest -= vec3i(vec3f(rest) * per_period) * period;
     rest += select(vec3i(0), period, rest < vec3i(0));
 
-    // The answer is `rest` or one period to either side. As unsigned numbers,
-    // the one inside `[0, period)` is the smallest, even if the others wrap.
+    // At most one more period needs to be added or subtracted. Compare the
+    // three candidates as unsigned integers so negative values sort after
+    // the exact remainder, even if a candidate overflows `i32`.
     let below = bitcast<vec3u>(rest - period);
     let above = bitcast<vec3u>(rest + period);
     return bitcast<vec3i>(min(bitcast<vec3u>(rest), min(below, above)));

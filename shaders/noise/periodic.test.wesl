@@ -153,52 +153,56 @@ fn test_gradient_noise_periodic_split_tiles_vec3f() -> vec2<bool> {
         );
 }
 
-// The private helper that wraps cells must give the exact remainder. Each case
-// lists a cell, a period and the remainder, worked out in Python's exact
-// integers. The cases cover the `i32` extremes, a period of 1, cells next to a
-// whole number of periods, and cells beyond 2^24, which `f32` rounds.
+// Each row gives the cell, the period and the expected wrapped cell.
+// Python's integer `%` gives the exact answer on each axis, even at the
+// limits of `i32`. The cases include a period of 1, cells next to multiples
+// of the period and coordinates that `f32` can't represent exactly.
 
-// Wraps `cell` into `[0, period)` in each component. Accepts every `i32` cell
-// and every `period` of at least 1. Unlike `rem_euclid`, it avoids whole-number
-// division, which is slow on many GPUs.
+// Returns the matching cell in the first copy of the pattern. On each axis,
+// `cell` can be any `i32` and `period` must be positive. The result runs from
+// 0 through `period - 1`. For example, cell -1 wraps to 3 for a period of 4.
 fn wrap_cell_vec2i(cell: vec2i, period: vec2i) -> vec2i {
-    // Shrink the reciprocal by more than the worst rounding error of the
-    // products below. The quotients then never overshoot, so `rest` never
-    // overflows.
+    // Estimate how many whole periods fit using floating-point multiplication.
+    // Use a slightly smaller reciprocal so rounding can't make us subtract
+    // too many periods and overflow the integer product.
     let per_period = 0.99999905 / vec2f(period);
 
-    // The first round leaves at most one period plus a few thousand. The second
-    // leaves less than two periods, on the same side of zero as `cell`.
+    // Large cell numbers can lose precision in `f32`. Repeat the estimate
+    // on the smaller remainder to bring it within two periods of zero.
+    // Add one period to negative results to move them toward the target range.
     var rest = cell;
     rest -= vec2i(vec2f(rest) * per_period) * period;
     rest -= vec2i(vec2f(rest) * per_period) * period;
     rest += select(vec2i(0), period, rest < vec2i(0));
 
-    // The answer is `rest` or one period to either side. As unsigned numbers,
-    // the one inside `[0, period)` is the smallest, even if the others wrap.
+    // At most one more period needs to be added or subtracted. Compare the
+    // three candidates as unsigned integers so negative values sort after
+    // the exact remainder, even if a candidate overflows `i32`.
     let below = bitcast<vec2u>(rest - period);
     let above = bitcast<vec2u>(rest + period);
     return bitcast<vec2i>(min(bitcast<vec2u>(rest), min(below, above)));
 }
 
-// Wraps `cell` into `[0, period)` in each component. Accepts every `i32` cell
-// and every `period` of at least 1. Unlike `rem_euclid`, it avoids whole-number
-// division, which is slow on many GPUs.
+// Returns the matching cell in the first copy of the pattern. On each axis,
+// `cell` can be any `i32` and `period` must be positive. The result runs from
+// 0 through `period - 1`. For example, cell -1 wraps to 3 for a period of 4.
 fn wrap_cell_vec3i(cell: vec3i, period: vec3i) -> vec3i {
-    // Shrink the reciprocal by more than the worst rounding error of the
-    // products below. The quotients then never overshoot, so `rest` never
-    // overflows.
+    // Estimate how many whole periods fit using floating-point multiplication.
+    // Use a slightly smaller reciprocal so rounding can't make us subtract
+    // too many periods and overflow the integer product.
     let per_period = 0.99999905 / vec3f(period);
 
-    // The first round leaves at most one period plus a few thousand. The second
-    // leaves less than two periods, on the same side of zero as `cell`.
+    // Large cell numbers can lose precision in `f32`. Repeat the estimate
+    // on the smaller remainder to bring it within two periods of zero.
+    // Add one period to negative results to move them toward the target range.
     var rest = cell;
     rest -= vec3i(vec3f(rest) * per_period) * period;
     rest -= vec3i(vec3f(rest) * per_period) * period;
     rest += select(vec3i(0), period, rest < vec3i(0));
 
-    // The answer is `rest` or one period to either side. As unsigned numbers,
-    // the one inside `[0, period)` is the smallest, even if the others wrap.
+    // At most one more period needs to be added or subtracted. Compare the
+    // three candidates as unsigned integers so negative values sort after
+    // the exact remainder, even if a candidate overflows `i32`.
     let below = bitcast<vec3u>(rest - period);
     let above = bitcast<vec3u>(rest + period);
     return bitcast<vec3i>(min(bitcast<vec3u>(rest), min(below, above)));
@@ -234,8 +238,8 @@ const wrapped_cells =
         array(vec3i(0i, 6i, -6i), vec3i(2147483647i, 3i, 2i), vec3i(0i)),
     );
 
-// Returns one bit for each case with a wrong 2D remainder in `x` and a wrong 3D
-// remainder in `y`.
+// Zero means every case passed. A set bit at index `i` marks a failure
+// in row `i`, counting from zero. Check `x` for 2D failures and `y` for 3D.
 @expects(vec2u(0u))
 fn test_wrap_cell_is_exact() -> vec2u {
     let cases = wrapped_cells;

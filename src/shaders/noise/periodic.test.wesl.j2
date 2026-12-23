@@ -76,10 +76,10 @@ fn test_gradient_noise_periodic_split_tiles_vec3f() -> vec2<bool> {
     );
 }
 
-// The private helper that wraps cells must give the exact remainder. Each case
-// lists a cell, a period and the remainder, worked out in Python's exact
-// integers. The cases cover the `i32` extremes, a period of 1, cells next to a
-// whole number of periods, and cells beyond 2^24, which `f32` rounds.
+// Each row gives the cell, the period and the expected wrapped cell.
+// Python's integer `%` gives the exact answer on each axis, even at the
+// limits of `i32`. The cases include a period of 1, cells next to multiples
+// of the period and coordinates that `f32` can't represent exactly.
 {% from "noise/periodic_cell.j2" import define_wrap_cell %}
 {{ define_wrap_cell(named_types.vec2i) }}
 
@@ -98,8 +98,8 @@ const wrapped_cells = array<array<vec3i, 3>, 10>(
     array(vec3i(0i, 6i, -6i), vec3i(2147483647i, 3i, 2i), vec3i(0i)),
 );
 
-// Returns one bit for each case with a wrong 2D remainder in `x` and a wrong 3D
-// remainder in `y`.
+// Zero means every case passed. A set bit at index `i` marks a failure
+// in row `i`, counting from zero. Check `x` for 2D failures and `y` for 3D.
 @expects(vec2u(0u))
 fn test_wrap_cell_is_exact() -> vec2u {
     let cases = wrapped_cells;
