@@ -6,7 +6,13 @@
 //! [`CubicBezier`] (four). The parameter `t` runs from 0 at the first control
 //! point to 1 at the last. Derivatives are with respect to `t`.
 //!
-//! For an accurate length, see `nibe_gpu::curve::arc_length`.
+//! For more operations on these curves, see:
+//!
+//! - `nibe_gpu::curve::arc_length` for an accurate length;
+//! - `nibe_gpu::curve::bounds` for the tightest bounding box;
+//! - `nibe_gpu::curve::closest_point` for the closest point and distance to a
+//!   given point;
+//! - `nibe_gpu::curve::curvature` for how sharply a curve bends.
 //!
 //! ```wesl
 //! import nibe_gpu::curve::bezier::{CubicBezier_vec3f, cubic_bezier_point_vec3f, cubic_bezier_tangent_vec3f};

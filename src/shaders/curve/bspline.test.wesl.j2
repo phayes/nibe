@@ -1,0 +1,97 @@
+{% set families = ["cubic_bspline_point", "cubic_bspline_derivative", "cubic_bspline_second_derivative", "cubic_bspline_to_bezier"] %}
+{% for t in types(kind="float") %}
+{% for family in families %}
+import nibe_gpu::curve::bspline::{{ family }}_{{ t.name }};
+{% endfor %}
+import nibe_gpu::math::float::comparison::approx_eq_abs_{{ t.name }};
+{% endfor %}
+
+// The expected values were worked out by hand from the 1D control points
+// 6, 12, -6, 18, 30. 2e-5 allows a few ULP of the largest component, 120.
+const tol = 0.00002;
+
+{#
+  Component k holds (k + 1) times the 1D value. All results scale the same way,
+  so each component checks the 1D case with a different factor.
+#}
+{% macro lit(t, x) -%}
+{{ literal(t, x) if t.lanes == 1 else literal(t, [x, 2 * x, 3 * x, 4 * x][:t.lanes]) }}
+{%- endmacro %}
+{% for t in types(kind="float") %}
+{% set first = lit(t, 6) ~ ", " ~ lit(t, 12) ~ ", " ~ lit(t, -6) ~ ", " ~ lit(t, 18) %}
+{% set second = lit(t, 12) ~ ", " ~ lit(t, -6) ~ ", " ~ lit(t, 18) ~ ", " ~ lit(t, 30) %}
+
+@expects(vec4<bool>(true))
+fn test_cubic_bspline_point_{{ t.name }}() -> vec4<bool> {
+    // The weights at t = 1/2 are (1, 23, 23, 1) / 48, giving 162 / 48. The last
+    // case is the start of the next segment, which must meet the end of this one.
+    return vec4(
+        approx_eq_abs_{{ t.name }}(cubic_bspline_point_{{ t.name }}({{ first }}, 0.0), {{ lit(t, 8) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_bspline_point_{{ t.name }}({{ first }}, 0.5), {{ lit(t, 3.375) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_bspline_point_{{ t.name }}({{ first }}, 1.0), {{ lit(t, 1) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_bspline_point_{{ t.name }}({{ second }}, 0.0), {{ lit(t, 1) }}, tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_cubic_bspline_derivative_{{ t.name }}() -> vec4<bool> {
+    // The derivative weights at t = 1/2 are (-1, -5, 5, 1) / 8, giving -78 / 8.
+    return vec4(
+        approx_eq_abs_{{ t.name }}(cubic_bspline_derivative_{{ t.name }}({{ first }}, 0.0), {{ lit(t, -6) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_bspline_derivative_{{ t.name }}({{ first }}, 0.5), {{ lit(t, -9.75) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_bspline_derivative_{{ t.name }}({{ first }}, 1.0), {{ lit(t, 3) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_bspline_derivative_{{ t.name }}({{ second }}, 0.0), {{ lit(t, 3) }}, tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_cubic_bspline_second_derivative_{{ t.name }}() -> vec4<bool> {
+    // Second differences -24 and 42, blended 3 to 1 at t = 1/4.
+    return vec4(
+        approx_eq_abs_{{ t.name }}(cubic_bspline_second_derivative_{{ t.name }}({{ first }}, 0.0), {{ lit(t, -24) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_bspline_second_derivative_{{ t.name }}({{ first }}, 0.25), {{ lit(t, -7.5) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_bspline_second_derivative_{{ t.name }}({{ first }}, 1.0), {{ lit(t, 42) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_bspline_second_derivative_{{ t.name }}({{ second }}, 0.0), {{ lit(t, 42) }}, tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_cubic_bspline_to_bezier_{{ t.name }}() -> vec4<bool> {
+    let curve = cubic_bspline_to_bezier_{{ t.name }}({{ first }});
+    return vec4(
+        approx_eq_abs_{{ t.name }}(curve.p0, {{ lit(t, 8) }}, tol),
+        approx_eq_abs_{{ t.name }}(curve.p1, {{ lit(t, 6) }}, tol),
+        approx_eq_abs_{{ t.name }}(curve.p2, {{ t.zero }}, tol),
+        approx_eq_abs_{{ t.name }}(curve.p3, {{ lit(t, 1) }}, tol),
+    );
+}
+{% endfor %}
+
+@expects(vec2<bool>(true))
+fn test_cubic_bspline_repeated_point_starts_curve() -> vec2<bool> {
+    // Repeating a point three times starts the curve there, at rest.
+    let p = vec2f(3.0, -7.0);
+    let q = vec2f(5.0, 11.0);
+    return vec2(
+        approx_eq_abs_vec2f(cubic_bspline_point_vec2f(p, p, p, q, 0.0), vec2f(3.0, -7.0), 0.000002),
+        all(cubic_bspline_derivative_vec2f(p, p, p, q, 0.0) == vec2f(0.0)),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_cubic_bspline_mirrored_point_starts_and_ends_curve() -> vec4<bool> {
+    // The points a = (3, -7), b = (5, 11), c = (-2, 4), with 2 a - b = (1, -25)
+    // added before them and 2 c - b = (-9, -3) after. The curve leaves `a` with
+    // velocity b - a, and reaches `c` with velocity c - b.
+    let before = vec2f(1.0, -25.0);
+    let a = vec2f(3.0, -7.0);
+    let b = vec2f(5.0, 11.0);
+    let c = vec2f(-2.0, 4.0);
+    let after = vec2f(-9.0, -3.0);
+    return vec4(
+        approx_eq_abs_vec2f(cubic_bspline_point_vec2f(before, a, b, c, 0.0), vec2f(3.0, -7.0), 0.000004),
+        approx_eq_abs_vec2f(cubic_bspline_derivative_vec2f(before, a, b, c, 0.0), vec2f(2.0, 18.0), 0.000004),
+        approx_eq_abs_vec2f(cubic_bspline_point_vec2f(a, b, c, after, 1.0), vec2f(-2.0, 4.0), 0.000004),
+        approx_eq_abs_vec2f(cubic_bspline_derivative_vec2f(a, b, c, after, 1.0), vec2f(-7.0, -7.0), 0.000004),
+    );
+}

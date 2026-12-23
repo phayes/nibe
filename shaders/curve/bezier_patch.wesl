@@ -1,15 +1,16 @@
 // Generated from src/shaders/curve/bezier_patch.wesl.j2. Do not edit.
-//! Bilinear and bicubic [Bézier patches](https://en.wikipedia.org/wiki/B%C3%A9zier_surface): points, partial derivatives, and normals
-//! of parametric surfaces.
+//! Bilinear and bicubic [Bézier patches](https://en.wikipedia.org/wiki/B%C3%A9zier_surface): points, partial derivatives, normals,
+//! and curvature of parametric surfaces.
 //!
 //! A patch maps a parameter `uv` in the unit square to a point. `uv.x` is `u`
 //! and `uv.y` is `v`; each runs from 0 to 1. [`BilinearPatch`] has four corner
 //! points, and [`BicubicBezierPatch`] is four cubic Bézier rows of four control
 //! points each. Partial derivatives are with respect to `u` and `v`, and
-//! 3D patches also have a unit normal. The second partial derivatives, in `u`
-//! twice, `v` twice, and
-//! the mixed `u` and `v`, are inputs to the surface's curvature, together with
-//! the first derivatives and the normal.
+//! 3D patches also have a unit normal. There are second partial derivatives in
+//! `u` twice, `v` twice, and the mixed `u` and `v`. Bicubic 3D patches also have
+//! [mean](nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_mean_curvature) and
+//! [Gaussian](nibe_gpu::curve::bezier_patch::bicubic_bezier_patch_gaussian_curvature)
+//! curvature, which describe how the surface bends.
 //!
 //! A point on an edge depends only on that edge's control points. So two
 //! patches join without a gap when they run along their shared edge in the
@@ -1322,4 +1323,132 @@ public fn bicubic_bezier_patch_normal(surface: BicubicBezierPatch_vec3f, uv: vec
             surface.row3.p0,
             surface.row3.p3,
         );
+}
+
+// How a surface bends at a point, measured per unit of distance along the unit
+// directions of its two partial derivatives.
+struct Bending {
+    // Bending toward the normal: `uu` along the `u` direction, `vv` along the `v`
+    // direction, and `uv` the mixed term.
+    uu: f32,
+    uv: f32,
+    vv: f32,
+
+    // Cosine and squared sine of the angle between the two directions.
+    cosine: f32,
+    sine_squared: f32,
+}
+
+// Returns how `surface` bends at `uv`. Where the partial derivatives give no
+// normal, the bending is zero and `sine_squared` is 1.
+fn bicubic_bezier_patch_bending(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> Bending {
+    let du = bicubic_bezier_patch_derivative_u_vec3f(surface, uv);
+    let dv = bicubic_bezier_patch_derivative_v_vec3f(surface, uv);
+    let along_u = normalize_or_zero_vec3f(du);
+    let along_v = normalize_or_zero_vec3f(dv);
+
+    // The same direction and cutoffs as the patch normal, without its fallbacks.
+    let normal = unit_cross(along_u, along_v);
+    if all(normal == vec3f(0.0)) {
+        return Bending(0.0, 0.0, 0.0, 0.0, 1.0);
+    }
+
+    // Divide the second derivatives by the lengths of the first in steps, so that
+    // no product of lengths leaves the range of `f32`.
+    let inv_u = inverseSqrt(dot(du, du));
+    let inv_v = inverseSqrt(dot(dv, dv));
+    let uu = (dot(normal, bicubic_bezier_patch_second_derivative_uu_vec3f(surface, uv)) * inv_u)
+        * inv_u;
+    let mixed = (dot(normal, bicubic_bezier_patch_second_derivative_uv_vec3f(surface, uv)) * inv_u)
+        * inv_v;
+    let vv = (dot(normal, bicubic_bezier_patch_second_derivative_vv_vec3f(surface, uv)) * inv_v)
+        * inv_v;
+    let perpendicular = cross(along_u, along_v);
+    return Bending(uu, mixed, vv, dot(along_u, along_v), dot(perpendicular, perpendicular));
+}
+
+/// Returns the [mean curvature](https://en.wikipedia.org/wiki/Mean_curvature) of `surface` at `uv`: the average of its
+/// two principal curvatures, in inverse length units.
+///
+/// The result is positive where the surface bends toward the side its normal
+/// points to, and negative where it bends away. A bowl whose normal points up
+/// is positive and a dome is negative, as for
+/// [`heightfield_mean_curvature`](nibe_gpu::geom::heightfield::heightfield_mean_curvature)
+/// in `nibe_gpu::geom::heightfield`. The normal points along `cross(du, dv)`, as
+/// in [`bicubic_bezier_patch_normal`], so swapping `u` and `v` flips the sign.
+///
+/// Returns 0 where the partial derivatives give no normal:
+///
+/// - where either is shorter than 2^-51, as along an edge that collapses to a
+///   point;
+/// - where they are within about 2^-12 radians, about 0.014°, of pointing the
+///   same or opposite ways.
+///
+/// The surface can still be curved there, and
+/// [`bicubic_bezier_patch_normal`] can still return a normal. To estimate the
+/// curvature at the pole of a dome, for example, move `uv` a little way into the
+/// patch.
+///
+/// Close to such a point, rounding errors grow. For the mean curvature, they are
+/// a few times 2^-24 times `b / s³`. Here `s` is the sine of the angle between the
+/// partial derivatives, and `b` is the largest of the second derivatives, each divided by the
+/// lengths of the two partial derivatives it corresponds to. For the Gaussian
+/// curvature, replace `b` with `b²`. When the partial derivatives are within about
+/// 0.3° of parallel, the error can exceed `b` itself, so treat the result as
+/// meaningless unless the curvature is much larger than that.
+///
+/// Requires every component of the differences between control points to be
+/// at most 2^55 in magnitude.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+@must_use
+public fn bicubic_bezier_patch_mean_curvature(surface: BicubicBezierPatch_vec3f, uv: vec2f) -> f32 {
+    let bend = bicubic_bezier_patch_bending(surface, uv);
+    return 0.5 * (bend.uu - 2.0 * bend.uv * bend.cosine + bend.vv) / bend.sine_squared;
+}
+
+/// Returns the [Gaussian curvature](https://en.wikipedia.org/wiki/Gaussian_curvature) of `surface` at `uv`: the product
+/// of its two principal curvatures, in inverse length squared.
+///
+/// The result is positive on a dome or a bowl, negative on a saddle, and zero on
+/// a surface that bends in only one direction, such as a cylinder. It does not
+/// depend on which way the normal points.
+///
+/// With the mean curvature `h` and this result `k`, the principal curvatures are
+/// `h + sqrt(h * h - k)` and `h - sqrt(h * h - k)`. Rounding can make
+/// `h * h - k` slightly negative where they are equal, so clamp it to 0 first.
+///
+/// Returns 0 where the partial derivatives give no normal:
+///
+/// - where either is shorter than 2^-51, as along an edge that collapses to a
+///   point;
+/// - where they are within about 2^-12 radians, about 0.014°, of pointing the
+///   same or opposite ways.
+///
+/// The surface can still be curved there, and
+/// [`bicubic_bezier_patch_normal`] can still return a normal. To estimate the
+/// curvature at the pole of a dome, for example, move `uv` a little way into the
+/// patch.
+///
+/// Close to such a point, rounding errors grow. For the mean curvature, they are
+/// a few times 2^-24 times `b / s³`. Here `s` is the sine of the angle between the
+/// partial derivatives, and `b` is the largest of the second derivatives, each divided by the
+/// lengths of the two partial derivatives it corresponds to. For the Gaussian
+/// curvature, replace `b` with `b²`. When the partial derivatives are within about
+/// 0.3° of parallel, the error can exceed `b` itself, so treat the result as
+/// meaningless unless the curvature is much larger than that.
+///
+/// Requires every component of the differences between control points to be
+/// at most 2^55 in magnitude.
+///
+/// Requires `uv` in the unit square: both components from 0 to 1. Outside it
+/// the polynomial is extrapolated, with no accuracy bound.
+@must_use
+public fn bicubic_bezier_patch_gaussian_curvature(
+    surface: BicubicBezierPatch_vec3f,
+    uv: vec2f,
+) -> f32 {
+    let bend = bicubic_bezier_patch_bending(surface, uv);
+    return (bend.uu * bend.vv - bend.uv * bend.uv) / bend.sine_squared;
 }

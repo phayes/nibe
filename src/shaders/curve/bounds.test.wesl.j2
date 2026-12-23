@@ -1,0 +1,101 @@
+{% for t in types(kind="float") if t.lanes in [2, 3] %}
+import nibe_gpu::curve::bezier::{QuadraticBezier_{{ t.name }}, CubicBezier_{{ t.name }}, quadratic_bezier_point_{{ t.name }}, cubic_bezier_point_{{ t.name }}};
+import nibe_gpu::curve::bounds::{quadratic_bezier_bounds_{{ t.dim }}, cubic_bezier_bounds_{{ t.dim }}};
+import nibe_gpu::math::float::comparison::approx_eq_abs_{{ t.name }};
+{% endfor %}
+import nibe_gpu::geom::box::box_pad_3d;
+import nibe_gpu::hash::integer::pcg3d;
+
+// A few ULP of the control-point components, which are at most 9.
+const tol = 0.000002;
+{% macro first(t, values) -%}
+{{ literal(t, values[:t.lanes]) }}
+{%- endmacro %}
+{% for t in types(kind="float") if t.lanes in [2, 3] %}
+
+@expects(vec4<bool>(true))
+fn test_quadratic_bezier_bounds_{{ t.dim }}() -> vec4<bool> {
+    // x: 0, 4, 2 turns at t = 2/3, reaching 8/3. y: 1, 2, 5 never turns back.
+    // z: 1, -3, 1 turns at t = 1/2, reaching -1.
+    let box = quadratic_bezier_bounds_{{ t.dim }}(QuadraticBezier_{{ t.name }}({{ first(t, [0, 1, 1]) }}, {{ first(t, [4, 2, -3]) }}, {{ first(t, [2, 5, 1]) }}));
+    // Coincident points.
+    let p = {{ first(t, [3, -7, 5]) }};
+    let single = quadratic_bezier_bounds_{{ t.dim }}(QuadraticBezier_{{ t.name }}(p, p, p));
+    return vec4(
+        approx_eq_abs_{{ t.name }}(box.low, {{ first(t, [0, 1, -1]) }}, tol),
+        approx_eq_abs_{{ t.name }}(box.high, {{ first(t, [2.6666666666666665, 5, 1]) }}, tol),
+        approx_eq_abs_{{ t.name }}(single.low, p, tol),
+        approx_eq_abs_{{ t.name }}(single.high, p, tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_cubic_bezier_bounds_{{ t.dim }}() -> vec4<bool> {
+    // x: 0, 8, -9, -1 has derivative 3 (8, -17, 8), zero at t = 1/5 and 4/5, where
+    // x is 2.2 and -3.2.
+    // y: 0, 1, 2, 3 is a straight ramp.
+    // z: 0, -4, -4, 0 has derivative 3 (-4, 0, 4), zero at t = 1/2 only, where
+    // z is -3.
+    let box = cubic_bezier_bounds_{{ t.dim }}(CubicBezier_{{ t.name }}({{ first(t, [0, 0, 0]) }}, {{ first(t, [8, 1, -4]) }}, {{ first(t, [-9, 2, -4]) }}, {{ first(t, [-1, 3, 0]) }}));
+    // x: 0, 1, 1, 2 always increases, though its middle leg is zero. y: 0, 1, 0, 1 has a double zero at t = 1/2. z: 2, 2, 2, -1
+    // starts at rest.
+    let monotone = cubic_bezier_bounds_{{ t.dim }}(CubicBezier_{{ t.name }}({{ first(t, [0, 0, 2]) }}, {{ first(t, [1, 1, 2]) }}, {{ first(t, [1, 0, 2]) }}, {{ first(t, [2, 1, -1]) }}));
+    return vec4(
+        approx_eq_abs_{{ t.name }}(box.low, {{ first(t, [-3.2, 0, -3]) }}, tol),
+        approx_eq_abs_{{ t.name }}(box.high, {{ first(t, [2.2, 3, 0]) }}, tol),
+        approx_eq_abs_{{ t.name }}(monotone.low, {{ first(t, [0, 0, -1]) }}, tol),
+        approx_eq_abs_{{ t.name }}(monotone.high, {{ first(t, [2, 1, 2]) }}, tol),
+    );
+}
+
+@expects(vec2<bool>(true))
+fn test_cubic_bezier_bounds_from_rest_{{ t.dim }}() -> vec2<bool> {
+    // The derivative is zero at an end and also inside. x: 0, 0, -9, 0 is
+    // -27 (1 - t) t², which reaches -4 at t = 2/3. y is its negative, and z is x in
+    // reverse, turning at t = 1/3.
+    let box = cubic_bezier_bounds_{{ t.dim }}(CubicBezier_{{ t.name }}({{ first(t, [0, 0, 0]) }}, {{ first(t, [0, 0, -9]) }}, {{ first(t, [-9, 9, 0]) }}, {{ first(t, [0, 0, 0]) }}));
+    return vec2(
+        approx_eq_abs_{{ t.name }}(box.low, {{ first(t, [-4, 0, -4]) }}, tol),
+        approx_eq_abs_{{ t.name }}(box.high, {{ first(t, [0, 4, 0]) }}, tol),
+    );
+}
+{% endfor %}
+
+// Control point `i` of a pseudorandom curve numbered `n`. Components lie in
+// [-1, 1], or on a coarse grid in [-1.5, 1.5] for a quarter of the curves, which
+// often makes coordinates coincide. The offset moves the curve away from zero.
+fn control_point(n: u32, i: u32) -> vec3f {
+    let bits = pcg3d(vec3u(n, i, 11u));
+    let smooth_point = vec3f(bits >> vec3u(8u)) / 8388608.0 - 1.0;
+    let grid_point = vec3f((bits >> vec3u(16u)) & vec3u(3u)) - 1.5;
+    return select(smooth_point, grid_point, n % 4u == 0u) + vec3f(0.0, 5.0, -80.0) * f32(n % 3u);
+}
+{% for kind in ["quadratic", "cubic"] %}
+{% set n = 2 if kind == "quadratic" else 3 %}
+
+@expects(vec2<bool>(true))
+fn test_{{ kind }}_bezier_bounds_contain_and_touch(lane: u32) -> vec2<bool> {
+    let curve = {{ "Quadratic" if n == 2 else "Cubic" }}Bezier_vec3f({% for i in range(n + 1) %}{{ ", " if i > 0 else "" }}control_point(lane, {{ i }}u){% endfor %});
+    let box = {{ kind }}_bezier_bounds_3d(curve);
+    var low = curve.p0;
+    var high = curve.p0;
+    var largest = abs(curve.p0);
+    {% for i in range(1, n + 1) %}
+    largest = max(largest, abs(curve.p{{ i }}));
+    {% endfor %}
+    for (var i = 1u; i <= 256u; i++) {
+        let p = {{ kind }}_bezier_point_vec3f(curve, f32(i) / 256.0);
+        low = min(low, p);
+        high = max(high, p);
+    }
+
+    // Every sample is inside the box padded as documented. The nearest sample to
+    // a turn is within 2^-9 of it in `t`. Second derivatives are at most 36
+    // here, so it falls short by at most 36 / 2 * 2^-18, or 7e-5.
+    let padded = box_pad_3d(box, largest * 0.0000019073486328125);
+    return vec2(
+        all(padded.low <= low) && all(high <= padded.high),
+        all(low - box.low <= 0.00007 + largest * 0.000002) && all(box.high - high <= 0.00007 + largest * 0.000002),
+    );
+}
+{% endfor %}

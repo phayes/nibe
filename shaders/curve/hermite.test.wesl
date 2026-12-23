@@ -3,11 +3,15 @@ import nibe_gpu::curve::hermite::cubic_hermite_point_f32;
 
 import nibe_gpu::curve::hermite::cubic_hermite_derivative_f32;
 
+import nibe_gpu::curve::hermite::cubic_hermite_second_derivative_f32;
+
 import nibe_gpu::curve::hermite::cubic_hermite_to_bezier_f32;
 
 import nibe_gpu::curve::hermite::catmull_rom_point_f32;
 
 import nibe_gpu::curve::hermite::catmull_rom_derivative_f32;
+
+import nibe_gpu::curve::hermite::catmull_rom_second_derivative_f32;
 
 import nibe_gpu::curve::hermite::catmull_rom_to_bezier_f32;
 
@@ -18,11 +22,15 @@ import nibe_gpu::curve::hermite::cubic_hermite_point_vec2f;
 
 import nibe_gpu::curve::hermite::cubic_hermite_derivative_vec2f;
 
+import nibe_gpu::curve::hermite::cubic_hermite_second_derivative_vec2f;
+
 import nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec2f;
 
 import nibe_gpu::curve::hermite::catmull_rom_point_vec2f;
 
 import nibe_gpu::curve::hermite::catmull_rom_derivative_vec2f;
+
+import nibe_gpu::curve::hermite::catmull_rom_second_derivative_vec2f;
 
 import nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec2f;
 
@@ -33,11 +41,15 @@ import nibe_gpu::curve::hermite::cubic_hermite_point_vec3f;
 
 import nibe_gpu::curve::hermite::cubic_hermite_derivative_vec3f;
 
+import nibe_gpu::curve::hermite::cubic_hermite_second_derivative_vec3f;
+
 import nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec3f;
 
 import nibe_gpu::curve::hermite::catmull_rom_point_vec3f;
 
 import nibe_gpu::curve::hermite::catmull_rom_derivative_vec3f;
+
+import nibe_gpu::curve::hermite::catmull_rom_second_derivative_vec3f;
 
 import nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec3f;
 
@@ -48,11 +60,15 @@ import nibe_gpu::curve::hermite::cubic_hermite_point_vec4f;
 
 import nibe_gpu::curve::hermite::cubic_hermite_derivative_vec4f;
 
+import nibe_gpu::curve::hermite::cubic_hermite_second_derivative_vec4f;
+
 import nibe_gpu::curve::hermite::cubic_hermite_to_bezier_vec4f;
 
 import nibe_gpu::curve::hermite::catmull_rom_point_vec4f;
 
 import nibe_gpu::curve::hermite::catmull_rom_derivative_vec4f;
+
+import nibe_gpu::curve::hermite::catmull_rom_second_derivative_vec4f;
 
 import nibe_gpu::curve::hermite::catmull_rom_to_bezier_vec4f;
 
@@ -82,6 +98,47 @@ fn test_cubic_hermite_f32() -> vec4<bool> {
             approx_eq_abs_f32(cubic_hermite_derivative_f32(p0, m0, p1, m1, 0.5), 3.5, tol),
             approx_eq_abs_f32(cubic_hermite_derivative_f32(p0, m0, p1, m1, 0.0), m0, tol)
             && approx_eq_abs_f32(cubic_hermite_derivative_f32(p0, m0, p1, m1, 1.0), m1, tol),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_cubic_hermite_second_derivative_f32() -> vec3<bool> {
+    // The same segment is 1 + 2 t + 6 t² - 6 t³, with second derivative 12 - 36 t.
+    let p0 = 1.0;
+    let m0 = 2.0;
+    let p1 = 3.0;
+    let m1 = -4.0;
+    return vec3(
+            approx_eq_abs_f32(cubic_hermite_second_derivative_f32(p0, m0, p1, m1, 0.0), 12.0, tol),
+            approx_eq_abs_f32(cubic_hermite_second_derivative_f32(p0, m0, p1, m1, 0.25), 3.0, tol),
+            approx_eq_abs_f32(
+                cubic_hermite_second_derivative_f32(p0, m0, p1, m1, 1.0),
+                -24.0,
+                2.0 * tol,
+            ),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_catmull_rom_second_derivative_f32() -> vec3<bool> {
+    // For the points 5, 1, 4, 2 the velocities are -1/2 and 1/2. The segment is
+    // 1 - t/2 + 19/2 t² - 6 t³, with second derivative 19 - 36 t.
+    let p0 = 5.0;
+    let p1 = 1.0;
+    let p2 = 4.0;
+    let p3 = 2.0;
+    return vec3(
+            approx_eq_abs_f32(
+                catmull_rom_second_derivative_f32(p0, p1, p2, p3, 0.0),
+                19.0,
+                2.0 * tol,
+            ),
+            approx_eq_abs_f32(catmull_rom_second_derivative_f32(p0, p1, p2, p3, 0.25), 10.0, tol),
+            approx_eq_abs_f32(
+                catmull_rom_second_derivative_f32(p0, p1, p2, p3, 1.0),
+                -17.0,
+                2.0 * tol,
+            ),
         );
 }
 
@@ -150,6 +207,59 @@ fn test_cubic_hermite_vec2f() -> vec4<bool> {
             ),
             approx_eq_abs_vec2f(cubic_hermite_derivative_vec2f(p0, m0, p1, m1, 0.0), m0, tol)
             && approx_eq_abs_vec2f(cubic_hermite_derivative_vec2f(p0, m0, p1, m1, 1.0), m1, tol),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_cubic_hermite_second_derivative_vec2f() -> vec3<bool> {
+    // The same segment is 1 + 2 t + 6 t² - 6 t³, with second derivative 12 - 36 t.
+    let p0 = vec2f(1.0, 2.0);
+    let m0 = vec2f(2.0, 4.0);
+    let p1 = vec2f(3.0, 6.0);
+    let m1 = vec2f(-4.0, -8.0);
+    return vec3(
+            approx_eq_abs_vec2f(
+                cubic_hermite_second_derivative_vec2f(p0, m0, p1, m1, 0.0),
+                vec2f(12.0, 24.0),
+                tol,
+            ),
+            approx_eq_abs_vec2f(
+                cubic_hermite_second_derivative_vec2f(p0, m0, p1, m1, 0.25),
+                vec2f(3.0, 6.0),
+                tol,
+            ),
+            approx_eq_abs_vec2f(
+                cubic_hermite_second_derivative_vec2f(p0, m0, p1, m1, 1.0),
+                vec2f(-24.0, -48.0),
+                2.0 * tol,
+            ),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_catmull_rom_second_derivative_vec2f() -> vec3<bool> {
+    // For the points 5, 1, 4, 2 the velocities are -1/2 and 1/2. The segment is
+    // 1 - t/2 + 19/2 t² - 6 t³, with second derivative 19 - 36 t.
+    let p0 = vec2f(5.0, 10.0);
+    let p1 = vec2f(1.0, 2.0);
+    let p2 = vec2f(4.0, 8.0);
+    let p3 = vec2f(2.0, 4.0);
+    return vec3(
+            approx_eq_abs_vec2f(
+                catmull_rom_second_derivative_vec2f(p0, p1, p2, p3, 0.0),
+                vec2f(19.0, 38.0),
+                2.0 * tol,
+            ),
+            approx_eq_abs_vec2f(
+                catmull_rom_second_derivative_vec2f(p0, p1, p2, p3, 0.25),
+                vec2f(10.0, 20.0),
+                tol,
+            ),
+            approx_eq_abs_vec2f(
+                catmull_rom_second_derivative_vec2f(p0, p1, p2, p3, 1.0),
+                vec2f(-17.0, -34.0),
+                2.0 * tol,
+            ),
         );
 }
 
@@ -249,6 +359,59 @@ fn test_cubic_hermite_vec3f() -> vec4<bool> {
         );
 }
 
+@expects(vec3<bool>(true))
+fn test_cubic_hermite_second_derivative_vec3f() -> vec3<bool> {
+    // The same segment is 1 + 2 t + 6 t² - 6 t³, with second derivative 12 - 36 t.
+    let p0 = vec3f(1.0, 2.0, 3.0);
+    let m0 = vec3f(2.0, 4.0, 6.0);
+    let p1 = vec3f(3.0, 6.0, 9.0);
+    let m1 = vec3f(-4.0, -8.0, -12.0);
+    return vec3(
+            approx_eq_abs_vec3f(
+                cubic_hermite_second_derivative_vec3f(p0, m0, p1, m1, 0.0),
+                vec3f(12.0, 24.0, 36.0),
+                tol,
+            ),
+            approx_eq_abs_vec3f(
+                cubic_hermite_second_derivative_vec3f(p0, m0, p1, m1, 0.25),
+                vec3f(3.0, 6.0, 9.0),
+                tol,
+            ),
+            approx_eq_abs_vec3f(
+                cubic_hermite_second_derivative_vec3f(p0, m0, p1, m1, 1.0),
+                vec3f(-24.0, -48.0, -72.0),
+                2.0 * tol,
+            ),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_catmull_rom_second_derivative_vec3f() -> vec3<bool> {
+    // For the points 5, 1, 4, 2 the velocities are -1/2 and 1/2. The segment is
+    // 1 - t/2 + 19/2 t² - 6 t³, with second derivative 19 - 36 t.
+    let p0 = vec3f(5.0, 10.0, 15.0);
+    let p1 = vec3f(1.0, 2.0, 3.0);
+    let p2 = vec3f(4.0, 8.0, 12.0);
+    let p3 = vec3f(2.0, 4.0, 6.0);
+    return vec3(
+            approx_eq_abs_vec3f(
+                catmull_rom_second_derivative_vec3f(p0, p1, p2, p3, 0.0),
+                vec3f(19.0, 38.0, 57.0),
+                2.0 * tol,
+            ),
+            approx_eq_abs_vec3f(
+                catmull_rom_second_derivative_vec3f(p0, p1, p2, p3, 0.25),
+                vec3f(10.0, 20.0, 30.0),
+                tol,
+            ),
+            approx_eq_abs_vec3f(
+                catmull_rom_second_derivative_vec3f(p0, p1, p2, p3, 1.0),
+                vec3f(-17.0, -34.0, -51.0),
+                2.0 * tol,
+            ),
+        );
+}
+
 @expects(vec2<bool>(true))
 fn test_cubic_hermite_to_bezier_vec3f() -> vec2<bool> {
     // Control points 1, 1 + 2/3, 3 + 4/3, 3. Its midpoint, (1 + 5 + 13 + 3) / 8,
@@ -342,6 +505,59 @@ fn test_cubic_hermite_vec4f() -> vec4<bool> {
             ),
             approx_eq_abs_vec4f(cubic_hermite_derivative_vec4f(p0, m0, p1, m1, 0.0), m0, tol)
             && approx_eq_abs_vec4f(cubic_hermite_derivative_vec4f(p0, m0, p1, m1, 1.0), m1, tol),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_cubic_hermite_second_derivative_vec4f() -> vec3<bool> {
+    // The same segment is 1 + 2 t + 6 t² - 6 t³, with second derivative 12 - 36 t.
+    let p0 = vec4f(1.0, 2.0, 3.0, 4.0);
+    let m0 = vec4f(2.0, 4.0, 6.0, 8.0);
+    let p1 = vec4f(3.0, 6.0, 9.0, 12.0);
+    let m1 = vec4f(-4.0, -8.0, -12.0, -16.0);
+    return vec3(
+            approx_eq_abs_vec4f(
+                cubic_hermite_second_derivative_vec4f(p0, m0, p1, m1, 0.0),
+                vec4f(12.0, 24.0, 36.0, 48.0),
+                tol,
+            ),
+            approx_eq_abs_vec4f(
+                cubic_hermite_second_derivative_vec4f(p0, m0, p1, m1, 0.25),
+                vec4f(3.0, 6.0, 9.0, 12.0),
+                tol,
+            ),
+            approx_eq_abs_vec4f(
+                cubic_hermite_second_derivative_vec4f(p0, m0, p1, m1, 1.0),
+                vec4f(-24.0, -48.0, -72.0, -96.0),
+                2.0 * tol,
+            ),
+        );
+}
+
+@expects(vec3<bool>(true))
+fn test_catmull_rom_second_derivative_vec4f() -> vec3<bool> {
+    // For the points 5, 1, 4, 2 the velocities are -1/2 and 1/2. The segment is
+    // 1 - t/2 + 19/2 t² - 6 t³, with second derivative 19 - 36 t.
+    let p0 = vec4f(5.0, 10.0, 15.0, 20.0);
+    let p1 = vec4f(1.0, 2.0, 3.0, 4.0);
+    let p2 = vec4f(4.0, 8.0, 12.0, 16.0);
+    let p3 = vec4f(2.0, 4.0, 6.0, 8.0);
+    return vec3(
+            approx_eq_abs_vec4f(
+                catmull_rom_second_derivative_vec4f(p0, p1, p2, p3, 0.0),
+                vec4f(19.0, 38.0, 57.0, 76.0),
+                2.0 * tol,
+            ),
+            approx_eq_abs_vec4f(
+                catmull_rom_second_derivative_vec4f(p0, p1, p2, p3, 0.25),
+                vec4f(10.0, 20.0, 30.0, 40.0),
+                tol,
+            ),
+            approx_eq_abs_vec4f(
+                catmull_rom_second_derivative_vec4f(p0, p1, p2, p3, 1.0),
+                vec4f(-17.0, -34.0, -51.0, -68.0),
+                2.0 * tol,
+            ),
         );
 }
 

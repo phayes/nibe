@@ -1,6 +1,6 @@
 {% set families = [
-    "cubic_hermite_point", "cubic_hermite_derivative", "cubic_hermite_to_bezier",
-    "catmull_rom_point", "catmull_rom_derivative", "catmull_rom_to_bezier",
+    "cubic_hermite_point", "cubic_hermite_derivative", "cubic_hermite_second_derivative", "cubic_hermite_to_bezier",
+    "catmull_rom_point", "catmull_rom_derivative", "catmull_rom_second_derivative", "catmull_rom_to_bezier",
 ] %}
 {% for t in types(kind="float") %}
 {% for family in families %}
@@ -40,6 +40,35 @@ fn test_cubic_hermite_{{ t.name }}() -> vec4<bool> {
         approx_eq_abs_{{ t.name }}(cubic_hermite_derivative_{{ t.name }}(p0, m0, p1, m1, 0.5), {{ lit(t, 3.5) }}, tol),
         approx_eq_abs_{{ t.name }}(cubic_hermite_derivative_{{ t.name }}(p0, m0, p1, m1, 0.0), m0, tol)
             && approx_eq_abs_{{ t.name }}(cubic_hermite_derivative_{{ t.name }}(p0, m0, p1, m1, 1.0), m1, tol),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_cubic_hermite_second_derivative_{{ t.name }}() -> vec3<bool> {
+    // The same segment is 1 + 2 t + 6 t² - 6 t³, with second derivative 12 - 36 t.
+    let p0 = {{ lit(t, 1) }};
+    let m0 = {{ lit(t, 2) }};
+    let p1 = {{ lit(t, 3) }};
+    let m1 = {{ lit(t, -4) }};
+    return vec3(
+        approx_eq_abs_{{ t.name }}(cubic_hermite_second_derivative_{{ t.name }}(p0, m0, p1, m1, 0.0), {{ lit(t, 12) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_hermite_second_derivative_{{ t.name }}(p0, m0, p1, m1, 0.25), {{ lit(t, 3) }}, tol),
+        approx_eq_abs_{{ t.name }}(cubic_hermite_second_derivative_{{ t.name }}(p0, m0, p1, m1, 1.0), {{ lit(t, -24) }}, 2.0 * tol),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_catmull_rom_second_derivative_{{ t.name }}() -> vec3<bool> {
+    // For the points 5, 1, 4, 2 the velocities are -1/2 and 1/2. The segment is
+    // 1 - t/2 + 19/2 t² - 6 t³, with second derivative 19 - 36 t.
+    let p0 = {{ lit(t, 5) }};
+    let p1 = {{ lit(t, 1) }};
+    let p2 = {{ lit(t, 4) }};
+    let p3 = {{ lit(t, 2) }};
+    return vec3(
+        approx_eq_abs_{{ t.name }}(catmull_rom_second_derivative_{{ t.name }}(p0, p1, p2, p3, 0.0), {{ lit(t, 19) }}, 2.0 * tol),
+        approx_eq_abs_{{ t.name }}(catmull_rom_second_derivative_{{ t.name }}(p0, p1, p2, p3, 0.25), {{ lit(t, 10) }}, tol),
+        approx_eq_abs_{{ t.name }}(catmull_rom_second_derivative_{{ t.name }}(p0, p1, p2, p3, 1.0), {{ lit(t, -17) }}, 2.0 * tol),
     );
 }
 
