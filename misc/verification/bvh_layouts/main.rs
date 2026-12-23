@@ -86,7 +86,7 @@ impl Gpu {
             &root.join("shaders"),
         );
         let mut compiler = wesl::Compiler::new_with_resolver(Default::default(), resolver);
-        for flag in ["w2", "w4", "w8", "sorted", "subgroups"] {
+        for flag in ["w2", "w4", "w8", "sorted", "before", "next", "subgroups"] {
             let on = flags.contains(&flag);
             compiler
                 .options
@@ -545,7 +545,8 @@ struct Search {
     runs: bool,
 }
 
-fn searches(gpu: &Gpu, m: &Mesh, merged: wgpu::Buffer) -> Vec<Search> {
+/// Builds the benchmark cases. Set `library` to compare Nibe searches on one tree.
+fn searches(gpu: &Gpu, m: &Mesh, merged: wgpu::Buffer, library: bool) -> Vec<Search> {
     let mut out = vec![];
     let mut add = |name: String, entry, width, words: &[u32], binding, count, root, runs| {
         out.push(Search {
@@ -563,8 +564,21 @@ fn searches(gpu: &Gpu, m: &Mesh, merged: wgpu::Buffer) -> Vec<Search> {
     let binary = |run: u32| trees::binary(&m.keys, &m.boxes, run as usize);
     let leaves = |t: &trees::Tree| t.0.iter().filter(|n| n.kids.is_empty()).count() as u32;
 
-    // Today's tree, then runs of consecutive triangles and folded subtrees.
+    // Compare both versions of `step` and `next` on the same binary tree.
     let plain = binary(1).nibe(Some(&m.order), Some(1));
+    if library {
+        for (name, entry) in [
+            ("before-step", "library+before"),
+            ("stack-step", "library"),
+            ("before-next", "library+before+next"),
+            ("stack-next", "library+next"),
+        ] {
+            add(name.into(), entry, 2, &plain, 5, m.count, 0, false);
+        }
+        return out;
+    }
+
+    // Compare individual triangles, groups of consecutive triangles and folded subtrees.
     add("binary-1".into(), "binary", 2, &plain, 5, m.count, 0, false);
     let coded = binary(1).nibe(None, Some(1));
     add(
@@ -599,7 +613,7 @@ fn searches(gpu: &Gpu, m: &Mesh, merged: wgpu::Buffer) -> Vec<Search> {
             0,
             true,
         );
-        // `fold` leaves unreachable nodes in the arena, so count leaves by walking.
+        // Count only leaves still reachable from the root after folding.
         let (tree, kept) = pruned(binary(1).fold(run));
         assert_eq!(leaves(&tree), kept);
         let words = tree.nibe(None, None);
@@ -624,7 +638,7 @@ fn searches(gpu: &Gpu, m: &Mesh, merged: wgpu::Buffer) -> Vec<Search> {
             true,
         );
     }
-    // Wide nodes made by opening the binary tree, climbing or with a stack.
+    // Compare parent links and a stack on trees with up to eight children per node.
     for width in [2u32, 4, 8] {
         for run in [1, 4] {
             let (tree, _) = pruned(if run == 1 {
@@ -639,8 +653,7 @@ fn searches(gpu: &Gpu, m: &Mesh, merged: wgpu::Buffer) -> Vec<Search> {
                 format!("fold{run}")
             };
             let count = words.len() as u32 / (8 * width);
-            // Four children have their own shaders. The loops for any width
-            // cost more per node.
+            // Use specialized shaders for four children to avoid the general loop.
             let (climb, stack) = if width == 4 {
                 ("climb4", "stack4")
             } else {
@@ -687,7 +700,7 @@ fn searches(gpu: &Gpu, m: &Mesh, merged: wgpu::Buffer) -> Vec<Search> {
                 );
             }
         }
-        // Consecutive inputs per node, as `wide_tree` plans for eight.
+        // Group consecutive inputs into nodes of the selected width.
         for run in [1, 4] {
             let words = trees::implicit(&m.boxes, run, width as usize);
             let count = words.len() as u32 / (8 * width);
@@ -704,7 +717,7 @@ fn searches(gpu: &Gpu, m: &Mesh, merged: wgpu::Buffer) -> Vec<Search> {
             );
         }
     }
-    // The GPU numbers these nodes in a different order from `wide4-1`.
+    // The GPU builds a four-way tree with different node indices from `wide4-1`.
     for (name, entry) in [("merged4", "climb4"), ("merged4-stack", "stack4")] {
         let (nodes, count) = (merged.clone(), merged.size() as u32 / 128);
         out.push(Search {
@@ -779,6 +792,7 @@ fn main() {
     let query_count: usize = setting("QUERIES", "262144").parse().unwrap();
     let only = setting("MESHES", "");
     let variants = setting("TREES", "");
+    let library = !setting("LIBRARY", "").is_empty();
     let chosen = |list: &str, name: &str| list.is_empty() || list.split(',').any(|x| x == name);
     let gpu = Gpu::open();
     let builders = Builders::new(&gpu);
@@ -791,6 +805,7 @@ fn main() {
         ("terrain", Box::new(move || meshes::terrain(big))),
         ("uniform-small", Box::new(move || meshes::uniform(small))),
         ("uneven-small", Box::new(move || meshes::uneven(small))),
+        ("deep", Box::new(|| meshes::deep(65_536))),
     ];
     if let Ok(path) = env::var("LINDEN") {
         inputs.insert(0, ("linden", Box::new(move || meshes::load(&path))));
@@ -805,13 +820,15 @@ fn main() {
         let tris = make();
         let m = Mesh::new(&gpu, &builders, name, &tris);
         let merged = time_builds(&gpu, &builders, &m, rounds);
-        let trees: Vec<_> = searches(&gpu, &m, merged)
+        let trees: Vec<_> = searches(&gpu, &m, merged, library)
             .into_iter()
             .filter(|s| chosen(&variants, &s.name))
             .collect();
+        // A single box can cover most of this mesh. Limit queries per dispatch.
+        let query_count = if name == "deep" { 1024 } else { query_count };
         for (set, queries) in meshes::queries(&tris, &m.order, query_count) {
             for exact in [false, true] {
-                if exact && set.starts_with("ray") {
+                if exact && !set.starts_with("box") || set.starts_with("near") && !library {
                     continue;
                 }
                 time_searches(
@@ -923,12 +940,32 @@ fn time_searches(
 ) {
     let kind = if set.starts_with("ray") {
         "ray"
+    } else if set.starts_with("near") {
+        "nearest"
     } else {
         "overlap"
     };
     let mut pipeline = |suffix: &str, width: u32, sorted: bool| {
-        let entry = format!("{kind}_{suffix}");
-        let key = (entry.clone(), width, sorted, exact);
+        // In `library+before+next`, `before` and `next` are shader flags.
+        let mut parts = suffix.split('+');
+        let first = parts.next().unwrap();
+        let library = first == "library" || kind == "nearest";
+        let entry = format!("{kind}_{first}");
+        let key = (format!("{kind}_{suffix}"), width, sorted, exact);
+        if library {
+            let flags: Vec<_> = parts.collect();
+            return pipelines
+                .entry(key)
+                .or_insert_with(|| {
+                    let start = std::time::Instant::now();
+                    let constants = [("EXACT", f64::from(exact))];
+                    let made = gpu.pipeline("library", &entry, &flags, &constants);
+                    let ms = start.elapsed().as_secs_f64() * 1e3;
+                    eprintln!("compile {entry} {flags:?} {exact}: {ms:.0} ms");
+                    made
+                })
+                .clone();
+        }
         pipelines
             .entry(key)
             .or_insert_with(|| {
@@ -960,12 +997,10 @@ fn time_searches(
             first,
             (first + step).min(m.count),
         ]]);
-        let buffers = [
-            (1, &m.triangles),
-            (2, &m.order_buffer),
-            (3, &sample_buffer),
-            (4, &sample_results),
-        ];
+        let mut buffers = vec![(1, &m.triangles), (3, &sample_buffer), (4, &sample_results)];
+        if kind != "nearest" {
+            buffers.push((2, &m.order_buffer));
+        }
         let group = gpu.bind(&all, (&params, 0), &buffers);
         let groups = (sample.len() as u32).div_ceil(GROUP);
         gpu.run(&[Pass(vec![(all.clone(), group, Groups::Fixed(groups))])]);
@@ -1008,13 +1043,15 @@ fn time_searches(
             } else {
                 &m.triangles
             };
-            let buffers = [
+            let mut buffers = vec![
                 (1, triangles),
-                (2, if t.runs { &m.order_buffer } else { &m.identity }),
                 (3, &query_buffer),
                 (4, &results),
                 (t.binding, &t.nodes),
             ];
+            if !t.entry.starts_with("library") {
+                buffers.push((2, if t.runs { &m.order_buffer } else { &m.identity }));
+            }
             let group = gpu.bind(&p, (&params, 0), &buffers);
             let pass = Pass(vec![(p, group, Groups::Fixed(n.div_ceil(GROUP)))]);
             runs.push((t, sorted, [pass], results, vec![]));

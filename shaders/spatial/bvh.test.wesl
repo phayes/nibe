@@ -213,8 +213,9 @@ fn test_bvh_negative_diagonal_ray() -> array<u32, 7> {
             }
         }
     }
-    if visits[0] != 7u || visits[1] != 8u || visits[2] != 8u || visits[3] != 8u || visits[4] != 7u
-        || visits[5] != 0u {
+    // Step three still records index 8, but returns the saved leaf without
+    // testing node 8 again.
+    if visits[0] != 7u || visits[1] != 8u || visits[2] != 8u || visits[3] != 0u {
         return array<u32, 7>();
     }
     return array<u32, 7>(count, ids.x, ids.y, wins, u32(q.found), q.best_id, u32(q.cursor.done));
@@ -275,4 +276,417 @@ fn test_bvh_unbalanced_tree() -> vec2u {
         return vec2u();
     }
     return result;
+}
+
+// Builds a chain of 100 nodes to exceed the ray query's 32 saved children.
+// Object `i` lies at `x = i + 1`. Each node pairs the farthest remaining
+// point with the nearer points, alternating sides at each level.
+fn load_chain(j: u32) -> BvhNode {
+    let far = vec3f(f32(101u - j), 0.0, 0.0);
+    let near = vec3f(1.0, 0.0, 0.0);
+    let end = vec3f(f32(100u - j), 0.0, 0.0);
+    let parent = max(j, 1u) - 1u;
+    let last = j == 99u;
+    let branch = select(j + 1u, 0u, last);
+    if j % 2u == 1u {
+        return BvhNode(far, 100u - j, far, branch, near, parent, end, select(1u, 3u, last));
+    }
+    return BvhNode(near, branch, end, 100u - j, far, parent, far, 2u);
+}
+
+@expects(vec2u(101u, 0u))
+fn test_bvh_ray_deep_tree_yields_every_object_nearest_first() -> vec2u {
+    var q = bvh_ray(bvh_view(0u, 101u), vec3f(), vec3f(1.0, 0.0, 0.0), 0.0, 200.0);
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 310u && !q.cursor.done; i++) {
+        if bvh_ray_step(&q, load_chain(q.cursor.index)) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+// Reject the first 40 candidates. Accepting object 40 at distance 41
+// should rule out every remaining object.
+@expects(vec3u(41u, 40u, 41u))
+fn test_bvh_ray_deep_tree_stops_after_the_nearest_hit() -> vec3u {
+    var q = bvh_ray(bvh_view(0u, 101u), vec3f(), vec3f(1.0, 0.0, 0.0), 0.0, 200.0);
+    var count = 0u;
+    for(var i = 0u; i < 310u && !q.cursor.done; i++) {
+        if bvh_ray_step(&q, load_chain(q.cursor.index)) {
+            count++;
+            let x = f32(q.id + 1u);
+            if q.id >= 40u {
+                _ = bvh_ray_accept(&q, x);
+            }
+        }
+    }
+    if !q.cursor.done || !q.found {
+        return vec3u();
+    }
+    return vec3u(count, q.best_id, u32(q.t_max));
+}
+
+@expects(vec2u(101u, 0u))
+fn test_bvh_nearest_deep_tree_yields_every_object_nearest_first() -> vec2u {
+    var q = bvh_nearest(bvh_view(0u, 101u), vec3f(), 40000.0);
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 310u && !q.cursor.done; i++) {
+        if bvh_nearest_step(&q, load_chain(q.cursor.index)) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+// Reject the first 40 candidates. Accepting object 40 at distance 41
+// should rule out every remaining object.
+@expects(vec3u(41u, 40u, 41u))
+fn test_bvh_nearest_deep_tree_stops_after_the_nearest_hit() -> vec3u {
+    var q = bvh_nearest(bvh_view(0u, 101u), vec3f(), 40000.0);
+    var count = 0u;
+    for(var i = 0u; i < 310u && !q.cursor.done; i++) {
+        if bvh_nearest_step(&q, load_chain(q.cursor.index)) {
+            count++;
+            let x = f32(q.id + 1u);
+            if q.id >= 40u {
+                _ = bvh_nearest_accept(&q, x * x);
+            }
+        }
+    }
+    if !q.cursor.done || !q.found {
+        return vec3u();
+    }
+    return vec3u(count, q.best_id, u32(sqrt(q.distance_squared) + 0.5));
+}
+
+// Packs two children into one node. Each vector gives the minimum and
+// maximum x coordinates, the node index or object ID, and a leaf flag.
+fn join(near: vec4u, far: vec4u, parent: u32, mirrored: bool) -> BvhNode {
+    let a = select(near, far, mirrored);
+    let b = select(far, near, mirrored);
+    return BvhNode(
+            vec3f(f32(a.x), 0.0, 0.0),
+            a.z,
+            vec3f(f32(a.y), 0.0, 0.0),
+            b.z,
+            vec3f(f32(b.x), 0.0, 0.0),
+            parent,
+            vec3f(f32(b.y), 0.0, 0.0),
+            a.w | (b.w << 1u),
+        );
+}
+
+// Builds two chains of `depth` nodes. Each node has a side branch with
+// two farther points. Following the nearer points tests how the search
+// resumes those branches when the stack fills. With `mirror`, odd nodes
+// put the nearer child on the right.
+fn load_ladders(i: u32, depth: u32, mirror: bool) -> BvhNode {
+    let objects = 2u * depth + 1u;
+    let mirrored = mirror && i % 2u == 1u;
+    if i == 0u {
+        return join(
+                vec4u(1u, objects, 1u, 0u),
+                vec4u(objects + 1u, 2u * objects, 2u * depth + 1u, 0u),
+                0u,
+                mirrored,
+            );
+    }
+    let ladder = (i - 1u) / (2u * depth);
+    let place = (i - 1u) % (2u * depth);
+    let base = 1u + ladder * 2u * depth;
+    let shift = ladder * objects;
+    let rung = place % depth;
+    let id = shift + 2u * (depth - 1u - rung) + 1u;
+    if place >= depth {
+        return join(
+                vec4u(id + 1u, id + 1u, id, 1u),
+                vec4u(id + 2u, id + 2u, id + 1u, 1u),
+                base + rung,
+                mirrored,
+            );
+    }
+    let last = rung == depth - 1u;
+    let near = vec4u(shift + 1u, id, select(base + rung + 1u, shift, last), u32(last));
+    let parent = select(base + rung - 1u, 0u, rung == 0u);
+    return join(near, vec4u(id + 1u, id + 2u, base + depth + rung, 0u), parent, mirrored);
+}
+
+@expects(vec2u(126u, 0u))
+fn test_bvh_overlap_visits_31_waiting_branches_in_order() -> vec2u {
+    var q = bvh_overlap(bvh_view(7u, 126u), Box_3d_f32(vec3f(), vec3f(1000.0)));
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 375u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 31u, false);
+        if bvh_overlap_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(126u, 0u))
+fn test_bvh_ray_visits_31_waiting_branches_in_order() -> vec2u {
+    var q = bvh_ray(bvh_view(7u, 126u), vec3f(), vec3f(1.0, 0.0, 0.0), 0.0, 1000.0);
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 375u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 31u, true);
+        if bvh_ray_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(126u, 0u))
+fn test_bvh_nearest_visits_31_waiting_branches_in_order() -> vec2u {
+    var q = bvh_nearest(bvh_view(7u, 126u), vec3f(), 1000000.0);
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 375u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 31u, true);
+        if bvh_nearest_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(130u, 0u))
+fn test_bvh_overlap_visits_32_waiting_branches_in_order() -> vec2u {
+    var q = bvh_overlap(bvh_view(7u, 130u), Box_3d_f32(vec3f(), vec3f(1000.0)));
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 387u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 32u, false);
+        if bvh_overlap_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(130u, 0u))
+fn test_bvh_ray_visits_32_waiting_branches_in_order() -> vec2u {
+    var q = bvh_ray(bvh_view(7u, 130u), vec3f(), vec3f(1.0, 0.0, 0.0), 0.0, 1000.0);
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 387u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 32u, true);
+        if bvh_ray_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(130u, 0u))
+fn test_bvh_nearest_visits_32_waiting_branches_in_order() -> vec2u {
+    var q = bvh_nearest(bvh_view(7u, 130u), vec3f(), 1000000.0);
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 387u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 32u, true);
+        if bvh_nearest_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(134u, 0u))
+fn test_bvh_overlap_visits_33_waiting_branches_in_order() -> vec2u {
+    var q = bvh_overlap(bvh_view(7u, 134u), Box_3d_f32(vec3f(), vec3f(1000.0)));
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 399u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 33u, false);
+        if bvh_overlap_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(134u, 0u))
+fn test_bvh_ray_visits_33_waiting_branches_in_order() -> vec2u {
+    var q = bvh_ray(bvh_view(7u, 134u), vec3f(), vec3f(1.0, 0.0, 0.0), 0.0, 1000.0);
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 399u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 33u, true);
+        if bvh_ray_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(134u, 0u))
+fn test_bvh_nearest_visits_33_waiting_branches_in_order() -> vec2u {
+    var q = bvh_nearest(bvh_view(7u, 134u), vec3f(), 1000000.0);
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 399u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 33u, true);
+        if bvh_nearest_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(402u, 0u))
+fn test_bvh_overlap_visits_100_waiting_branches_in_order() -> vec2u {
+    var q = bvh_overlap(bvh_view(7u, 402u), Box_3d_f32(vec3f(), vec3f(1000.0)));
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 1203u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 100u, false);
+        if bvh_overlap_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(402u, 0u))
+fn test_bvh_ray_visits_100_waiting_branches_in_order() -> vec2u {
+    var q = bvh_ray(bvh_view(7u, 402u), vec3f(), vec3f(1.0, 0.0, 0.0), 0.0, 1000.0);
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 1203u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 100u, true);
+        if bvh_ray_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+@expects(vec2u(402u, 0u))
+fn test_bvh_nearest_visits_100_waiting_branches_in_order() -> vec2u {
+    var q = bvh_nearest(bvh_view(7u, 402u), vec3f(), 1000000.0);
+
+    var count = 0u;
+    var misplaced = 0u;
+    for(var i = 0u; i < 1203u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, 100u, true);
+        if bvh_nearest_step(&q, node) {
+            if q.id != count {
+                misplaced++;
+            }
+            count++;
+        }
+    }
+    if !q.cursor.done {
+        return vec2u();
+    }
+    return vec2u(count, misplaced);
+}
+
+// The right point is closer by one `f32` step in squared distance.
+// Applying the rounding allowance before sorting would hide the difference.
+@expects(6u)
+fn test_bvh_nearest_orders_almost_equal_distances() -> u32 {
+    let a = vec3f(1.0, 0.25, 0.0003662109375);
+    let b = vec3f(1.0, 0.25, 0.0);
+    var q = bvh_nearest(bvh_view(0u, 2u), vec3f(), 4.0);
+    if !bvh_nearest_step(&q, BvhNode(a, 5u, a, 6u, b, 0u, b, 3u)) {
+        return 0u;
+    }
+    return q.id;
 }

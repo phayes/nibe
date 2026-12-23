@@ -24,10 +24,12 @@ Run `niffer test spatial::wide_tree` to check the reduction on your device.
 
 ## Metal BVH endpoint hits
 
-On an Apple M1 Max with Metal, loops using `bvh_ray_step` and
-`bvh_nearest_step` returned an incorrect object ID when accepting a
-constant equal to the initial upper bound. Both released wgpu 31.0.1
-and the Niffer fork at `644baca` exhibited the problem.
+On an Apple M1 Max with Metal, loops using `bvh_nearest_step` return an
+incorrect object ID when accepting a constant equal to the initial upper
+bound. Loops using `bvh_ray_step` did the same until ray queries began
+storing unvisited children in a small stack. The ray case now passes, but
+the cause is unresolved, so the change may only hide it. Both released
+wgpu 31.0.1 and the Niffer fork at `644baca` exhibited the problem.
 Two coincident points at (2, 0, 0) had IDs `0xffffffffu` and 3.
 The ray started at (4, 2, 2) with direction (−2, −2, −2) over [0.5, 1].
 The nearest query started at (2, 1, 0) with a squared radius of 1.
@@ -36,14 +38,14 @@ reported a hit with ID 0, which was absent from the tree.
 
 Run both uninstrumented cases from the repository root with
 `niffer --config docs/dev/issues/metal-bvh-endpoint test -v`.
-The ray case also failed when running Naga's Metal output directly with
-fast math enabled and disabled. Disabling inlining of the acceptance
+The earlier ray case also failed when running Naga's Metal output directly
+with fast math enabled and disabled. Disabling inlining of the acceptance
 function in that Metal source gave the expected result. So did keeping
 the visit trace in the regular `test_bvh_negative_diagonal_ray` test.
 In a separate storage-buffer reproducer, computing the hit parameter
 from the loaded point worked. These observations do not establish a
-general workaround. The cause is unresolved. Test endpoint-sensitive
-queries on the target compiler and device.
+general workaround. Test endpoint-sensitive queries on the target
+compiler and device.
 
 ## Naga Metal workgroup initialization name collision
 

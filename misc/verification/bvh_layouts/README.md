@@ -16,12 +16,13 @@ LINDEN=/path/to/linden.bin cargo run --release --locked \
 | `MESHES`, `TREES` | Comma-separated names to test. All by default. |
 | `ROUNDS`, `QUERIES` | Timed rounds (9) and searches per set (262,144). |
 | `REQUIRE_GPU` | Stop unless the adapter's name contains this text. |
+| `LIBRARY` | Set to `1` to compare [the library's searches](#library-searches) instead of tree layouts. |
 
 ## Trees
 
 | Name | Tree |
 | --- | --- |
-| `binary-1` | Nibe's tree and search today, one triangle per leaf. |
+| `binary-1` | Nibe's tree, one triangle per leaf, with the search it used before ray and overlap queries had a stack (`shaders/bvh_before.wesl`). |
 | `binary-1-coded` | The same tree with leaves that hold sorted positions. |
 | `binary-runN` | Every `N` consecutive sorted triangles share a leaf. |
 | `binary-foldN` | Each subtree of at most `N` triangles becomes a leaf. |
@@ -95,3 +96,50 @@ compute boxes and sort:
 `merged4` holds the same nodes as `wide4-1`, but numbers them in the order the
 GPU creates them. Depth-first order searches faster. The harness has no GPU
 builder for the `fold`, `skip` or eight-child `wide` trees.
+
+Bytes per triangle count the nodes a search reads. They leave out the list that
+maps sorted positions to triangles, the memory each search needs, and unused
+space that a GPU build reserves. `merged4` reserves about 85 bytes per triangle.
+
+## Library searches
+
+`LIBRARY=1` compares Nibe's own query functions on Nibe's tree.
+
+| Name | Search |
+| --- | --- |
+| `before-step`, `before-next` | The fixed copy in `shaders/bvh_before.wesl`, which climbs parent links. |
+| `stack-step`, `stack-next` | The library's current functions. |
+
+`-step` loads each node itself and calls `bvh_ray_step` and its siblings. `-next`
+passes the storage buffer to `bvh_ray_next` and its siblings. This mode adds two
+sets of nearest-point searches, and its `wrong` column compares with
+`before-step` first. It also prints how long each shader took to compile.
+
+The `deep` mesh, used in both modes, has a tree more than 32 levels deep, so its
+searches can outgrow the stack. It is limited to 1,024 searches because one
+dispatch can otherwise run for a long time.
+
+### Results on an RTX 3050 Laptop
+
+These use the same setup as above, with two passes of seven rounds. Each number is
+the time of the `before` search divided by the time of the stack search, so
+**higher is faster**.
+
+| Meshes | Function | Rays | Boxes | Boxes, then planes | Nearest point |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 262,000 triangles | `-step` | 1.31 (1.21–1.43) | 1.88 (1.63–2.02) | 1.62 (1.41–1.92) | 0.77 (0.67–0.96) |
+| | `-next` | 1.81 (1.54–2.39) | 2.03 (1.76–2.62) | 1.96 (1.65–2.50) | 1.14 (0.98–1.38) |
+| 2,048 triangles | `-step` | 1.40 (1.29–1.58) | 1.78 (1.51–1.91) | 1.72 (1.48–1.84) | 0.85 (0.80–0.93) |
+| | `-next` | 1.70 (1.45–1.97) | 1.94 (1.74–2.17) | 1.90 (1.74–2.10) | 1.15 (1.10–1.22) |
+| `deep` | `-step` | 1.34 (1.30–1.42) | 1.31 (1.24–1.38) | 1.45 (1.40–1.51) | 0.84 (0.78–0.91) |
+| | `-next` | 1.40 (1.38–1.44) | 1.47 (1.47–1.48) | 1.40 (1.37–1.44) | 0.91 (0.88–0.94) |
+
+Every search gave the same answer as before, on Vulkan and, for `linden` and
+`deep`, on DX12. The second pass changed times by 1.3% at the median and by more
+than 15% in one case in twenty.
+
+The nearest-point stack was slower with `-step`, so the library doesn't use it.
+Both nearest searches now run the same code, and a new run should show them equal.
+
+Shaders with a stack took about twice as long to compile the first time: 251 ms
+instead of 131 ms for rays on Vulkan, and 504 ms instead of 244 ms on DX12.

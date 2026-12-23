@@ -88,6 +88,24 @@ pub fn uneven(n: usize) -> Vec<[V; 3]> {
         .collect()
 }
 
+/// Clusters triangles near the origin so the benchmark tree exceeds 32 levels.
+/// Every fourth triangle has its vertices about `1e-5` units from the origin.
+pub fn deep(n: usize) -> Vec<[V; 3]> {
+    let mut rng = Rng(5);
+    (0..n)
+        .map(|i| {
+            let r = if i % 4 == 0 {
+                0.0
+            } else {
+                0.5f32.powf(12.0 * rng.unit())
+            };
+            let p = rng.direction().map(|x| r * x.abs());
+            let size = 0.01 * r + 1e-5;
+            [0; 3].map(|_| add(p, scale(rng.direction(), size)))
+        })
+        .collect()
+}
+
 /// A connected hilly surface with about `n` triangles.
 pub fn terrain(n: usize) -> Vec<[V; 3]> {
     let side = ((n / 2) as f32).sqrt() as usize;
@@ -200,7 +218,20 @@ pub fn queries(tris: &[[V; 3]], order: &[u32], n: usize) -> Vec<(&'static str, V
             })
             .collect()
     };
+    // Start nearest-point searches near the surface or anywhere in the bounding box.
+    // The last word stores the squared search radius.
+    let limit = 16.0 * diagonal * diagonal;
+    let point = |p: V| [p[0], p[1], p[2], 0.0, 0.0, 0.0, 0.0, limit];
+    let mut rng = Rng(4);
+    let surface = (0..n)
+        .map(|i| point(add(near(i), scale(rng.direction(), cell))))
+        .collect();
+    let inside = (0..n)
+        .map(|_| point([0, 1, 2].map(|k| low[k] + size[k] * rng.unit())))
+        .collect();
     vec![
+        ("near-surface", surface),
+        ("near-random", inside),
         ("ray-camera", camera),
         ("ray-random", random),
         ("ray-short", short),

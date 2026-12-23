@@ -53,8 +53,15 @@ fn count_overlaps(region: Box_3d_f32, count: u32) -> u32 {
 }
 ```
 
-Each invocation holds its own query, with constant space at any tree
-depth. No barriers or workgroup storage are needed.
+Each invocation stores its query in function memory. A ray query uses
+384 bytes, a box overlap query uses 240 bytes and a nearest-point query
+uses about 64 bytes. These sizes stay fixed even for deep trees.
+
+If memory is tight, use [`bvh_cursor`](spatial.md#spatial-bvh--fn-bvh_cursor) to write your own search.
+A [`BvhCursor`](spatial.md#spatial-bvh--struct-bvhcursor) uses 32 bytes. Ray and overlap searches took longer
+with a cursor in benchmarks, but the smaller size can help the shader
+as a whole. In one large shader, including a ray query as a rarely used
+fallback slowed the shader by 10 to 16%.
 
 
 <h3 id="spatial-bvh-loading-nodes-yourself">Loading nodes yourself</h3>
@@ -111,15 +118,13 @@ can cause traversal to loop forever.
 - **Bounds** — Each child box must be nonempty and enclose its entire
   subtree. Allow for rounding in your object tests when sizing the box.
 
-A full walk of a valid tree takes at most three steps per node.
-Each child takes one step to descend or yield an ID, and returning
-to the parent takes one more.
+On a valid tree, three steps per node are enough to finish any search.
 
 <div id="spatial-bvh--struct-bvh"></div>
 
 ### Bvh
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L132" title="View the first implementation of Bvh on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L137" title="View the first implementation of Bvh on GitHub">Source</a></p>
 
 A tree in an array of [`BvhNode`](spatial.md#spatial-bvh--struct-bvhnode).
 
@@ -129,7 +134,7 @@ A tree in an array of [`BvhNode`](spatial.md#spatial-bvh--struct-bvhnode).
 
 #### `nibe_gpu::spatial::bvh::Bvh`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L132" title="View Bvh on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L137" title="View Bvh on GitHub">Source</a></p>
 
 ```wgsl
 public struct Bvh {
@@ -156,7 +161,7 @@ Fields:
 
 ### BvhCursor
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L357" title="View the first implementation of BvhCursor on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L397" title="View the first implementation of BvhCursor on GitHub">Source</a></p>
 
 A stackless walk. Read only `index`, `done` and `id`.
 
@@ -166,7 +171,7 @@ A stackless walk. Read only `index`, `done` and `id`.
 
 #### `nibe_gpu::spatial::bvh::BvhCursor`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L357" title="View BvhCursor on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L397" title="View BvhCursor on GitHub">Source</a></p>
 
 ```wgsl
 public struct BvhCursor {
@@ -174,6 +179,7 @@ public struct BvhCursor {
     done: bool,
     id: u32,
     base: u32,
+    root: u32,
     single: bool,
     phase: u32,
     previous: u32,
@@ -196,6 +202,8 @@ Fields:
 
 - `base: u32`
 
+- `root: u32`
+
 - `single: bool`
 
 - `phase: u32`
@@ -210,7 +218,7 @@ Fields:
 
 ### BvhNearestQuery
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L271" title="View the first implementation of BvhNearestQuery on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L310" title="View the first implementation of BvhNearestQuery on GitHub">Source</a></p>
 
 State of a [`bvh_nearest`](spatial.md#spatial-bvh--fn-bvh_nearest) query. Read its fields only.
 
@@ -220,7 +228,7 @@ State of a [`bvh_nearest`](spatial.md#spatial-bvh--fn-bvh_nearest) query. Read i
 
 #### `nibe_gpu::spatial::bvh::BvhNearestQuery`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L271" title="View BvhNearestQuery on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L310" title="View BvhNearestQuery on GitHub">Source</a></p>
 
 ```wgsl
 public struct BvhNearestQuery {
@@ -237,7 +245,7 @@ Fields:
 
 - `cursor: BvhCursor`
 
-  Traversal state for callers that load their own nodes.
+  Use `cursor.index` and `cursor.done` when loading nodes yourself.
 
 - `id: u32`
 
@@ -267,7 +275,7 @@ Fields:
 
 ### BvhNode
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L112" title="View the first implementation of BvhNode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L117" title="View the first implementation of BvhNode on GitHub">Source</a></p>
 
 Two child boxes and their references, aligned to 16 bytes with a
 64-byte stride. Each vector and its following word occupy 16 bytes
@@ -279,7 +287,7 @@ under the [WGSL layout rules](https://www.w3.org/TR/WGSL/#memory-layouts).
 
 #### `nibe_gpu::spatial::bvh::BvhNode`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L112" title="View BvhNode on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L117" title="View BvhNode on GitHub">Source</a></p>
 
 ```wgsl
 public struct BvhNode {
@@ -336,7 +344,7 @@ Fields:
 
 ### BvhOverlapQuery
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L151" title="View the first implementation of BvhOverlapQuery on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L156" title="View the first implementation of BvhOverlapQuery on GitHub">Source</a></p>
 
 State of a [`bvh_overlap`](spatial.md#spatial-bvh--fn-bvh_overlap) query. Read its fields only.
 
@@ -346,21 +354,22 @@ State of a [`bvh_overlap`](spatial.md#spatial-bvh--fn-bvh_overlap) query. Read i
 
 #### `nibe_gpu::spatial::bvh::BvhOverlapQuery`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L151" title="View BvhOverlapQuery on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L156" title="View BvhOverlapQuery on GitHub">Source</a></p>
 
 ```wgsl
 public struct BvhOverlapQuery {
-    cursor: BvhCursor,
+    cursor: BvhPosition,
     id: u32,
     region: Box_3d_f32,
+    waiting: array<u32, stack_size>,
 }
 ```
 
 Fields:
 
-- `cursor: BvhCursor`
+- `cursor: BvhPosition`
 
-  Traversal state for callers that load their own nodes.
+  Use `cursor.index` and `cursor.done` when loading nodes yourself.
 
 - `id: u32`
 
@@ -370,6 +379,66 @@ Fields:
 
   Query box.
 
+- `waiting: array<u32, stack_size>`
+
+</div>
+
+</div>
+
+<div id="spatial-bvh--struct-bvhposition"></div>
+
+### BvhPosition
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L478" title="View the first implementation of BvhPosition on GitHub">Source</a></p>
+
+Tracks a ray or overlap search. Read only `index` and `done`.
+
+<div class="nibe-variants" data-family="BvhPosition" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::bvh::BvhPosition">
+
+#### `nibe_gpu::spatial::bvh::BvhPosition`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L478" title="View BvhPosition on GitHub">Source</a></p>
+
+```wgsl
+public struct BvhPosition {
+    index: u32,
+    done: bool,
+    leaf: bool,
+    leaf_id: u32,
+    bound: f32,
+    top: u32,
+    leaves: u32,
+    climbing: bool,
+    climb: BvhCursor,
+}
+```
+
+Fields:
+
+- `index: u32`
+
+  While `done` is false, load this array index. It includes the tree offset.
+
+- `done: bool`
+
+  When `true`, stop calling the step function.
+
+- `leaf: bool`
+
+- `leaf_id: u32`
+
+- `bound: f32`
+
+- `top: u32`
+
+- `leaves: u32`
+
+- `climbing: bool`
+
+- `climb: BvhCursor`
+
 </div>
 
 </div>
@@ -378,7 +447,7 @@ Fields:
 
 ### BvhRayQuery
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L183" title="View the first implementation of BvhRayQuery on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L200" title="View the first implementation of BvhRayQuery on GitHub">Source</a></p>
 
 State of a [`bvh_ray`](spatial.md#spatial-bvh--fn-bvh_ray) query. Read its fields only.
 
@@ -388,11 +457,11 @@ State of a [`bvh_ray`](spatial.md#spatial-bvh--fn-bvh_ray) query. Read its field
 
 #### `nibe_gpu::spatial::bvh::BvhRayQuery`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L183" title="View BvhRayQuery on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L200" title="View BvhRayQuery on GitHub">Source</a></p>
 
 ```wgsl
 public struct BvhRayQuery {
-    cursor: BvhCursor,
+    cursor: BvhPosition,
     id: u32,
     found: bool,
     best_id: u32,
@@ -401,14 +470,16 @@ public struct BvhRayQuery {
     t_min: f32,
     t_max: f32,
     end: f32,
+    bounds: array<f32, stack_size>,
+    waiting: array<u32, stack_size>,
 }
 ```
 
 Fields:
 
-- `cursor: BvhCursor`
+- `cursor: BvhPosition`
 
-  Traversal state for callers that load their own nodes.
+  Use `cursor.index` and `cursor.done` when loading nodes yourself.
 
 - `id: u32`
 
@@ -440,6 +511,10 @@ Fields:
 
 - `end: f32`
 
+- `bounds: array<f32, stack_size>`
+
+- `waiting: array<u32, stack_size>`
+
 </div>
 
 </div>
@@ -448,7 +523,7 @@ Fields:
 
 ### bvh_cursor
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L371" title="View the first implementation of bvh_cursor on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L414" title="View the first implementation of bvh_cursor on GitHub">Source</a></p>
 
 Starts at the root of `tree`, or finishes immediately on an empty view.
 
@@ -458,7 +533,7 @@ Starts at the root of `tree`, or finishes immediately on an empty view.
 
 #### `nibe_gpu::spatial::bvh::bvh_cursor`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L371" title="View bvh_cursor on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L414" title="View bvh_cursor on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -473,7 +548,7 @@ public fn bvh_cursor(tree: Bvh) -> BvhCursor
 
 ### bvh_nearest
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L305" title="View the first implementation of bvh_nearest on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L344" title="View the first implementation of bvh_nearest on GitHub">Source</a></p>
 
 Starts a search around `point` within `max_distance_squared`.
 Pass `radius * radius` for a nonnegative radius. To find the nearest
@@ -499,7 +574,7 @@ ID. See [Metal endpoint hits](../known_issues.md#metal-bvh-endpoint-hits).
 
 #### `nibe_gpu::spatial::bvh::bvh_nearest`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L305" title="View bvh_nearest on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L344" title="View bvh_nearest on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -514,7 +589,7 @@ public fn bvh_nearest(tree: Bvh, point: vec3f, max_distance_squared: f32) -> Bvh
 
 ### bvh_nearest_accept
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L332" title="View the first implementation of bvh_nearest_accept on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L371" title="View the first implementation of bvh_nearest_accept on GitHub">Source</a></p>
 
 Returns `true` if the current candidate wins and updates `found`,
 `best_id` and `distance_squared`. Call after a successful next step with
@@ -530,7 +605,7 @@ that reach it, but WGSL can change them before the call.
 
 #### `nibe_gpu::spatial::bvh::bvh_nearest_accept`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L332" title="View bvh_nearest_accept on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L371" title="View bvh_nearest_accept on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -545,7 +620,7 @@ public fn bvh_nearest_accept(q: ptr<function, BvhNearestQuery>, value: f32) -> b
 
 ### bvh_nearest_next
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L312" title="View the first implementation of bvh_nearest_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L351" title="View the first implementation of bvh_nearest_next on GitHub">Source</a></p>
 
 Advances [`bvh_nearest`](spatial.md#spatial-bvh--fn-bvh_nearest) to the next candidate in `nodes`. Returns
 `true` with its object ID in `q.id`, or `false` when exhausted.
@@ -556,7 +631,7 @@ Advances [`bvh_nearest`](spatial.md#spatial-bvh--fn-bvh_nearest) to the next can
 
 #### `nibe_gpu::spatial::bvh::bvh_nearest_next`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L312" title="View bvh_nearest_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L351" title="View bvh_nearest_next on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -571,11 +646,11 @@ public fn bvh_nearest_next(q: ptr<function, BvhNearestQuery>, nodes: ptr<storage
 
 ### bvh_nearest_step
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L474" title="View the first implementation of bvh_nearest_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L504" title="View the first implementation of bvh_nearest_step on GitHub">Source</a></p>
 
-Advances a live [`bvh_nearest`](spatial.md#spatial-bvh--fn-bvh_nearest) query
-using the node at `q.cursor.index`. Returns `true` for a candidate
-in `q.id`. Continue until `q.cursor.done`.
+Advances [`bvh_nearest`](spatial.md#spatial-bvh--fn-bvh_nearest) by one step. While `q.cursor.done` is false,
+pass the node at `q.cursor.index`. A `true` result puts a candidate ID
+in `q.id`. On `false`, check `q.cursor.done` again.
 
 <div class="nibe-variants" data-family="bvh_nearest_step" data-axes="">
 
@@ -583,7 +658,7 @@ in `q.id`. Continue until `q.cursor.done`.
 
 #### `nibe_gpu::spatial::bvh::bvh_nearest_step`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L474" title="View bvh_nearest_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L504" title="View bvh_nearest_step on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -598,7 +673,7 @@ public fn bvh_nearest_step(q: ptr<function, BvhNearestQuery>, node: BvhNode) -> 
 
 ### bvh_node_count
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L146" title="View the first implementation of bvh_node_count on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L151" title="View the first implementation of bvh_node_count on GitHub">Source</a></p>
 
 Returns the number of [`BvhNode`](spatial.md#spatial-bvh--struct-bvhnode) elements needed for `count` objects.
 
@@ -608,7 +683,7 @@ Returns the number of [`BvhNode`](spatial.md#spatial-bvh--struct-bvhnode) elemen
 
 #### `nibe_gpu::spatial::bvh::bvh_node_count`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L146" title="View bvh_node_count on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L151" title="View bvh_node_count on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -623,7 +698,7 @@ public fn bvh_node_count(count: u32) -> u32
 
 ### bvh_overlap
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L163" title="View the first implementation of bvh_overlap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L171" title="View the first implementation of bvh_overlap on GitHub">Source</a></p>
 
 Starts a search for boxes overlapping `region`, including touching
 faces, edges and corners. An empty region gives no candidates.
@@ -634,7 +709,7 @@ faces, edges and corners. An empty region gives no candidates.
 
 #### `nibe_gpu::spatial::bvh::bvh_overlap`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L163" title="View bvh_overlap on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L171" title="View bvh_overlap on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -649,7 +724,7 @@ public fn bvh_overlap(tree: Bvh, region: Box_3d_f32) -> BvhOverlapQuery
 
 ### bvh_overlap_next
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L169" title="View the first implementation of bvh_overlap_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L180" title="View the first implementation of bvh_overlap_next on GitHub">Source</a></p>
 
 Advances [`bvh_overlap`](spatial.md#spatial-bvh--fn-bvh_overlap) to the next candidate in `nodes`. Returns
 `true` with its object ID in `q.id`, or `false` when exhausted.
@@ -660,7 +735,7 @@ Advances [`bvh_overlap`](spatial.md#spatial-bvh--fn-bvh_overlap) to the next can
 
 #### `nibe_gpu::spatial::bvh::bvh_overlap_next`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L169" title="View bvh_overlap_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L180" title="View bvh_overlap_next on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -675,11 +750,11 @@ public fn bvh_overlap_next(q: ptr<function, BvhOverlapQuery>, nodes: ptr<storage
 
 ### bvh_overlap_step
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L425" title="View the first implementation of bvh_overlap_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L524" title="View the first implementation of bvh_overlap_step on GitHub">Source</a></p>
 
-Advances a live [`bvh_overlap`](spatial.md#spatial-bvh--fn-bvh_overlap) query
-using the node at `q.cursor.index`. Returns `true` for a candidate
-in `q.id`. Continue until `q.cursor.done`.
+Advances [`bvh_overlap`](spatial.md#spatial-bvh--fn-bvh_overlap) by one step. While `q.cursor.done` is false,
+pass the node at `q.cursor.index`. A `true` result puts a candidate ID
+in `q.id`. On `false`, check `q.cursor.done` again.
 
 <div class="nibe-variants" data-family="bvh_overlap_step" data-axes="">
 
@@ -687,7 +762,7 @@ in `q.id`. Continue until `q.cursor.done`.
 
 #### `nibe_gpu::spatial::bvh::bvh_overlap_step`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L425" title="View bvh_overlap_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L524" title="View bvh_overlap_step on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -702,7 +777,7 @@ public fn bvh_overlap_step(q: ptr<function, BvhOverlapQuery>, node: BvhNode) -> 
 
 ### bvh_ray
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L221" title="View the first implementation of bvh_ray on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L241" title="View the first implementation of bvh_ray on GitHub">Source</a></p>
 
 Starts a ray search over the inclusive interval `t_min` to `t_max`.
 For a segment from `a` to `b`, use origin `a`, direction `b - a` and
@@ -715,10 +790,8 @@ interval gives no candidates. The box test can include near misses,
 as described by
 [`nibe_gpu::geom::box::box_ray_interval_conservative_3d`](geom.md#geom-box--fn-box_ray_interval_conservative_3d).
 
-Known issue: Metal fast math can miss grazing hits. See
-[known issues](../known_issues.md#fast-math-on-metal). On an Apple
-M1 Max, a loop accepting a constant hit at the upper endpoint also
-gave incorrect IDs. See [Metal endpoint hits](../known_issues.md#metal-bvh-endpoint-hits).
+Known issue on Metal. With [fast math](../known_issues.md#fast-math-on-metal),
+the search can skip a box if the ray just touches an edge or corner.
 
 <div class="nibe-variants" data-family="bvh_ray" data-axes="">
 
@@ -726,7 +799,7 @@ gave incorrect IDs. See [Metal endpoint hits](../known_issues.md#metal-bvh-endpo
 
 #### `nibe_gpu::spatial::bvh::bvh_ray`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L221" title="View bvh_ray on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L241" title="View bvh_ray on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -741,7 +814,7 @@ public fn bvh_ray(tree: Bvh, origin: vec3f, direction: vec3f, t_min: f32, t_max:
 
 ### bvh_ray_accept
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L254" title="View the first implementation of bvh_ray_accept on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L287" title="View the first implementation of bvh_ray_accept on GitHub">Source</a></p>
 
 Returns `true` if the current candidate wins and updates `found`,
 `best_id` and `t_max`. Call after a successful next step with
@@ -757,7 +830,7 @@ that reach it, but WGSL can change them before the call.
 
 #### `nibe_gpu::spatial::bvh::bvh_ray_accept`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L254" title="View bvh_ray_accept on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L287" title="View bvh_ray_accept on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -772,7 +845,7 @@ public fn bvh_ray_accept(q: ptr<function, BvhRayQuery>, value: f32) -> bool
 
 ### bvh_ray_next
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L234" title="View the first implementation of bvh_ray_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L261" title="View the first implementation of bvh_ray_next on GitHub">Source</a></p>
 
 Advances [`bvh_ray`](spatial.md#spatial-bvh--fn-bvh_ray) to the next candidate in `nodes`. Returns
 `true` with its object ID in `q.id`, or `false` when exhausted.
@@ -783,7 +856,7 @@ Advances [`bvh_ray`](spatial.md#spatial-bvh--fn-bvh_ray) to the next candidate i
 
 #### `nibe_gpu::spatial::bvh::bvh_ray_next`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L234" title="View bvh_ray_next on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L261" title="View bvh_ray_next on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -798,11 +871,11 @@ public fn bvh_ray_next(q: ptr<function, BvhRayQuery>, nodes: ptr<storage, array<
 
 ### bvh_ray_step
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L442" title="View the first implementation of bvh_ray_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L644" title="View the first implementation of bvh_ray_step on GitHub">Source</a></p>
 
-Advances a live [`bvh_ray`](spatial.md#spatial-bvh--fn-bvh_ray) query
-using the node at `q.cursor.index`. Returns `true` for a candidate
-in `q.id`. Continue until `q.cursor.done`.
+Advances [`bvh_ray`](spatial.md#spatial-bvh--fn-bvh_ray) by one step. While `q.cursor.done` is false,
+pass the node at `q.cursor.index`. A `true` result puts a candidate ID
+in `q.id`. On `false`, check `q.cursor.done` again.
 
 <div class="nibe-variants" data-family="bvh_ray_step" data-axes="">
 
@@ -810,7 +883,7 @@ in `q.id`. Continue until `q.cursor.done`.
 
 #### `nibe_gpu::spatial::bvh::bvh_ray_step`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L442" title="View bvh_ray_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L644" title="View bvh_ray_step on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -825,7 +898,7 @@ public fn bvh_ray_step(q: ptr<function, BvhRayQuery>, node: BvhNode) -> bool
 
 ### bvh_step
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L382" title="View the first implementation of bvh_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L434" title="View the first implementation of bvh_step on GitHub">Source</a></p>
 
 Advances a live cursor by one node visit. Supply the node at `c.index`,
 which children still qualify and whether to prefer the right child.
@@ -841,7 +914,7 @@ stepping until `c.done`. A node can be requested again after a child.
 
 #### `nibe_gpu::spatial::bvh::bvh_step`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L382" title="View bvh_step on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L434" title="View bvh_step on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -856,7 +929,7 @@ public fn bvh_step(c: ptr<function, BvhCursor>, node: BvhNode, left: bool, right
 
 ### bvh_view
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L141" title="View the first implementation of bvh_view on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L146" title="View the first implementation of bvh_view on GitHub">Source</a></p>
 
 Returns a view starting at `offset` nodes, with `count` objects.
 The node range must fit the buffer and all indices must fit `u32`.
@@ -867,7 +940,7 @@ The node range must fit the buffer and all indices must fit `u32`.
 
 #### `nibe_gpu::spatial::bvh::bvh_view`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L141" title="View bvh_view on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/bvh.wesl#L146" title="View bvh_view on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

@@ -6,7 +6,7 @@
 //! indices in `ids` first.
 import nibe_gpu::geom::box::{Box_3d_f32, box_overlaps_3d_f32, box_ray_interval_conservative_3d};
 import nibe_gpu::geom::triangle::triangle_ray_intersection;
-import nibe_gpu::spatial::bvh::{
+import package::bvh_before::{
     BvhNode, bvh_view, bvh_ray, bvh_ray_step, bvh_ray_accept, bvh_overlap, bvh_overlap_step,
 };
 
