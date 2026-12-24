@@ -1,0 +1,696 @@
+//! Fit a small rotated box, or
+//! [oriented bounding box](https://en.wikipedia.org/wiki/Minimum_bounding_box),
+//! around a set of points in 2D or 3D. A box that can turn often fits much more
+//! tightly than an axis-aligned one, so visibility and collision tests reject
+//! more.
+//!
+//! ### Fitting a box
+//!
+//! Loop over the points three times to choose the box's orientation, then once
+//! more to measure the box. Only a few extreme points are kept between loops, so
+//! the set can have any size.
+//!
+//! ```wesl
+//! import nibe_gpu::geom::box::{box_empty_3d_f32, box_expand_3d_f32};
+//! import nibe_gpu::geom::box_fit::{
+//!     box_frame_identity_3d, box_frame_local_3d, box_frame_pad_3d,
+//!     extreme_points_init_3d, extreme_points_push_3d, min_volume_frame,
+//! };
+//!
+//! // Choose the orientation. Each pass usually improves on the one before.
+//! var frame = box_frame_identity_3d();
+//! for (var pass_index = 0u; pass_index < 3u; pass_index++) {
+//!     var extremes = extreme_points_init_3d(frame);
+//!     for (var i = 0u; i < count; i++) {
+//!         extreme_points_push_3d(&extremes, points[i]);
+//!     }
+//!     frame = min_volume_frame(&extremes);
+//! }
+//!
+//! // Measure the box in that orientation, then pad it against rounding.
+//! var box = box_empty_3d_f32();
+//! for (var i = 0u; i < count; i++) {
+//!     box = box_expand_3d_f32(box, box_frame_local_3d(frame, points[i]));
+//! }
+//! box = box_frame_pad_3d(box);
+//! ```
+//!
+//! The fitted box holds the points `frame.linear * p + frame.translation` for
+//! the points `p` of `box`. Pass `box`, `frame.linear` and `frame.translation`
+//! to functions that take an oriented box, such as
+//! [`frustum_overlaps_oriented_box`](nibe_gpu::geom::frustum::frustum_overlaps_oriented_box).
+//!
+//! ### Choosing what to minimize
+//!
+//! In 3D, use [`min_volume_frame`] or [`min_surface_area_frame`]. A smaller
+//! surface area is usually better for ray tests and culling, because the chance
+//! that a random line hits a box is proportional to its surface area. In 2D, use
+//! [`min_area_frame`] or [`min_perimeter_frame`].
+//!
+//! ### How tight the box is
+//!
+//! The padded box always holds every point, but it is approximate: usually close
+//! to the smallest possible box, not equal to it. Points that fill a box and
+//! include its corners recover that box, up to rounding and padding.
+//!
+//! This table compares fitted boxes, before padding, with the best ones found by a
+//! much slower search. It covers 216 sets of 4 to 40 points in 3D and 96 sets of 3
+//! to 40 points in 2D, including boxes, random clouds, spheres, cylinders, flat
+//! sets and needles. They come from random seeds 1, 2 and 3 of
+//! `misc/tools/references/geom/box_fit_sweep.py`, run on an Apple M1 Max with
+//! Metal. These are measurements, not guarantees.
+//!
+//! | Measure | Average excess, 2 passes | Worst, 2 passes | Average excess, 3 passes | Worst, 3 passes |
+//! | --- | --- | --- | --- | --- |
+//! | Volume | 0.6% | 18% | 0.3% | 5.1% |
+//! | Surface area | 0.3% | 8.5% | 0.3% | 6.1% |
+//! | Area (2D) | 1.0% | 21% | 0.2% | 2.5% |
+//! | Perimeter (2D) | 0.1% | 1.6% | 0.1% | 0.9% |
+//!
+//! With three passes, boxes around 18 larger shapes of 4096 points were at most
+//! 3.8% larger than the box along the shape's own axes.
+//!
+//! The third pass matters most for flat sets and long, thin ones. One pass is
+//! enough for a box given by its corners.
+//!
+//! A fitted box can be slightly larger than the axis-aligned box. The largest
+//! difference with three passes was 0.7%, in 2D. If that matters, measure both and
+//! keep the smaller one.
+//!
+//! ### Splitting the work
+//!
+//! Points can be divided into groups, such as one per invocation:
+//!
+//! - Give every group the same starting frame, then combine the groups' extreme
+//!   points with [`extreme_points_merge`].
+//! - Choose the new frame once and share it. Merging in a different order can
+//!   keep different points, and so give a different frame. Boxes measured in
+//!   different frames cannot be combined.
+//! - Combine the boxes with [`box_union`](nibe_gpu::geom::box::box_union), then pad
+//!   the result once.
+//!
+//! [`ExtremePoints_3d`] takes 896 bytes. Storing one for each of 64 invocations
+//! needs 56 KiB, more than three times WebGPU's default limit for workgroup
+//! storage.
+
+// Provenance: original Nibe code.
+//
+// The smallest box around a point set has sides that touch edges of the set's
+// convex hull. With one axis held fixed, this makes the best turn about it a
+// rectangle problem in the plane: one side of the best rectangle lies along an
+// edge of the projected hull. That holds for all four measures used here. In 3D,
+// the search turns about each axis in turn until no turn helps. It can stop at a
+// box that only a turn about a slanted axis would improve, so it starts from
+// several orientations.
+//
+// Only extreme points take part. In the space of a frame, which scales the
+// previous box to a cube, they are the farthest points along evenly spread
+// directions. Every corner of a box is the farthest point along at least one of
+// them, whatever the box's rotation.
+import nibe_gpu::geom::box::{Box_2d_f32, Box_3d_f32, box_is_empty_2d_f32, box_is_empty_3d_f32};
+import nibe_gpu::math::vector::{normalize_or_vec2f, normalize_or_vec3f};
+import nibe_gpu::transforms::frame::frame_from_tangent;
+import nibe_gpu::transforms::quaternion::quat_to_mat3;
+
+{# Search directions as (x, y, z) components. Each also stands for its opposite. #}
+{% set directions_2d = [(1, 0), (0, 1), (1, 1), (1, -1), (1, 0.41421356), (1, -0.41421356), (0.41421356, 1), (-0.41421356, 1)] %}
+{% set directions_3d = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1), (1, 1, -1), (1, -1, 1), (1, -1, -1), (1, 1, 0), (1, -1, 0), (1, 0, 1), (1, 0, -1), (0, 1, 1), (0, 1, -1), (2, 1, 1), (2, 1, -1), (2, -1, 1), (2, -1, -1), (1, 2, 1), (1, 2, -1), (-1, 2, 1), (-1, 2, -1), (1, 1, 2), (1, -1, 2), (-1, 1, 2), (-1, -1, 2)] %}
+{% set count_3d = directions_3d | length * 2 %}
+
+// Extents below this fraction of the set's size count as this size. A flat set
+// then still gets a tight outline, although every box around it has no volume.
+const min_extent = 9.5367431640625e-7;
+
+// Turns tried from each starting orientation. Most searches stop sooner.
+const max_turns = 24u;
+
+// A turn must shrink the measure by this factor, so rounding cannot keep the
+// search going.
+const required_shrink = 0.999999;
+
+// Rotations spread evenly over the distinct orientations of a cube. Every
+// orientation is within about 30 degrees of one of them. Not quite unit length.
+const start_count = 16u;
+const start_rotations = array<vec4f, start_count>(
+    vec4f(0.0, 0.0, 0.0, 1.0),
+    vec4f(0.349, -0.148, -0.364, 0.851),
+    vec4f(-0.012, -0.696, 0.486, 0.528),
+    vec4f(0.358, 0.170, 0.916, 0.061),
+    vec4f(0.150, 0.882, 0.154, 0.419),
+    vec4f(-0.910, -0.016, -0.110, 0.398),
+    vec4f(-0.657, -0.271, -0.643, 0.286),
+    vec4f(0.022, -0.580, -0.355, 0.733),
+    vec4f(0.756, 0.294, 0.585, 0.022),
+    vec4f(-0.401, -0.321, -0.201, 0.834),
+    vec4f(0.268, -0.659, 0.522, 0.470),
+    vec4f(0.604, -0.518, 0.559, 0.232),
+    vec4f(-0.513, -0.248, -0.812, 0.126),
+    vec4f(-0.479, 0.708, -0.436, 0.282),
+    vec4f(0.399, 0.374, -0.701, 0.458),
+    vec4f(0.607, 0.438, 0.608, 0.263),
+);
+{% macro axis_dot(v, d) -%}
+{%- set ns = namespace(text="") %}
+{%- for c in d %}
+{%- if c != 0 %}
+{%- set name = v ~ "." ~ ["x", "y", "z"][loop.index0] %}
+{%- set size = name if c in [1, -1] else (c | abs) ~ " * " ~ name %}
+{%- set ns.text = ns.text ~ ((" - " if c < 0 else " + ") if ns.text else ("-" if c < 0 else "")) ~ size %}
+{%- endif %}
+{%- endfor %}
+{{- ns.text }}
+{%- endmacro %}
+{% for t in types(kind="float") if t.lanes in [2, 3] %}
+{% set directions = directions_2d if t.lanes == 2 else directions_3d %}
+{% set count = directions | length * 2 %}
+{% set mat = "mat" ~ t.lanes ~ "x" ~ t.lanes ~ "f" %}
+
+/// The orientation and position of a fitted box.
+///
+/// Start from [`box_frame_identity`]. The functions that choose an orientation
+/// return a better frame.
+///
+/// A point `p` in the box's own coordinates is at `linear * p + translation`.
+{{ variant("BoxFrame", dim=t.dim) }}
+public struct BoxFrame_{{ t.dim }} {
+    /// A rotation matrix. Its columns are the directions of the box's axes.
+    linear: {{ mat }},
+
+    /// A point near the centre of the box. It becomes the origin of the box's
+    /// coordinates, which keeps rounding small for points far from zero.
+    translation: {{ t.wgsl }},
+
+    /// Approximate half-extents of the box along its axes, all above zero.
+    /// These only guide the next pass. Measure the box itself with
+    /// [`box_frame_local`].
+    scale: {{ t.wgsl }},
+}
+
+/// Points of a set that lie farthest out in {{ count }} directions.
+///
+/// Create one with [`extreme_points_init`], then add points with
+/// [`extreme_points_push`].
+{{ variant("ExtremePoints", dim=t.dim) }}
+public struct ExtremePoints_{{ t.dim }} {
+    /// The frame given to [`extreme_points_init`].
+    frame: BoxFrame_{{ t.dim }},
+
+    /// Zero until a point is added, then one. While it is zero, `points` has no
+    /// meaning.
+    has_points: u32,
+
+    /// The extreme points, in coordinates of `frame` divided by its `scale`. A
+    /// point can appear several times.
+    points: array<{{ t.wgsl }}, {{ count }}>,
+}
+
+/// Returns a frame aligned with the coordinate axes, with its origin at zero.
+/// Use it for the first pass over the points.
+///
+{{ variant("box_frame_identity", dim=t.dim) }}
+@must_use
+public fn box_frame_identity_{{ t.dim }}() -> BoxFrame_{{ t.dim }} {
+    {% if t.lanes == 2 %}
+    let linear = mat2x2f(vec2f(1.0, 0.0), vec2f(0.0, 1.0));
+    {% else %}
+    let linear = mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    {% endif %}
+    return BoxFrame_{{ t.dim }}(linear, {{ t.zero }}, {{ t.one }});
+}
+
+/// Returns `point` in the coordinates of `frame`.
+///
+/// Expand a [`Box_{{ t.dim }}_f32`](nibe_gpu::geom::box::Box_{{ t.dim }}_f32) with the
+/// result for every point to measure the fitted box, then pad it with
+/// [`box_frame_pad_{{ t.dim }}`].
+///
+{{ variant("box_frame_local", dim=t.dim) }}
+@must_use
+public fn box_frame_local_{{ t.dim }}(frame: BoxFrame_{{ t.dim }}, point: {{ t.wgsl }}) -> {{ t.wgsl }} {
+    // Vector times matrix multiplies by the transpose, the inverse rotation.
+    return (point - frame.translation) * frame.linear;
+}
+
+/// Returns `box` enlarged just enough to cover the rounding in
+/// [`box_frame_local`], so that the fitted box really holds every point.
+///
+/// `box` must be measured with `box_frame_local`, in a frame returned by one of
+/// this module's functions. Pad once, after adding every point.
+///
+/// Every side moves out by 2^-17 of the distance from the frame's origin to the
+/// farthest corner of `box`. An empty box is returned unchanged.
+///
+/// The padding covers the box as described by the exact values of `linear` and
+/// `translation`. It does not cover rounding in later calculations. For example,
+/// computing a corner's position rounds it to `f32`, which matters most when
+/// `translation` is large.
+///
+/// Known issue: with fast math enabled (the default on Metal through wgpu), the
+/// compiler may rewrite `box_frame_local` to rotate the point and the translation
+/// separately. Its rounding error would then grow with the distance from zero, and
+/// could exceed the padding for a small box far away. This is inferred from the
+/// arithmetic and has not been observed. See
+/// [known issues](../known_issues.md#fast-math-on-metal).
+///
+{{ variant("box_frame_pad", dim=t.dim) }}
+@must_use
+public fn box_frame_pad_{{ t.dim }}(box: Box_{{ t.dim }}_f32) -> Box_{{ t.dim }}_f32 {
+    if box_is_empty_{{ t.dim }}_f32(box) {
+        return box;
+    }
+    // The box is defined by the exact inverse of `linear`, but `box_frame_local`
+    // uses the transpose. With e = 2^-23 and d the distance from the origin, the
+    // error in one coordinate has two parts. WGSL lets a sum or product round
+    // either way, by up to e. It allows errors of 2e for `inverseSqrt` and 2.5e
+    // for division.
+    //
+    // - Measuring the point: 4e * d, for the subtraction, products and sums.
+    // - The matrix: if a column's length is off by k, the transpose and inverse
+    //   differ by 2k along it. Three squares and their sums cost 1.5e in a length,
+    //   `sqrt` 4.5e and division 2.5e, so `normalize` is off by up to 8.5e. In 3D,
+    //   `frame_from_tangent` then builds the second column from two cross products,
+    //   off by up to 15.2e, and the third from both, off by up to 25.8e. A cross
+    //   product also tilts a column by up to 2.2e. Together: 52e * d.
+    //
+    // Moving the sides rounds by another e * d. That makes 57e * d in all, within
+    // the margin of 64e * d. In 2D, both columns have the error of `normalize`.
+    let margin = length(max(abs(box.low), abs(box.high))) * 7.62939453125e-6;
+    return Box_{{ t.dim }}_f32(box.low - margin, box.high + margin);
+}
+
+/// Returns a collection with no points, for use with [`extreme_points_push`].
+///
+/// `frame` chooses the directions to search. Use [`box_frame_identity`] for
+/// the first pass, then the frame that the previous pass returned.
+///
+{{ variant("extreme_points_init", dim=t.dim) }}
+@must_use
+public fn extreme_points_init_{{ t.dim }}(frame: BoxFrame_{{ t.dim }}) -> ExtremePoints_{{ t.dim }} {
+    return ExtremePoints_{{ t.dim }}(frame, 0u, array<{{ t.wgsl }}, {{ count }}>());
+}
+
+// Replaces each extreme point that `q` lies beyond. `q` is in the scaled
+// coordinates of the frame. Comparing differences keeps far-off sets accurate.
+fn keep_extremes_{{ t.dim }}(extremes: ptr<function, ExtremePoints_{{ t.dim }}>, q: {{ t.wgsl }}) {
+    let first = (*extremes).has_points == 0u;
+    var offset = {{ t.zero }};
+    {% for d in directions %}
+
+    // Farthest along ({{ d | join(", ") }}), then the opposite way.
+    offset = q - (*extremes).points[{{ loop.index0 * 2 }}];
+    (*extremes).points[{{ loop.index0 * 2 }}] = select((*extremes).points[{{ loop.index0 * 2 }}], q, first || {{ axis_dot("offset", d) }} > 0.0);
+    offset = q - (*extremes).points[{{ loop.index0 * 2 + 1 }}];
+    (*extremes).points[{{ loop.index0 * 2 + 1 }}] = select((*extremes).points[{{ loop.index0 * 2 + 1 }}], q, first || {{ axis_dot("offset", d) }} < 0.0);
+    {% endfor %}
+    (*extremes).has_points = 1u;
+}
+
+/// Adds `point` to `extremes`.
+///
+/// `extremes` must come from [`extreme_points_init`]. When several points are
+/// equally far out, the first one added is kept, so a different order can give a
+/// slightly different box.
+///
+{{ variant("extreme_points_push", dim=t.dim) }}
+public fn extreme_points_push_{{ t.dim }}(extremes: ptr<function, ExtremePoints_{{ t.dim }}>, point: {{ t.wgsl }}) {
+    let q = box_frame_local_{{ t.dim }}((*extremes).frame, point) / (*extremes).frame.scale;
+    keep_extremes_{{ t.dim }}(extremes, q);
+}
+
+/// Returns the extreme points of the sets behind `a` and `b` together.
+///
+/// Both must have been created with the same frame. If one has no points, the
+/// result equals the other.
+///
+{{ variant("extreme_points_merge", dim=t.dim) }}
+@must_use
+public fn extreme_points_merge_{{ t.dim }}(a: ExtremePoints_{{ t.dim }}, b: ExtremePoints_{{ t.dim }}) -> ExtremePoints_{{ t.dim }} {
+    if a.has_points == 0u {
+        return b;
+    }
+    var merged = a;
+    if b.has_points != 0u {
+        var others = b.points;
+        for (var i = 0u; i < {{ count }}u; i++) {
+            keep_extremes_{{ t.dim }}(&merged, others[i]);
+        }
+    }
+    return merged;
+}
+{% endfor %}
+
+// Rectangles around the extreme points of a 2D set, or of a 3D set seen along
+// one axis.
+{% for dim, count in [("2d", directions_2d | length * 2), ("3d", count_3d)] %}
+
+// Returns the measure of a rectangle around the points of `p`, with one side
+// along the unit vector `along`. The measure is
+// `weights.x * width * depth + weights.y * (width + depth)`.
+fn rectangle_measure_{{ dim }}(p: ptr<function, array<vec2f, {{ count }}>>, along: vec2f, weights: vec2f) -> f32 {
+    var low = vec2f(0.0);
+    var high = vec2f(0.0);
+    for (var i = 0u; i < {{ count }}u; i++) {
+        let offset = (*p)[i] - (*p)[0];
+        let q = vec2f(dot(offset, along), along.x * offset.y - along.y * offset.x);
+        low = min(low, q);
+        high = max(high, q);
+    }
+    let size = max(high - low, vec2f(min_extent));
+    return weights.x * size.x * size.y + weights.y * (size.x + size.y);
+}
+
+// Returns the direction of one side of the rectangle around the points that has
+// the smallest measure. Returns (1, 0) when no direction is clearly better.
+//
+// Walks around the convex hull. Rounding can make the walk miss an edge or visit
+// a wrong one, which affects only how good the result is: each direction is
+// measured against every point.
+fn best_rectangle_{{ dim }}(p: ptr<function, array<vec2f, {{ count }}>>, weights: vec2f) -> vec2f {
+    // The leftmost point is on the hull.
+    var start = 0u;
+    for (var i = 1u; i < {{ count }}u; i++) {
+        let a = (*p)[i];
+        let b = (*p)[start];
+        if a.x < b.x || (a.x == b.x && a.y < b.y) {
+            start = i;
+        }
+    }
+
+    var best = vec2f(1.0, 0.0);
+    var best_measure = rectangle_measure_{{ dim }}(p, best, weights);
+    var current = start;
+    for (var step = 0u; step < {{ count }}u; step++) {
+        // Find the edge that leaves every other point on its left. Of points in
+        // line, take the farthest.
+        let from_point = (*p)[current];
+        var edge = vec2f(0.0);
+        var next = current;
+        for (var i = 0u; i < {{ count }}u; i++) {
+            let to_point = (*p)[i] - from_point;
+            let turn = edge.x * to_point.y - edge.y * to_point.x;
+            if turn < 0.0 || (turn == 0.0 && dot(to_point, to_point) > dot(edge, edge)) {
+                edge = to_point;
+                next = i;
+            }
+        }
+
+        // Measure the rectangle along it.
+        let along = normalize_or_vec2f(edge, vec2f(1.0, 0.0));
+        let measure = rectangle_measure_{{ dim }}(p, along, weights);
+        if measure < best_measure * required_shrink {
+            best = along;
+            best_measure = measure;
+        }
+        current = next;
+        if current == start {
+            break;
+        }
+    }
+    return best;
+}
+{% endfor %}
+{% for t in types(kind="float") if t.lanes in [2, 3] %}
+{% set count = (directions_2d if t.lanes == 2 else directions_3d) | length * 2 %}
+
+// Extreme points moved and scaled so the set is about one unit across, in the
+// orientation of the frame but without its uneven scale.
+struct UnitPoints_{{ t.dim }} {
+    points: array<{{ t.wgsl }}, {{ count }}>,
+    base: {{ t.wgsl }},
+    size: f32,
+}
+
+fn unit_points_{{ t.dim }}(extremes: ptr<function, ExtremePoints_{{ t.dim }}>) -> UnitPoints_{{ t.dim }} {
+    let scale = (*extremes).frame.scale;
+    let base = (*extremes).points[0];
+    var unit: UnitPoints_{{ t.dim }};
+    var reach = {{ t.zero }};
+    for (var i = 0u; i < {{ count }}u; i++) {
+        unit.points[i] = ((*extremes).points[i] - base) * scale;
+        reach = max(reach, abs(unit.points[i]));
+    }
+
+    // Coincident points have no size. Divide by one and leave them at zero.
+    let largest = {{ "max(reach.x, reach.y)" if t.lanes == 2 else "max(reach.x, max(reach.y, reach.z))" }};
+    let size = select(1.0, largest, largest > 0.0);
+    for (var i = 0u; i < {{ count }}u; i++) {
+        unit.points[i] = unit.points[i] / size;
+    }
+    unit.base = base * scale;
+    unit.size = size;
+    return unit;
+}
+
+// Returns the bounds of the points along the columns of `axes`.
+fn bounds_along_{{ t.dim }}(p: ptr<function, UnitPoints_{{ t.dim }}>, axes: mat{{ t.lanes }}x{{ t.lanes }}f) -> Box_{{ t.dim }}_f32 {
+    // The first point is at zero.
+    var low = {{ t.zero }};
+    var high = {{ t.zero }};
+    for (var i = 1u; i < {{ count }}u; i++) {
+        let q = (*p).points[i] * axes;
+        low = min(low, q);
+        high = max(high, q);
+    }
+    return Box_{{ t.dim }}_f32(low, high);
+}
+{% endfor %}
+
+// Chooses the frame for a 2D measure, with the weights of `rectangle_measure_2d`.
+fn fit_frame_2d(extremes: ptr<function, ExtremePoints_2d>, weights: vec2f) -> BoxFrame_2d {
+    let frame = (*extremes).frame;
+    if (*extremes).has_points == 0u {
+        return frame;
+    }
+
+    // Find the best rectangle around the extreme points.
+    var p = unit_points_2d(extremes);
+    var planar = p.points;
+    let along = best_rectangle_2d(&planar, weights);
+    let axes = mat2x2f(along, vec2f(-along.y, along.x));
+    let bounds = bounds_along_2d(&p, axes);
+
+    // Express it in the original coordinates. Normalizing again keeps rounding
+    // from building up over many passes.
+    let centre = axes * ((bounds.low + bounds.high) * 0.5);
+    let x_axis = normalize(frame.linear * along);
+    return BoxFrame_2d(
+        mat2x2f(x_axis, vec2f(-x_axis.y, x_axis.x)),
+        frame.translation + frame.linear * (p.base + centre * p.size),
+        max((bounds.high - bounds.low) * 0.5, vec2f(min_extent)) * p.size,
+    );
+}
+
+// Returns the volume of a box, or half its surface area when `by_area` is true.
+fn box_measure(bounds: Box_3d_f32, by_area: bool) -> f32 {
+    let size = max(bounds.high - bounds.low, vec3f(min_extent));
+    return select(size.x * size.y * size.z, dot(size, size.yzx), by_area);
+}
+
+// Turns `start` about one axis at a time, each time to the best angle, until no
+// turn helps.
+fn settle_axes(p: ptr<function, UnitPoints_3d>, start: mat3x3f, by_area: bool) -> mat3x3f {
+    var axes = start;
+    var idle_turns = 0u;
+    for (var turn = 0u; turn < max_turns && idle_turns < 3u; turn++) {
+        // Look along the first axis.
+        var planar = array<vec2f, {{ count_3d }}>();
+        var low = 0.0;
+        var high = 0.0;
+        for (var i = 0u; i < {{ count_3d }}u; i++) {
+            let q = (*p).points[i] * axes;
+            low = min(low, q.x);
+            high = max(high, q.x);
+            planar[i] = q.yz;
+        }
+        let height = max(high - low, min_extent);
+        let along = best_rectangle_3d(&planar, select(vec2f(height, 0.0), vec2f(1.0, height), by_area));
+        idle_turns = select(0u, idle_turns + 1u, along.x == 1.0 && along.y == 0.0);
+
+        // Turn the other two axes, then move the next axis into first place.
+        axes = mat3x3f(
+            along.x * axes[1] + along.y * axes[2],
+            along.x * axes[2] - along.y * axes[1],
+            axes[0],
+        );
+    }
+    return axes;
+}
+
+// Returns two orientations in the plane of a large triangle, each with its first
+// axis along a side. When the points form a box, one of these sides is an edge of
+// it. When they form a line, at least one first axis follows the line.
+fn triangle_axes(p: ptr<function, UnitPoints_3d>) -> array<mat3x3f, 2> {
+    // The first side joins the opposite extreme points that are farthest apart.
+    var a = vec3f(0.0);
+    var b = vec3f(0.0);
+    for (var i = 0u; i < {{ count_3d }}u; i += 2u) {
+        let side = (*p).points[i + 1u] - (*p).points[i];
+        if dot(side, side) > dot(b - a, b - a) {
+            a = (*p).points[i];
+            b = (*p).points[i + 1u];
+        }
+    }
+
+    // The third corner is the point farthest from that side.
+    let along = normalize_or_vec3f(b - a, vec3f(1.0, 0.0, 0.0));
+    var c = a;
+    var best_height = 0.0;
+    for (var i = 0u; i < {{ count_3d }}u; i++) {
+        let height = length(cross((*p).points[i] - a, along));
+        if height > best_height {
+            c = (*p).points[i];
+            best_height = height;
+        }
+    }
+
+    // On a line, the corner farther from `c` still gives a side along the line.
+    let side_a = normalize_or_vec3f(c - a, along);
+    let side_b = normalize_or_vec3f(c - b, along);
+    return array<mat3x3f, 2>(frame_from_tangent(side_a, b - a), frame_from_tangent(side_b, b - a));
+}
+
+// Returns fixed rotation `i`.
+fn start_axes(i: u32) -> mat3x3f {
+    return quat_to_mat3(normalize(start_rotations[i]));
+}
+
+// Chooses the frame with the smallest volume or surface area found.
+fn fit_frame_3d(extremes: ptr<function, ExtremePoints_3d>, by_area: bool) -> BoxFrame_3d {
+    let frame = (*extremes).frame;
+    if (*extremes).has_points == 0u {
+        return frame;
+    }
+    var p = unit_points_3d(extremes);
+
+    // Keep the current orientation unless something better turns up. It is also
+    // the first of the fixed rotations.
+    var best = start_axes(0u);
+    var best_measure = box_measure(bounds_along_3d(&p, best), by_area);
+
+    // Rank the fixed rotations and keep the best three.
+    var ranked = vec3u(0u);
+    var measures = vec3f(best_measure, 3.4e38, 3.4e38);
+    for (var i = 1u; i < start_count; i++) {
+        let measure = box_measure(bounds_along_3d(&p, start_axes(i)), by_area);
+        if measure < measures.x {
+            measures = vec3f(measure, measures.xy);
+            ranked = vec3u(i, ranked.xy);
+        } else if measure < measures.y {
+            measures = vec3f(measures.x, measure, measures.y);
+            ranked = vec3u(ranked.x, i, ranked.y);
+        } else if measure < measures.z {
+            measures.z = measure;
+            ranked.z = i;
+        }
+    }
+    var triangle = triangle_axes(&p);
+
+    // Improve each start and keep the best result.
+    for (var i = 0u; i < 5u; i++) {
+        var start = triangle[(i & 1u) ^ 1u];
+        if i < 3u {
+            start = start_axes(ranked[i]);
+        }
+        let axes = settle_axes(&p, start, by_area);
+        let measure = box_measure(bounds_along_3d(&p, axes), by_area);
+        if measure < best_measure {
+            best = axes;
+            best_measure = measure;
+        }
+    }
+
+    // Express it in the original coordinates. Rebuilding the rotation removes
+    // the rounding that the turns built up.
+    let bounds = bounds_along_3d(&p, best);
+    let centre = best * ((bounds.low + bounds.high) * 0.5);
+    let linear = frame.linear * best;
+    return BoxFrame_3d(
+        frame_from_tangent(normalize(linear[0]), linear[1]),
+        frame.translation + frame.linear * (p.base + centre * p.size),
+        max((bounds.high - bounds.low) * 0.5, vec3f(min_extent)) * p.size,
+    );
+}
+{% macro frame_result() -%}
+/// The box around the points in `extremes` is never larger than in the frame they
+/// started from, up to rounding. Those are only some of the set's points, so the
+/// box around the whole set can still grow. More passes usually help, but do not
+/// guarantee a smaller box.
+///
+/// With no points, returns the frame that `extremes` started from. The box then
+/// stays empty. Points on a line or in a plane, and a single point, give a box
+/// with almost no size in the missing directions. When comparing boxes, sizes
+/// below about 2^-20 of the set's size count as that size. Use
+/// [`box_pad`](nibe_gpu::geom::box::box_pad) if you need a minimum thickness.
+{%- endmacro %}
+
+/// Returns a frame for a box of small volume around the points in `extremes`.
+///
+/// This does not measure the box. Add every point again with
+/// [`box_frame_local_3d`], as the module introduction shows.
+///
+/// The result is approximate. In measurements with three passes, the box's volume
+/// was on average 0.3% above the smallest found by a much slower search, and at
+/// worst 5.1% above.
+///
+{{ frame_result() }}
+/// For a flat set, the box is chosen for a small area in the plane.
+///
+/// This is a long calculation. Run it once per set of points, not once per
+/// pixel or vertex. It does not change `extremes`.
+@must_use
+public fn min_volume_frame(extremes: ptr<function, ExtremePoints_3d>) -> BoxFrame_3d {
+    return fit_frame_3d(extremes, false);
+}
+
+/// Returns a frame for a box of small surface area around the points in
+/// `extremes`.
+///
+/// This does not measure the box. Add every point again with
+/// [`box_frame_local_3d`], as the module introduction shows.
+///
+/// The result is approximate. In measurements with three passes, the box's
+/// surface area was on average 0.3% above the smallest found by a much slower
+/// search, and at worst 6.1% above.
+///
+{{ frame_result() }}
+///
+/// This is a long calculation. Run it once per set of points, not once per
+/// pixel or vertex. It does not change `extremes`.
+@must_use
+public fn min_surface_area_frame(extremes: ptr<function, ExtremePoints_3d>) -> BoxFrame_3d {
+    return fit_frame_3d(extremes, true);
+}
+
+/// Returns a frame for a rectangle of small area around the points in
+/// `extremes`.
+///
+/// This does not measure the rectangle. Add every point again with
+/// [`box_frame_local_2d`].
+///
+/// The result is approximate. In measurements with three passes, the area was on
+/// average 0.2% above the smallest possible, and at worst 2.5% above.
+///
+{{ frame_result() }}
+///
+/// Does not change `extremes`.
+@must_use
+public fn min_area_frame(extremes: ptr<function, ExtremePoints_2d>) -> BoxFrame_2d {
+    return fit_frame_2d(extremes, vec2f(1.0, 0.0));
+}
+
+/// Returns a frame for a rectangle of small perimeter around the points in
+/// `extremes`.
+///
+/// This does not measure the rectangle. Add every point again with
+/// [`box_frame_local_2d`].
+///
+/// The result is approximate. In measurements with three passes, the perimeter was
+/// on average 0.1% above the smallest possible, and at worst 0.9% above.
+///
+{{ frame_result() }}
+///
+/// Does not change `extremes`.
+@must_use
+public fn min_perimeter_frame(extremes: ptr<function, ExtremePoints_2d>) -> BoxFrame_2d {
+    return fit_frame_2d(extremes, vec2f(0.0, 1.0));
+}
