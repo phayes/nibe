@@ -2039,3 +2039,335 @@ fn bilateral_weights_follow_edges_in_another_texture() {
         }
     }
 }
+
+/// Combines each channel of every texel inside a level of size `dims` that is
+/// within `radius` of `coord` along each axis in `axes`, using `pick`. Along the
+/// other axes it stays at `coord`.
+fn window_reference(
+    texels: &[f32],
+    dims: [u32; 3],
+    axes: &[usize],
+    coord: [i32; 3],
+    radius: i32,
+    pick: fn(f32, f32) -> f32,
+) -> [f32; 4] {
+    let [xs, ys, zs] = std::array::from_fn(|axis| {
+        let reach = if axes.contains(&axis) { radius } else { 0 };
+        (coord[axis] - reach).max(0)..(coord[axis] + reach + 1).min(dims[axis] as i32)
+    });
+    let [width, height, _] = dims.map(|n| n as i32);
+    zs.flat_map(|z| ys.clone().map(move |y| (y, z)))
+        .flat_map(|(y, z)| {
+            xs.clone()
+                .map(move |x| (x + width * (y + height * z)) as usize)
+        })
+        .map(|at| std::array::from_fn(|c| texels[4 * at + c]))
+        .reduce(|a: [f32; 4], b: [f32; 4]| std::array::from_fn(|c| pick(a[c], b[c])))
+        .unwrap()
+}
+
+/// Entry point prefix of `texture_morphology.wesl` and the function that picks
+/// one of two values.
+type MorphologyOperation = (&'static str, fn(f32, f32) -> f32);
+
+const MORPHOLOGY: [MorphologyOperation; 2] = [("erosion", f32::min), ("dilation", f32::max)];
+
+/// Entry point suffix, texture binding and axis of each pass of
+/// `texture_morphology.wesl`, for images and for volumes.
+const MORPHOLOGY_PASSES: [&[(&str, u32, usize)]; 2] = [
+    &[("x_2d", 0, 0), ("y_2d", 0, 1)],
+    &[("x_3d", 3, 0), ("y_3d", 3, 1), ("z_3d", 3, 2)],
+];
+
+#[test]
+fn morphology_passes_match_reference_at_every_texel() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let info = device.adapter_info();
+    eprintln!("adapter: {} ({:?})", info.name, info.backend);
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_morphology", false).into()),
+    });
+
+    // Exercise a second mip with its own size and data, each axis reduced in
+    // turn to one texel, and a row longer than the largest window.
+    let cases = [
+        (false, [10, 6, 1], 2),
+        (false, [1, 5, 1], 1),
+        (false, [5, 1, 1], 1),
+        (false, [150, 2, 1], 1),
+        (true, [6, 10, 7], 2),
+        (true, [1, 3, 4], 1),
+        (true, [3, 1, 4], 1),
+        (true, [3, 4, 1], 1),
+    ];
+    for (volume, dims, level_count) in cases {
+        // Mix negative and positive values.
+        let levels: Vec<Vec<f32>> = test_levels(dims, level_count)
+            .into_iter()
+            .map(|texels| texels.into_iter().map(|v| v - 512.0).collect())
+            .collect();
+        let format = TextureFormat::Rgba32Float;
+        let view = sampled_texture(&device, &queue, volume, dims, format, &levels);
+        let probes: Vec<_> = (0..level_count)
+            .flat_map(|level| every_texel(mip_size(dims, level), level))
+            .collect();
+
+        for (operation, pick) in MORPHOLOGY {
+            for &(pass, binding, axis) in MORPHOLOGY_PASSES[usize::from(volume)] {
+                // The last radius is close to the largest `u32` and counts as
+                // 64.
+                for (radius, reach) in [(0.0, 0), (1.0, 1), (3.0, 3), (64.0, 64), (4.294967e9, 64)]
+                {
+                    let entry = format!("{operation}_{pass}");
+                    let target = (entry.as_str(), binding);
+                    let results =
+                        filter_texels(&device, &queue, &shader, target, &view, &[radius], &probes);
+                    assert_eq!(results.len(), probes.len());
+                    for ([x, y, z, level], actual) in probes.iter().copied().zip(results) {
+                        let expected = window_reference(
+                            &levels[level as usize],
+                            mip_size(dims, level as u32),
+                            &[axis],
+                            [x, y, z],
+                            reach,
+                            pick,
+                        );
+                        assert_eq!(
+                            actual, expected,
+                            "{entry} {dims:?} radius {radius} level {level} at ({x}, {y}, {z})"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Checks each axis with one texel that stands out from a row of -5, against
+/// results worked out by hand.
+#[test]
+fn morphology_passes_spread_or_remove_one_texel() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_morphology", false).into()),
+    });
+    let flat = [-5.0; 9];
+
+    // Dilation spreads a bright texel two steps each way and erosion removes
+    // it. For a dark texel they swap. The last one sits on an edge.
+    let cases = [
+        (
+            "dilation",
+            4,
+            -1.0,
+            [-5.0, -5.0, -1.0, -1.0, -1.0, -1.0, -1.0, -5.0, -5.0],
+        ),
+        ("erosion", 4, -1.0, flat),
+        ("dilation", 4, -9.0, flat),
+        (
+            "erosion",
+            4,
+            -9.0,
+            [-5.0, -5.0, -9.0, -9.0, -9.0, -9.0, -9.0, -5.0, -5.0],
+        ),
+        (
+            "dilation",
+            0,
+            3.0,
+            [3.0, 3.0, 3.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0],
+        ),
+    ];
+    for (volume, passes) in [false, true].into_iter().zip(MORPHOLOGY_PASSES) {
+        for &(pass, binding, axis) in passes {
+            for (operation, at, value, expected) in cases {
+                let mut dims = [1; 3];
+                dims[axis] = 9;
+                let mut texels = flat.to_vec();
+                texels[at] = value;
+                let format = TextureFormat::R32Float;
+                let view = sampled_texture(&device, &queue, volume, dims, format, &[texels]);
+                let entry = format!("{operation}_{pass}");
+                let target = (entry.as_str(), binding);
+                let probes = every_texel(dims, 0);
+                let results =
+                    filter_texels(&device, &queue, &shader, target, &view, &[2.0], &probes);
+
+                // The view fills the missing channels with 0, 0 and 1.
+                let expected = expected.map(|e| [e, 0.0, 0.0, 1.0]);
+                assert_eq!(results, expected, "{entry} of {value} at {at}");
+            }
+        }
+    }
+}
+
+/// Runs the documented horizontal pass into an `rgba16float` texture, then the
+/// vertical pass, and compares the result with one 5 × 5 window.
+#[test]
+fn morphology_two_passes_match_square_window() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_morphology", false).into()),
+    });
+
+    // Half floats hold these whole numbers exactly.
+    let dims = [21, 13, 1];
+    let texels: Vec<f32> = test_levels(dims, 1)[0].iter().map(|v| v - 512.0).collect();
+    let format = TextureFormat::Rgba32Float;
+    let levels = std::slice::from_ref(&texels);
+    let view = sampled_texture(&device, &queue, false, dims, format, levels);
+    let temp = device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: Extent3d {
+                width: dims[0],
+                height: dims[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba16Float,
+            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+        .create_view(&Default::default());
+    dispatch(
+        &device,
+        &queue,
+        &shader,
+        "erode_horizontal",
+        &[
+            (0, BindingResource::TextureView(&view)),
+            (1, BindingResource::TextureView(&temp)),
+        ],
+        [dims[0].div_ceil(8), dims[1].div_ceil(8)],
+    );
+    let probes = every_texel(dims, 0);
+    let target = ("erosion_y_2d", 0);
+    let results = filter_texels(&device, &queue, &shader, target, &temp, &[2.0], &probes);
+    assert_eq!(results.len(), probes.len());
+    for ([x, y, z, _], actual) in probes.into_iter().zip(results) {
+        let expected = window_reference(&texels, dims, &[0, 1], [x, y, z], 2, f32::min);
+        assert_eq!(actual, expected, "at ({x}, {y})");
+    }
+}
+
+/// Checks the documented opening and closing on a 5 × 5 square with a speck
+/// beside it or a hole in it.
+#[test]
+fn morphology_opening_removes_specks_and_closing_fills_holes() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_morphology", false).into()),
+    });
+    let dims = [13, 9, 1];
+    let probes = every_texel(dims, 0);
+    let run = |entries: [&str; 4], texels: &[f32]| {
+        entries.into_iter().fold(texels.to_vec(), |texels, entry| {
+            let format = TextureFormat::Rgba32Float;
+            let view = sampled_texture(&device, &queue, false, dims, format, &[texels]);
+            filter_texels(&device, &queue, &shader, (entry, 0), &view, &[1.0], &probes).concat()
+        })
+    };
+    let image = |value: fn(i32, i32) -> bool| -> Vec<f32> {
+        let texel = |[x, y, ..]: &[i32; 4]| [if value(*x, *y) { 8.0 } else { -2.0 }; 4];
+        probes.iter().flat_map(texel).collect()
+    };
+    let square = image(|x, y| (2..7).contains(&x) && (2..7).contains(&y));
+    let with_speck = image(|x, y| (2..7).contains(&x) && (2..7).contains(&y) || (x, y) == (10, 4));
+    let with_hole = image(|x, y| (2..7).contains(&x) && (2..7).contains(&y) && (x, y) != (4, 4));
+
+    let opening = [
+        "erosion_x_2d",
+        "erosion_y_2d",
+        "dilation_x_2d",
+        "dilation_y_2d",
+    ];
+    let closing = [
+        "dilation_x_2d",
+        "dilation_y_2d",
+        "erosion_x_2d",
+        "erosion_y_2d",
+    ];
+    assert_eq!(run(opening, &with_speck), square);
+    assert_eq!(run(closing, &with_hole), square);
+
+    // The other order keeps the speck, and the hole swallows the square.
+    assert_eq!(run(closing, &with_speck), with_speck);
+    assert_eq!(run(opening, &with_hole), image(|_, _| false));
+}
+
+/// Widens a small window with the documented two-load passes and compares the
+/// result with one direct pass of the final radius.
+#[test]
+fn morphology_widening_passes_match_direct_pass() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_morphology", false).into()),
+    });
+
+    // Each case lists the first radius, then the shift of each further pass.
+    // The widest shift allowed equals the radius so far. The last case has
+    // shifts far longer than its rows.
+    let cases: [(u32, &[f32]); 4] = [
+        (150, &[8.0, 8.0, 16.0, 32.0]),
+        (150, &[3.0, 2.0, 1.0]),
+        (150, &[1.0, 1.0]),
+        (5, &[8.0, 8.0, 16.0, 32.0]),
+    ];
+    for (width, steps) in cases {
+        // Put the brightest and darkest texels on, beside and far from the
+        // edges, in a background from -512 to 508.
+        let dims = [width, 3, 1];
+        let [last, middle] = [width as i32 - 1, width as i32 / 2];
+        let probes = every_texel(dims, 0);
+        let mut texels: Vec<f32> = test_levels(dims, 1)[0].iter().map(|v| v - 512.0).collect();
+        let extremes = [
+            ([0, 0], 2000.0),
+            ([last, 0], -2000.0),
+            ([middle, 1], 2000.0),
+            ([middle / 2, 1], -2000.0),
+            ([last - 1, 2], 2000.0),
+            ([1, 2], -2000.0),
+        ];
+        for ([x, y], value) in extremes {
+            texels[4 * (x + width as i32 * y) as usize..][..4].fill(value);
+        }
+
+        let run = |entry: &str, texels: &[f32], setting: f32| {
+            let format = TextureFormat::Rgba32Float;
+            let view = sampled_texture(&device, &queue, false, dims, format, &[texels.to_vec()]);
+            let target = (entry, 0);
+            filter_texels(&device, &queue, &shader, target, &view, &[setting], &probes).concat()
+        };
+        for (operation, _) in MORPHOLOGY {
+            let direct = format!("{operation}_x_2d");
+            let widen = format!("{operation}_widen_x_2d");
+            let first = run(&direct, &texels, steps[0]);
+            let widened = steps[1..]
+                .iter()
+                .fold(first.clone(), |texels, shift| run(&widen, &texels, *shift));
+            let expected = run(&direct, &texels, steps.iter().sum());
+            assert_eq!(widened, expected, "{operation} {dims:?} steps {steps:?}");
+
+            // One step past the limit, the windows miss the texel between them,
+            // so an extreme value there is lost.
+            if width == 150 {
+                let shift = steps[0] + 1.0;
+                let expected = run(&direct, &texels, steps[0] + shift);
+                assert_ne!(
+                    run(&widen, &first, shift),
+                    expected,
+                    "{operation} radius {} shift {shift}",
+                    steps[0]
+                );
+            }
+        }
+    }
+}
