@@ -8,7 +8,7 @@
     5: "0.09090765936004033",
 } %}
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_rel_f32};
-import nibe_gpu::math::quadrature::{
+import nibe_gpu::numerics::quadrature::{
     {% for n in orders %}
     gauss_legendre_{{ n }},
     {% endfor %}

@@ -1,4 +1,4 @@
-// Generated from src/shaders/math/quadrature.wesl.j2. Do not edit.
+// Generated from src/shaders/numerics/quadrature.wesl.j2. Do not edit.
 //! [Gauss–Legendre quadrature](https://en.wikipedia.org/wiki/Gauss%E2%80%93Legendre_quadrature): integrates a smooth function over an interval
 //! from a few samples.
 //!
@@ -8,7 +8,7 @@
 //! expression and can return a scalar, a vector or a colour.
 //!
 //! ```wesl
-//! import nibe_gpu::math::quadrature::gauss_legendre_4;
+//! import nibe_gpu::numerics::quadrature::gauss_legendre_4;
 //!
 //! // Returns the integral of `exp(-x * x)` from `a` to `b`.
 //! fn integrate_bell(a: f32, b: f32) -> f32 {

@@ -1,6 +1,6 @@
-// Generated from src/shaders/math/quadrature.test.wesl.j2. Do not edit.
+// Generated from src/shaders/numerics/quadrature.test.wesl.j2. Do not edit.
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_rel_f32};
-import nibe_gpu::math::quadrature::{
+import nibe_gpu::numerics::quadrature::{
     gauss_legendre_16,
     gauss_legendre_2,
     gauss_legendre_3,
