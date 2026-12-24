@@ -1,0 +1,33 @@
+{#
+  Use `define_wrap_cell(i)` at module scope to repeat a noise pattern across
+  a grid. Call it once for each signed vector type you need (`vec2i` or `vec3i`).
+#}
+
+{% macro define_wrap_cell(i) -%}
+{% set f = types(kind="float", lanes=i.lanes)[0] %}
+{% set u = types(kind="integer", signed=false, lanes=i.lanes)[0] %}
+// Returns the matching cell in the first copy of the pattern. On each axis,
+// `cell` can be any `i32` and `period` must be positive. The result runs from
+// 0 through `period - 1`. For example, cell -1 wraps to 3 for a period of 4.
+fn wrap_cell_{{ i.name }}(cell: {{ i.wgsl }}, period: {{ i.wgsl }}) -> {{ i.wgsl }} {
+    // Estimate how many whole periods fit using floating-point multiplication.
+    // Use a slightly smaller reciprocal so rounding can't make us subtract
+    // too many periods and overflow the integer product.
+    let per_period = 0.99999905 / {{ f.wgsl }}(period);
+
+    // Large cell numbers can lose precision in `f32`. Repeat the estimate
+    // on the smaller remainder to bring it within two periods of zero.
+    // Add one period to negative results to move them toward the target range.
+    var rest = cell;
+    rest -= {{ i.wgsl }}({{ f.wgsl }}(rest) * per_period) * period;
+    rest -= {{ i.wgsl }}({{ f.wgsl }}(rest) * per_period) * period;
+    rest += select({{ i.wgsl }}(0), period, rest < {{ i.wgsl }}(0));
+
+    // At most one more period needs to be added or subtracted. Compare the
+    // three candidates as unsigned integers so negative values sort after
+    // the exact remainder, even if a candidate overflows `i32`.
+    let below = bitcast<{{ u.wgsl }}>(rest - period);
+    let above = bitcast<{{ u.wgsl }}>(rest + period);
+    return bitcast<{{ i.wgsl }}>(min(bitcast<{{ u.wgsl }}>(rest), min(below, above)));
+}
+{%- endmacro %}

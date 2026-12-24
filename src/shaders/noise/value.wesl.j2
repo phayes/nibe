@@ -16,6 +16,9 @@
 //!   along each axis, for textures that tile seamlessly.
 //! - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient),
 //!   or in 1D the derivative.
+//! - [`value_noise_second_derivative`] and
+//!   [`value_noise_periodic_second_derivative`] give the second derivative
+//!   in 1D, which tells you how quickly the slope changes.
 //!
 //! ```wesl
 //! import nibe_gpu::noise::value::value_noise_grad_3d;
@@ -47,6 +50,7 @@ import nibe_gpu::math::smoothing::{
     fade_quintic_derivative_vec2f,
     fade_quintic_derivative_vec3f,
     fade_quintic_f32,
+    fade_quintic_second_derivative_f32,
     fade_quintic_vec2f,
     fade_quintic_vec3f,
 };
@@ -157,6 +161,16 @@ fn blend_grad_vec3f(c: mat2x4f, f: vec3f) -> vec4f {
 /// maximum. Detail fades far from the origin, as `f32` spacing grows: at 2^16
 /// the position is already rounded to 2^-7 of a cell.
 {%- endmacro %}
+{% macro second_derivative_contract() -%}
+/// The second derivative measures how quickly the slope changes. Its units
+/// are noise units per cell squared, and its magnitude is below `11.55`.
+/// If you sample at `position * k`, multiply the result by `k * k` to get
+/// the second derivative with respect to `position`.
+///
+/// The second derivative is continuous everywhere and zero at every integer
+/// position (a lattice point). Its slope generally jumps at these points,
+/// so the third derivative generally does not exist there.
+{%- endmacro %}
 
 // The cell holding `position` and the blend coefficients there, so that the
 // noise is `k.x + k.y u` with `u` the fade of `k.z`, the fraction. The fraction
@@ -209,6 +223,18 @@ public fn value_noise_1d(position: f32, seed: u32) -> f32 {
 public fn value_noise_grad_1d(position: f32, seed: u32) -> vec2f {
     let k = coefficients_f32(position, seed);
     return vec2f(k.x + k.y * fade_quintic_f32(k.z), k.y * fade_quintic_derivative_f32(k.z));
+}
+
+/// Returns the second derivative of [`value_noise_1d`] with respect to
+/// `position` for the given `seed`.
+///
+{{ second_derivative_contract() }}
+///
+{{ scalar_position_precondition() }}
+@must_use
+public fn value_noise_second_derivative(position: f32, seed: u32) -> f32 {
+    let k = coefficients_f32(position, seed);
+    return k.y * fade_quintic_second_derivative_f32(k.z);
 }
 
 /// Returns 2D value noise at split coordinate `p` for `seed`.
@@ -357,6 +383,24 @@ public fn value_noise_periodic_1d(position: f32, period: i32, seed: u32) -> f32 
 public fn value_noise_periodic_grad_1d(position: f32, period: i32, seed: u32) -> vec2f {
     let k = coefficients_periodic_f32(position, period, seed);
     return vec2f(k.x + k.y * fade_quintic_f32(k.z), k.y * fade_quintic_derivative_f32(k.z));
+}
+
+/// Returns the second derivative of [`value_noise_periodic_1d`] with
+/// respect to `position` for the given `seed`.
+///
+/// Like the noise, the second derivative repeats every `period` cells.
+/// It stays continuous where the pattern repeats. A period of `1` makes
+/// the noise constant, so the second derivative is zero everywhere.
+///
+{{ second_derivative_contract() }}
+///
+/// `period` must be at least `1`.
+///
+{{ scalar_position_precondition() }}
+@must_use
+public fn value_noise_periodic_second_derivative(position: f32, period: i32, seed: u32) -> f32 {
+    let k = coefficients_periodic_f32(position, period, seed);
+    return k.y * fade_quintic_second_derivative_f32(k.z);
 }
 {% for t in [named_types.vec2f, named_types.vec3f] %}
 {% set i = types(kind="integer", signed=true, lanes=t.lanes)[0] %}

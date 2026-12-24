@@ -45,6 +45,7 @@ several items per lane without a host plan.
 - [Device-wide histogram](histogram.md) — Count bin IDs and find their ranges.
 - [Reduce by key](by_key.md) — Combine values for adjacent equal keys.
 - [Cooperative load, store and exchange](exchange.md) — Move several items per lane.
+- [Fourier transforms in one workgroup](fft.md) — Filter blocks of samples by frequency.
 - [Segmented radix sort](segment_sort.md) — Stably sort IDs within rows.
 - [Stream compaction](compact.md) — Select or partition a stream and
   launch the next pass without reading back the count.

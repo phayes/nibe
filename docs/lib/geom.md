@@ -2879,7 +2879,7 @@ Fields:
 
 ### frustum_bounds
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L392" title="View the first implementation of frustum_bounds on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L396" title="View the first implementation of frustum_bounds on GitHub">Source</a></p>
 
 Returns the smallest axis-aligned box containing the corners of
 `frustum`, which therefore contains the whole frustum, up to rounding.
@@ -2909,7 +2909,7 @@ such boxes, widen the result with
 
 #### `nibe_gpu::geom::frustum::frustum_bounds`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L392" title="View frustum_bounds on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L396" title="View frustum_bounds on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2964,7 +2964,7 @@ public fn frustum_classify_box(frustum: Frustum, box: Box_3d_f32, mask: u32) -> 
 
 ### frustum_classify_oriented_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L482" title="View the first implementation of frustum_classify_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L486" title="View the first implementation of frustum_classify_oriented_box on GitHub">Source</a></p>
 
 Returns a mask of planes crossed by an oriented box, or [`frustum_outside`](geom.md#geom-frustum--const-frustum_outside)
 if `box` is empty or the oriented box is wholly outside a selected plane.
@@ -2993,7 +2993,7 @@ length, and the same magnitude limit applies.
 
 #### `nibe_gpu::geom::frustum::frustum_classify_oriented_box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L482" title="View frustum_classify_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L486" title="View frustum_classify_oriented_box on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3056,7 +3056,7 @@ public fn frustum_classify_sphere(frustum: Frustum, centre: vec3f, radius: f32, 
 
 ### frustum_corners
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L335" title="View the first implementation of frustum_corners on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L339" title="View the first implementation of frustum_corners on GitHub">Source</a></p>
 
 Returns the eight corners of `frustum`, where three of its planes meet.
 
@@ -3075,8 +3075,12 @@ a frustum with a boundary at infinity, such as one built from
 [`perspective_matrix_infinite_reversed`](transforms.md#transforms-projection--fn-perspective_matrix_infinite_reversed),
 has no corners. Plane normals need not have unit length.
 
-Corners lose accuracy as the three normals meeting there approach a common
-plane, as at the corners of a frustum with a very narrow field of view.
+Corners lose accuracy at very wide fields of view, where the side planes
+become nearly parallel to the near and far planes. For a narrow view, errors
+are small compared with the corner's distance but can be noticeable compared
+with the frustum's width: about 0.01% of its half-height at 0.1°. Errors also
+grow with the camera's distance from the origin: at 10,000 units, a corner can
+be off by a few thousandths of a unit, about 2% of a near distance of 0.1.
 
 <div class="nibe-variants" data-family="frustum_corners" data-axes="">
 
@@ -3084,7 +3088,7 @@ plane, as at the corners of a frustum with a very narrow field of view.
 
 #### `nibe_gpu::geom::frustum::frustum_corners`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L335" title="View frustum_corners on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L339" title="View frustum_corners on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3099,7 +3103,7 @@ public fn frustum_corners(frustum: Frustum) -> array<vec3f, 8>
 
 ### frustum_corners_overlap_oriented_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L571" title="View the first implementation of frustum_corners_overlap_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L575" title="View the first implementation of frustum_corners_overlap_oriented_box on GitHub">Source</a></p>
 
 Returns whether the frustum and oriented box overlap along each box
 face normal. Returns `false` for an empty box or if all eight corners
@@ -3127,7 +3131,7 @@ Rounding can produce a nonzero normal even for parallel columns.
 
 #### `nibe_gpu::geom::frustum::frustum_corners_overlap_oriented_box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L571" title="View frustum_corners_overlap_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L575" title="View frustum_corners_overlap_oriented_box on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3228,7 +3232,7 @@ public fn frustum_overlaps_box(frustum: Frustum, box: Box_3d_f32, mask: u32) -> 
 
 ### frustum_overlaps_oriented_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L434" title="View the first implementation of frustum_overlaps_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L438" title="View the first implementation of frustum_overlaps_oriented_box on GitHub">Source</a></p>
 
 Returns whether an oriented box may overlap the selected part of
 `frustum`. Returns `false` for an empty `box` or a box wholly outside any
@@ -3268,7 +3272,7 @@ that products of three of them stay finite.
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_oriented_box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L434" title="View frustum_overlaps_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L438" title="View frustum_overlaps_oriented_box on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3283,7 +3287,7 @@ public fn frustum_overlaps_oriented_box(frustum: Frustum, box: Box_3d_f32, linea
 
 ### frustum_overlaps_oriented_box_sat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L610" title="View the first implementation of frustum_overlaps_oriented_box_sat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L614" title="View the first implementation of frustum_overlaps_oriented_box_sat on GitHub">Source</a></p>
 
 Returns whether the frustum and oriented box share a point, including
 contact at a face, edge or corner. An empty box returns `false`.
@@ -3312,7 +3316,7 @@ gap, especially for nearly parallel edges.
 
 #### `nibe_gpu::geom::frustum::frustum_overlaps_oriented_box_sat`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L610" title="View frustum_overlaps_oriented_box_sat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/frustum.wesl#L614" title="View frustum_overlaps_oriented_box_sat on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3633,6 +3637,609 @@ For points very close to the line, rounding can give the wrong sign; use
 @must_use
 public fn line_signed_distance(p: vec2f, a: vec2f, b: vec2f) -> f32
 ```
+
+</div>
+
+</div>
+
+## Module `geom/marching`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl" title="View shaders/geom/marching.wesl on GitHub">Source</a></p>
+
+Trace a contour in 2D or build a surface mesh in 3D with [marching squares
+and marching cubes](https://en.wikipedia.org/wiki/Marching_cubes). Start
+with a grid of numbers, such as heights or signed distances, and choose the
+value `level` to trace.
+
+Work on one cell at a time. A cell is the square or cube between
+neighbouring samples.
+
+1. Find which corners lie inside with [`marching_case_2d`](geom.md#geom-marching--fn-marching_case_2d) or
+   [`marching_case_3d`](geom.md#geom-marching--fn-marching_case_3d). The resulting number identifies the cell's case.
+2. In 2D, use [`marching_segment_count`](geom.md#geom-marching--fn-marching_segment_count) and [`marching_segment_edges`](geom.md#geom-marching--fn-marching_segment_edges) to
+   find the edges each segment crosses. In 3D, use
+   [`marching_triangle_count`](geom.md#geom-marching--fn-marching_triangle_count) and [`marching_triangle_edges`](geom.md#geom-marching--fn-marching_triangle_edges) to find the
+   edges that hold each triangle's vertices.
+3. Pass each edge to [`marching_vertex_2d`](geom.md#geom-marching--fn-marching_vertex_2d) or [`marching_vertex_3d`](geom.md#geom-marching--fn-marching_vertex_3d) to
+   find the crossing point.
+
+Your shader supplies the buffers and textures and reads the corner samples.
+
+Use finite samples. If any corner is missing, skip the cell and record a
+count of 0. This leaves an opening around the missing data.
+
+
+<h3 id="geom-marching-inside-and-outside">Inside and outside</h3>
+
+
+Only samples strictly below `level` are inside. Equality counts as outside.
+For signed distances, use `0` as the level. If larger values mean higher
+density inside the shape, negate both the samples and the level.
+
+- Follow a segment from start to end with +x right and +y up. The inside
+  stays on your left, so contours run counterclockwise around inside
+  regions.
+- Viewed from outside, triangle vertices run counterclockwise. In
+  right-handed coordinates, `cross(b - a, c - a)` points outward for
+  vertices `a`, `b` and `c`.
+
+A negative scale on one axis reverses both orientations.
+
+
+<h3 id="geom-marching-corners-and-edges">Corners and edges</h3>
+
+
+- Number corners by `x + 2 * y + 4 * z`. Each coordinate is an offset of `0`
+  or `1` from the cell's lowest corner. Omit `z` in 2D. This matches the
+  corner order of `bilinear` and `trilinear` in
+  `nibe_gpu::math::interpolation`.
+- Follow each edge from its lower corner to its higher corner. In 2D, edges
+  0 and 1 follow x, and 2 and 3 follow y. In 3D, edges 0 to 3 follow x, 4 to
+  7 follow y and 8 to 11 follow z. Within each group, sort by lower corner
+  number.
+
+Use [`marching_corner_2d`](geom.md#geom-marching--fn-marching_corner_2d) or [`marching_corner_3d`](geom.md#geom-marching--fn-marching_corner_3d) to look up an offset
+and [`marching_edge_2d`](geom.md#geom-marching--fn-marching_edge_2d) or [`marching_edge_3d`](geom.md#geom-marching--fn-marching_edge_3d) to look up an edge's
+corners.
+
+
+<h3 id="geom-marching-closed-surfaces">Closed surfaces</h3>
+
+
+Store each grid sample once. Every cell sharing that point must read exactly
+the same value. If cells compute it independently, rounding can put the same
+point on opposite sides of `level` and leave a hole.
+
+With shared samples, neighbouring cells agree on how to connect vertices
+across their common face or edge. Identify each vertex by its grid edge.
+Exactly two triangles then use each triangle side in opposite directions,
+except at the grid boundary. To close a surface where it leaves the grid,
+make all outermost samples outside.
+
+This guarantee applies to connectivity. Rounding can still move vertices
+slightly. See the section on sharing vertices.
+
+If only two diagonally opposite corners are inside, the contour keeps them
+separate. This rule applies to every square and every cube face. Use a finer
+grid if thin diagonal features break apart.
+
+
+<h3 id="geom-marching-pack-triangles-into-a-buffer">Pack triangles into a buffer</h3>
+
+
+Each cell produces 0 to 5 triangles. To store them consecutively, first find
+where each cell should start writing.
+
+1. Store each cell's [`marching_triangle_count`](geom.md#geom-marching--fn-marching_triangle_count) in `offsets`. For cases 0
+   and 255 you can write 0 directly.
+2. Run `exclusive_scan_sum_u32` from `nibe_gpu::device::scan` over
+   `offsets`. It replaces each count with the sum of all preceding counts,
+   the index of the cell's first triangle. The [scan
+   tutorial](../tutorial/scan.md) shows how to plan and record the required
+   dispatches.
+3. Visit each cell again and write its triangles starting at its offset.
+
+Element 0 of the scan workspace holds the total triangle count. For an
+indirect draw without reading this count back to the CPU, write the draw
+arguments to a separate buffer. Use 3 times the total as the vertex count.
+
+The total must fit in a `u32`. Otherwise offsets wrap and cells overwrite
+one another. Even at 5 triangles per cell, the total fits for up to
+858993459 cells. If you store 3 separate vertices per triangle, their
+indices are guaranteed to fit for up to 286331153 cells.
+
+This example writes three `vec4f` vertices per triangle in step 3. The grid
+has `dims` samples with x varying fastest.
+
+```wesl
+import nibe_gpu::memory::index::flatten_3d;
+import nibe_gpu::geom::marching::{
+    marching_case_3d, marching_corner_3d, marching_triangle_count,
+    marching_triangle_edges, marching_vertex_3d,
+};
+
+@group(0) @binding(0) var<storage, read> samples: array<f32>;
+@group(0) @binding(1) var<storage, read> offsets: array<u32>;
+@group(0) @binding(2) var<storage, read_write> vertices: array<vec4f>;
+
+fn sample_at(cell: vec3u, corner: u32, dims: vec3u) -> f32 {
+    return samples[flatten_3d(cell + marching_corner_3d(corner), dims)];
+}
+
+// Call once for each cell below `dims - 1`.
+fn write_triangles(cell: vec3u, dims: vec3u, level: f32) {
+    let lower = vec4f(sample_at(cell, 0u, dims), sample_at(cell, 1u, dims),
+                      sample_at(cell, 2u, dims), sample_at(cell, 3u, dims));
+    let upper = vec4f(sample_at(cell, 4u, dims), sample_at(cell, 5u, dims),
+                      sample_at(cell, 6u, dims), sample_at(cell, 7u, dims));
+    let cell_case = marching_case_3d(lower, upper, level);
+    let first = offsets[flatten_3d(cell, dims - 1u)];
+    let count = marching_triangle_count(cell_case);
+    for (var i = 0u; i < count; i++) {
+        let edges = marching_triangle_edges(cell_case, i);
+        for (var k = 0u; k < 3u; k++) {
+            let vertex = marching_vertex_3d(cell, edges[k], lower, upper, level);
+            vertices[3u * (first + i) + k] = vec4f(vertex, 1.0);
+        }
+    }
+}
+```
+
+For 2D contours, follow the same steps with at most 2 segments per cell.
+Cases 0 and 15 produce none.
+
+
+<h3 id="geom-marching-skip-empty-cells">Skip empty cells</h3>
+
+
+If most cells are empty, build a list of cells that produce triangles before
+counting them.
+
+1. Flag cells with a case other than 0 or 255. List them with
+   `nibe_gpu::device::compact` as shown in the [compaction
+   tutorial](../tutorial/compact.md). Allow space for every grid cell. A
+   cell's index in this list is its rank.
+2. Set all entries in `offsets` to 0, one per grid cell. Store the triangle
+   count for the cell at rank `r` in `offsets[r]`.
+3. Scan `offsets`. If only the GPU knows the list length, scan the entire
+   buffer. Unused entries contribute 0.
+4. Look up each cell by rank `r` and start writing its triangles at
+   `offsets[r]`. Here the rank replaces the grid index used in the example.
+
+
+<h3 id="geom-marching-share-vertices-between-triangles">Share vertices between triangles</h3>
+
+
+To avoid hairline cracks, compute each shared vertex once and let triangles
+refer to it by number. Up to four cells share an edge. Even with identical
+samples, separate calculations can differ in the last bits because WGSL
+allows different rounding.
+
+Combine the grid coordinates of the edge's lower corner with its axis to get
+an integer vertex ID.
+
+```wesl
+let edge = marching_edge_3d(edges[k]);
+let corner = cell + marching_corner_3d(edge.low);
+let vertex_id = 3u * flatten_3d(corner, dims) + edge.axis;
+```
+
+Each crossed grid edge gets a unique `vertex_id` below 3 times the sample
+count. IDs fit in a `u32` for up to 1431655765 samples and wrap beyond that.
+In 2D use `2u * flatten_2d(corner, dims) + edge.axis` for up to 2147483648
+samples.
+
+Mark each ID in use. Scan the marks to assign consecutive vertex numbers,
+then write each vertex once.
+
+Keep distinct IDs even when positions coincide. Merging by position can
+connect unrelated parts of the surface.
+
+
+<h3 id="geom-marching-triangles-with-no-area">Triangles with no area</h3>
+
+
+If a sample equals `level` and cell coordinates are below 16777216 ($`2^{24}`$),
+every crossing on an edge meeting that sample lands exactly there. Each
+crossing keeps its own ID. Segments can have zero length and triangles can
+have zero area. A sample that just touches the level can produce a closed
+surface of zero volume.
+
+The counts include these segments and triangles. Skip them for drawing and
+normal calculations. Keep them in a mesh with shared vertices so that each
+interior side still belongs to two triangles.
+
+<div id="geom-marching--struct-marchingedge"></div>
+
+### MarchingEdge
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L638" title="View the first implementation of MarchingEdge on GitHub">Source</a></p>
+
+A cell edge directed towards increasing coordinates along one axis.
+
+<div class="nibe-variants" data-family="MarchingEdge" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::marching::MarchingEdge">
+
+#### `nibe_gpu::geom::marching::MarchingEdge`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L638" title="View MarchingEdge on GitHub">Source</a></p>
+
+```wgsl
+public struct MarchingEdge {
+    low: u32,
+    high: u32,
+    axis: u32,
+}
+```
+
+Fields:
+
+- `low: u32`
+
+  Corner number at the lower end.
+
+- `high: u32`
+
+  Corner number at the higher end.
+
+- `axis: u32`
+
+  The edge follows x (0), y (1) or z (2).
+
+</div>
+
+</div>
+
+<div id="geom-marching--fn-family-marching_case"></div>
+
+### marching_case
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L489" title="View the first implementation of marching_case on GitHub">Source</a></p>
+
+Returns a case number that records which corners are inside. Bit `c` is set
+only for a sample strictly below `level` at corner `c`.
+
+Both extremes produce no geometry. Case 0 has all corners outside and the
+highest case has all corners inside.
+
+<div class="nibe-variants" data-family="marching_case" data-axes="dim">
+
+<div class="nibe-variant" id="geom-marching--fn-marching_case_2d" data-dim="2d" data-qualified-name="nibe_gpu::geom::marching::marching_case_2d">
+
+#### `nibe_gpu::geom::marching::marching_case_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L489" title="View marching_case_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_case_2d(samples: vec4f, level: f32) -> u32
+```
+
+Supply the four samples at offsets `(0, 0)`, `(1, 0)`, `(0, 1)` and
+`(1, 1)`, in that order. The case ranges from 0 to 15.
+
+</div>
+
+<div class="nibe-variant" id="geom-marching--fn-marching_case_3d" data-dim="3d" data-qualified-name="nibe_gpu::geom::marching::marching_case_3d">
+
+#### `nibe_gpu::geom::marching::marching_case_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L565" title="View marching_case_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_case_3d(lower: vec4f, upper: vec4f, level: f32) -> u32
+```
+
+Put the four samples at z offset 0 in `lower` and those at z offset 1 in
+`upper`. For both, use xy offsets `(0, 0)`, `(1, 0)`, `(0, 1)` and `(1, 1)`
+in order. The case ranges from 0 to 255.
+
+</div>
+
+</div>
+
+<div id="geom-marching--fn-family-marching_corner"></div>
+
+### marching_corner
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L500" title="View the first implementation of marching_corner on GitHub">Source</a></p>
+
+Returns the grid offset from the lowest corner to `corner`. Add this offset
+to the cell coordinates to locate the sample. Each component is 0 or 1.
+
+<div class="nibe-variants" data-family="marching_corner" data-axes="dim">
+
+<div class="nibe-variant" id="geom-marching--fn-marching_corner_2d" data-dim="2d" data-qualified-name="nibe_gpu::geom::marching::marching_corner_2d">
+
+#### `nibe_gpu::geom::marching::marching_corner_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L500" title="View marching_corner_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_corner_2d(corner: u32) -> vec2u
+```
+
+`corner` must be below 4.
+
+</div>
+
+<div class="nibe-variant" id="geom-marching--fn-marching_corner_3d" data-dim="3d" data-qualified-name="nibe_gpu::geom::marching::marching_corner_3d">
+
+#### `nibe_gpu::geom::marching::marching_corner_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L576" title="View marching_corner_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_corner_3d(corner: u32) -> vec3u
+```
+
+`corner` must be below 8.
+
+</div>
+
+</div>
+
+<div id="geom-marching--fn-marching_crossing"></div>
+
+### marching_crossing
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L668" title="View the first implementation of marching_crossing on GitHub">Source</a></p>
+
+Returns the fraction of the edge where the value reaches `level`, assuming a
+linear change between samples. The low corner is 0 and the high corner is 1.
+
+Pass samples in [`MarchingEdge`](geom.md#geom-marching--struct-marchingedge) order, from low to high corner. Exactly one
+must be below `level`. Equality at the low or high corner gives exactly 0 or
+1 respectively.
+
+Repeated calls on identical samples can differ in their last bits. Compute
+and store the fraction once if cells must agree exactly.
+
+Known issue: on Metal through wgpu, fast math makes such differences more
+likely. See [known issues](../known_issues.md#fast-math-on-metal).
+
+If both values can lie on the same side of `level`, use
+[`inverse_lerp`](math.md#math-interpolation--fn-family-inverse_lerp). Its result is
+unbounded and its endpoints need not be exact.
+
+Pass this fraction to `mix` to interpolate colours or gradients at the
+vertex.
+
+<div class="nibe-variants" data-family="marching_crossing" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::marching::marching_crossing">
+
+#### `nibe_gpu::geom::marching::marching_crossing`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L668" title="View marching_crossing on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_crossing(low_sample: f32, high_sample: f32, level: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="geom-marching--fn-family-marching_edge"></div>
+
+### marching_edge
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L510" title="View the first implementation of marching_edge on GitHub">Source</a></p>
+
+Returns the axis, start corner and end corner of the numbered cell edge.
+
+<div class="nibe-variants" data-family="marching_edge" data-axes="dim">
+
+<div class="nibe-variant" id="geom-marching--fn-marching_edge_2d" data-dim="2d" data-qualified-name="nibe_gpu::geom::marching::marching_edge_2d">
+
+#### `nibe_gpu::geom::marching::marching_edge_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L510" title="View marching_edge_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_edge_2d(edge: u32) -> MarchingEdge
+```
+
+`edge` must be below 4, as returned by [`marching_segment_edges`](geom.md#geom-marching--fn-marching_segment_edges).
+
+</div>
+
+<div class="nibe-variant" id="geom-marching--fn-marching_edge_3d" data-dim="3d" data-qualified-name="nibe_gpu::geom::marching::marching_edge_3d">
+
+#### `nibe_gpu::geom::marching::marching_edge_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L586" title="View marching_edge_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_edge_3d(edge: u32) -> MarchingEdge
+```
+
+`edge` must be below 12, as returned by [`marching_triangle_edges`](geom.md#geom-marching--fn-marching_triangle_edges).
+
+</div>
+
+</div>
+
+<div id="geom-marching--fn-marching_segment_count"></div>
+
+### marching_segment_count
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L679" title="View the first implementation of marching_segment_count on GitHub">Source</a></p>
+
+Returns how many contour segments the square contributes (0 to 2).
+
+Pass a `cell_case` below 16 from [`marching_case_2d`](geom.md#geom-marching--fn-marching_case_2d).
+
+<div class="nibe-variants" data-family="marching_segment_count" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::marching::marching_segment_count">
+
+#### `nibe_gpu::geom::marching::marching_segment_count`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L679" title="View marching_segment_count on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_segment_count(cell_case: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="geom-marching--fn-marching_segment_edges"></div>
+
+### marching_segment_edges
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L689" title="View the first implementation of marching_segment_edges on GitHub">Source</a></p>
+
+Returns the start and end edges of segment `i` in the square. With +x right
+and +y up, following the segment keeps the inside on your left.
+
+Use [`marching_case_2d`](geom.md#geom-marching--fn-marching_case_2d) for `cell_case` and choose `i` below
+[`marching_segment_count`](geom.md#geom-marching--fn-marching_segment_count) for that case. Find both endpoints with
+[`marching_vertex_2d`](geom.md#geom-marching--fn-marching_vertex_2d).
+
+<div class="nibe-variants" data-family="marching_segment_edges" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::marching::marching_segment_edges">
+
+#### `nibe_gpu::geom::marching::marching_segment_edges`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L689" title="View marching_segment_edges on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_segment_edges(cell_case: u32, i: u32) -> vec2u
+```
+
+</div>
+
+</div>
+
+<div id="geom-marching--fn-marching_triangle_count"></div>
+
+### marching_triangle_count
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L697" title="View the first implementation of marching_triangle_count on GitHub">Source</a></p>
+
+Returns how many triangles the cube contributes (0 to 5).
+
+Pass a `cell_case` below 256 from [`marching_case_3d`](geom.md#geom-marching--fn-marching_case_3d).
+
+<div class="nibe-variants" data-family="marching_triangle_count" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::marching::marching_triangle_count">
+
+#### `nibe_gpu::geom::marching::marching_triangle_count`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L697" title="View marching_triangle_count on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_triangle_count(cell_case: u32) -> u32
+```
+
+</div>
+
+</div>
+
+<div id="geom-marching--fn-marching_triangle_edges"></div>
+
+### marching_triangle_edges
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L707" title="View the first implementation of marching_triangle_edges on GitHub">Source</a></p>
+
+Returns the three cube edges containing the vertices of triangle `i`, in
+counterclockwise order when viewed from outside.
+
+Use [`marching_case_3d`](geom.md#geom-marching--fn-marching_case_3d) for `cell_case` and choose `i` below
+[`marching_triangle_count`](geom.md#geom-marching--fn-marching_triangle_count) for that case. Find each vertex with
+[`marching_vertex_3d`](geom.md#geom-marching--fn-marching_vertex_3d).
+
+<div class="nibe-variants" data-family="marching_triangle_edges" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::marching::marching_triangle_edges">
+
+#### `nibe_gpu::geom::marching::marching_triangle_edges`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L707" title="View marching_triangle_edges on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_triangle_edges(cell_case: u32, i: u32) -> vec3u
+```
+
+</div>
+
+</div>
+
+<div id="geom-marching--fn-family-marching_vertex"></div>
+
+### marching_vertex
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L541" title="View the first implementation of marching_vertex on GitHub">Source</a></p>
+
+Returns the position where an edge reaches `level`. In grid units the first
+sample is at the origin and adjacent samples are 1 unit apart. Multiply the
+result by the sample spacing and add the grid origin to get world
+coordinates.
+
+Set `cell` to the grid coordinates of the lowest corner. Use an edge listed
+for this case and the same samples and `level` that determined the case.
+[`marching_crossing`](geom.md#geom-marching--fn-marching_crossing) assumes the value varies linearly along the edge.
+
+Neighbouring cells can compute slightly different last bits for the same
+vertex. For identical positions, store it once using the ID described in the
+module introduction.
+
+If a sample equals `level`, the vertex lands exactly there when every
+component of `cell` is below 16777216 ($`2^{24}`$). At 65536 ($`2^{16}`$), representable
+positions are $`2^{-7}`$ apart. Beyond $`2^{24}`$, adjacent samples can coincide. Adding
+a corner offset of 1 to 4294967295 wraps to 0. For large grids, use
+coordinates relative to a smaller block and add its position afterwards.
+
+Known issue: on Metal through wgpu, fast math makes such differences
+between cells more likely. See
+[known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="marching_vertex" data-axes="dim">
+
+<div class="nibe-variant" id="geom-marching--fn-marching_vertex_2d" data-dim="2d" data-qualified-name="nibe_gpu::geom::marching::marching_vertex_2d">
+
+#### `nibe_gpu::geom::marching::marching_vertex_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L541" title="View marching_vertex_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_vertex_2d(cell: vec2u, edge: u32, samples: vec4f, level: f32) -> vec2f
+```
+
+Supply `samples` in corner order and an `edge` below 4.
+
+</div>
+
+<div class="nibe-variant" id="geom-marching--fn-marching_vertex_3d" data-dim="3d" data-qualified-name="nibe_gpu::geom::marching::marching_vertex_3d">
+
+#### `nibe_gpu::geom::marching::marching_vertex_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/marching.wesl#L617" title="View marching_vertex_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn marching_vertex_3d(cell: vec3u, edge: u32, lower: vec4f, upper: vec4f, level: f32) -> vec3f
+```
+
+Supply `lower` and `upper` in corner order and an `edge` below 12.
 
 </div>
 
@@ -4340,6 +4947,571 @@ public fn orient3d_grid(a: vec3i, b: vec3i, c: vec3i, d: vec3i) -> i32
 
 </div>
 
+## Module `geom/screen_barycentric`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_barycentric.wesl" title="View shaders/geom/screen_barycentric.wesl on GitHub">Source</a></p>
+
+Interpolate values across a projected triangle and find how quickly they
+change across the screen.
+
+If a compute shader knows which triangle covers a pixel, it still needs to
+work out how much each corner contributes. [`screen_barycentric`](geom.md#geom-screen_barycentric--fn-screen_barycentric) returns
+those three [barycentric
+weights](https://en.wikipedia.org/wiki/Barycentric_coordinate_system),
+corrected for perspective, and their rates of change across the screen. This
+is useful when shading a visibility buffer without access to interpolated
+fragment attributes or `dpdx`.
+
+Combine the three corner values using `weights` to get the value at the
+pixel. Use `ddx` and `ddy` in place of `weights` to find its change per
+pixel along each axis. For example, `textureSampleGrad` needs both rates to
+filter a texture.
+
+```wesl
+import nibe_gpu::geom::barycentric::barycentric_interpolate_vec2f;
+import nibe_gpu::geom::screen_barycentric::screen_barycentric;
+import nibe_gpu::sampling::texel::texel_centre_uv_2d;
+
+@group(0) @binding(0) var colour_map: texture_2d<f32>;
+@group(0) @binding(1) var linear_repeat: sampler;
+
+// Samples `colour_map` at `pixel` on a triangle with clip positions `a`, `b`
+// and `c` and texture coordinates `uv_a`, `uv_b` and `uv_c`.
+fn sample_colour(pixel: vec2u, size: vec2u, a: vec4f, b: vec4f, c: vec4f, uv_a: vec2f, uv_b: vec2f, uv_c: vec2f) -> vec4f {
+    let at = screen_barycentric(texel_centre_uv_2d(pixel, size), a, b, c, vec2f(size));
+    let uv = barycentric_interpolate_vec2f(at.weights, uv_a, uv_b, uv_c);
+    let ddx = barycentric_interpolate_vec2f(at.ddx, uv_a, uv_b, uv_c);
+    let ddy = barycentric_interpolate_vec2f(at.ddy, uv_a, uv_b, uv_c);
+    return textureSampleGrad(colour_map, linear_repeat, uv, ddx, ddy);
+}
+```
+
+Large offsets common to all corners reduce gradient accuracy. Subtract the
+shared offset first. For distant positions, use coordinates relative to the
+camera.
+
+<div id="geom-screen_barycentric--struct-screenbarycentric"></div>
+
+### ScreenBarycentric
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_barycentric.wesl#L46" title="View the first implementation of ScreenBarycentric on GitHub">Source</a></p>
+
+Each corner's contribution at a pixel and how it changes across the screen.
+The three components of every field correspond to `a`, `b` and `c`, in
+order.
+
+<div class="nibe-variants" data-family="ScreenBarycentric" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::screen_barycentric::ScreenBarycentric">
+
+#### `nibe_gpu::geom::screen_barycentric::ScreenBarycentric`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_barycentric.wesl#L46" title="View ScreenBarycentric on GitHub">Source</a></p>
+
+```wgsl
+public struct ScreenBarycentric {
+    weights: vec3f,
+    ddx: vec3f,
+    ddy: vec3f,
+}
+```
+
+Fields:
+
+- `weights: vec3f`
+
+  The corner weights sum to 1 up to rounding. All are zero if the pixel
+  cannot see the triangle's plane.
+
+- `ddx: vec3f`
+
+  Rate of change of `weights` per pixel to the right. The components sum
+  to 0 up to rounding.
+
+- `ddy: vec3f`
+
+  Rate of change of `weights` per pixel downwards. The components sum to 0
+  up to rounding.
+
+</div>
+
+</div>
+
+<div id="geom-screen_barycentric--fn-screen_barycentric"></div>
+
+### screen_barycentric
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_barycentric.wesl#L162" title="View the first implementation of screen_barycentric on GitHub">Source</a></p>
+
+Returns the perspective-correct contribution of each triangle corner at `uv`
+and the change in each weight per pixel.
+
+- Measure `uv` from (0, 0) at the viewport's top left to (1, 1) at its
+  bottom right, as in
+  [`clip_to_uv`](transforms.md#transforms-projection--fn-clip_to_uv). Use
+  `(vec2f(pixel) + 0.5) / viewport_size` for a pixel centre.
+- Pass `a`, `b` and `c` in clip space before dividing by `w`, in either
+  winding order. The function ignores `z`. To match a rendered image, use
+  the same positions, including any camera jitter.
+- Give `viewport_size` in pixels, width first. Both dimensions must be
+  positive.
+
+Both perspective and orthographic projections work. You can pass the
+original triangle even if the hardware clipped it. Corners may have zero or
+negative `w`, including corners behind the eye.
+
+Outside the triangle, the weights extend interpolation across its plane. One
+or two weights are then negative. To test whether the pixel sees the
+triangle, check that all weights are nonnegative and at least one is
+positive. This test ignores the near and far clipping planes.
+
+`ddx` and `ddy` give the exact derivatives at `uv`, scaled to one pixel.
+They let `textureSampleGrad` estimate the area of texture under the pixel
+even if a neighbour misses the triangle or looks past its horizon.
+
+`dpdx` and `dpdy` use differences between pixels. These can differ
+noticeably from derivatives when depth changes rapidly. To get a difference,
+evaluate both pixels and subtract their weights unless either result is all
+zero.
+
+All three fields are zero if the pixel cannot see the plane in front of the
+eye. This happens in either of these cases.
+
+- The projected triangle has zero area. Its corners coincide or lie on one
+  line, or the triangle is exactly edge-on. Rounding can mask this case as
+  described below.
+- At this pixel the plane lies behind the eye or the viewing ray runs
+  parallel to it.
+
+Inside the triangle, use the following estimates to judge accuracy. Actual
+errors can be a few times larger. Measure gradient error relative to the
+largest component across both `ddx` and `ddy`.
+
+- For a triangle no longer than the viewport, expect weight and gradient
+  errors of about $`1 \times 10^{-7}`$ times the viewport size divided by the triangle's
+  smallest height, both in pixels. A triangle one pixel thick in a viewport
+  1920 pixels wide gives about $`2 \times 10^{-4}`$. Distance from the eye alone has no
+  effect. A thin triangle extending far off screen can have hundreds of
+  times this error.
+- If the triangle extends far beyond the visible point, expect gradient
+  errors of about $`1 \times 10^{-7}`$ times the largest corner `w` divided by the visible
+  point's `w`. This effect does not apply to weights.
+- If a corner is much closer than the visible point, expect weight and
+  gradient errors of about $`1 \times 10^{-7}`$ times the visible point's `w` divided by the
+  largest magnitude among that corner's `x`, `y` and `w`.
+- When effects overlap, multiply the first estimate by the larger applicable
+  ratio from the two depth estimates.
+
+For a long thin triangle nearly parallel to a screen axis, one gradient can
+be much smaller than the other. Its error can overwhelm it entirely while
+remaining small relative to the larger gradient.
+
+The following conditions together guarantee that the inputs are in range.
+
+- All three corners are on screen with `w` from $`2^{-8}`$ to $`2^{12}`$.
+- Each clip `x` and `y` is zero or has magnitude at least $`2^{-32}`$.
+- Viewport width and height are each 1 to 16384 pixels.
+- The pixel lies inside the triangle at least a quarter of a pixel from
+  every edge.
+
+The accuracy estimates still apply even within this range.
+
+Other inputs also work if they meet both general requirements below. Outside
+these requirements the result is unspecified.
+
+First, each of the following intermediate values must remain finite after
+rounding. Each must be zero or have magnitude at least $`2^{-126}`$.
+
+- Both `2 * uv` and the resulting pixel position `ndc` in normalized device
+  coordinates, which run from -1 to 1 across the screen with y up.
+- Each corner's offset `xy - ndc * w` from the pixel and the product
+  `ndc * w`.
+- Each pair of offsets' cross product, both products in that subtraction,
+  and the sums of any two and all three cross products.
+- Each weight, its product with the corresponding corner's `w`, and the sums
+  of any two and all three products. The full sum gives the visible point's
+  `w`.
+- Differences between offsets, their products with the visible point's `w`,
+  and gradients per unit of `ndc`.
+- Pixel size in `ndc` (`2 / viewport_size`) and the returned gradients per
+  pixel.
+
+Second, for both the sum of the three cross products and the visible point's
+`w`, the total rounding error must be smaller in magnitude than the sum
+itself. Nearly cancelling terms can violate this rule. For example, a nearly
+edge-on triangle can produce huge weights. The visible point can then appear
+much farther away or even behind the eye, giving zeros in the latter case.
+
+An exactly zero sum is the exception. This can occur for collinear corners
+or an exactly edge-on triangle. If the computed sum is also zero, the
+function returns zeros. Otherwise the result is unspecified.
+
+<div class="nibe-variants" data-family="screen_barycentric" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::screen_barycentric::screen_barycentric">
+
+#### `nibe_gpu::geom::screen_barycentric::screen_barycentric`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_barycentric.wesl#L162" title="View screen_barycentric on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn screen_barycentric(uv: vec2f, a: vec4f, b: vec4f, c: vec4f, viewport_size: vec2f) -> ScreenBarycentric
+```
+
+</div>
+
+</div>
+
+## Module `geom/screen_bounds`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl" title="View shaders/geom/screen_bounds.wesl on GitHub">Source</a></p>
+
+Find a screen rectangle that covers a 3D box or sphere and a bound on its
+nearest depth.
+
+Use these bounds for [occlusion
+culling](https://en.wikipedia.org/wiki/Hidden-surface_determination#Occlusion_culling).
+Skip an object if everything already drawn in its rectangle is closer than
+the object's nearest depth. The bounds may include extra space but never
+exclude part of the shape, so this test errs on the side of drawing the
+object.
+
+Choose the version that matches your projection from
+`nibe_gpu::transforms::projection`.
+
+- For standard depth, use the name without a suffix. Depth starts at 0 on
+  the near plane and increases with distance. The smallest depth is nearest.
+- For reversed depth, use `_reversed`. Depth starts at 1 on the near plane
+  and decreases with distance. The largest depth is nearest.
+
+Both versions support perspective and orthographic projections with a finite
+or infinite far plane.
+
+```wesl
+import nibe_gpu::geom::box::{Box_2d_f32, Box_3d_f32};
+import nibe_gpu::geom::screen_bounds::box_screen_bounds_reversed;
+
+// Returns whether `box` may be visible. `farthest_drawn` stands for your own
+// lookup of the farthest depth already drawn in a screen rectangle.
+fn box_visible(clip_from_local: mat4x4f, box: Box_3d_f32) -> bool {
+    let bounds = box_screen_bounds_reversed(clip_from_local, box);
+    if (!bounds.bounded) {
+        return true;
+    }
+    return bounds.nearest_depth >= farthest_drawn(bounds.rect);
+}
+```
+
+Test whether the object is on screen separately with
+`nibe_gpu::geom::frustum` before computing its bounds.
+
+Use the matrix that produced the depths you compare against. For a previous
+frame's depth buffer, pass that frame's `clip_from_local`.
+
+
+<h3 id="geom-screen_bounds-rounding-margin">Rounding margin</h3>
+
+
+The margin accounts for `f32` rounding here and when you project a point `p`
+on the shape yourself. Use the same matrix to compute
+`clip_from_local * vec4f(p, 1.0)`, then
+[`clip_to_uv`](transforms.md#transforms-projection--fn-clip_to_uv) and
+`clip.z / clip.w`.
+
+The margin applies in two stages.
+
+- Each clip coordinate expands by a fraction of the sum of the magnitudes of
+  its four products. The fraction is $`2^{-19}`$ for boxes and $`2^{-18}`$ for spheres.
+  This allows more error when large translations nearly cancel.
+- Each side of the rectangle expands by about $`2^{-19}`$ of the viewport, more
+  for points far off screen. The nearest depth moves towards the camera by
+  $`2^{-19}`$ of its value.
+
+Both stages add a fixed allowance of at most $`2^{-100}`$ for devices that round
+very small values to zero.
+
+With the camera near the shape's local origin, expect a total margin of
+about a hundredth of a pixel in a 4096-pixel viewport.
+
+Expand the rectangle further for errors already in the matrix, vertices
+transformed with different matrices or a rasterizer that snaps vertices to a
+subpixel grid. The margin excludes those effects.
+
+<div id="geom-screen_bounds--struct-screenbounds"></div>
+
+### ScreenBounds
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L77" title="View the first implementation of ScreenBounds on GitHub">Source</a></p>
+
+A rectangle enclosing the projected shape and a bound on its closest depth.
+
+Use the bounds for culling only when `bounded` is `true`.
+
+<div class="nibe-variants" data-family="ScreenBounds" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::screen_bounds::ScreenBounds">
+
+#### `nibe_gpu::geom::screen_bounds::ScreenBounds`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L77" title="View ScreenBounds on GitHub">Source</a></p>
+
+```wgsl
+public struct ScreenBounds {
+    rect: Box_2d_f32,
+    nearest_depth: f32,
+    bounded: bool,
+}
+```
+
+Fields:
+
+- `rect: Box_2d_f32`
+
+  Screen coordinates run from (0, 0) at the viewport's top left to (1, 1)
+  at its bottom right. The rectangle is unclamped and can lie partly or
+  entirely outside the viewport.
+
+  If `bounded` is `false`, the rectangle spans the full viewport from 0 to
+  1.
+
+- `nearest_depth: f32`
+
+  Nearest depth in depth-buffer units, without clamping. Beyond the far
+  plane this can exceed 1 for standard depth or fall below 0 for reversed
+  depth.
+
+  If `bounded` is `false`, this is the near-plane depth of 0 (standard) or
+  1 (reversed).
+
+- `bounded: bool`
+
+  A value of `false` means you should treat the shape as visible. It may
+  touch, cross or lie behind the near plane or camera, or its bounds may
+  be too large to compute.
+
+</div>
+
+</div>
+
+<div id="geom-screen_bounds--fn-box_screen_bounds"></div>
+
+### box_screen_bounds
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L277" title="View the first implementation of box_screen_bounds on GitHub">Source</a></p>
+
+Returns a rectangle enclosing `box` on screen and its nearest depth. Use
+standard depth, with 0 at the near
+plane.
+
+Use `clip_from_local * vec4f(point, 1.0)` to map a point on the box
+to clip space. Supply the projection matrix, usually combined with the view
+and object matrices. Rotation, shear, reflection and different scales along
+each axis are supported.
+
+Treat the box as visible if `bounded` is `false`. This happens if
+any part touches or lies behind the near plane or camera, even within the
+rounding margin. It also happens when a UV or depth would exceed about $`2^{59}`$
+and the bounds cannot be computed safely.
+
+In that case the rectangle covers the viewport and the depth equals the
+near-plane depth. Even a test that ignores `bounded` then treats the
+box as visible.
+
+The bounds include the module's rounding margin and can extend beyond the
+viewport and depth range.
+
+Apart from the rounding margin, this is the tightest rectangle around the
+projected box.
+
+For an empty box, `bounded` is true and `rect` is empty. The `nearest_depth`
+is the largest finite `f32`,
+farther away than any real depth.
+
+<div class="nibe-variants" data-family="box_screen_bounds" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::screen_bounds::box_screen_bounds">
+
+#### `nibe_gpu::geom::screen_bounds::box_screen_bounds`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L277" title="View box_screen_bounds on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn box_screen_bounds(clip_from_local: mat4x4f, box: Box_3d_f32) -> ScreenBounds
+```
+
+</div>
+
+</div>
+
+<div id="geom-screen_bounds--fn-box_screen_bounds_reversed"></div>
+
+### box_screen_bounds_reversed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L355" title="View the first implementation of box_screen_bounds_reversed on GitHub">Source</a></p>
+
+Returns a rectangle enclosing `box` on screen and its nearest depth. Use
+reversed depth, with 1 at the near
+plane.
+
+Use `clip_from_local * vec4f(point, 1.0)` to map a point on the box
+to clip space. Supply the projection matrix, usually combined with the view
+and object matrices. Rotation, shear, reflection and different scales along
+each axis are supported.
+
+Treat the box as visible if `bounded` is `false`. This happens if
+any part touches or lies behind the near plane or camera, even within the
+rounding margin. It also happens when a UV or depth would exceed about $`2^{59}`$
+and the bounds cannot be computed safely.
+
+In that case the rectangle covers the viewport and the depth equals the
+near-plane depth. Even a test that ignores `bounded` then treats the
+box as visible.
+
+The bounds include the module's rounding margin and can extend beyond the
+viewport and depth range.
+
+Apart from the rounding margin, this is the tightest rectangle around the
+projected box.
+
+For an empty box, `bounded` is true and `rect` is empty. The `nearest_depth`
+is the most negative finite `f32`,
+farther away than any real depth.
+
+<div class="nibe-variants" data-family="box_screen_bounds_reversed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::screen_bounds::box_screen_bounds_reversed">
+
+#### `nibe_gpu::geom::screen_bounds::box_screen_bounds_reversed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L355" title="View box_screen_bounds_reversed on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn box_screen_bounds_reversed(clip_from_local: mat4x4f, box: Box_3d_f32) -> ScreenBounds
+```
+
+</div>
+
+</div>
+
+<div id="geom-screen_bounds--fn-sphere_screen_bounds"></div>
+
+### sphere_screen_bounds
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L319" title="View the first implementation of sphere_screen_bounds on GitHub">Source</a></p>
+
+Returns a rectangle enclosing the sphere on screen and a bound on its
+nearest depth. Use standard depth, with
+0 at the near plane.
+
+Use `clip_from_local * vec4f(point, 1.0)` to map a point on the sphere
+to clip space. Supply the projection matrix, usually combined with the view
+and object matrices. Rotation, shear, reflection and different scales along
+each axis are supported.
+
+Treat the sphere as visible if `bounded` is `false`. This happens if
+any part touches or lies behind the near plane or camera, even within the
+rounding margin. It also happens when a UV or depth would exceed about $`2^{59}`$
+and the bounds cannot be computed safely.
+
+In that case the rectangle covers the viewport and the depth equals the
+near-plane depth. Even a test that ignores `bounded` then treats the
+sphere as visible.
+
+The bounds include the module's rounding margin and can extend beyond the
+viewport and depth range.
+
+Pass a nonnegative `radius` in local units. The matrix applies the scale, so
+leave the radius unscaled. The bounds include the entire stretched sphere
+under uneven scaling.
+
+Apart from the margin, the rectangle is exact for orthographic projections.
+Perspective can enlarge its width and height by at most a factor of
+`sqrt((d + r) / (d - r))`. Here `d` is the distance of the centre in front
+of the camera and `r` is the radius. With uneven scaling, use the stretched
+sphere's reach towards the camera for `r`. The factor is about 1.11 at
+`d = 10 r` and 1.41 at `d = 3 r`.
+
+For every projection in `nibe_gpu::transforms::projection`, only the
+rounding margin separates the depth bound from the exact nearest depth.
+
+<div class="nibe-variants" data-family="sphere_screen_bounds" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::screen_bounds::sphere_screen_bounds">
+
+#### `nibe_gpu::geom::screen_bounds::sphere_screen_bounds`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L319" title="View sphere_screen_bounds on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sphere_screen_bounds(clip_from_local: mat4x4f, centre: vec3f, radius: f32) -> ScreenBounds
+```
+
+</div>
+
+</div>
+
+<div id="geom-screen_bounds--fn-sphere_screen_bounds_reversed"></div>
+
+### sphere_screen_bounds_reversed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L398" title="View the first implementation of sphere_screen_bounds_reversed on GitHub">Source</a></p>
+
+Returns a rectangle enclosing the sphere on screen and a bound on its
+nearest depth. Use reversed depth, with
+1 at the near plane.
+
+Use `clip_from_local * vec4f(point, 1.0)` to map a point on the sphere
+to clip space. Supply the projection matrix, usually combined with the view
+and object matrices. Rotation, shear, reflection and different scales along
+each axis are supported.
+
+Treat the sphere as visible if `bounded` is `false`. This happens if
+any part touches or lies behind the near plane or camera, even within the
+rounding margin. It also happens when a UV or depth would exceed about $`2^{59}`$
+and the bounds cannot be computed safely.
+
+In that case the rectangle covers the viewport and the depth equals the
+near-plane depth. Even a test that ignores `bounded` then treats the
+sphere as visible.
+
+The bounds include the module's rounding margin and can extend beyond the
+viewport and depth range.
+
+Pass a nonnegative `radius` in local units. The matrix applies the scale, so
+leave the radius unscaled. The bounds include the entire stretched sphere
+under uneven scaling.
+
+Apart from the margin, the rectangle is exact for orthographic projections.
+Perspective can enlarge its width and height by at most a factor of
+`sqrt((d + r) / (d - r))`. Here `d` is the distance of the centre in front
+of the camera and `r` is the radius. With uneven scaling, use the stretched
+sphere's reach towards the camera for `r`. The factor is about 1.11 at
+`d = 10 r` and 1.41 at `d = 3 r`.
+
+For every projection in `nibe_gpu::transforms::projection`, only the
+rounding margin separates the depth bound from the exact nearest depth.
+
+<div class="nibe-variants" data-family="sphere_screen_bounds_reversed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::screen_bounds::sphere_screen_bounds_reversed">
+
+#### `nibe_gpu::geom::screen_bounds::sphere_screen_bounds_reversed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/screen_bounds.wesl#L398" title="View sphere_screen_bounds_reversed on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sphere_screen_bounds_reversed(clip_from_local: mat4x4f, centre: vec3f, radius: f32) -> ScreenBounds
+```
+
+</div>
+
+</div>
+
 ## Module `geom/segment`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl" title="View shaders/geom/segment.wesl on GitHub">Source</a></p>
@@ -4363,7 +5535,7 @@ for the grid contract.
 
 ### SegmentIntersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L278" title="View the first implementation of SegmentIntersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L336" title="View the first implementation of SegmentIntersection on GitHub">Source</a></p>
 
 Intersection status and segment parameters returned by
 [`segment_intersection`](geom.md#geom-segment--fn-segment_intersection).
@@ -4379,7 +5551,7 @@ collinear segments, the result identifies the shared point closest to
 
 #### `nibe_gpu::geom::segment::SegmentIntersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L278" title="View SegmentIntersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L336" title="View SegmentIntersection on GitHub">Source</a></p>
 
 ```wgsl
 public struct SegmentIntersection {
@@ -4440,7 +5612,7 @@ public fn segment_closest_parameter_2d(p: vec2f, a: vec2f, b: vec2f) -> f32
 
 #### `nibe_gpu::geom::segment::segment_closest_parameter_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L163" title="View segment_closest_parameter_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L192" title="View segment_closest_parameter_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4455,7 +5627,7 @@ public fn segment_closest_parameter_3d(p: vec3f, a: vec3f, b: vec3f) -> f32
 
 ### segment_closest_parameters
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L114" title="View the first implementation of segment_closest_parameters on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L143" title="View the first implementation of segment_closest_parameters on GitHub">Source</a></p>
 
 Returns the parameters `vec2f(s, t)` of the closest points between the
 segment from `p0` to `p1` and the segment from `q0` to `q1`: the points are
@@ -4482,7 +5654,7 @@ products of four differences stay normal and their sums stay finite.
 
 #### `nibe_gpu::geom::segment::segment_closest_parameters_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L114" title="View segment_closest_parameters_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L143" title="View segment_closest_parameters_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4498,7 +5670,7 @@ rounding. Use [`segment_intersection`](geom.md#geom-segment--fn-segment_intersec
 
 #### `nibe_gpu::geom::segment::segment_closest_parameters_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L230" title="View segment_closest_parameters_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L288" title="View segment_closest_parameters_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4538,7 +5710,7 @@ public fn segment_closest_point_2d(p: vec2f, a: vec2f, b: vec2f) -> vec2f
 
 #### `nibe_gpu::geom::segment::segment_closest_point_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L178" title="View segment_closest_point_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L207" title="View segment_closest_point_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4553,7 +5725,7 @@ public fn segment_closest_point_3d(p: vec3f, a: vec3f, b: vec3f) -> vec3f
 
 ### segment_distance
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L86" title="View the first implementation of segment_distance on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L115" title="View the first implementation of segment_distance on GitHub">Source</a></p>
 
 Returns the distance from `p` to the closest point on the segment from `a`
 to `b`.
@@ -4564,7 +5736,7 @@ to `b`.
 
 #### `nibe_gpu::geom::segment::segment_distance_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L86" title="View segment_distance_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L115" title="View segment_distance_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4581,7 +5753,7 @@ so may the result. This covers some distances up to about $`1.4 \times 2^{-63}`$
 
 #### `nibe_gpu::geom::segment::segment_distance_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L205" title="View segment_distance_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L263" title="View segment_distance_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4600,13 +5772,13 @@ so may the result. This covers some distances up to about $`1.7 \times 2^{-63}`$
 
 ### segment_distance_squared
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L71" title="View the first implementation of segment_distance_squared on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L101" title="View the first implementation of segment_distance_squared on GitHub">Source</a></p>
 
-Returns the squared distance from `p` to the closest point on the segment
-from `a` to `b`.
+Returns the squared distance from `p` to the segment from `a` to `b`,
+measured to the closest point on the segment.
 
-Compare it with a squared tolerance to test whether `p` is near the
-segment without a square root.
+To test whether `p` is within `r` units of the segment, compare the
+result with `r * r`. This avoids a square root.
 
 <div class="nibe-variants" data-family="segment_distance_squared" data-axes="dim">
 
@@ -4614,7 +5786,7 @@ segment without a square root.
 
 #### `nibe_gpu::geom::segment::segment_distance_squared_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L71" title="View segment_distance_squared_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L101" title="View segment_distance_squared_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4627,7 +5799,7 @@ public fn segment_distance_squared_2d(p: vec2f, a: vec2f, b: vec2f) -> f32
 
 #### `nibe_gpu::geom::segment::segment_distance_squared_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L190" title="View segment_distance_squared_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L249" title="View segment_distance_squared_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4642,7 +5814,7 @@ public fn segment_distance_squared_3d(p: vec3f, a: vec3f, b: vec3f) -> f32
 
 ### segment_intersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L315" title="View the first implementation of segment_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L373" title="View the first implementation of segment_intersection on GitHub">Source</a></p>
 
 Returns where the 2D segment from `p0` to `p1` meets the segment from `q0` to
 `q1`.
@@ -4675,7 +5847,7 @@ disagree there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::geom::segment::segment_intersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L315" title="View segment_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L373" title="View segment_intersection on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4686,11 +5858,63 @@ public fn segment_intersection(p0: vec2f, p1: vec2f, q0: vec2f, q1: vec2f) -> Se
 
 </div>
 
+<div id="geom-segment--fn-family-segment_offset"></div>
+
+### segment_offset
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L81" title="View the first implementation of segment_offset on GitHub">Source</a></p>
+
+Returns the offset from the segment to `p`. The vector starts at the
+point on the segment from `a` to `b` closest to `p` and ends at `p`.
+
+Use this when you need the direction as well as the distance. Far from
+the origin, subtracting [`segment_closest_point`](geom.md#geom-segment--fn-family-segment_closest_point) from `p` can round a
+small offset down to zero.
+
+Swapping `a` and `b` gives the same offset up to rounding, except when
+the segment counts as zero-length. In that case the offset is `p - a`.
+
+Expect an error of a few ULP (steps between adjacent `f32` values) at
+the larger of the segment length and the offset length. For segments
+shorter than about $`2^{-51}`$, the error can be larger, up to about $`2^{-124}`$
+divided by the segment's length.
+If `p` is within that error of the segment, the direction is unreliable.
+
+<div class="nibe-variants" data-family="segment_offset" data-axes="dim">
+
+<div class="nibe-variant" id="geom-segment--fn-segment_offset_2d" data-dim="2d" data-qualified-name="nibe_gpu::geom::segment::segment_offset_2d">
+
+#### `nibe_gpu::geom::segment::segment_offset_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L81" title="View segment_offset_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn segment_offset_2d(p: vec2f, a: vec2f, b: vec2f) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="geom-segment--fn-segment_offset_3d" data-dim="3d" data-qualified-name="nibe_gpu::geom::segment::segment_offset_3d">
+
+#### `nibe_gpu::geom::segment::segment_offset_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L229" title="View segment_offset_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn segment_offset_3d(p: vec3f, a: vec3f, b: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
 <div id="geom-segment--fn-segments_intersect_grid"></div>
 
 ### segments_intersect_grid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L400" title="View the first implementation of segments_intersect_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L458" title="View the first implementation of segments_intersect_grid on GitHub">Source</a></p>
 
 Returns `true` when the segment from `p0` to `p1` and the segment from `q0`
 to `q1` share at least one point: when they cross, when an endpoint of one
@@ -4708,7 +5932,7 @@ coordinate among the four points to differ by at most $`2^{31} - 1`$.
 
 #### `nibe_gpu::geom::segment::segments_intersect_grid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L400" title="View segments_intersect_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/segment.wesl#L458" title="View segments_intersect_grid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5261,6 +6485,9 @@ fn shading_normal(a: vec3f, b: vec3f, c: vec3f, normals: array<vec3f, 3>, origin
 }
 ```
 
+[`triangle_ray_t_error`](geom.md#geom-triangle--fn-triangle_ray_t_error) bounds the rounding error in a hit's `t`. Use it to
+place a new ray's origin safely on one side of the surface.
+
 Sum [`triangle_area_vector`](geom.md#geom-triangle--fn-triangle_area_vector) over the faces around a vertex for
 an area-weighted vertex normal. Sum [`triangle_signed_area`](geom.md#geom-triangle--fn-triangle_signed_area) over a fan of
 triangles for the signed [area of a polygon](https://en.wikipedia.org/wiki/Shoelace_formula). [`triangle_corner_cotangent`](geom.md#geom-triangle--fn-family-triangle_corner_cotangent) gives
@@ -5278,7 +6505,7 @@ way.
 
 ### PreparedTriangleSegment
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L372" title="View the first implementation of PreparedTriangleSegment on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L375" title="View the first implementation of PreparedTriangleSegment on GitHub">Source</a></p>
 
 A segment for repeated [triangle tests](geom.md#geom-triangle--fn-triangle_segment_intersection_prepared).
 Construct it with [`prepare_triangle_segment`](geom.md#geom-triangle--fn-prepare_triangle_segment) and pass it unchanged.
@@ -5289,7 +6516,7 @@ Construct it with [`prepare_triangle_segment`](geom.md#geom-triangle--fn-prepare
 
 #### `nibe_gpu::geom::triangle::PreparedTriangleSegment`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L372" title="View PreparedTriangleSegment on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L375" title="View PreparedTriangleSegment on GitHub">Source</a></p>
 
 ```wgsl
 public struct PreparedTriangleSegment {
@@ -5326,7 +6553,7 @@ Fields:
 
 ### TriangleClosestPoint
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L901" title="View the first implementation of TriangleClosestPoint on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1122" title="View the first implementation of TriangleClosestPoint on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="TriangleClosestPoint" data-axes="dim">
 
@@ -5334,7 +6561,7 @@ Fields:
 
 #### `nibe_gpu::geom::triangle::TriangleClosestPoint_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L901" title="View TriangleClosestPoint_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1122" title="View TriangleClosestPoint_2d on GitHub">Source</a></p>
 
 ```wgsl
 public struct TriangleClosestPoint_2d {
@@ -5364,7 +6591,7 @@ Fields:
 
 #### `nibe_gpu::geom::triangle::TriangleClosestPoint_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1099" title="View TriangleClosestPoint_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1320" title="View TriangleClosestPoint_3d on GitHub">Source</a></p>
 
 ```wgsl
 public struct TriangleClosestPoint_3d {
@@ -5396,7 +6623,7 @@ Fields:
 
 ### TriangleRayHit
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L436" title="View the first implementation of TriangleRayHit on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L439" title="View the first implementation of TriangleRayHit on GitHub">Source</a></p>
 
 The hit or miss result from [`triangle_ray_intersection`](geom.md#geom-triangle--fn-triangle_ray_intersection), including
 the hit location and which face was hit.
@@ -5407,7 +6634,7 @@ the hit location and which face was hit.
 
 #### `nibe_gpu::geom::triangle::TriangleRayHit`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L436" title="View TriangleRayHit on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L439" title="View TriangleRayHit on GitHub">Source</a></p>
 
 ```wgsl
 public struct TriangleRayHit {
@@ -5448,7 +6675,7 @@ Fields:
 
 ### prepare_triangle_segment
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L648" title="View the first implementation of prepare_triangle_segment on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L653" title="View the first implementation of prepare_triangle_segment on GitHub">Source</a></p>
 
 Prepares the segment from `p0` to `p1` for repeated calls to
 [`triangle_segment_intersection_prepared`](geom.md#geom-triangle--fn-triangle_segment_intersection_prepared). Equal endpoints give a
@@ -5460,7 +6687,7 @@ segment that always misses.
 
 #### `nibe_gpu::geom::triangle::prepare_triangle_segment`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L648" title="View prepare_triangle_segment on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L653" title="View prepare_triangle_segment on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5475,7 +6702,7 @@ public fn prepare_triangle_segment(p0: vec3f, p1: vec3f) -> PreparedTriangleSegm
 
 ### triangle_area
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L161" title="View the first implementation of triangle_area on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L164" title="View the first implementation of triangle_area on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="triangle_area" data-axes="dim">
 
@@ -5483,7 +6710,7 @@ public fn prepare_triangle_segment(p0: vec3f, p1: vec3f) -> PreparedTriangleSegm
 
 #### `nibe_gpu::geom::triangle::triangle_area_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L299" title="View triangle_area_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L302" title="View triangle_area_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5503,7 +6730,7 @@ nearly on a straight line, rounding can give zero or a small nonzero area.
 
 #### `nibe_gpu::geom::triangle::triangle_area_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L161" title="View triangle_area_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L164" title="View triangle_area_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5529,7 +6756,7 @@ as squares underflow, and may compute as zero.
 
 ### triangle_area_vector
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L129" title="View the first implementation of triangle_area_vector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L132" title="View the first implementation of triangle_area_vector on GitHub">Source</a></p>
 
 Returns the area vector `cross(b - a, c - a)`: perpendicular to the triangle,
 with length twice its area. A zero-area triangle gives the zero vector.
@@ -5540,7 +6767,7 @@ with length twice its area. A zero-area triangle gives the zero vector.
 
 #### `nibe_gpu::geom::triangle::triangle_area_vector`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L129" title="View triangle_area_vector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L132" title="View triangle_area_vector on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5555,7 +6782,7 @@ public fn triangle_area_vector(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 
 ### triangle_centroid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L103" title="View the first implementation of triangle_centroid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L106" title="View the first implementation of triangle_centroid on GitHub">Source</a></p>
 
 Returns the mean of the corners `a`, `b`, and `c`.
 
@@ -5575,7 +6802,7 @@ can then give an infinite result. See
 
 #### `nibe_gpu::geom::triangle::triangle_centroid_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L103" title="View triangle_centroid_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L106" title="View triangle_centroid_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5588,7 +6815,7 @@ public fn triangle_centroid_2d(a: vec2f, b: vec2f, c: vec2f) -> vec2f
 
 #### `nibe_gpu::geom::triangle::triangle_centroid_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L122" title="View triangle_centroid_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L125" title="View triangle_centroid_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5603,7 +6830,7 @@ public fn triangle_centroid_3d(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 
 ### triangle_closest_point
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1085" title="View the first implementation of triangle_closest_point on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1306" title="View the first implementation of triangle_closest_point on GitHub">Source</a></p>
 
 Returns the closest point on triangle `a`, `b`, `c` to `p`, as corner
 weights, together with its squared distance from `p`. The triangle includes
@@ -5634,7 +6861,7 @@ This keeps products of four differences normal and their sums finite.
 
 #### `nibe_gpu::geom::triangle::triangle_closest_point_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1085" title="View triangle_closest_point_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1306" title="View triangle_closest_point_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5661,7 +6888,7 @@ distance is zero unless `p` is within rounding of an edge.
 
 #### `nibe_gpu::geom::triangle::triangle_closest_point_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1289" title="View triangle_closest_point_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1510" title="View triangle_closest_point_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5695,7 +6922,7 @@ the triangle, that is the closest point.
 
 ### triangle_corner_angle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L179" title="View the first implementation of triangle_corner_angle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L182" title="View the first implementation of triangle_corner_angle on GitHub">Source</a></p>
 
 Returns the interior angle at `corner` of the triangle with corners `corner`,
 `p`, and `q`, in radians from 0 to π.
@@ -5711,7 +6938,7 @@ The error is at most about $`2.5 \times 10^{-4}`$ radians.
 
 #### `nibe_gpu::geom::triangle::triangle_corner_angle_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L179" title="View triangle_corner_angle_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L182" title="View triangle_corner_angle_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5728,7 +6955,7 @@ For smaller products, underflow can increase the error.
 
 #### `nibe_gpu::geom::triangle::triangle_corner_angle_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L233" title="View triangle_corner_angle_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L236" title="View triangle_corner_angle_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5750,7 +6977,7 @@ For smaller products, underflow can increase the error.
 
 ### triangle_corner_cotangent
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L210" title="View the first implementation of triangle_corner_cotangent on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L213" title="View the first implementation of triangle_corner_cotangent on GitHub">Source</a></p>
 
 Returns the cotangent of the interior angle at `corner` of the triangle with
 corners `corner`, `p`, and `q`. The cotangent is cosine divided by sine;
@@ -5772,7 +6999,7 @@ or π, rounding of the cross product dominates; no error bound is promised.
 
 #### `nibe_gpu::geom::triangle::triangle_corner_cotangent_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L210" title="View triangle_corner_cotangent_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L213" title="View triangle_corner_cotangent_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5796,7 +7023,7 @@ For smaller products, underflow can increase the error.
 
 #### `nibe_gpu::geom::triangle::triangle_corner_cotangent_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L267" title="View triangle_corner_cotangent_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L270" title="View triangle_corner_cotangent_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5825,7 +7052,7 @@ For smaller products, underflow can increase the error.
 
 ### triangle_normal
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L144" title="View the first implementation of triangle_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L147" title="View the first implementation of triangle_normal on GitHub">Source</a></p>
 
 Returns the triangle's unit normal, or the zero vector when the triangle is too
 small to normalize reliably.
@@ -5845,7 +7072,7 @@ true area is small or zero.
 
 #### `nibe_gpu::geom::triangle::triangle_normal`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L144" title="View triangle_normal on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L147" title="View triangle_normal on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5860,7 +7087,7 @@ public fn triangle_normal(a: vec3f, b: vec3f, c: vec3f) -> vec3f
 
 ### triangle_quality
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L316" title="View the first implementation of triangle_quality on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L319" title="View the first implementation of triangle_quality on GitHub">Source</a></p>
 
 Returns the triangle's quality, `4 * sqrt(3) * area / (sum of squared edge
 lengths)`: 1 for an equilateral triangle, smaller for less regular shapes,
@@ -5875,7 +7102,7 @@ order up to rounding.
 
 #### `nibe_gpu::geom::triangle::triangle_quality_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L316" title="View triangle_quality_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L319" title="View triangle_quality_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5892,7 +7119,7 @@ collinear triangles whose doubled area underflows.
 
 #### `nibe_gpu::geom::triangle::triangle_quality_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L351" title="View triangle_quality_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L354" title="View triangle_quality_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -5916,7 +7143,7 @@ differences stay normal and their sums stay finite.
 
 ### triangle_ray_intersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L522" title="View the first implementation of triangle_ray_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L527" title="View the first implementation of triangle_ray_intersection on GitHub">Source</a></p>
 
 Finds where a ray meets triangle `a`, `b`, `c`. A hit must lie at
 `origin + t * direction` with `t_min <= t <= t_max`.
@@ -5971,7 +7198,9 @@ How rounding affects the result:
 - Rounding acts as if the corners moved slightly, so a hit point can lie
   slightly outside the box around `a`, `b` and `c`. A BVH must enlarge its
   boxes, or test them conservatively, to find every hit.
-- Errors in `t` and `weights` grow as the triangle turns edge-on.
+- When the ray is nearly parallel to the triangle's plane, small rounding
+  errors can cause large changes in `t` and `weights`.
+  [`triangle_ray_t_error`](geom.md#geom-triangle--fn-triangle_ray_t_error) bounds the error in `t` only.
 
 A ray that starts on the triangle, such as a shadow ray leaving a hit point,
 can hit that triangle again near `t = 0` when `t_min` is 0. Start such a ray
@@ -5993,7 +7222,7 @@ for the two triangles, so the watertight guarantee is not promised there. See
 
 #### `nibe_gpu::geom::triangle::triangle_ray_intersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L522" title="View triangle_ray_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L527" title="View triangle_ray_intersection on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6004,11 +7233,72 @@ public fn triangle_ray_intersection(a: vec3f, b: vec3f, c: vec3f, origin: vec3f,
 
 </div>
 
+<div id="geom-triangle--fn-triangle_ray_t_error"></div>
+
+### triangle_ray_t_error
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L722" title="View the first implementation of triangle_ray_t_error on GitHub">Source</a></p>
+
+Returns an upper bound on the absolute difference between `hit.t` and the
+exact `t` where the ray meets the triangle's plane.
+
+Pass the `hit` from [`triangle_ray_intersection`](geom.md#geom-triangle--fn-triangle_ray_intersection) with the same corners,
+`origin` and `direction`. The same input limits apply. The bound treats
+these inputs as exact.
+
+If the result is `error`, the plane crossing lies between `hit.t - error`
+and `hit.t + error`. Like `t`, the bound measures distance only when
+`direction` has unit length. It covers only `t`. The corner `weights` have
+their own errors, and computing `origin + t * direction` rounds again.
+
+Use the bound to:
+
+- **Start a new ray off the surface.** The ray has not yet crossed the plane
+  at `hit.t - error`. Move back a little farther to cover the rounding of the
+  new origin.
+- **Search for closer hits.** Pass `hit.t + error` as `t_max` to
+  [`box_ray_interval_conservative_3d`](geom.md#geom-box--fn-box_ray_interval_conservative_3d),
+  so rounding in `hit.t` does not rule out a box that holds a closer triangle.
+  Pad each bounding box too. Rounding can shift the triangle slightly,
+  placing a hit just outside the box. The error bound for `t` does not
+  cover this shift.
+- **Ignore hits too close to the start.** Reject a hit when
+  `hit.t - error <= t_min`. The true crossing could be at or before `t_min`.
+
+The bound is often tens of times larger than the actual error. It grows for
+thin triangles and as the ray becomes parallel to the triangle's plane.
+
+A miss returns zero. If the triangle is too close to edge-on to give a
+reliable bound, the result is the largest finite `f32` (about $`3.4 \times 10^{38}`$).
+Check for this value before adding the bound to `hit.t`.
+
+Known issue: on Metal through wgpu, fast math may change the order of
+operations, so the error bound is not guaranteed. Tests have found no
+case where the bound was too small.
+See [known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="triangle_ray_t_error" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::triangle::triangle_ray_t_error">
+
+#### `nibe_gpu::geom::triangle::triangle_ray_t_error`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L722" title="View triangle_ray_t_error on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn triangle_ray_t_error(a: vec3f, b: vec3f, c: vec3f, origin: vec3f, direction: vec3f, hit: TriangleRayHit) -> f32
+```
+
+</div>
+
+</div>
+
 <div id="geom-triangle--fn-triangle_segment_crossing_grid"></div>
 
 ### triangle_segment_crossing_grid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L765" title="View the first implementation of triangle_segment_crossing_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L986" title="View the first implementation of triangle_segment_crossing_grid on GitHub">Source</a></p>
 
 Classifies how the segment from `p0` to `p1` meets triangle `a`, `b`, `c`
 on integer grid coordinates. The triangle includes its edges and corners.
@@ -6050,7 +7340,7 @@ coordinates.
 
 #### `nibe_gpu::geom::triangle::triangle_segment_crossing_grid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L765" title="View triangle_segment_crossing_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L986" title="View triangle_segment_crossing_grid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6065,7 +7355,7 @@ public fn triangle_segment_crossing_grid(a: vec3i, b: vec3i, c: vec3i, p0: vec3i
 
 ### triangle_segment_crossing_perturbed_grid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L854" title="View the first implementation of triangle_segment_crossing_perturbed_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1075" title="View the first implementation of triangle_segment_crossing_perturbed_grid on GitHub">Source</a></p>
 
 Returns whether the segment from `p0` to `p1` crosses the interior of
 triangle `a`, `b`, `c` after translating both endpoints by
@@ -6100,7 +7390,7 @@ five input points.
 
 #### `nibe_gpu::geom::triangle::triangle_segment_crossing_perturbed_grid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L854" title="View triangle_segment_crossing_perturbed_grid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L1075" title="View triangle_segment_crossing_perturbed_grid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6115,7 +7405,7 @@ public fn triangle_segment_crossing_perturbed_grid(a: vec3i, b: vec3i, c: vec3i,
 
 ### triangle_segment_intersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L634" title="View the first implementation of triangle_segment_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L639" title="View the first implementation of triangle_segment_intersection on GitHub">Source</a></p>
 
 Finds where the segment from `p0` to `p1` meets triangle `a`, `b`, `c`.
 
@@ -6176,7 +7466,7 @@ there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::geom::triangle::triangle_segment_intersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L634" title="View triangle_segment_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L639" title="View triangle_segment_intersection on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6191,7 +7481,7 @@ public fn triangle_segment_intersection(a: vec3f, b: vec3f, c: vec3f, p0: vec3f,
 
 ### triangle_segment_intersection_prepared
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L667" title="View the first implementation of triangle_segment_intersection_prepared on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L672" title="View the first implementation of triangle_segment_intersection_prepared on GitHub">Source</a></p>
 
 Finds where a segment from [`prepare_triangle_segment`](geom.md#geom-triangle--fn-prepare_triangle_segment) meets triangle
 `a`, `b`, `c`. Pass the prepared value unchanged for each triangle.
@@ -6211,7 +7501,7 @@ there. See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::geom::triangle::triangle_segment_intersection_prepared`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L667" title="View triangle_segment_intersection_prepared on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L672" title="View triangle_segment_intersection_prepared on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -6222,11 +7512,87 @@ public fn triangle_segment_intersection_prepared(a: vec3f, b: vec3f, c: vec3f, s
 
 </div>
 
+<div id="geom-triangle--fn-triangle_segment_t_error"></div>
+
+### triangle_segment_t_error
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L750" title="View the first implementation of triangle_segment_t_error on GitHub">Source</a></p>
+
+Returns an upper bound on the absolute error in `hit.t` as a fraction of
+the segment's length. The exact `t` is where the line through `p0` and
+`p1` meets the triangle's plane, with 0 at `p0` and 1 at `p1`.
+
+Pass the `hit` from [`triangle_segment_intersection`](geom.md#geom-triangle--fn-triangle_segment_intersection) with the same corners
+and endpoints in the same order. The same input limits apply. The bound
+includes rounding in `p1 - p0` and covers only `t`.
+
+A miss returns zero. A hit too close to edge-on for a reliable bound
+returns the largest finite `f32`. See [`triangle_ray_t_error`](geom.md#geom-triangle--fn-triangle_ray_t_error) for the
+limits of the bound.
+
+Known issue: on Metal through wgpu, fast math may change the order of
+operations, so the error bound is not guaranteed. Tests have found no
+case where the bound was too small.
+See [known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="triangle_segment_t_error" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::triangle::triangle_segment_t_error">
+
+#### `nibe_gpu::geom::triangle::triangle_segment_t_error`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L750" title="View triangle_segment_t_error on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn triangle_segment_t_error(a: vec3f, b: vec3f, c: vec3f, p0: vec3f, p1: vec3f, hit: TriangleRayHit) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="geom-triangle--fn-triangle_segment_t_error_prepared"></div>
+
+### triangle_segment_t_error_prepared
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L774" title="View the first implementation of triangle_segment_t_error_prepared on GitHub">Source</a></p>
+
+Returns the same absolute error bound on `hit.t` as [`triangle_segment_t_error`](geom.md#geom-triangle--fn-triangle_segment_t_error),
+including rounding in `p1 - p0`.
+
+Pass the `hit` from [`triangle_segment_intersection_prepared`](geom.md#geom-triangle--fn-triangle_segment_intersection_prepared) with the
+same corners and the same prepared `segment`. The same input limits apply.
+A miss returns zero. A hit too close to edge-on for a reliable bound
+returns the largest finite `f32`.
+
+Known issue: on Metal through wgpu, fast math may change the order of
+operations, so the error bound is not guaranteed. Tests have found no
+case where the bound was too small.
+See [known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="triangle_segment_t_error_prepared" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::geom::triangle::triangle_segment_t_error_prepared">
+
+#### `nibe_gpu::geom::triangle::triangle_segment_t_error_prepared`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L774" title="View triangle_segment_t_error_prepared on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn triangle_segment_t_error_prepared(a: vec3f, b: vec3f, c: vec3f, segment: PreparedTriangleSegment, hit: TriangleRayHit) -> f32
+```
+
+</div>
+
+</div>
+
 <div id="geom-triangle--fn-triangle_signed_area"></div>
 
 ### triangle_signed_area
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L284" title="View the first implementation of triangle_signed_area on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L287" title="View the first implementation of triangle_signed_area on GitHub">Source</a></p>
 
 Returns the signed area of the 2D triangle `a`, `b`, `c`: positive when the
 corners are counter-clockwise, negative when they are clockwise, and zero
@@ -6246,7 +7612,7 @@ For nearly collinear corners, rounding can give the wrong sign or zero; use
 
 #### `nibe_gpu::geom::triangle::triangle_signed_area`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L284" title="View triangle_signed_area on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/geom/triangle.wesl#L287" title="View triangle_signed_area on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

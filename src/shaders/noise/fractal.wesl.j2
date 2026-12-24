@@ -12,6 +12,10 @@
 //! - [`eroded_gradient_split`] damps each octave where the octaves below it
 //!   are steep, for terrain with smooth slopes and detailed valleys and
 //!   crests. It is 2D only.
+//! - [`weighted_gradient_split`] adds more fine detail on peaks than in
+//!   valleys, giving you rough peaks and smooth valleys.
+//! - [`ping_pong_gradient_split`] creates bands and ripples by reversing
+//!   the direction of each octave whenever its value reaches `-1` or `1`.
 //! - [`warp_gradient_split`] samples fBm at a position moved by more fBm, for
 //!   swirling, folded patterns.
 //! - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient).
@@ -44,10 +48,11 @@
 //! }
 //! ```
 //!
-//! Every sum is divided by the total amplitude. fBm, turbulence and eroded
-//! noise then stay within the range of one octave of gradient noise: at most
-//! `sqrt(2) / 2`, about `0.7071`, in magnitude in 2D, and `sqrt(3) / 2`, about
-//! `0.8660`, in 3D. Ridged noise is from `0` to `1`.
+//! Each sum is divided by the total amplitude. For fBm, turbulence, eroded
+//! noise and weighted noise, the magnitude stays within the bound for one
+//! octave of gradient noise. That's `sqrt(2) / 2` (about `0.7071`) in 2D and
+//! `sqrt(3) / 2` (about `0.8660`) in 3D. Ridged noise ranges from `0` to `1`.
+//! Ping-pong noise ranges from `-1` to `1`.
 
 // Provenance: original Nibe code. `fractal_octave_seed` is procgena's
 // `derive_seed` (`procgena_terrain::hash`, MIT): the first word of
@@ -67,7 +72,7 @@
 
 import nibe_gpu::hash::float::{hash_to_unit_vec2f, hash_to_unit_vec3f};
 import nibe_gpu::hash::integer::pcg3d;
-import nibe_gpu::math::consts::sqrt_2;
+import nibe_gpu::math::consts::{sqrt_2, sqrt_3};
 import nibe_gpu::noise::gradient::{
     gradient_noise_grad_2d,
     gradient_noise_grad_3d,
@@ -91,23 +96,42 @@ import nibe_gpu::noise::split::{
 // The most octaves a sum takes. With lacunarity 2, the 24th octave's frequency
 // is 2^23, where a split fraction's 24 bits are used up.
 const max_octaves = 24u;
+
+// A 3D octave has magnitude at most `sqrt(3) / 2`. Multiply by its reciprocal
+// to scale the octave to the range `-1` to `1`. In 2D, use `sqrt_2`.
+const two_over_sqrt_3 = 2.0 / sqrt_3;
+
+// Returns `(folded, slope)` for a triangle wave with period `4`. The wave
+// equals `x` from `-1` to `1` and turns at every odd integer. The slope is
+// `1` on rising segments and `-1` on falling segments. At a turn, use the
+// slope of the segment that starts there.
+fn ping_pong(x: f32) -> vec2f {
+    // Shift the trough at `-1` to phase `0`. The wave rises to its peak at
+    // phase `2`, then falls to the next trough at phase `4`.
+    let shifted = x + 1.0;
+    let phase = shifted - 4.0 * floor(0.25 * shifted);
+    return vec2f(1.0 - abs(phase - 2.0), select(-1.0, 1.0, phase < 2.0));
+}
 {#
   Facts about each dimension, by position type name:
   - `n`: the dimension; `grad`: the type of `(value, gradient)`; `slope`: the
     gradient's swizzle in it; `grad_list`: its components, for documentation.
   - `bound` and `bound_short`: the largest magnitude of one octave, for
     documentation.
+  - `inverse_bound`: the constant that scales one octave to `-1` to `1`.
   - `mat`, `identity`: the rotation matrix type and its identity.
 #}
 {% set dims = {
     "vec2f": {
         "n": 2, "grad": "vec3f", "slope": "yz", "grad_list": "d/dx, d/dy",
         "bound": "`sqrt(2) / 2`, about `0.7071`", "bound_short": "0.7071",
+        "inverse_bound": "sqrt_2",
         "mat": "mat2x2f", "identity": "mat2x2f(vec2f(1.0, 0.0), vec2f(0.0, 1.0))",
     },
     "vec3f": {
         "n": 3, "grad": "vec4f", "slope": "yzw", "grad_list": "d/dx, d/dy, d/dz",
         "bound": "`sqrt(3) / 2`, about `0.8660`", "bound_short": "0.8660",
+        "inverse_bound": "two_over_sqrt_3",
         "mat": "mat3x3f", "identity": "mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0))",
     },
 } %}
@@ -578,6 +602,169 @@ public fn eroded_gradient_split{{ suffix }}(p: Split_2d, seed: u32, octaves: u32
     return sum / total;
 {%- endif %}
 }
+{% endfor %}
+
+{% for t in [named_types.vec2f, named_types.vec3f] %}
+{% set d = dims[t.name] %}
+{% for grad in [false, true] %}
+{% set ret = d.grad if grad else "f32" %}
+{% set suffix = "_grad" if grad else "" %}
+
+/// Returns weighted {{ d.n }}D fractal gradient noise at split coordinate `p`
+/// for `seed`{% if grad %}, with its gradient as `(value, {{ d.grad_list }})`{% endif %}.
+///
+/// Each octave adds fine detail where earlier octaves have high values.
+/// This keeps peaks rough and valleys smooth.
+///
+/// Octave `i` uses the same sample `n` as [`fbm_gradient_split`] and adds
+/// `gain^i * w * n` to the sum. The weight `w` starts at `1`. Each sample
+/// sets a height `h` from `0` at the lowest possible value to `1` at the
+/// highest. After each octave, multiplying `w` by
+/// `(1 - weighting) + weighting * h` reduces later detail most in valleys.
+///
+{%- if grad %}
+/// The value matches [`weighted_gradient_split`] up to rounding.
+/// The analytic gradient measures change per cell of `p`. It accounts
+/// for changes in both the samples and their weights. It exists and is
+/// continuous everywhere.
+///
+{%- endif %}
+{{ sum_contract_counts() }}
+///
+/// Choose `weighting` between `0` and `1`. At `0`, the result matches
+/// `fbm_gradient_split` up to rounding. Higher values smooth the valleys
+/// and reduce detail across the whole pattern.
+///
+/// The weighted sum is divided by the total unweighted amplitude.
+///
+/// The value's magnitude is at most {{ d.bound }}, up to rounding.
+///
+{{ split_domain() }}
+///
+{{ variant("weighted_gradient_split" ~ suffix, dim=t.dim) }}
+@must_use
+public fn weighted_gradient_split{{ suffix }}_{{ t.dim }}(p: Split_{{ t.dim }}, seed: u32, octaves: u32, gain: f32, weighting: f32) -> {{ ret }} {
+    {% call octave_loop_head() %}{{ ret }}(0.0){% endcall %}
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var weight = 1.0;
+    var sum = 0.0;
+{%- if grad %}
+    var frequency = 1.0;
+    var gradient = {{ t.zero }};
+    var weight_slope = {{ t.zero }};
+{%- endif %}
+    for (var i = 0u; i < count; i++) {
+{{ split_octave(grad, t, d) }}
+
+        sum += amplitude * weight * n;
+{%- if grad %}
+        gradient += amplitude * (weight * dn + n * weight_slope);
+{%- endif %}
+
+        // Map this sample to a height from `0` to `1` to adjust all later weights.
+        let height = 0.5 + 0.5 * {{ d.inverse_bound }} * n;
+        let fade = (1.0 - weighting) + weighting * height;
+{%- if grad %}
+        let fade_slope = (0.5 * {{ d.inverse_bound }} * weighting) * dn;
+        weight_slope = weight_slope * fade + weight * fade_slope;
+{%- endif %}
+        weight *= fade;
+        total += amplitude;
+        amplitude *= gain;
+    }
+{%- if grad %}
+    return {{ d.grad }}(sum, gradient) / total;
+{%- else %}
+    return sum / total;
+{%- endif %}
+}
+{% endfor %}
+{% endfor %}
+{% for t in [named_types.vec2f, named_types.vec3f] %}
+{% set d = dims[t.name] %}
+{% for grad in [false, true] %}
+{% set ret = d.grad if grad else "f32" %}
+{% set suffix = "_grad" if grad else "" %}
+
+/// Returns ping-pong {{ d.n }}D fractal gradient noise at split coordinate `p`
+/// for `seed`{% if grad %}, with its gradient as `(value, {{ d.grad_list }})`{% endif %}.
+///
+/// Each octave takes the same sample as [`fbm_gradient_split`], scales it
+/// to a maximum magnitude of `strength`, then adds `phase`. The result
+/// folds back down at `1` and back up at `-1`, forming bands. Octave `i`
+/// contributes its folded value times `gain^i`. Dividing the sum by the
+/// total amplitude keeps the value between `-1` and `1`, up to rounding.
+///
+/// When `phase` is `0` and `strength` is at most `1`, no sample folds.
+/// The result is `fbm_gradient_split` multiplied by `strength / b`, where
+/// `b` is the maximum magnitude of a single octave.
+///
+/// The bound `b` is {{ d.bound }}.
+///
+/// Increasing `strength` above `1` produces more, narrower bands. At its
+/// largest possible magnitude, an octave has folded about `strength / 2`
+/// times.
+///
+/// A `phase` of `0` leaves the bands unshifted. Each octave then contributes
+/// zero wherever its sample is zero. Vary `phase` over time to move the
+/// bands without changing their spacing. The pattern repeats every `4`
+/// units of `phase`. Adding `2` to `phase` flips the sign of the result.
+///
+{%- if grad %}
+/// The value matches [`ping_pong_gradient_split`] up to rounding.
+/// The gradient measures change per cell of `p`.
+///
+/// The value stays continuous across folds. A fold occurs when an octave's
+/// scaled value reaches an odd integer, creating a sharp crease.
+///
+/// The gradient is undefined at a crease. The function returns the
+/// gradient from one side of the crease.
+///
+{%- else %}
+/// The value stays continuous across folds. A fold occurs when an octave's
+/// scaled value reaches an odd integer, creating a sharp crease.
+///
+{%- endif %}
+{{ sum_contract_counts() }}
+///
+/// Use `strength` from `0` to `1024` and `phase` from `-1024` to `1024`.
+/// Rounding error in each octave grows in proportion to `strength`.
+///
+{{ split_domain() }}
+///
+{{ variant("ping_pong_gradient_split" ~ suffix, dim=t.dim) }}
+@must_use
+public fn ping_pong_gradient_split{{ suffix }}_{{ t.dim }}(p: Split_{{ t.dim }}, seed: u32, octaves: u32, gain: f32, strength: f32, phase: f32) -> {{ ret }} {
+    {% call octave_loop_head() %}{{ ret }}(0.0){% endcall %}
+    let scale = {{ d.inverse_bound }} * strength;
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var sum = 0.0;
+{%- if grad %}
+    var frequency = 1.0;
+    var gradient = {{ t.zero }};
+{%- endif %}
+    for (var i = 0u; i < count; i++) {
+{{ split_octave(grad, t, d) }}
+
+        let folded = ping_pong(scale * n + phase);
+        sum += amplitude * folded.x;
+{%- if grad %}
+        gradient += (amplitude * folded.y * scale) * dn;
+{%- endif %}
+        total += amplitude;
+        amplitude *= gain;
+    }
+{%- if grad %}
+    return {{ d.grad }}(sum, gradient) / total;
+{%- else %}
+    return sum / total;
+{%- endif %}
+}
+{% endfor %}
 {% endfor %}
 
 {% macro warp_contract(d) -%}

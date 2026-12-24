@@ -7,8 +7,11 @@
 //!   `inverse_lerp` on the input range and `mix` on the output range.
 //! - [`bilinear`] blends four corner values over a unit square.
 //! - [`trilinear`] blends eight corner values over a unit cube.
+//! - [`bilinear_grad`] and [`trilinear_grad`] return both the blended scalar
+//!   value and its slope along each axis. These slopes give the direction of a
+//!   surface normal in a distance grid.
 //!
-//! All four accept values outside their ranges and extrapolate linearly.
+//! Outside the given ranges, each function continues the blend linearly.
 //! [`inverse_lerp`] and [`remap`] accept reversed ranges, where the first
 //! endpoint is the larger. Vector variants blend or map each component separately.
 
@@ -450,4 +453,116 @@ public fn trilinear_vec4f(
     let near = bilinear_vec4f(c000, c100, c010, c110, t.xy);
     let far = bilinear_vec4f(c001, c101, c011, c111, t.xy);
     return mix(near, far, t.z);
+}
+
+/// Returns `(value, d/dx, d/dy)` at `t` in the unit square. The value is the
+/// bilinear blend of four scalar corners and the last two components give its
+/// slopes.
+///
+/// Use the corner order and coordinates `t` from [`bilinear`].
+///
+/// `spacing` gives the distance between neighbouring corners on each axis.
+/// Slopes measure change per unit of that distance. For change per cell, pass
+/// `vec2f(1.0)`. Each component must be nonzero. A negative
+/// component means coordinates decrease from the first corner to the second. It
+/// reverses that slope's sign without changing the value.
+///
+/// Neighbouring cells agree on the value at their shared edge. The slope
+/// across it usually jumps. A `t` component of `1` gives the slope from the
+/// cell below the edge, while `0` in the next cell gives the slope from
+/// above. The derivative along the edge matches, up to rounding.
+///
+/// Outside [0, 1], `t` extends the blend linearly along each axis. The gradient
+/// describes this extrapolated value.
+///
+/// All corners, corner differences and results must be finite. Even a corner
+/// with zero weight can produce NaN anywhere in the cell if its value is
+/// infinite.
+///
+/// Keep all intermediate results finite for both ways WGSL can evaluate `mix`,
+/// namely `a * (1 - s) + b * s` and `a + (b - a) * s`. This applies both to
+/// blending corner values and to blending corner differences before dividing by
+/// `spacing` for slopes. It limits extrapolation even when the exact result is
+/// small.
+///
+/// Expect the same value as [`bilinear_f32`] up to rounding. Avoid testing
+/// for exact equality because a compiler can round the two differently.
+/// Blending differences keeps gradient error small when all corners share a
+/// large offset.
+@must_use
+public fn bilinear_grad(c00: f32, c10: f32, c01: f32, c11: f32, t: vec2f, spacing: vec2f) -> vec3f {
+    // For each slope, blend the two parallel edge differences along the other
+    // axis.
+    let slope = vec2f(mix(c10 - c00, c11 - c01, t.y), mix(c01 - c00, c11 - c10, t.x));
+    return vec3f(bilinear_f32(c00, c10, c01, c11, t), slope / spacing);
+}
+
+/// Returns `(value, d/dx, d/dy, d/dz)` at `t` in the unit cube. The value is
+/// the trilinear blend of eight scalar corners and the last three components
+/// give its slopes.
+///
+/// Use the corner order and coordinates `t` from [`trilinear`]. On a sampled
+/// grid, use the `fraction` from
+/// [`filter_taps_3d`](nibe_gpu::sampling::filter_weights::filter_taps_3d) as
+/// `t`.
+///
+/// The slopes follow the grid axes. Rotate the gradient with the grid. On a
+/// distance grid its length is only approximately 1, so normalize it for a
+/// surface normal.
+///
+/// For a continuous gradient across cells, use
+/// [`cubic_bspline_weights`](nibe_gpu::sampling::filter_weights::cubic_bspline_weights)
+/// and
+/// [`cubic_bspline_derivative_weights`](nibe_gpu::sampling::filter_weights::cubic_bspline_derivative_weights).
+/// This also smooths the value.
+///
+/// `spacing` gives the distance between neighbouring corners on each axis.
+/// Slopes measure change per unit of that distance. For change per cell, pass
+/// `vec3f(1.0)`. Each component must be nonzero. A negative
+/// component means coordinates decrease from the first corner to the second. It
+/// reverses that slope's sign without changing the value.
+///
+/// Neighbouring cells agree on the value at their shared face. The slope
+/// across it usually jumps. A `t` component of `1` gives the slope from the
+/// cell below the face, while `0` in the next cell gives the slope from
+/// above. The derivatives along the face match, up to rounding.
+///
+/// Outside [0, 1], `t` extends the blend linearly along each axis. The gradient
+/// describes this extrapolated value.
+///
+/// All corners, corner differences and results must be finite. Even a corner
+/// with zero weight can produce NaN anywhere in the cell if its value is
+/// infinite.
+///
+/// Keep all intermediate results finite for both ways WGSL can evaluate `mix`,
+/// namely `a * (1 - s) + b * s` and `a + (b - a) * s`. This applies both to
+/// blending corner values and to blending corner differences before dividing by
+/// `spacing` for slopes. It limits extrapolation even when the exact result is
+/// small.
+///
+/// Expect the same value as [`trilinear_f32`] up to rounding. Avoid testing
+/// for exact equality because a compiler can round the two differently.
+/// Blending differences keeps gradient error small when all corners share a
+/// large offset.
+@must_use
+public fn trilinear_grad(
+    c000: f32,
+    c100: f32,
+    c010: f32,
+    c110: f32,
+    c001: f32,
+    c101: f32,
+    c011: f32,
+    c111: f32,
+    t: vec3f,
+    spacing: vec3f,
+) -> vec4f {
+    // For each slope, blend the four parallel edge differences over the other
+    // two axes.
+    let slope = vec3f(
+            bilinear_f32(c100 - c000, c110 - c010, c101 - c001, c111 - c011, t.yz),
+            bilinear_f32(c010 - c000, c110 - c100, c011 - c001, c111 - c101, t.xz),
+            bilinear_f32(c001 - c000, c101 - c100, c011 - c010, c111 - c110, t.xy),
+        );
+    return vec4f(trilinear_f32(c000, c100, c010, c110, c001, c101, c011, c111, t), slope / spacing);
 }

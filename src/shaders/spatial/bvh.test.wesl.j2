@@ -164,8 +164,9 @@ fn test_bvh_negative_diagonal_ray() -> array<u32, 7> {
             if bvh_ray_accept(&q, 1.0) { wins++; }
         }
     }
-    if visits[0] != 7u || visits[1] != 8u || visits[2] != 8u
-        || visits[3] != 8u || visits[4] != 7u || visits[5] != 0u {
+    // Step three still records index 8, but returns the saved leaf without
+    // testing node 8 again.
+    if visits[0] != 7u || visits[1] != 8u || visits[2] != 8u || visits[3] != 0u {
         return array<u32, 7>();
     }
     return array<u32, 7>(count, ids.x, ids.y, wins, u32(q.found), q.best_id, u32(q.cursor.done));
@@ -220,4 +221,128 @@ fn test_bvh_unbalanced_tree() -> vec2u {
     }
     if !q.cursor.done { return vec2u(); }
     return result;
+}
+
+// Builds a chain of 100 nodes to exceed the ray query's 32 saved children.
+// Object `i` lies at `x = i + 1`. Each node pairs the farthest remaining
+// point with the nearer points, alternating sides at each level.
+fn load_chain(j: u32) -> BvhNode {
+    let far = vec3f(f32(101u - j), 0.0, 0.0);
+    let near = vec3f(1.0, 0.0, 0.0);
+    let end = vec3f(f32(100u - j), 0.0, 0.0);
+    let parent = max(j, 1u) - 1u;
+    let last = j == 99u;
+    let branch = select(j + 1u, 0u, last);
+    if j % 2u == 1u {
+        return BvhNode(far, 100u - j, far, branch, near, parent, end, select(1u, 3u, last));
+    }
+    return BvhNode(near, branch, end, 100u - j, far, parent, far, 2u);
+}
+
+{% for kind in ["ray", "nearest"] %}
+{% set start = "bvh_ray(bvh_view(0u, 101u), vec3f(), vec3f(1.0, 0.0, 0.0), 0.0, 200.0)" if kind == "ray" else "bvh_nearest(bvh_view(0u, 101u), vec3f(), 40000.0)" %}
+@expects(vec2u(101u, 0u))
+fn test_bvh_{{ kind }}_deep_tree_yields_every_object_nearest_first() -> vec2u {
+    var q = {{ start }};
+    var count = 0u;
+    var misplaced = 0u;
+    for (var i = 0u; i < 310u && !q.cursor.done; i++) {
+        if bvh_{{ kind }}_step(&q, load_chain(q.cursor.index)) {
+            if q.id != count { misplaced++; }
+            count++;
+        }
+    }
+    if !q.cursor.done { return vec2u(); }
+    return vec2u(count, misplaced);
+}
+
+// Reject the first 40 candidates. Accepting object 40 at distance 41
+// should rule out every remaining object.
+@expects(vec3u(41u, 40u, 41u))
+fn test_bvh_{{ kind }}_deep_tree_stops_after_the_nearest_hit() -> vec3u {
+    var q = {{ start }};
+    var count = 0u;
+    for (var i = 0u; i < 310u && !q.cursor.done; i++) {
+        if bvh_{{ kind }}_step(&q, load_chain(q.cursor.index)) {
+            count++;
+            let x = f32(q.id + 1u);
+            if q.id >= 40u { _ = bvh_{{ kind }}_accept(&q, {{ "x" if kind == "ray" else "x * x" }}); }
+        }
+    }
+    if !q.cursor.done || !q.found { return vec3u(); }
+    return vec3u(count, q.best_id, u32({{ "q.t_max" if kind == "ray" else "sqrt(q.distance_squared) + 0.5" }}));
+}
+{% endfor %}
+
+// Packs two children into one node. Each vector gives the minimum and
+// maximum x coordinates, the node index or object ID, and a leaf flag.
+fn join(near: vec4u, far: vec4u, parent: u32, mirrored: bool) -> BvhNode {
+    let a = select(near, far, mirrored);
+    let b = select(far, near, mirrored);
+    return BvhNode(vec3f(f32(a.x), 0.0, 0.0), a.z, vec3f(f32(a.y), 0.0, 0.0), b.z,
+        vec3f(f32(b.x), 0.0, 0.0), parent, vec3f(f32(b.y), 0.0, 0.0), a.w | (b.w << 1u));
+}
+
+// Builds two chains of `depth` nodes. Each node has a side branch with
+// two farther points. Following the nearer points tests how the search
+// resumes those branches when the stack fills. With `mirror`, odd nodes
+// put the nearer child on the right.
+fn load_ladders(i: u32, depth: u32, mirror: bool) -> BvhNode {
+    let objects = 2u * depth + 1u;
+    let mirrored = mirror && i % 2u == 1u;
+    if i == 0u {
+        return join(vec4u(1u, objects, 1u, 0u),
+            vec4u(objects + 1u, 2u * objects, 2u * depth + 1u, 0u), 0u, mirrored);
+    }
+    let ladder = (i - 1u) / (2u * depth);
+    let place = (i - 1u) % (2u * depth);
+    let base = 1u + ladder * 2u * depth;
+    let shift = ladder * objects;
+    let rung = place % depth;
+    let id = shift + 2u * (depth - 1u - rung) + 1u;
+    if place >= depth {
+        return join(vec4u(id + 1u, id + 1u, id, 1u), vec4u(id + 2u, id + 2u, id + 1u, 1u), base + rung, mirrored);
+    }
+    let last = rung == depth - 1u;
+    let near = vec4u(shift + 1u, id, select(base + rung + 1u, shift, last), u32(last));
+    let parent = select(base + rung - 1u, 0u, rung == 0u);
+    return join(near, vec4u(id + 1u, id + 2u, base + depth + rung, 0u), parent, mirrored);
+}
+
+{% for depth in [31, 32, 33, 100] %}
+{% for kind in ["overlap", "ray", "nearest"] %}
+{% set tree = "bvh_view(7u, " ~ (4 * depth + 2) ~ "u)" %}
+@expects(vec2u({{ 4 * depth + 2 }}u, 0u))
+fn test_bvh_{{ kind }}_visits_{{ depth }}_waiting_branches_in_order() -> vec2u {
+{% if kind == "overlap" %}
+    var q = bvh_overlap({{ tree }}, Box_3d_f32(vec3f(), vec3f(1000.0)));
+{% elif kind == "ray" %}
+    var q = bvh_ray({{ tree }}, vec3f(), vec3f(1.0, 0.0, 0.0), 0.0, 1000.0);
+{% else %}
+    var q = bvh_nearest({{ tree }}, vec3f(), 1000000.0);
+{% endif %}
+    var count = 0u;
+    var misplaced = 0u;
+    for (var i = 0u; i < {{ 3 * (4 * depth + 1) }}u && !q.cursor.done; i++) {
+        let node = load_ladders(q.cursor.index - 7u, {{ depth }}u, {{ "false" if kind == "overlap" else "true" }});
+        if bvh_{{ kind }}_step(&q, node) {
+            if q.id != count { misplaced++; }
+            count++;
+        }
+    }
+    if !q.cursor.done { return vec2u(); }
+    return vec2u(count, misplaced);
+}
+{% endfor %}
+{% endfor %}
+
+// The right point is closer by one `f32` step in squared distance.
+// Applying the rounding allowance before sorting would hide the difference.
+@expects(6u)
+fn test_bvh_nearest_orders_almost_equal_distances() -> u32 {
+    let a = vec3f(1.0, 0.25, 0.0003662109375);
+    let b = vec3f(1.0, 0.25, 0.0);
+    var q = bvh_nearest(bvh_view(0u, 2u), vec3f(), 4.0);
+    if !bvh_nearest_step(&q, BvhNode(a, 5u, a, 6u, b, 0u, b, 3u)) { return 0u; }
+    return q.id;
 }

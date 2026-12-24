@@ -73,6 +73,23 @@ public fn cubic_hermite_derivative_{{ t.name }}(p0: {{ t.wgsl }}, m0: {{ t.wgsl 
     return (p0 - p1) * d00 + m0 * d10 + m1 * d11;
 }
 
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the Hermite segment from `p0` with velocity `m0` to `p1` with velocity
+/// `m1`.
+///
+/// It changes linearly from `6 * (p1 - p0) - 4 * m0 - 2 * m1` at `t` = 0 to
+/// `6 * (p0 - p1) + 2 * m0 + 4 * m1` at `t` = 1. Segments that share an end point
+/// and its velocity can still differ in acceleration there.
+///
+{{ domain() }}
+///
+{{ variant("cubic_hermite_second_derivative", type=t) }}
+@must_use
+public fn cubic_hermite_second_derivative_{{ t.name }}(p0: {{ t.wgsl }}, m0: {{ t.wgsl }}, p1: {{ t.wgsl }}, m1: {{ t.wgsl }}, t: f32) -> {{ t.wgsl }} {
+    // Second derivatives of the Hermite basis functions.
+    return (p0 - p1) * (12.0 * t - 6.0) + m0 * (6.0 * t - 4.0) + m1 * (6.0 * t - 2.0);
+}
+
 /// Returns the cubic Bézier curve that traces the same segment as the Hermite
 /// segment from `p0` with velocity `m0` to `p1` with velocity `m1`:
 /// control points `p0`, `p0 + m0 / 3`, `p1 - m1 / 3`, and `p1`.
@@ -112,6 +129,22 @@ public fn catmull_rom_point_{{ t.name }}(p0: {{ t.wgsl }}, p1: {{ t.wgsl }}, p2:
 @must_use
 public fn catmull_rom_derivative_{{ t.name }}(p0: {{ t.wgsl }}, p1: {{ t.wgsl }}, p2: {{ t.wgsl }}, p3: {{ t.wgsl }}, t: f32) -> {{ t.wgsl }} {
     return cubic_hermite_derivative_{{ t.name }}(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
+}
+
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the uniform Catmull–Rom segment from `p1` to `p2`, with neighbours `p0`
+/// before and `p3` after.
+///
+/// It changes linearly from `2 * p0 - 5 * p1 + 4 * p2 - p3` at `t` = 0 to
+/// `-p0 + 4 * p1 - 5 * p2 + 2 * p3` at `t` = 1. It usually jumps where two segments
+/// meet.
+///
+/// Requires `t` from 0 to 1.
+///
+{{ variant("catmull_rom_second_derivative", type=t) }}
+@must_use
+public fn catmull_rom_second_derivative_{{ t.name }}(p0: {{ t.wgsl }}, p1: {{ t.wgsl }}, p2: {{ t.wgsl }}, p3: {{ t.wgsl }}, t: f32) -> {{ t.wgsl }} {
+    return cubic_hermite_second_derivative_{{ t.name }}(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
 }
 
 /// Returns the cubic Bézier curve that traces the same segment as the uniform

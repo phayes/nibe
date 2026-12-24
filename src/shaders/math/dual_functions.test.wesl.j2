@@ -1,0 +1,209 @@
+// Expected values are decimal literals, computed in double precision from the
+// textbook derivative of each function.
+import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_abs_vec2f, approx_eq_abs_vec3f, approx_eq_abs_vec4f};
+{% from "testing/central_differences.j2" import define_central_gradient %}
+{% for d in ["2d", "3d"] %}
+import nibe_gpu::math::dual::{
+    dual_acos_{{ d }},
+    dual_asin_{{ d }},
+    dual_atan2_{{ d }},
+    dual_atan_{{ d }},
+    dual_constant_{{ d }},
+    dual_cos_{{ d }},
+    dual_div_{{ d }},
+    dual_exp_{{ d }},
+    dual_length_{{ d }},
+    dual_log_{{ d }},
+    dual_mix_{{ d }},
+    dual_mul_{{ d }},
+    dual_point_{{ d }},
+    dual_pow_{{ d }},
+    dual_sin_{{ d }},
+    dual_tan_{{ d }},
+};
+{% endfor %}
+
+// WGSL bounds `sin` and `cos` to 2^-11, about 4.9e-4. The input derivatives
+// reach 3 in magnitude, which makes that 1.5e-3.
+const sin_cos_tol = 0.002;
+
+// `tan` combines both errors, and its slope squares the result: about 4.2e-3.
+const tan_tol = 0.005;
+
+// `atan` and `atan2` are within 4096 ULP, at most 4.9e-4 for angles up to π.
+// `asin` and `acos` are built from them.
+const inverse_tol = 0.0006;
+
+// `exp` and `log` are within a few ULP. Results here stay below 8.
+const exp_log_tol = 0.00001;
+
+// `pow` is within about 2e-6 of its value here, for results up to 60.
+const pow_tol = 0.0005;
+
+// Central differences with this step differ from the exact gradient of the
+// formula tested here by less than 1e-4. Rounding in values below 1 adds a few
+// times 1e-7, divided by twice the step.
+const difference_step = 0.015625;
+const difference_tol = 0.0005;
+{% for t in types(kind="float") if t.lanes in [3, 4] %}
+{% set d = (t.lanes - 1) ~ "d" %}
+{% macro dual(values) %}{{ literal(t, values[:t.lanes]) }}{% endmacro %}
+{% set cases = [
+    ("sin", "sin_cos_tol", [0.5646424733950354, 1.6506712298193567, -2.476006844729035, 0.20633390372741958]),
+    ("cos", "sin_cos_tol", [0.8253356149096783, -1.1292849467900707, 1.6939274201851062, -0.14116061834875884]),
+    ("tan", "tan_tol", [0.6841368083416923, 2.936086345055915, -4.404129517583872, 0.36701079313198937]),
+    ("asin", "inverse_tol", [0.6435011087932844, 2.5, -3.75, 0.3125]),
+    ("acos", "inverse_tol", [0.9272952180016123, -2.5, 3.75, -0.3125]),
+    ("atan", "inverse_tol", [0.5404195002705842, 1.4705882352941178, -2.2058823529411766, 0.18382352941176472]),
+    ("exp", "exp_log_tol", [1.8221188003905089, 3.6442376007810178, -5.466356401171526, 0.4555297000976272]),
+    ("log", "exp_log_tol", [-0.5108256237659907, 3.3333333333333335, -5.0, 0.4166666666666667]),
+] %}
+{% for name, tol, expected in cases %}
+
+@expects(true)
+fn test_dual_{{ name }}_{{ d }}() -> bool {
+    let result = dual_{{ name }}_{{ d }}({{ dual([0.6, 2, -3, 0.25]) }});
+    return approx_eq_abs_{{ t.name }}(result, {{ dual(expected) }}, {{ tol }});
+}
+{% endfor %}
+{% set half_pi = 1.5707963267948966 %}
+{% set points = [
+    ("sin", "negative", "sin_cos_tol", -2.5, [-0.5984721441039564, -1.6022872310938674, 2.403430846640801, -0.20028590388673342]),
+    ("sin", "zero", "sin_cos_tol", 0, [0, 2, -3, 0.25]),
+    ("sin", "half_pi", "sin_cos_tol", half_pi, [1, 0, 0, 0]),
+    ("cos", "negative", "sin_cos_tol", -2.5, [-0.8011436155469337, 1.1969442882079129, -1.7954164323118693, 0.1496180360259891]),
+    ("cos", "zero", "sin_cos_tol", 0, [1, 0, 0, 0]),
+    ("cos", "half_pi", "sin_cos_tol", half_pi, [0, -2, 3, -0.25]),
+    ("tan", "negative", "tan_tol", -0.6, [-0.6841368083416923, 2.936086345055915, -4.404129517583872, 0.36701079313198937]),
+    ("tan", "zero", "tan_tol", 0, [0, 2, -3, 0.25]),
+    ("asin", "negative", "inverse_tol", -0.6, [-0.6435011087932844, 2.5, -3.75, 0.3125]),
+    ("asin", "zero", "inverse_tol", 0, [0, 2, -3, 0.25]),
+    ("acos", "negative", "inverse_tol", -0.6, [2.214297435588181, -2.5, 3.75, -0.3125]),
+    ("acos", "zero", "inverse_tol", 0, [half_pi, -2, 3, -0.25]),
+    ("atan", "negative", "inverse_tol", -0.6, [-0.5404195002705842, 1.4705882352941178, -2.2058823529411766, 0.18382352941176472]),
+    ("atan", "zero", "inverse_tol", 0, [0, 2, -3, 0.25]),
+] %}
+{% for name, where, tol, x, expected in points %}
+
+@expects(true)
+fn test_dual_{{ name }}_{{ where }}_{{ d }}() -> bool {
+    let result = dual_{{ name }}_{{ d }}({{ dual([x, 2, -3, 0.25]) }});
+    return approx_eq_abs_{{ t.name }}(result, {{ dual(expected) }}, {{ tol }});
+}
+{% endfor %}
+{% for name, low, high in [("asin", -1.5707963267948966, 1.5707963267948966), ("acos", 3.141592653589793, 0)] %}
+
+// The slope is infinite at both ends. The last two inputs lie beyond them.
+@expects(vec4<bool>(true))
+fn test_dual_{{ name }}_ends_{{ d }}() -> vec4<bool> {
+    let low = {{ dual([low, 0, 0, 0]) }};
+    let high = {{ dual([high, 0, 0, 0]) }};
+    return vec4(
+        approx_eq_abs_{{ t.name }}(dual_{{ name }}_{{ d }}({{ dual([-1, 2, -3, 0.25]) }}), low, inverse_tol),
+        approx_eq_abs_{{ t.name }}(dual_{{ name }}_{{ d }}({{ dual([1, 2, -3, 0.25]) }}), high, inverse_tol),
+        approx_eq_abs_{{ t.name }}(dual_{{ name }}_{{ d }}({{ dual([-1.25, 2, -3, 0.25]) }}), low, inverse_tol),
+        approx_eq_abs_{{ t.name }}(dual_{{ name }}_{{ d }}({{ dual([1.25, 2, -3, 0.25]) }}), high, inverse_tol),
+    );
+}
+{% endfor %}
+
+// Points (-3, 4), (-3, -4) and (0, 2), which reach both signs of the angle and
+// a zero x.
+@expects(vec3<bool>(true))
+fn test_dual_atan2_{{ d }}() -> vec3<bool> {
+    let x = {{ dual([-3, 1, 3, 2]) }};
+    let above = dual_atan2_{{ d }}({{ dual([4, 2, -1, 4]) }}, x);
+    let below = dual_atan2_{{ d }}({{ dual([-4, 2, -1, 4]) }}, x);
+    let on_axis = dual_atan2_{{ d }}({{ dual([2, 2, -1, 4]) }}, {{ dual([0, 1, 3, 2]) }});
+    return vec3(
+        approx_eq_abs_{{ t.name }}(above, {{ dual([2.214297435588181, -0.4, -0.36, -0.8]) }}, inverse_tol),
+        approx_eq_abs_{{ t.name }}(below, {{ dual([-2.214297435588181, -0.08, 0.6, -0.16]) }}, inverse_tol),
+        approx_eq_abs_{{ t.name }}(on_axis, {{ dual([1.5707963267948966, -0.5, -1.5, -1]) }}, inverse_tol),
+    );
+}
+
+// Compare here and return `true`: a GPU command that aborts returns zeros.
+@expects(true)
+fn test_dual_atan2_origin_{{ d }}() -> bool {
+    return all(dual_atan2_{{ d }}({{ dual([0, 2, -1, 4]) }}, {{ dual([0, 1, 3, 2]) }}) == {{ t.zero }});
+}
+
+@expects(vec4<bool>(true))
+fn test_dual_pow_{{ d }}() -> vec4<bool> {
+    let base = {{ dual([4, 2, -3, 0.25]) }};
+    return vec4(
+        approx_eq_abs_{{ t.name }}(dual_pow_{{ d }}(base, 2.5), {{ dual([32, 40, -60, 5]) }}, pow_tol),
+        approx_eq_abs_{{ t.name }}(dual_pow_{{ d }}(base, -1.5), {{ dual([0.125, -0.09375, 0.140625, -0.01171875]) }}, exp_log_tol),
+        approx_eq_abs_{{ t.name }}(dual_pow_{{ d }}(base, 1.0), base, exp_log_tol),
+        approx_eq_abs_{{ t.name }}(dual_pow_{{ d }}(base, 0.0), {{ dual([1, 0, 0, 0]) }}, exp_log_tol),
+    );
+}
+
+// Exponents above 1, exactly 1, between 0 and 1, and exactly 0.
+@expects(vec4<bool>(true))
+fn test_dual_pow_zero_base_{{ d }}() -> vec4<bool> {
+    let base = {{ dual([0, 2, -3, 0.25]) }};
+    return vec4(
+        all(dual_pow_{{ d }}(base, 1.5) == {{ t.zero }}),
+        all(dual_pow_{{ d }}(base, 1.0) == base),
+        all(dual_pow_{{ d }}(base, 0.5) == {{ t.zero }}),
+        all(dual_pow_{{ d }}(base, 0.0) == {{ dual([1, 0, 0, 0]) }}),
+    );
+}
+
+// The documented form for a dual exponent, at 2^3. The slopes are 12 in the
+// base and 8 ln(2) in the exponent.
+@expects(true)
+fn test_dual_variable_exponent_{{ d }}() -> bool {
+    let a = {{ dual([2, 2, -1, 4]) }};
+    let b = {{ dual([3, 1, 3, 2]) }};
+    let result = dual_exp_{{ d }}(dual_mul_{{ d }}(b, dual_log_{{ d }}(a)));
+    return approx_eq_abs_{{ t.name }}(result, {{ dual([8, 29.545177444479563, 4.635532333438686, 59.090354888959126]) }}, pow_tol);
+}
+
+// exp(-x y) sin(x) / (1 + y²) at x = 0.5, y = 0.75.{% if t.lanes == 4 %} The formula ignores z.{% endif %}
+
+@expects(true)
+fn test_dual_composition_{{ d }}() -> bool {
+    let p = dual_point_{{ d }}(vec{{ t.lanes - 1 }}f(0.5, 0.75{% if t.lanes == 4 %}, 3.0{% endif %}));
+    let numerator = dual_mul_{{ d }}(dual_exp_{{ d }}(-dual_mul_{{ d }}(p[0], p[1])), dual_sin_{{ d }}(p[0]));
+    let result = dual_div_{{ d }}(numerator, dual_constant_{{ d }}(1.0) + dual_mul_{{ d }}(p[1], p[1]));
+    return approx_eq_abs_{{ t.name }}(result, {{ dual([0.21088258090320391, 0.2278560393889446, -0.3078885681186777, 0]) }}, sin_cos_tol);
+}
+
+// A formula written twice, once in plain WGSL and once with dual numbers. It
+// blends the distance to a unit {{ "circle" if t.lanes == 3 else "sphere" }} into a wave near the origin.
+{% set point = "vec" ~ (t.lanes - 1) ~ "f" %}
+{% set g = "yz" if t.lanes == 3 else "yzw" %}
+
+fn blended_wave_{{ d }}(p: {{ point }}) -> f32 {
+    let wave = p.x * p.y{% if t.lanes == 4 %} * p.z{% endif %} / (2.0 + p.x);
+    return mix(length(p) - 1.0, wave, exp(-dot(p, p)));
+}
+
+fn dual_blended_wave_{{ d }}(point: {{ point }}) -> {{ t.wgsl }} {
+    let p = dual_point_{{ d }}(point);
+    let distance = dual_length_{{ d }}(p);
+    var product = dual_mul_{{ d }}(p[0], p[1]);
+    {%- if t.lanes == 4 %}
+    product = dual_mul_3d(product, p[2]);
+    {%- endif %}
+    let wave = dual_div_{{ d }}(product, dual_constant_{{ d }}(2.0) + p[0]);
+    let weight = dual_exp_{{ d }}(-dual_mul_{{ d }}(distance, distance));
+    return dual_mix_{{ d }}(distance - dual_constant_{{ d }}(1.0), wave, weight);
+}
+
+{% call(e) define_central_gradient("central_blended_wave_" ~ d, point, point, t.lanes - 1, "difference_step") -%}
+blended_wave_{{ d }}(p + {{ e }})
+{%- endcall %}
+
+@expects(vec2<bool>(true))
+fn test_dual_matches_central_differences_{{ d }}() -> vec2<bool> {
+    let p = {{ literal(point, [0.7, -0.4, 0.5][:t.lanes - 1]) }};
+    let result = dual_blended_wave_{{ d }}(p);
+    return vec2(
+        approx_eq_abs_f32(result.x, blended_wave_{{ d }}(p), exp_log_tol),
+        approx_eq_abs_{{ point }}(result.{{ g }}, central_blended_wave_{{ d }}(p), difference_tol),
+    );
+}
+{% endfor %}

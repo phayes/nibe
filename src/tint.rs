@@ -72,18 +72,18 @@ impl Tint {
         Ok(Self { path })
     }
 
-    /// Compiles every shader `nibe emit-wgsl` writes for repository `root`,
-    /// and prints Tint's diagnostics. Files exported with the `subgroups`
-    /// feature get `enable subgroups;` added first.
+    /// Runs Tint on each WGSL file that `nibe emit-wgsl` exports from `root`.
+    /// Lists skipped shaders after export. Tint needs an extra first line,
+    /// `enable subgroups;`, in files under `subgroups/`. This shifts the line
+    /// numbers in its diagnostics by one.
     ///
-    /// Returns an error if exporting fails, if Tint cannot be run, or if Tint
-    /// rejects any exported shader. Warnings on accepted shaders are printed
-    /// without failing.
+    /// Prints Tint's diagnostics. Warnings alone pass. Returns an error if
+    /// the export fails, Tint cannot run, or Tint rejects any file.
     pub fn check(&self, root: &Path) -> Result<()> {
-        // Export the shaders, adding the subgroups directive where Tint needs it.
+        // Start with a fresh directory so Tint sees only this export.
         let work = tempfile::tempdir()?;
         let out = work.path().join("wgsl");
-        emit::run(root, &out)?;
+        emit::run(root, &out)?.print_skipped();
         let files: Vec<_> = generate::files(&out)?
             .into_iter()
             .filter(|path| path.extension().is_some_and(|ext| ext == "wgsl"))
@@ -94,7 +94,7 @@ impl Tint {
             fs::write(&file, format!("{SUBGROUPS_DIRECTIVE}{wgsl}"))?;
         }
 
-        // Compile each file, printing diagnostics as they arrive.
+        // Keep checking after a rejection so one run reports all shader errors.
         let mut rejected = 0;
         for path in &files {
             if let Some(errors) = compile(&self.path, &out.join(path))? {

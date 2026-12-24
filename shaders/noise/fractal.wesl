@@ -13,6 +13,10 @@
 //! - [`eroded_gradient_split`] damps each octave where the octaves below it
 //!   are steep, for terrain with smooth slopes and detailed valleys and
 //!   crests. It is 2D only.
+//! - [`weighted_gradient_split`] adds more fine detail on peaks than in
+//!   valleys, giving you rough peaks and smooth valleys.
+//! - [`ping_pong_gradient_split`] creates bands and ripples by reversing
+//!   the direction of each octave whenever its value reaches `-1` or `1`.
 //! - [`warp_gradient_split`] samples fBm at a position moved by more fBm, for
 //!   swirling, folded patterns.
 //! - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient).
@@ -45,10 +49,11 @@
 //! }
 //! ```
 //!
-//! Every sum is divided by the total amplitude. fBm, turbulence and eroded
-//! noise then stay within the range of one octave of gradient noise: at most
-//! `sqrt(2) / 2`, about `0.7071`, in magnitude in 2D, and `sqrt(3) / 2`, about
-//! `0.8660`, in 3D. Ridged noise is from `0` to `1`.
+//! Each sum is divided by the total amplitude. For fBm, turbulence, eroded
+//! noise and weighted noise, the magnitude stays within the bound for one
+//! octave of gradient noise. That's `sqrt(2) / 2` (about `0.7071`) in 2D and
+//! `sqrt(3) / 2` (about `0.8660`) in 3D. Ridged noise ranges from `0` to `1`.
+//! Ping-pong noise ranges from `-1` to `1`.
 
 // Provenance: original Nibe code. `fractal_octave_seed` is procgena's
 // `derive_seed` (`procgena_terrain::hash`, MIT): the first word of
@@ -68,7 +73,7 @@
 
 import nibe_gpu::hash::float::{hash_to_unit_vec2f, hash_to_unit_vec3f};
 import nibe_gpu::hash::integer::pcg3d;
-import nibe_gpu::math::consts::sqrt_2;
+import nibe_gpu::math::consts::{sqrt_2, sqrt_3};
 import nibe_gpu::noise::gradient::{
     gradient_noise_2d,
     gradient_noise_3d,
@@ -92,6 +97,22 @@ import nibe_gpu::noise::split::{
 // The most octaves a sum takes. With lacunarity 2, the 24th octave's frequency
 // is 2^23, where a split fraction's 24 bits are used up.
 const max_octaves = 24u;
+
+// A 3D octave has magnitude at most `sqrt(3) / 2`. Multiply by its reciprocal
+// to scale the octave to the range `-1` to `1`. In 2D, use `sqrt_2`.
+const two_over_sqrt_3 = 2.0 / sqrt_3;
+
+// Returns `(folded, slope)` for a triangle wave with period `4`. The wave
+// equals `x` from `-1` to `1` and turns at every odd integer. The slope is
+// `1` on rising segments and `-1` on falling segments. At a turn, use the
+// slope of the segment that starts there.
+fn ping_pong(x: f32) -> vec2f {
+    // Shift the trough at `-1` to phase `0`. The wave rises to its peak at
+    // phase `2`, then falls to the next trough at phase `4`.
+    let shifted = x + 1.0;
+    let phase = shifted - 4.0 * floor(0.25 * shifted);
+    return vec2f(1.0 - abs(phase - 2.0), select(-1.0, 1.0, phase < 2.0));
+}
 
 /// Returns the seed for octave `octave` of a fractal sum with seed `seed`.
 ///
@@ -1235,6 +1256,634 @@ public fn eroded_gradient_split_grad(
         amplitude *= gain;
     }
     return vec3f(sum, gradient) / total;
+}
+
+/// Returns weighted 2D fractal gradient noise at split coordinate `p`
+/// for `seed`.
+///
+/// Each octave adds fine detail where earlier octaves have high values.
+/// This keeps peaks rough and valleys smooth.
+///
+/// Octave `i` uses the same sample `n` as [`fbm_gradient_split`] and adds
+/// `gain^i * w * n` to the sum. The weight `w` starts at `1`. Each sample
+/// sets a height `h` from `0` at the lowest possible value to `1` at the
+/// highest. After each octave, multiplying `w` by
+/// `(1 - weighting) + weighting * h` reduces later detail most in valleys.
+///
+/// `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+/// count as 24. `gain` is the amplitude of each octave relative to the one
+/// before, from `0` to `1`. It sets the Hurst exponent `H` by
+/// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+///
+/// Choose `weighting` between `0` and `1`. At `0`, the result matches
+/// `fbm_gradient_split` up to rounding. Higher values smooth the valleys
+/// and reduce detail across the whole pattern.
+///
+/// The weighted sum is divided by the total unweighted amplitude.
+///
+/// The value's magnitude is at most `sqrt(2) / 2`, about `0.7071`, up to rounding.
+///
+/// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+/// where `n` is the number of octaves summed, so every octave's cells stay in
+/// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+///
+/// @family weighted_gradient_split
+/// @variant dim=2d
+@must_use
+public fn weighted_gradient_split_2d(
+    p: Split_2d,
+    seed: u32,
+    octaves: u32,
+    gain: f32,
+    weighting: f32,
+) -> f32 {
+    let count = min(octaves, max_octaves);
+    if count == 0u {
+        return f32(0.0);
+    }
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var weight = 1.0;
+    var sum = 0.0;
+    for(var i = 0u; i < count; i++) {
+        // Double before each octave after the first, so the last isn't doubled.
+        if i > 0u {
+            running = split_double_2d(running);
+        }
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        let n = gradient_noise_split_2d(q, fractal_octave_seed(seed, i));
+
+        sum += amplitude * weight * n;
+
+        // Map this sample to a height from `0` to `1` to adjust all later weights.
+        let height = 0.5 + 0.5 * sqrt_2 * n;
+        let fade = (1.0 - weighting) + weighting * height;
+        weight *= fade;
+        total += amplitude;
+        amplitude *= gain;
+    }
+    return sum / total;
+}
+
+/// Returns weighted 2D fractal gradient noise at split coordinate `p`
+/// for `seed`, with its gradient as `(value, d/dx, d/dy)`.
+///
+/// Each octave adds fine detail where earlier octaves have high values.
+/// This keeps peaks rough and valleys smooth.
+///
+/// Octave `i` uses the same sample `n` as [`fbm_gradient_split`] and adds
+/// `gain^i * w * n` to the sum. The weight `w` starts at `1`. Each sample
+/// sets a height `h` from `0` at the lowest possible value to `1` at the
+/// highest. After each octave, multiplying `w` by
+/// `(1 - weighting) + weighting * h` reduces later detail most in valleys.
+///
+/// The value matches [`weighted_gradient_split`] up to rounding.
+/// The analytic gradient measures change per cell of `p`. It accounts
+/// for changes in both the samples and their weights. It exists and is
+/// continuous everywhere.
+///
+/// `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+/// count as 24. `gain` is the amplitude of each octave relative to the one
+/// before, from `0` to `1`. It sets the Hurst exponent `H` by
+/// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+///
+/// Choose `weighting` between `0` and `1`. At `0`, the result matches
+/// `fbm_gradient_split` up to rounding. Higher values smooth the valleys
+/// and reduce detail across the whole pattern.
+///
+/// The weighted sum is divided by the total unweighted amplitude.
+///
+/// The value's magnitude is at most `sqrt(2) / 2`, about `0.7071`, up to rounding.
+///
+/// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+/// where `n` is the number of octaves summed, so every octave's cells stay in
+/// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+///
+/// @family weighted_gradient_split_grad
+/// @variant dim=2d
+@must_use
+public fn weighted_gradient_split_grad_2d(
+    p: Split_2d,
+    seed: u32,
+    octaves: u32,
+    gain: f32,
+    weighting: f32,
+) -> vec3f {
+    let count = min(octaves, max_octaves);
+    if count == 0u {
+        return vec3f(0.0);
+    }
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var weight = 1.0;
+    var sum = 0.0;
+    var frequency = 1.0;
+    var gradient = vec2f(0.0);
+    var weight_slope = vec2f(0.0);
+    for(var i = 0u; i < count; i++) {
+        // Double before each octave after the first, so the last isn't doubled.
+        if i > 0u {
+            running = split_double_2d(running);
+            frequency *= 2.0;
+        }
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        // This octave's noise, and its gradient per cell of `p`.
+        let octave = gradient_noise_split_grad_2d(q, fractal_octave_seed(seed, i));
+        let n = octave.x;
+        let dn = frequency * octave.yz;
+
+        sum += amplitude * weight * n;
+        gradient += amplitude * (weight * dn + n * weight_slope);
+
+        // Map this sample to a height from `0` to `1` to adjust all later weights.
+        let height = 0.5 + 0.5 * sqrt_2 * n;
+        let fade = (1.0 - weighting) + weighting * height;
+        let fade_slope = (0.5 * sqrt_2 * weighting) * dn;
+        weight_slope = weight_slope * fade + weight * fade_slope;
+        weight *= fade;
+        total += amplitude;
+        amplitude *= gain;
+    }
+    return vec3f(sum, gradient) / total;
+}
+
+/// Returns weighted 3D fractal gradient noise at split coordinate `p`
+/// for `seed`.
+///
+/// Each octave adds fine detail where earlier octaves have high values.
+/// This keeps peaks rough and valleys smooth.
+///
+/// Octave `i` uses the same sample `n` as [`fbm_gradient_split`] and adds
+/// `gain^i * w * n` to the sum. The weight `w` starts at `1`. Each sample
+/// sets a height `h` from `0` at the lowest possible value to `1` at the
+/// highest. After each octave, multiplying `w` by
+/// `(1 - weighting) + weighting * h` reduces later detail most in valleys.
+///
+/// `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+/// count as 24. `gain` is the amplitude of each octave relative to the one
+/// before, from `0` to `1`. It sets the Hurst exponent `H` by
+/// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+///
+/// Choose `weighting` between `0` and `1`. At `0`, the result matches
+/// `fbm_gradient_split` up to rounding. Higher values smooth the valleys
+/// and reduce detail across the whole pattern.
+///
+/// The weighted sum is divided by the total unweighted amplitude.
+///
+/// The value's magnitude is at most `sqrt(3) / 2`, about `0.8660`, up to rounding.
+///
+/// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+/// where `n` is the number of octaves summed, so every octave's cells stay in
+/// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+///
+/// @family weighted_gradient_split
+/// @variant dim=3d
+@must_use
+public fn weighted_gradient_split_3d(
+    p: Split_3d,
+    seed: u32,
+    octaves: u32,
+    gain: f32,
+    weighting: f32,
+) -> f32 {
+    let count = min(octaves, max_octaves);
+    if count == 0u {
+        return f32(0.0);
+    }
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var weight = 1.0;
+    var sum = 0.0;
+    for(var i = 0u; i < count; i++) {
+        // Double before each octave after the first, so the last isn't doubled.
+        if i > 0u {
+            running = split_double_3d(running);
+        }
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
+        let n = gradient_noise_split_3d(q, fractal_octave_seed(seed, i));
+
+        sum += amplitude * weight * n;
+
+        // Map this sample to a height from `0` to `1` to adjust all later weights.
+        let height = 0.5 + 0.5 * two_over_sqrt_3 * n;
+        let fade = (1.0 - weighting) + weighting * height;
+        weight *= fade;
+        total += amplitude;
+        amplitude *= gain;
+    }
+    return sum / total;
+}
+
+/// Returns weighted 3D fractal gradient noise at split coordinate `p`
+/// for `seed`, with its gradient as `(value, d/dx, d/dy, d/dz)`.
+///
+/// Each octave adds fine detail where earlier octaves have high values.
+/// This keeps peaks rough and valleys smooth.
+///
+/// Octave `i` uses the same sample `n` as [`fbm_gradient_split`] and adds
+/// `gain^i * w * n` to the sum. The weight `w` starts at `1`. Each sample
+/// sets a height `h` from `0` at the lowest possible value to `1` at the
+/// highest. After each octave, multiplying `w` by
+/// `(1 - weighting) + weighting * h` reduces later detail most in valleys.
+///
+/// The value matches [`weighted_gradient_split`] up to rounding.
+/// The analytic gradient measures change per cell of `p`. It accounts
+/// for changes in both the samples and their weights. It exists and is
+/// continuous everywhere.
+///
+/// `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+/// count as 24. `gain` is the amplitude of each octave relative to the one
+/// before, from `0` to `1`. It sets the Hurst exponent `H` by
+/// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+///
+/// Choose `weighting` between `0` and `1`. At `0`, the result matches
+/// `fbm_gradient_split` up to rounding. Higher values smooth the valleys
+/// and reduce detail across the whole pattern.
+///
+/// The weighted sum is divided by the total unweighted amplitude.
+///
+/// The value's magnitude is at most `sqrt(3) / 2`, about `0.8660`, up to rounding.
+///
+/// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+/// where `n` is the number of octaves summed, so every octave's cells stay in
+/// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+///
+/// @family weighted_gradient_split_grad
+/// @variant dim=3d
+@must_use
+public fn weighted_gradient_split_grad_3d(
+    p: Split_3d,
+    seed: u32,
+    octaves: u32,
+    gain: f32,
+    weighting: f32,
+) -> vec4f {
+    let count = min(octaves, max_octaves);
+    if count == 0u {
+        return vec4f(0.0);
+    }
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var weight = 1.0;
+    var sum = 0.0;
+    var frequency = 1.0;
+    var gradient = vec3f(0.0);
+    var weight_slope = vec3f(0.0);
+    for(var i = 0u; i < count; i++) {
+        // Double before each octave after the first, so the last isn't doubled.
+        if i > 0u {
+            running = split_double_3d(running);
+            frequency *= 2.0;
+        }
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
+        // This octave's noise, and its gradient per cell of `p`.
+        let octave = gradient_noise_split_grad_3d(q, fractal_octave_seed(seed, i));
+        let n = octave.x;
+        let dn = frequency * octave.yzw;
+
+        sum += amplitude * weight * n;
+        gradient += amplitude * (weight * dn + n * weight_slope);
+
+        // Map this sample to a height from `0` to `1` to adjust all later weights.
+        let height = 0.5 + 0.5 * two_over_sqrt_3 * n;
+        let fade = (1.0 - weighting) + weighting * height;
+        let fade_slope = (0.5 * two_over_sqrt_3 * weighting) * dn;
+        weight_slope = weight_slope * fade + weight * fade_slope;
+        weight *= fade;
+        total += amplitude;
+        amplitude *= gain;
+    }
+    return vec4f(sum, gradient) / total;
+}
+
+/// Returns ping-pong 2D fractal gradient noise at split coordinate `p`
+/// for `seed`.
+///
+/// Each octave takes the same sample as [`fbm_gradient_split`], scales it
+/// to a maximum magnitude of `strength`, then adds `phase`. The result
+/// folds back down at `1` and back up at `-1`, forming bands. Octave `i`
+/// contributes its folded value times `gain^i`. Dividing the sum by the
+/// total amplitude keeps the value between `-1` and `1`, up to rounding.
+///
+/// When `phase` is `0` and `strength` is at most `1`, no sample folds.
+/// The result is `fbm_gradient_split` multiplied by `strength / b`, where
+/// `b` is the maximum magnitude of a single octave.
+///
+/// The bound `b` is `sqrt(2) / 2`, about `0.7071`.
+///
+/// Increasing `strength` above `1` produces more, narrower bands. At its
+/// largest possible magnitude, an octave has folded about `strength / 2`
+/// times.
+///
+/// A `phase` of `0` leaves the bands unshifted. Each octave then contributes
+/// zero wherever its sample is zero. Vary `phase` over time to move the
+/// bands without changing their spacing. The pattern repeats every `4`
+/// units of `phase`. Adding `2` to `phase` flips the sign of the result.
+///
+/// The value stays continuous across folds. A fold occurs when an octave's
+/// scaled value reaches an odd integer, creating a sharp crease.
+///
+/// `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+/// count as 24. `gain` is the amplitude of each octave relative to the one
+/// before, from `0` to `1`. It sets the Hurst exponent `H` by
+/// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+///
+/// Use `strength` from `0` to `1024` and `phase` from `-1024` to `1024`.
+/// Rounding error in each octave grows in proportion to `strength`.
+///
+/// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+/// where `n` is the number of octaves summed, so every octave's cells stay in
+/// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+///
+/// @family ping_pong_gradient_split
+/// @variant dim=2d
+@must_use
+public fn ping_pong_gradient_split_2d(
+    p: Split_2d,
+    seed: u32,
+    octaves: u32,
+    gain: f32,
+    strength: f32,
+    phase: f32,
+) -> f32 {
+    let count = min(octaves, max_octaves);
+    if count == 0u {
+        return f32(0.0);
+    }
+    let scale = sqrt_2 * strength;
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var sum = 0.0;
+    for(var i = 0u; i < count; i++) {
+        // Double before each octave after the first, so the last isn't doubled.
+        if i > 0u {
+            running = split_double_2d(running);
+        }
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        let n = gradient_noise_split_2d(q, fractal_octave_seed(seed, i));
+
+        let folded = ping_pong(scale * n + phase);
+        sum += amplitude * folded.x;
+        total += amplitude;
+        amplitude *= gain;
+    }
+    return sum / total;
+}
+
+/// Returns ping-pong 2D fractal gradient noise at split coordinate `p`
+/// for `seed`, with its gradient as `(value, d/dx, d/dy)`.
+///
+/// Each octave takes the same sample as [`fbm_gradient_split`], scales it
+/// to a maximum magnitude of `strength`, then adds `phase`. The result
+/// folds back down at `1` and back up at `-1`, forming bands. Octave `i`
+/// contributes its folded value times `gain^i`. Dividing the sum by the
+/// total amplitude keeps the value between `-1` and `1`, up to rounding.
+///
+/// When `phase` is `0` and `strength` is at most `1`, no sample folds.
+/// The result is `fbm_gradient_split` multiplied by `strength / b`, where
+/// `b` is the maximum magnitude of a single octave.
+///
+/// The bound `b` is `sqrt(2) / 2`, about `0.7071`.
+///
+/// Increasing `strength` above `1` produces more, narrower bands. At its
+/// largest possible magnitude, an octave has folded about `strength / 2`
+/// times.
+///
+/// A `phase` of `0` leaves the bands unshifted. Each octave then contributes
+/// zero wherever its sample is zero. Vary `phase` over time to move the
+/// bands without changing their spacing. The pattern repeats every `4`
+/// units of `phase`. Adding `2` to `phase` flips the sign of the result.
+///
+/// The value matches [`ping_pong_gradient_split`] up to rounding.
+/// The gradient measures change per cell of `p`.
+///
+/// The value stays continuous across folds. A fold occurs when an octave's
+/// scaled value reaches an odd integer, creating a sharp crease.
+///
+/// The gradient is undefined at a crease. The function returns the
+/// gradient from one side of the crease.
+///
+/// `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+/// count as 24. `gain` is the amplitude of each octave relative to the one
+/// before, from `0` to `1`. It sets the Hurst exponent `H` by
+/// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+///
+/// Use `strength` from `0` to `1024` and `phase` from `-1024` to `1024`.
+/// Rounding error in each octave grows in proportion to `strength`.
+///
+/// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+/// where `n` is the number of octaves summed, so every octave's cells stay in
+/// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+///
+/// @family ping_pong_gradient_split_grad
+/// @variant dim=2d
+@must_use
+public fn ping_pong_gradient_split_grad_2d(
+    p: Split_2d,
+    seed: u32,
+    octaves: u32,
+    gain: f32,
+    strength: f32,
+    phase: f32,
+) -> vec3f {
+    let count = min(octaves, max_octaves);
+    if count == 0u {
+        return vec3f(0.0);
+    }
+    let scale = sqrt_2 * strength;
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var sum = 0.0;
+    var frequency = 1.0;
+    var gradient = vec2f(0.0);
+    for(var i = 0u; i < count; i++) {
+        // Double before each octave after the first, so the last isn't doubled.
+        if i > 0u {
+            running = split_double_2d(running);
+            frequency *= 2.0;
+        }
+        let q = split_translate_2d(running, fractal_octave_offset_2d(seed, i));
+        // This octave's noise, and its gradient per cell of `p`.
+        let octave = gradient_noise_split_grad_2d(q, fractal_octave_seed(seed, i));
+        let n = octave.x;
+        let dn = frequency * octave.yz;
+
+        let folded = ping_pong(scale * n + phase);
+        sum += amplitude * folded.x;
+        gradient += (amplitude * folded.y * scale) * dn;
+        total += amplitude;
+        amplitude *= gain;
+    }
+    return vec3f(sum, gradient) / total;
+}
+
+/// Returns ping-pong 3D fractal gradient noise at split coordinate `p`
+/// for `seed`.
+///
+/// Each octave takes the same sample as [`fbm_gradient_split`], scales it
+/// to a maximum magnitude of `strength`, then adds `phase`. The result
+/// folds back down at `1` and back up at `-1`, forming bands. Octave `i`
+/// contributes its folded value times `gain^i`. Dividing the sum by the
+/// total amplitude keeps the value between `-1` and `1`, up to rounding.
+///
+/// When `phase` is `0` and `strength` is at most `1`, no sample folds.
+/// The result is `fbm_gradient_split` multiplied by `strength / b`, where
+/// `b` is the maximum magnitude of a single octave.
+///
+/// The bound `b` is `sqrt(3) / 2`, about `0.8660`.
+///
+/// Increasing `strength` above `1` produces more, narrower bands. At its
+/// largest possible magnitude, an octave has folded about `strength / 2`
+/// times.
+///
+/// A `phase` of `0` leaves the bands unshifted. Each octave then contributes
+/// zero wherever its sample is zero. Vary `phase` over time to move the
+/// bands without changing their spacing. The pattern repeats every `4`
+/// units of `phase`. Adding `2` to `phase` flips the sign of the result.
+///
+/// The value stays continuous across folds. A fold occurs when an octave's
+/// scaled value reaches an odd integer, creating a sharp crease.
+///
+/// `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+/// count as 24. `gain` is the amplitude of each octave relative to the one
+/// before, from `0` to `1`. It sets the Hurst exponent `H` by
+/// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+///
+/// Use `strength` from `0` to `1024` and `phase` from `-1024` to `1024`.
+/// Rounding error in each octave grows in proportion to `strength`.
+///
+/// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+/// where `n` is the number of octaves summed, so every octave's cells stay in
+/// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+///
+/// @family ping_pong_gradient_split
+/// @variant dim=3d
+@must_use
+public fn ping_pong_gradient_split_3d(
+    p: Split_3d,
+    seed: u32,
+    octaves: u32,
+    gain: f32,
+    strength: f32,
+    phase: f32,
+) -> f32 {
+    let count = min(octaves, max_octaves);
+    if count == 0u {
+        return f32(0.0);
+    }
+    let scale = two_over_sqrt_3 * strength;
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var sum = 0.0;
+    for(var i = 0u; i < count; i++) {
+        // Double before each octave after the first, so the last isn't doubled.
+        if i > 0u {
+            running = split_double_3d(running);
+        }
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
+        let n = gradient_noise_split_3d(q, fractal_octave_seed(seed, i));
+
+        let folded = ping_pong(scale * n + phase);
+        sum += amplitude * folded.x;
+        total += amplitude;
+        amplitude *= gain;
+    }
+    return sum / total;
+}
+
+/// Returns ping-pong 3D fractal gradient noise at split coordinate `p`
+/// for `seed`, with its gradient as `(value, d/dx, d/dy, d/dz)`.
+///
+/// Each octave takes the same sample as [`fbm_gradient_split`], scales it
+/// to a maximum magnitude of `strength`, then adds `phase`. The result
+/// folds back down at `1` and back up at `-1`, forming bands. Octave `i`
+/// contributes its folded value times `gain^i`. Dividing the sum by the
+/// total amplitude keeps the value between `-1` and `1`, up to rounding.
+///
+/// When `phase` is `0` and `strength` is at most `1`, no sample folds.
+/// The result is `fbm_gradient_split` multiplied by `strength / b`, where
+/// `b` is the maximum magnitude of a single octave.
+///
+/// The bound `b` is `sqrt(3) / 2`, about `0.8660`.
+///
+/// Increasing `strength` above `1` produces more, narrower bands. At its
+/// largest possible magnitude, an octave has folded about `strength / 2`
+/// times.
+///
+/// A `phase` of `0` leaves the bands unshifted. Each octave then contributes
+/// zero wherever its sample is zero. Vary `phase` over time to move the
+/// bands without changing their spacing. The pattern repeats every `4`
+/// units of `phase`. Adding `2` to `phase` flips the sign of the result.
+///
+/// The value matches [`ping_pong_gradient_split`] up to rounding.
+/// The gradient measures change per cell of `p`.
+///
+/// The value stays continuous across folds. A fold occurs when an octave's
+/// scaled value reaches an odd integer, creating a sharp crease.
+///
+/// The gradient is undefined at a crease. The function returns the
+/// gradient from one side of the crease.
+///
+/// `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+/// count as 24. `gain` is the amplitude of each octave relative to the one
+/// before, from `0` to `1`. It sets the Hurst exponent `H` by
+/// `gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+///
+/// Use `strength` from `0` to `1024` and `phase` from `-1024` to `1024`.
+/// Rounding error in each octave grows in proportion to `strength`.
+///
+/// Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+/// where `n` is the number of octaves summed, so every octave's cells stay in
+/// the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+///
+/// @family ping_pong_gradient_split_grad
+/// @variant dim=3d
+@must_use
+public fn ping_pong_gradient_split_grad_3d(
+    p: Split_3d,
+    seed: u32,
+    octaves: u32,
+    gain: f32,
+    strength: f32,
+    phase: f32,
+) -> vec4f {
+    let count = min(octaves, max_octaves);
+    if count == 0u {
+        return vec4f(0.0);
+    }
+    let scale = two_over_sqrt_3 * strength;
+    var running = p;
+    var amplitude = 1.0;
+    var total = 0.0;
+    var sum = 0.0;
+    var frequency = 1.0;
+    var gradient = vec3f(0.0);
+    for(var i = 0u; i < count; i++) {
+        // Double before each octave after the first, so the last isn't doubled.
+        if i > 0u {
+            running = split_double_3d(running);
+            frequency *= 2.0;
+        }
+        let q = split_translate_3d(running, fractal_octave_offset_3d(seed, i));
+        // This octave's noise, and its gradient per cell of `p`.
+        let octave = gradient_noise_split_grad_3d(q, fractal_octave_seed(seed, i));
+        let n = octave.x;
+        let dn = frequency * octave.yzw;
+
+        let folded = ping_pong(scale * n + phase);
+        sum += amplitude * folded.x;
+        gradient += (amplitude * folded.y * scale) * dn;
+        total += amplitude;
+        amplitude *= gain;
+    }
+    return vec4f(sum, gradient) / total;
 }
 
 /// Returns domain-warped fractal 2D gradient noise at split coordinate `p` for

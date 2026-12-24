@@ -27,7 +27,9 @@ serde = { version = "1.0", features = ["derive"] }
 tempfile = "3.27"
 toml = "1.1"
 walkdir = "2.5"
-wesl = "=0.6.0"
+# The CLI needs `naga-ext` to link shaders that use wgpu's ray query
+# types and functions.
+wesl = { version = "=0.6.0", features = ["naga-ext"] }
 wgsl-formatter = { git = "https://github.com/wgsl-analyzer/wgsl-analyzer", rev = "80733ae34d7b972a45a185df68ca9c2adf5bda5b" }
 # Workgroup configuration and scratch memory that Nibe's shaders import as
 # `workgroup::...`, mounted for linking and checks.

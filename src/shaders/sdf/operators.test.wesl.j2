@@ -10,6 +10,7 @@ import nibe_gpu::sdf::operators::{
     sdf_chamfer_intersection,
     sdf_chamfer_subtraction,
     sdf_chamfer_union,
+    sdf_extrude,
     sdf_fillet_intersection,
     sdf_fillet_subtraction,
     sdf_fillet_union,
@@ -209,6 +210,43 @@ fn test_sdf_shell() -> vec4<bool> {
         sdf_shell(-0.5, 1.0),
     );
     return approx_eq_each_vec4f(result, vec4f(2.0, 2.0, -1.0, -0.5), tolerance, 0.0);
+}
+
+// Extrusion with and without thickness.
+
+// The solid extends from height -2 to 2. Check the distance beside it
+// and beyond each end. The last point is 3 units past the side and
+// 4 below the bottom, so the nearest edge is 5 units away.
+@expects(vec4<bool>(true))
+fn test_sdf_extrude_outside() -> vec4<bool> {
+    let result = vec4f(
+        sdf_extrude(3.0, 1.0, 2.0),
+        sdf_extrude(-7.0, 5.0, 2.0),
+        sdf_extrude(-1.0, -3.5, 2.0),
+        sdf_extrude(3.0, -6.0, 2.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(3.0, 3.0, 1.5, 5.0), tolerance, 0.0);
+}
+
+// Inside, the distance is negative. The first point is closest to a
+// side and the second is closest to the bottom.
+@expects(vec2<bool>(true))
+fn test_sdf_extrude_inside() -> vec2<bool> {
+    let result = vec2f(sdf_extrude(-1.0, 0.5, 2.0), sdf_extrude(-4.0, -1.5, 2.0));
+    return approx_eq_each_vec2f(result, vec2f(-1.0, -0.5), tolerance, 0.0);
+}
+
+// With zero thickness, points on the shape have distance zero. Check
+// points directly below it, beside it, and 3 units out and 4 down.
+@expects(vec4<bool>(true))
+fn test_sdf_extrude_flat() -> vec4<bool> {
+    let result = vec4f(
+        sdf_extrude(-1.0, 0.0, 0.0),
+        sdf_extrude(-1.0, -2.0, 0.0),
+        sdf_extrude(3.0, 0.0, 0.0),
+        sdf_extrude(3.0, -4.0, 0.0),
+    );
+    return approx_eq_each_vec4f(result, vec4f(0.0, 2.0, 3.0, 5.0), tolerance, 0.0);
 }
 
 // Infinite grids. Probes avoid cell boundaries, where rounding can select

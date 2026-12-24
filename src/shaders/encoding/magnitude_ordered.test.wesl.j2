@@ -258,8 +258,14 @@ fn test_magnitude_ordered_round_trip_vec3f() -> bool {
 @group(1) @binding(0) var<storage, read_write> longest: array<atomic<u32>>;
 
 fn lane_push(lane: u32) -> vec2f {
-    let angle = f32(lane) * 2.4;
-    return (f32(lane + 1u) / 1024.0) * vec2f(cos(angle), sin(angle));
+    // Each lane needs a different length regardless of direction. Start
+    // with a unit vector on the right half of the circle and reverse it
+    // for odd lanes. This avoids using `sin` and `cos` outside [-π, π],
+    // where WGSL gives no accuracy bound.
+    let s = f32(lane) / 512.0 - 1.0;
+    let direction = vec2f(1.0 - s * s, 2.0 * s) / (1.0 + s * s);
+    let size = f32(lane + 1u) / 1024.0;
+    return select(size, -size, (lane & 1u) == 1u) * direction;
 }
 
 fn push_lane_vector(lane: u32) {

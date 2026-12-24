@@ -159,6 +159,392 @@ public fn windowed_inverse_square_attenuation(distance_squared: f32, range: f32,
 
 </div>
 
+## Module `light/brdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl" title="View shaders/light/brdf.wesl on GitHub">Source</a></p>
+
+Compute diffuse reflection and specular highlights for a given pair of
+light and view directions.
+
+A bidirectional reflectance distribution function (BRDF) describes how
+light from one direction scatters towards another. An ideal matte surface
+looks equally bright from every direction. A glossy surface also shows a
+highlight where tiny mirror-like patches, called microfacets, reflect
+light towards the viewer.
+
+- [`diffuse_lambert`](light.md#light-brdf--fn-family-diffuse_lambert) gives the matte, or diffuse, part of the BRDF.
+- [`specular_ggx`](light.md#light-brdf--fn-specular_ggx) combines the shape of the highlight with visibility.
+  Multiply by a Fresnel term such as
+  [`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick) to account
+  for the fraction of light each microfacet reflects.
+
+To build the highlight yourself, use [`distribution_ggx`](light.md#light-brdf--fn-distribution_ggx) for its shape
+and [`visibility_smith_ggx`](light.md#light-brdf--fn-visibility_smith_ggx) for the effect of microfacets hiding one
+another. Visibility includes the specular denominator. If you handle
+that denominator separately, as in some path tracing weights, use
+[`masking_smith_ggx`](light.md#light-brdf--fn-masking_smith_ggx) for one direction or [`masking_shadowing_smith_ggx`](light.md#light-brdf--fn-masking_shadowing_smith_ggx)
+for both.
+
+
+<h3 id="light-brdf-cosines">Cosines</h3>
+
+
+The specular terms take cosines measured from the surface normal.
+Use unit vectors pointing away from the surface. A cosine of 1 means
+straight out along the normal and 0 means along the surface (grazing).
+
+- `n_dot_l` is `dot(normal, to_light)`.
+- `n_dot_v` is `dot(normal, view)`.
+- `n_dot_h` is `dot(normal, half_vector)`. The half vector,
+  `normalize(view + to_light)`, points midway between the two directions.
+  A microfacet facing this way reflects the light towards the viewer.
+
+If a dot product can fall outside [0, 1], clamp it with `saturate`.
+[`visibility_smith_ggx`](light.md#light-brdf--fn-visibility_smith_ggx) and [`specular_ggx`](light.md#light-brdf--fn-specular_ggx) accept any pair of light
+and view cosines in that range, including two zeros.
+
+
+<h3 id="light-brdf-roughness">Roughness</h3>
+
+
+`alpha` controls the width of the GGX highlight. Values near 0 give a
+sharp, mirror-like reflection. A width of 1 describes a fully rough
+surface. Many material systems store a perceptual roughness instead and
+use its square as the width, $`\alpha = \mathrm{roughness}^2`$. Convert
+such a roughness before calling these functions.
+
+Pass a positive `alpha` to every specular function. [`specular_ggx`](light.md#light-brdf--fn-specular_ggx)
+requires at least $`2^{-20}`$.
+
+
+<h3 id="light-brdf-results">Results</h3>
+
+
+The diffuse and specular BRDFs are measured per steradian. To shade a
+point, add the two contributions and multiply by the light's radiance
+and by `n_dot_l`. This last factor accounts for the smaller amount of
+light a surface receives at a shallow angle.
+
+This example shades a non-metal under a single light. The light and
+view directions must not be exact opposites. Their sum would be zero,
+so you could not normalise it to get the half vector.
+
+The example sets a minimum perceptual roughness of 0.045 before
+squaring it. On a perfectly smooth surface, a point light produces a
+highlight too small and too bright to show. The example also keeps
+`n_dot_v` at or above `1e-4` to limit the brightness of reflections
+when you look along the surface.
+
+```wesl
+import nibe_gpu::light::brdf::{diffuse_lambert_vec3f, specular_ggx};
+import nibe_gpu::light::fresnel::fresnel_schlick_f32;
+
+fn shade(normal: vec3f, view: vec3f, to_light: vec3f, albedo: vec3f, roughness: f32, radiance: vec3f) -> vec3f {
+    let half_vector = normalize(view + to_light);
+    let n_dot_l = saturate(dot(normal, to_light));
+    let n_dot_v = clamp(dot(normal, view), 1e-4, 1.0);
+    let n_dot_h = saturate(dot(normal, half_vector));
+    let v_dot_h = saturate(dot(view, half_vector));
+    let clamped_roughness = max(roughness, 0.045);
+    let alpha = clamped_roughness * clamped_roughness;
+
+    let fresnel = fresnel_schlick_f32(v_dot_h, 0.04);
+    let specular = fresnel * specular_ggx(n_dot_h, n_dot_l, n_dot_v, alpha);
+    let diffuse = (1.0 - fresnel) * diffuse_lambert_vec3f(albedo);
+    return (diffuse + specular) * radiance * n_dot_l;
+}
+```
+
+<div id="light-brdf--fn-family-diffuse_lambert"></div>
+
+### diffuse_lambert
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L102" title="View the first implementation of diffuse_lambert on GitHub">Source</a></p>
+
+Returns the Lambertian diffuse BRDF, $`\mathrm{albedo} / \pi`$.
+
+`albedo` is the fraction of incoming light the surface reflects.
+It must lie in [0, 1].
+
+The BRDF is the same for every light and view direction. Dividing by
+$`\pi`$ makes the total fraction reflected over the hemisphere equal to
+`albedo`. Multiply the result by `n_dot_l` to account for the light's
+angle.
+
+<div class="nibe-variants" data-family="diffuse_lambert" data-axes="type">
+
+<div class="nibe-variant" id="light-brdf--fn-diffuse_lambert_f32" data-type="f32" data-qualified-name="nibe_gpu::light::brdf::diffuse_lambert_f32">
+
+#### `nibe_gpu::light::brdf::diffuse_lambert_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L102" title="View diffuse_lambert_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn diffuse_lambert_f32(albedo: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="light-brdf--fn-diffuse_lambert_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::brdf::diffuse_lambert_vec3f">
+
+#### `nibe_gpu::light::brdf::diffuse_lambert_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L121" title="View diffuse_lambert_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn diffuse_lambert_vec3f(albedo: vec3f) -> vec3f
+```
+
+For a colour, each channel of `albedo` gives the reflectance in that
+channel. The result divides each channel by $`\pi`$ independently.
+
+</div>
+
+</div>
+
+<div id="light-brdf--fn-distribution_ggx"></div>
+
+### distribution_ggx
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L145" title="View the first implementation of distribution_ggx on GitHub">Source</a></p>
+
+Returns the GGX (Trowbridge–Reitz) density of microfacet normals
+pointing along the half vector.
+
+- `n_dot_h` is the cosine of the angle $`\theta`$ between the surface
+  normal and the half vector. It must lie in [0, 1].
+- `alpha` is the width of the distribution. It must be positive.
+
+```math
+D = \frac{\alpha^2}{\pi \left(\alpha^2 \cos^2\theta + \sin^2\theta\right)^2}
+```
+
+At `n_dot_h` equal to 1 the density is $`1 / (\pi \alpha^2)`$. At 0
+it is $`\alpha^2 / \pi`$. For `alpha` below 1 the peak is along the
+normal. At 1 the density is $`1 / \pi`$ everywhere. Above 1 the peak
+is at grazing angles.
+
+Weighted by `n_dot_h`, the density integrates to 1 over the hemisphere.
+As `alpha` decreases towards 0, the highlight gets narrower and brighter.
+Below about $`2^{-10}`$, rounding in a dot product near 1 can make it hard
+to resolve the highlight.
+
+<div class="nibe-variants" data-family="distribution_ggx" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::brdf::distribution_ggx">
+
+#### `nibe_gpu::light::brdf::distribution_ggx`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L145" title="View distribution_ggx on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn distribution_ggx(n_dot_h: f32, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-brdf--fn-masking_shadowing_smith_ggx"></div>
+
+### masking_shadowing_smith_ggx
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L217" title="View the first implementation of masking_shadowing_smith_ggx on GitHub">Source</a></p>
+
+Returns the fraction of GGX microfacets that receive light and are
+visible to the viewer under the height-correlated Smith model.
+
+- `n_dot_l` and `n_dot_v` are the cosines of the angles from the surface
+  normal to the light and viewer. Each must lie in [0, 1]. Swapping
+  them gives the same result.
+- `alpha` is the width of the GGX distribution. It must be positive.
+
+A low microfacet is more likely to be hidden from both directions.
+Accounting for this gives a fraction at least as large as multiplying
+the two independent [`masking_smith_ggx`](light.md#light-brdf--fn-masking_smith_ggx) results.
+
+For positive cosines, each direction contributes
+$`\Lambda(c) = \frac{1}{2}\left(\sqrt{1 + \alpha^2 (1 - c^2) / c^2} - 1\right)`$
+to the denominator, where $`c`$ is its cosine.
+
+```math
+G_2 = \frac{1}{1 + \Lambda(n \cdot l) + \Lambda(n \cdot v)}
+```
+
+The result is 1 when both cosines are 1 and 0 when either is 0.
+Use [`visibility_smith_ggx`](light.md#light-brdf--fn-visibility_smith_ggx) for the specular BRDF, which divides
+$`G_2`$ by $`4 (n \cdot l)(n \cdot v)`$.
+
+<div class="nibe-variants" data-family="masking_shadowing_smith_ggx" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::brdf::masking_shadowing_smith_ggx">
+
+#### `nibe_gpu::light::brdf::masking_shadowing_smith_ggx`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L217" title="View masking_shadowing_smith_ggx on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn masking_shadowing_smith_ggx(n_dot_l: f32, n_dot_v: f32, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-brdf--fn-masking_smith_ggx"></div>
+
+### masking_smith_ggx
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L190" title="View the first implementation of masking_smith_ggx on GitHub">Source</a></p>
+
+Returns the fraction of GGX microfacets visible from one direction
+under Smith's masking model.
+
+- `cos_theta` is the cosine of the angle $`\theta`$ from the surface
+  normal to the light or viewer. Pass `n_dot_l` or `n_dot_v` in [0, 1].
+- `alpha` is the width of the GGX distribution. It must be positive.
+
+```math
+G_1 = \frac{2 \cos\theta}{\cos\theta + \sqrt{\cos^2\theta + \alpha^2 \sin^2\theta}}
+```
+
+Looking straight down (`cos_theta` equal to 1), all microfacets are
+visible and the result is 1. At grazing incidence (`cos_theta` equal
+to 0), the result is 0. In between, rougher surfaces hide more of
+themselves.
+
+For both directions together, use [`masking_shadowing_smith_ggx`](light.md#light-brdf--fn-masking_shadowing_smith_ggx).
+For shading, [`visibility_smith_ggx`](light.md#light-brdf--fn-visibility_smith_ggx) also includes the specular
+denominator.
+
+<div class="nibe-variants" data-family="masking_smith_ggx" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::brdf::masking_smith_ggx">
+
+#### `nibe_gpu::light::brdf::masking_smith_ggx`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L190" title="View masking_smith_ggx on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn masking_smith_ggx(cos_theta: f32, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-brdf--fn-specular_ggx"></div>
+
+### specular_ggx
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L298" title="View the first implementation of specular_ggx on GitHub">Source</a></p>
+
+Returns the GGX specular BRDF before Fresnel weighting, the product
+of [`distribution_ggx`](light.md#light-brdf--fn-distribution_ggx) and [`visibility_smith_ggx`](light.md#light-brdf--fn-visibility_smith_ggx).
+
+- `n_dot_h` is the cosine of the angle between the surface normal and
+  the half vector. It must lie in [0, 1].
+- `n_dot_l` and `n_dot_v` are the cosines of the angles from the surface
+  normal to the light and viewer. Any pair in [0, 1] is valid.
+- `alpha` sets the width of the GGX distribution. It must be at least
+  $`2^{-20}`$ to keep the product finite.
+
+For positive light and view cosines, the distribution $`D`$ and the
+masking-shadowing fraction $`G_2`$ give
+
+```math
+\frac{D \, G_2}{4 (n \cdot l)(n \cdot v)}
+```
+
+When exactly one of the light and view cosines is 0, the product uses
+the finite limit of [`visibility_smith_ggx`](light.md#light-brdf--fn-visibility_smith_ggx). When both are 0, the
+result is 0 by convention.
+
+For very large `alpha`, the product can be so small that it rounds
+to 0 in `f32`.
+
+To complete the specular BRDF, multiply by the Fresnel reflectance
+at the angle between the view direction and the half vector. For
+example, pass `saturate(dot(view, half_vector))` to
+[`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick).
+When shading, also multiply by `n_dot_l` to account for the light's
+angle.
+
+<div class="nibe-variants" data-family="specular_ggx" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::brdf::specular_ggx">
+
+#### `nibe_gpu::light::brdf::specular_ggx`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L298" title="View specular_ggx on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn specular_ggx(n_dot_h: f32, n_dot_l: f32, n_dot_v: f32, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-brdf--fn-visibility_smith_ggx"></div>
+
+### visibility_smith_ggx
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L257" title="View the first implementation of visibility_smith_ggx on GitHub">Source</a></p>
+
+Returns the GGX visibility factor for specular shading, including
+the specular denominator.
+
+- `n_dot_l` and `n_dot_v` are the cosines of the angles from the surface
+  normal to the light and viewer. Pass any pair in [0, 1].
+  Swapping the two cosines leaves the result unchanged.
+- `alpha` sets the width of the GGX distribution and must be positive.
+
+For positive cosines, $`G_2`$ is the fraction returned by
+[`masking_shadowing_smith_ggx`](light.md#light-brdf--fn-masking_shadowing_smith_ggx) and the visibility factor is
+
+```math
+V = \frac{G_2}{4 (n \cdot l)(n \cdot v)}
+```
+
+- With both cosines at 1, the visibility factor is $`1/4`$.
+- With one cosine at 0 and the other at $`c > 0`$, the factor takes
+  its finite limiting value $`1/(2\alpha c)`$.
+- With both cosines at 0, the function returns 0. This is a convention
+  rather than a limit: the factor grows without bound as both cosines
+  approach 0. The surface receives no energy from a light at this
+  angle, so the BRDF should contribute 0 after multiplication by
+  `n_dot_l`.
+
+To keep the factor from growing too large at grazing angles, give
+`n_dot_v` a small positive lower bound such as `1e-4`.
+
+Multiply by [`distribution_ggx`](light.md#light-brdf--fn-distribution_ggx) and a Fresnel term for the specular
+BRDF. [`specular_ggx`](light.md#light-brdf--fn-specular_ggx) includes the distribution for you.
+
+<div class="nibe-variants" data-family="visibility_smith_ggx" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::brdf::visibility_smith_ggx">
+
+#### `nibe_gpu::light::brdf::visibility_smith_ggx`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/brdf.wesl#L257" title="View visibility_smith_ggx on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn visibility_smith_ggx(n_dot_l: f32, n_dot_v: f32, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
 ## Module `light/fresnel`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/fresnel.wesl" title="View shaders/light/fresnel.wesl on GitHub">Source</a></p>
@@ -540,6 +926,1514 @@ public fn ior_from_f0_vec3f(f0: vec3f) -> vec3f
 ```
 
 Converts each component separately.
+
+</div>
+
+</div>
+
+## Module `light/ggx_sampling`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl" title="View shaders/light/ggx_sampling.wesl on GitHub">Source</a></p>
+
+Sample reflected rays on glossy surfaces. Directions that contribute more to
+the highlight are more likely to be chosen.
+
+Use these functions in a path tracer to estimate the GGX highlight described
+by [`specular_ggx`](light.md#light-brdf--fn-specular_ggx). Each random
+direction gives one sample of the incoming light.
+
+- Pick a ray with [`ggx_sample_reflection`](light.md#light-ggx_sampling--fn-ggx_sample_reflection). Multiply the light it finds by
+  [`ggx_reflection_weight`](light.md#light-ggx_sampling--fn-ggx_reflection_weight) and the Fresnel term, which describes how
+  reflectance varies with angle.
+- Use the probability density from [`ggx_reflection_pdf`](light.md#light-ggx_sampling--fn-ggx_reflection_pdf) to combine these
+  samples with others, such as rays aimed directly at lights.
+- GGX models a rough surface as tiny mirrors called microfacets. To sample
+  their orientations directly, use [`ggx_sample_visible_normal`](light.md#light-ggx_sampling--fn-ggx_sample_visible_normal) and
+  [`ggx_visible_normal_pdf`](light.md#light-ggx_sampling--fn-ggx_visible_normal_pdf).
+
+Sampling only microfacets visible to the viewer wastes fewer rays at shallow
+angles. This uses Dupuy and Benyoub's [spherical cap
+sampling](https://arxiv.org/abs/2306.05044) (2023).
+
+
+<h3 id="light-ggx_sampling-directions">Directions</h3>
+
+
+Use unit direction vectors pointing away from the surface. In local
+coordinates the surface normal points along `+z`. Build this frame with
+[`orthonormal_basis`](transforms.md#transforms-frame--fn-orthonormal_basis).
+Multiply by its transpose to convert to local coordinates and by the frame
+to convert back.
+
+Point `view` towards the viewer, back along the incoming ray. Its `z`
+component (`n_dot_v`) must be in [0, 1]. If interpolation or normal mapping
+tilts the surface normal away from the viewer, correct it or skip the
+surface.
+
+
+<h3 id="light-ggx_sampling-roughness">Roughness</h3>
+
+
+Set `alpha` to the highlight width used by
+[`specular_ggx`](light.md#light-brdf--fn-specular_ggx). All functions require
+[$`2^{-20}`$, 4]. Most materials use 1 or less.
+
+For `alpha` below about 0.001, consider reflecting the ray directly. The
+surface looks almost mirror-like and rounding reduces the accuracy of
+[`ggx_reflection_pdf`](light.md#light-ggx_sampling--fn-ggx_reflection_pdf).
+
+
+<h3 id="light-ggx_sampling-estimating-reflected-light">Estimating reflected light</h3>
+
+
+Average `fresnel * weight * radiance` over many rays. Here `radiance` is the
+light arriving along each sampled direction. The weight accounts for the
+surface response (BRDF), the light's cosine and the sampling density.
+Dividing by the density again would give the wrong brightness.
+
+Count rays below the surface as black samples with weight 0. Replacing them
+with new samples makes the average too bright.
+
+```wesl
+import nibe_gpu::light::fresnel::fresnel_schlick_vec3f;
+import nibe_gpu::light::ggx_sampling::{ggx_reflection_weight, ggx_sample_reflection};
+import nibe_gpu::transforms::frame::orthonormal_basis;
+
+struct Bounce {
+    direction: vec3f,
+    // Multiply the light found along `direction` by this.
+    throughput: vec3f,
+}
+
+// `ray` travels towards the surface. `u` holds two uniform random numbers.
+fn glossy_bounce(ray: vec3f, normal: vec3f, f0: vec3f, alpha: f32, u: vec2f) -> Bounce {
+    let frame = orthonormal_basis(normal);
+    let view = -ray * frame;
+    let to_light = ggx_sample_reflection(view, alpha, u);
+
+    // No light arrives from below the surface.
+    if to_light.z <= 0.0 {
+        return Bounce(frame * to_light, vec3f(0.0));
+    }
+
+    let weight = ggx_reflection_weight(to_light.z, view.z, alpha);
+    let half_vector = normalize(view + to_light);
+    let fresnel = fresnel_schlick_vec3f(saturate(dot(view, half_vector)), f0);
+    return Bounce(frame * to_light, fresnel * weight);
+}
+```
+
+<div id="light-ggx_sampling--fn-ggx_reflection_pdf"></div>
+
+### ggx_reflection_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L238" title="View the first implementation of ggx_reflection_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian for [`ggx_sample_reflection`](light.md#light-ggx_sampling--fn-ggx_sample_reflection)
+to choose `to_light`.
+
+- Pass a unit `view` pointing towards the viewer in the local frame, with
+  `view.z` in [0, 1].
+- Give `to_light` as a unit direction towards the light in the same frame.
+  Any sampler can supply it.
+- Set the GGX width `alpha` to a value in [$`2^{-20}`$, 4].
+
+Let $`h`$ be the unit vector halfway between the two directions. The density
+is
+
+```math
+\frac{G_1(v) \, D(h)}{4 (n \cdot v)}
+```
+
+Even at `view.z = 0` the density stays finite. It vanishes when the half
+vector has `z` at or below 0 or the directions are exactly opposite.
+
+The sampler can choose rays below the surface. The density therefore
+integrates to 1 over the full sphere and to less than 1 above the surface
+alone.
+
+Typical relative error is about 10 ULP (steps between adjacent
+floating-point values) or less. Below about `alpha = 0.1`, rounding in the
+directions raises it to about `2^-20 / alpha`. Nearly opposite directions
+increase it further, as in mirror reflection at grazing angles.
+[`ggx_reflection_weight`](light.md#light-ggx_sampling--fn-ggx_reflection_weight) avoids this error.
+
+<div class="nibe-variants" data-family="ggx_reflection_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_reflection_pdf">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_reflection_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L238" title="View ggx_reflection_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_reflection_pdf(view: vec3f, to_light: vec3f, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_sampling--fn-ggx_reflection_weight"></div>
+
+### ggx_reflection_weight
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L287" title="View the first implementation of ggx_reflection_weight on GitHub">Source</a></p>
+
+Returns the weight to apply to light from [`ggx_sample_reflection`](light.md#light-ggx_sampling--fn-ggx_sample_reflection) before
+multiplying by Fresnel reflectance.
+
+- Pass the sampled direction's `z` component in [-1, 1] as `n_dot_l`.
+- Use `view.z` in [0, 1] for `n_dot_v`.
+- Use the same `alpha` in [$`2^{-20}`$, 4] that generated the sample.
+
+The weight equals the specular BRDF times `n_dot_l` divided by
+[`ggx_reflection_pdf`](light.md#light-ggx_sampling--fn-ggx_reflection_pdf). Cancelling the normal distribution gives
+
+```math
+\frac{G_2(l, v)}{G_1(v)}
+```
+
+where $`G_2`$ is
+[`masking_shadowing_smith_ggx`](light.md#light-brdf--fn-masking_shadowing_smith_ggx)
+and $`G_1`$ is the viewer's
+[`masking_smith_ggx`](light.md#light-brdf--fn-masking_smith_ggx). Up to
+rounding, the weight stays in [0, 1] and cannot amplify the incoming light.
+
+- For `n_dot_l` at or below 0, the sample contributes no light and the
+  weight is 0.
+- For `n_dot_v` equal to 0 and positive `n_dot_l`, the weight takes its
+  limiting value of 1.
+
+Multiply by Fresnel reflectance at the angle between `view` and the half
+vector. For example, use `saturate(dot(view, half_vector))` with
+[`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick).
+
+This weight applies only to rays from [`ggx_sample_reflection`](light.md#light-ggx_sampling--fn-ggx_sample_reflection). For other
+samplers, multiply [`specular_ggx`](light.md#light-brdf--fn-specular_ggx) by
+`n_dot_l` and divide by the density of the sampler you used.
+
+<div class="nibe-variants" data-family="ggx_reflection_weight" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_reflection_weight">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_reflection_weight`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L287" title="View ggx_reflection_weight on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_reflection_weight(n_dot_l: f32, n_dot_v: f32, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_sampling--fn-ggx_sample_reflection"></div>
+
+### ggx_sample_reflection
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L206" title="View the first implementation of ggx_sample_reflection on GitHub">Source</a></p>
+
+Returns a random unit direction to trace for light reflected towards `view`.
+
+The direction is the mirror image of `view` about a normal drawn with
+[`ggx_sample_visible_normal`](light.md#light-ggx_sampling--fn-ggx_sample_visible_normal).
+
+- Pass a unit `view` pointing towards the viewer in the local frame, with
+  `view.z` in [0, 1].
+- Set the GGX width `alpha` to a value in [$`2^{-20}`$, 4].
+- Supply two independent, uniformly distributed random numbers in [0, 1] as
+  `u`.
+
+The vector points away from the surface. Use [`ggx_reflection_pdf`](light.md#light-ggx_sampling--fn-ggx_reflection_pdf) for its
+density per steradian.
+
+Rough surfaces more often give directions at or below the surface (`z` of 0
+or less). [`ggx_reflection_weight`](light.md#light-ggx_sampling--fn-ggx_reflection_weight) then returns 0. Count the sample even if
+you skip tracing the ray.
+
+<div class="nibe-variants" data-family="ggx_sample_reflection" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_sample_reflection">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_sample_reflection`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L206" title="View ggx_sample_reflection on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_sample_reflection(view: vec3f, alpha: f32, u: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_sampling--fn-ggx_sample_visible_normal"></div>
+
+### ggx_sample_visible_normal
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L138" title="View the first implementation of ggx_sample_visible_normal on GitHub">Source</a></p>
+
+Returns a random unit normal for a tiny mirror on the surface visible from
+`view`.
+
+- Pass a unit `view` pointing towards the viewer in the local frame, with
+  `view.z` in [0, 1].
+- Set the GGX width `alpha` to a value in [$`2^{-20}`$, 4].
+- Supply two independent, uniformly distributed random numbers in [0, 1] as
+  `u`.
+
+The normal has positive `z`. [`ggx_visible_normal_pdf`](light.md#light-ggx_sampling--fn-ggx_visible_normal_pdf) gives its
+probability density per steradian (unit of solid angle). Near the visibility
+boundary, rounding can turn the normal away from `view`. Its density is then
+0, so skip the sample before dividing by its density.
+
+- At `u.x = 0` and width 1, the normal lies halfway between `+z` and `view`.
+  Smaller widths bring it closer to `+z`.
+- At `u.x = 1`, sampling uses the largest `f32` below 1. This usually gives
+  a normal near the horizon, but very small widths can keep it near `+z`.
+  With `alpha` equal to $`2^{-20}`$ and `view` equal to `+z`, the angle from `+z`
+  is about 0.22°.
+- `u.y` selects the angle around `z` before adjustment for the view. It runs
+  from about -π to π, measured from `+x` towards `+y`.
+
+At a grazing angle, watch for `u.x` near 1 and `u.y` pointing opposite
+`view` around the z axis. Except for narrow highlights, rounding or tiny
+changes in `u` can then turn the normal through a large angle. It still has
+unit length and positive `z`.
+
+To sample all microfacets regardless of visibility, use `+z` for `view`.
+Multiply [`distribution_ggx`](light.md#light-brdf--fn-distribution_ggx) by
+the normal's `z` to get the density in this case.
+
+<div class="nibe-variants" data-family="ggx_sample_visible_normal" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_sample_visible_normal">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_sample_visible_normal`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L138" title="View ggx_sample_visible_normal on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_sample_visible_normal(view: vec3f, alpha: f32, u: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_sampling--fn-ggx_visible_normal_pdf"></div>
+
+### ggx_visible_normal_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L181" title="View the first implementation of ggx_visible_normal_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian for
+[`ggx_sample_visible_normal`](light.md#light-ggx_sampling--fn-ggx_sample_visible_normal) to sample `normal`.
+
+- Pass a unit `view` pointing towards the viewer in the local frame, with
+  `view.z` in [0, 1].
+- Give `normal` as a unit microfacet normal in the same frame.
+- Set the GGX width `alpha` to a value in [$`2^{-20}`$, 4].
+
+The density of a microfacet normal $`m`$ seen from $`v`$ uses $`D`$ from
+[`distribution_ggx`](light.md#light-brdf--fn-distribution_ggx) and $`G_1`$
+from [`masking_smith_ggx`](light.md#light-brdf--fn-masking_smith_ggx). It
+equals
+
+```math
+\frac{G_1(v) \, \max(v \cdot m,\ 0) \, D(m)}{n \cdot v}
+```
+
+The density remains finite even at `view.z = 0` (a grazing view). It
+vanishes if the normal faces away from `view` or has `z` at or below 0.
+
+<div class="nibe-variants" data-family="ggx_visible_normal_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_sampling::ggx_visible_normal_pdf">
+
+#### `nibe_gpu::light::ggx_sampling::ggx_visible_normal_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl#L181" title="View ggx_visible_normal_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_visible_normal_pdf(view: vec3f, normal: vec3f, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+## Module `light/medium`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl" title="View shaders/light/medium.wesl on GitHub">Source</a></p>
+
+Compute how much light crosses a medium without being absorbed or
+scattered. The optical depth along a ray is the integral of its extinction
+coefficient over distance. Optical depths add across adjacent segments.
+
+For constant extinction, multiply the coefficient in inverse metres by
+the distance in metres. In this example, `background` is the radiance
+arriving from the far end. `on_hit` is the expected radiance given an
+interaction in the segment.
+
+```wesl
+import nibe_gpu::light::medium::beer_lambert;
+
+fn segment_radiance(extinction: f32, distance: f32, background: vec3f, on_hit: vec3f) -> vec3f {
+    let weights = beer_lambert(extinction * distance);
+    return weights.transmittance * background + weights.opacity * on_hit;
+}
+```
+
+For constant emission per metre and constant extinction, the radiance
+from the segment is the emission per metre times
+`distance * (weights.opacity / optical_depth)`. At zero optical depth
+the emission travels unattenuated, so multiply by `distance` directly.
+
+For total transmittance, add the optical depths before calling
+[`beer_lambert`](light.md#light-medium--fn-beer_lambert). Multiplying the transmittances of many thin segments
+can give 1 if each one rounds to 1.
+
+To sample the first interaction, pass one uniform draw in [0, 1) to
+[`optical_depth_from_opacity`](light.md#light-medium--fn-optical_depth_from_opacity). Walk the segments in order, skipping
+vacuum. If the remaining depth is less than a segment's optical depth,
+divide the remainder by that segment's constant extinction coefficient
+to get the distance from its start. Otherwise subtract the segment's
+optical depth and continue. Reaching the end means the ray escaped.
+
+<div id="light-medium--struct-mediumweights"></div>
+
+### MediumWeights
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L41" title="View the first implementation of MediumWeights on GitHub">Source</a></p>
+
+Probabilities for a ray entering a segment of a medium. Use each field
+directly. Rounding can erase the smaller probability when subtracting
+the larger one from 1.
+
+<div class="nibe-variants" data-family="MediumWeights" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::medium::MediumWeights">
+
+#### `nibe_gpu::light::medium::MediumWeights`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L41" title="View MediumWeights on GitHub">Source</a></p>
+
+```wgsl
+public struct MediumWeights {
+    transmittance: f32,
+    opacity: f32,
+}
+```
+
+Fields:
+
+- `transmittance: f32`
+
+  Probability of reaching the far end without an interaction.
+
+- `opacity: f32`
+
+  Probability of absorption or scattering within the segment.
+
+</div>
+
+</div>
+
+<div id="light-medium--fn-beer_lambert"></div>
+
+### beer_lambert
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L61" title="View the first implementation of beer_lambert on GitHub">Source</a></p>
+
+Returns transmittance $`e^{-\tau}`$ and opacity $`1 - e^{-\tau}`$
+for a nonnegative, dimensionless optical depth `optical_depth` ($`\tau`$).
+At zero depth the result is exactly (1, 0).
+
+Both probabilities are in [0, 1]. When evaluated in source order,
+opacity has relative error at most $`2^{-19}`$, even for thin segments.
+Transmittance has relative error at most $`2^{-20}`$ through depth 0.5
+and the accuracy of WGSL's `exp` above it. It can underflow beyond
+about 87.34 and is zero at depths of 88 and above.
+
+A [known issue with fast math on Metal](../known_issues.md#fast-math-on-metal)
+can combine [`nibe_gpu::math::float::stable::expm1`](math.md#math-float-stable--fn-family-expm1) with later arithmetic
+and lose precision in small opacities.
+
+<div class="nibe-variants" data-family="beer_lambert" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::medium::beer_lambert">
+
+#### `nibe_gpu::light::medium::beer_lambert`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L61" title="View beer_lambert on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn beer_lambert(optical_depth: f32) -> MediumWeights
+```
+
+</div>
+
+</div>
+
+<div id="light-medium--fn-optical_depth_from_opacity"></div>
+
+### optical_depth_from_opacity
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L90" title="View the first implementation of optical_depth_from_opacity on GitHub">Source</a></p>
+
+Returns the dimensionless optical depth $`-\ln(1 - a)`$ for opacity
+`opacity` ($`a`$) in [0, 1). Zero gives zero. Full opacity would require
+infinite depth and is outside the domain. Keep the original depth if
+you need it later. [`beer_lambert`](light.md#light-medium--fn-beer_lambert) can round a finite depth's opacity to 1.
+
+A uniform variate in [0, 1) gives an exponential sample with unit rate.
+The largest `f32` below 1 gives about 16.64. With 32 random bits,
+[`exponential`](rand.md#rand-distribution--fn-family-exponential) at rate 1
+samples depths up to about 22.87.
+
+The relative error is at most $`2^{-20}`$ when evaluated in source order.
+
+A [known issue with fast math on Metal](../known_issues.md#fast-math-on-metal)
+can combine [`nibe_gpu::math::float::stable::log1p`](math.md#math-float-stable--fn-family-log1p) with later arithmetic
+and lose precision near zero.
+
+<div class="nibe-variants" data-family="optical_depth_from_opacity" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::medium::optical_depth_from_opacity">
+
+#### `nibe_gpu::light::medium::optical_depth_from_opacity`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/medium.wesl#L90" title="View optical_depth_from_opacity on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn optical_depth_from_opacity(opacity: f32) -> f32
+```
+
+</div>
+
+</div>
+
+## Module `light/metallic_roughness`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl" title="View shaders/light/metallic_roughness.wesl on GitHub">Source</a></p>
+
+Shade metals and nonmetals with one material: a base colour, a metallic
+setting and a roughness.
+
+Describe the surface with [`MetallicRoughness`](light.md#light-metallic_roughness--struct-metallicroughness). Then:
+
+- For a light you already know the direction of, such as a lamp or the sun,
+  call [`metallic_roughness_brdf`](light.md#light-metallic_roughness--fn-metallic_roughness_brdf).
+- In a path tracer, call [`metallic_roughness_sample`](light.md#light-metallic_roughness--fn-metallic_roughness_sample) to choose the next
+  ray and the weight for the light it finds.
+- To combine those rays with rays aimed at lights, use the probability
+  density from [`metallic_roughness_pdf`](light.md#light-metallic_roughness--fn-metallic_roughness_pdf).
+
+A metal reflects light only from its surface, tinted by the base colour. A
+nonmetal, such as plastic or wood, has a mostly colourless highlight over a
+matte (diffuse) base. The highlight is
+[`specular_ggx`](light.md#light-brdf--fn-specular_ggx) with
+[`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick) reflectance.
+
+
+<h3 id="light-metallic_roughness-material-directions">Material directions</h3>
+
+
+Every direction is a unit vector pointing away from the surface, in a local
+frame whose `+z` axis is the surface normal. Build the frame with
+[`orthonormal_basis`](transforms.md#transforms-frame--fn-orthonormal_basis).
+`direction * frame` converts to local coordinates and `frame * direction`
+converts back.
+
+`view` points towards the viewer. Its `z` must be in [0, 1]. If
+interpolation or normal mapping tilts the normal away from the viewer,
+correct the normal or skip the surface.
+
+
+<h3 id="light-metallic_roughness-shade-one-light">Shade one light</h3>
+
+
+Multiply the BRDF by the light's radiance and by `to_light.z`, the cosine of
+the light's angle. A point light on a very smooth surface makes a highlight
+too small and bright to show, so this example raises the roughness to at
+least 0.045.
+
+```wesl
+import nibe_gpu::light::metallic_roughness::{MetallicRoughness, metallic_roughness_brdf};
+import nibe_gpu::transforms::frame::orthonormal_basis;
+
+fn shade(material: MetallicRoughness, normal: vec3f, view: vec3f, to_light: vec3f, radiance: vec3f) -> vec3f {
+    let frame = orthonormal_basis(normal);
+    let local_light = to_light * frame;
+    var visible = material;
+    visible.roughness = max(material.roughness, 0.045);
+    let brdf = metallic_roughness_brdf(visible, view * frame, local_light);
+    return brdf * radiance * max(local_light.z, 0.0);
+}
+```
+
+
+<h3 id="light-metallic_roughness-trace-a-reflected-ray">Trace a reflected ray</h3>
+
+
+Average `weight * radiance` over many rays, where `radiance` is the light
+found along each one. The weight already includes the BRDF, the cosine and
+the density.
+
+```wesl
+import nibe_gpu::light::metallic_roughness::{
+    MetallicRoughness, MetallicRoughnessSample, metallic_roughness_sample,
+};
+import nibe_gpu::transforms::frame::orthonormal_basis;
+
+// `ray` travels towards the surface. `u` holds three uniform random numbers.
+fn bounce(material: MetallicRoughness, ray: vec3f, normal: vec3f, u: vec3f) -> MetallicRoughnessSample {
+    let frame = orthonormal_basis(normal);
+    var next = metallic_roughness_sample(material, -ray * frame, u);
+    next.to_light = frame * next.to_light;
+    return next;
+}
+```
+
+
+<h3 id="light-metallic_roughness-missing-light-on-rough-surfaces">Missing light on rough surfaces</h3>
+
+
+Light that bounces more than once between the tiny facets of a rough surface
+is left out, so rough metals look too dark. These are the fractions of light
+a pure white material reflects under even light from all directions. A
+material that lost nothing would reflect 1.
+
+| Roughness | Metal, seen head-on | Metal, average | Nonmetal, average |
+| --- | --- | --- | --- |
+| 0.3 | 0.991 | 0.977 | 0.987 |
+| 0.5 | 0.916 | 0.882 | 0.968 |
+| 0.8 | 0.555 | 0.604 | 0.944 |
+| 1.0 | 0.307 | 0.409 | 0.933 |
+
+The averages cover all view directions, weighted by the cosine of the view
+angle. The nonmetal has a `dielectric_f0` of 0.04. Seen at a shallow angle, a
+rough nonmetal is darker than its average: at roughness 1 and a view cosine
+of 0.1, it reflects 0.45.
+
+The model also leaves out clear coats, sheen, anisotropic highlights and
+light passing through the surface.
+
+
+<h3 id="light-metallic_roughness-matching-other-renderers">Matching other renderers</h3>
+
+
+The matte base fades to black as the view or the light nears the horizon.
+This keeps the material from reflecting more light than it receives, but
+many real matte surfaces darken less. A material made for a renderer with a
+brighter base, including many glTF viewers, can look darker here near the
+edges of curved objects.
+
+For a perfect mirror, reflect the view about the normal yourself and
+multiply by
+[`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick). At roughness
+0 this material still blurs the reflection slightly.
+
+<div id="light-metallic_roughness--struct-metallicroughness"></div>
+
+### MetallicRoughness
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L127" title="View the first implementation of MetallicRoughness on GitHub">Source</a></p>
+
+An opaque surface that can be a metal, a nonmetal or a blend of the two.
+
+<div class="nibe-variants" data-family="MetallicRoughness" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::metallic_roughness::MetallicRoughness">
+
+#### `nibe_gpu::light::metallic_roughness::MetallicRoughness`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L127" title="View MetallicRoughness on GitHub">Source</a></p>
+
+```wgsl
+public struct MetallicRoughness {
+    metallic: f32,
+    roughness: f32,
+    dielectric_f0: f32,
+    base_colour: vec3f,
+}
+```
+
+Fields:
+
+- `metallic: f32`
+
+  How metallic the surface is, from 0 for a nonmetal to 1 for a metal.
+
+  Values between them blend the light reflected by the two materials.
+
+- `roughness: f32`
+
+  The perceptual roughness, from 0 for a near mirror to 1 for fully rough.
+
+  The width of the GGX highlight, often called `alpha`, is the square of
+  this value. Values below $`2^{-5}`$ act as $`2^{-5}`$, which blurs a mirror
+  reflection by about 0.1°.
+
+- `dielectric_f0: f32`
+
+  The reflectance of the nonmetal seen head-on, in [0, 1].
+
+  Use `0.04` for most materials, or
+  [`f0_from_ior`](light.md#light-fresnel--fn-family-f0_from_ior) for a known index
+  of refraction. Some tools store a reflectance slider $`r`$ from 0 to 1
+  instead. Convert it with $`0.16 r^2`$, so that a slider at `0.5` gives
+  `0.04`.
+
+  It has no effect when `metallic` is 1.
+
+- `base_colour: vec3f`
+
+  The colour of the material in linear RGB, with each channel in [0, 1].
+
+  For a metal, this is the reflectance seen head-on. For a nonmetal, it is
+  the colour of the matte base.
+
+</div>
+
+</div>
+
+<div id="light-metallic_roughness--struct-metallicroughnesssample"></div>
+
+### MetallicRoughnessSample
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L159" title="View the first implementation of MetallicRoughnessSample on GitHub">Source</a></p>
+
+A reflected direction chosen by [`metallic_roughness_sample`](light.md#light-metallic_roughness--fn-metallic_roughness_sample).
+
+<div class="nibe-variants" data-family="MetallicRoughnessSample" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::metallic_roughness::MetallicRoughnessSample">
+
+#### `nibe_gpu::light::metallic_roughness::MetallicRoughnessSample`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L159" title="View MetallicRoughnessSample on GitHub">Source</a></p>
+
+```wgsl
+public struct MetallicRoughnessSample {
+    to_light: vec3f,
+    weight: vec3f,
+    pdf: f32,
+}
+```
+
+Fields:
+
+- `to_light: vec3f`
+
+  The unit direction to trace, pointing away from the surface in the local
+  frame.
+
+  A `z` at or below 0 means the direction points into the surface.
+
+- `weight: vec3f`
+
+  The factor for the light arriving along `to_light`.
+
+  It equals the BRDF times `to_light.z` divided by `pdf`, so don't divide
+  by the density again. It is 0 when `to_light` points into the surface.
+
+- `pdf: f32`
+
+  The probability density per steradian of choosing `to_light`.
+
+</div>
+
+</div>
+
+<div id="light-metallic_roughness--fn-metallic_roughness_brdf"></div>
+
+### metallic_roughness_brdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L251" title="View the first implementation of metallic_roughness_brdf on GitHub">Source</a></p>
+
+Returns the BRDF: how strongly light from `to_light` reflects towards
+`view`, per steradian, in each colour channel.
+
+- `view` is the unit direction to the viewer in the local frame, with
+  `view.z` in [0, 1].
+- `to_light` is the unit direction to the light in the same frame. The
+  result is 0 when its `z` is 0 or less.
+
+Multiply by the light's radiance and by `to_light.z` to get the reflected
+light.
+
+With the half vector $`h`$, metallic blend $`m`$, base colour $`c`$ and
+Schlick reflectance $`F`$, the result is
+
+```math
+F(v \cdot h) \, \frac{D \, G_2}{4 (n \cdot l)(n \cdot v)}
++ (1 - m) \, \frac{c}{\pi} \,
+\frac{(1 - F_d(n \cdot l))(1 - F_d(n \cdot v))}{\frac{20}{21} (1 - F_d(1))}
+```
+
+The first term is the highlight. The second is the matte base, where
+$`F_d`$ is the reflectance of the nonmetal alone. Its light crosses the
+surface on the way in and on the way out.
+
+- Swapping `view` and `to_light` gives the same result up to rounding, when
+  both have positive `z`.
+- The total light reflected towards one view can exceed the light received
+  by at most 0.3%. Averaged over all views, it never does.
+- The matte base is darker at shallow angles than
+  [`diffuse_lambert`](light.md#light-brdf--fn-family-diffuse_lambert). Renderers that
+  scale that function by $`1 - F(v \cdot h)`$ look brighter there, but can
+  reflect more light than arrives.
+
+The peak of a highlight reaches about `8.3e4` at roughness 0. The relative
+error grows as the highlight narrows, to about $`2^{-10}`$ there.
+
+<div class="nibe-variants" data-family="metallic_roughness_brdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::metallic_roughness::metallic_roughness_brdf">
+
+#### `nibe_gpu::light::metallic_roughness::metallic_roughness_brdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L251" title="View metallic_roughness_brdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn metallic_roughness_brdf(material: MetallicRoughness, view: vec3f, to_light: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="light-metallic_roughness--fn-metallic_roughness_pdf"></div>
+
+### metallic_roughness_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L298" title="View the first implementation of metallic_roughness_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian for
+[`metallic_roughness_sample`](light.md#light-metallic_roughness--fn-metallic_roughness_sample) to choose `to_light`.
+
+- `view` is the unit direction to the viewer in the local frame, with
+  `view.z` in [0, 1].
+- `to_light` is a unit direction in the same frame. Any sampler can supply
+  it.
+
+Use it to weight samples against those of another sampler, such as one that
+aims at lights.
+
+The density integrates to 1 over the full sphere. It can be positive below
+the surface, because some samples of a rough highlight point there.
+
+The relative error grows as the highlight narrows, to about $`2^{-10}`$ at
+roughness 0.
+
+<div class="nibe-variants" data-family="metallic_roughness_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::metallic_roughness::metallic_roughness_pdf">
+
+#### `nibe_gpu::light::metallic_roughness::metallic_roughness_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L298" title="View metallic_roughness_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn metallic_roughness_pdf(material: MetallicRoughness, view: vec3f, to_light: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-metallic_roughness--fn-metallic_roughness_sample"></div>
+
+### metallic_roughness_sample
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L329" title="View the first implementation of metallic_roughness_sample on GitHub">Source</a></p>
+
+Returns a random direction to trace for light reflected towards `view`, with
+its weight and density.
+
+- `view` is the unit direction to the viewer in the local frame, with
+  `view.z` in [0, 1].
+- `u` holds three independent, uniformly distributed random numbers in
+  [0, 1]. `u.xy` sets the direction. `u.z` chooses between the highlight and
+  the matte base.
+
+Averaging `weight * radiance` over many samples gives the reflected light
+described by [`metallic_roughness_brdf`](light.md#light-metallic_roughness--fn-metallic_roughness_brdf).
+
+- Some samples on rough surfaces point into the surface and have weight 0.
+  Count them as black. Replacing them makes the average too bright.
+- A weight can exceed 1. For a grey or white `base_colour` it stays below
+  about 2.2. For a strongly coloured one, a single channel can reach about
+  3.1.
+
+<div class="nibe-variants" data-family="metallic_roughness_sample" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::metallic_roughness::metallic_roughness_sample">
+
+#### `nibe_gpu::light::metallic_roughness::metallic_roughness_sample`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/metallic_roughness.wesl#L329" title="View metallic_roughness_sample on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn metallic_roughness_sample(material: MetallicRoughness, view: vec3f, u: vec3f) -> MetallicRoughnessSample
+```
+
+</div>
+
+</div>
+
+## Module `light/sggx`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl" title="View shaders/light/sggx.wesl on GitHub">Source</a></p>
+
+Model how the orientation of small, two-sided flakes affects visibility
+and scattering in a volume. Examples include leaves, fibres and cloth.
+
+[Symmetric GGX](https://research.nvidia.com/publication/2015-08_sggx-microflake-distribution)
+(SGGX) describes the flakes with a symmetric 3 × 3 matrix `s`. Its
+eigenvectors give the principal directions and its eigenvalues give
+the squared projected areas along them. Opposite normals describe
+the same flake. Supply all directions as unit vectors in the same
+coordinate system as `s`.
+
+- Use [`sggx_surface`](light.md#light-sggx--fn-sggx_surface) for normals clustered around an axis and
+  [`sggx_fiber`](light.md#light-sggx--fn-sggx_fiber) for normals concentrated perpendicular to it.
+- Multiply [`sggx_projected_area`](light.md#light-sggx--fn-sggx_projected_area) by the flake density to get the
+  extinction coefficient along a ray. Keep the density separate
+  when changing the flake orientation.
+- For a ray that hits a flake, [`sggx_sample_visible_normal`](light.md#light-sggx--fn-sggx_sample_visible_normal) draws
+  a normal weighted by the area the ray sees. Reflect the ray about
+  that normal to sample [`sggx_phase_specular`](light.md#light-sggx--fn-sggx_phase_specular).
+
+```wesl
+import nibe_gpu::light::sggx::{sggx_fiber, sggx_sample_visible_normal};
+
+// The ray travels towards the flake. The sampler takes the direction
+// back towards the ray origin.
+fn scatter(tangent: vec3f, ray: vec3f, u: vec2f) -> vec3f {
+    let s = sggx_fiber(tangent, 0.25);
+    let normal = sggx_sample_visible_normal(s, -ray, u);
+    return reflect(ray, normal);
+}
+```
+
+
+<h3 id="light-sggx-interpolation-and-precision">Interpolation and precision</h3>
+
+
+A convenient storage order is `(xx, yy, zz)` and `(xy, xz, yz)`. You
+can interpolate the six matrix entries with the same convex weights.
+This preserves positive definiteness in exact arithmetic and blends
+**squared** projected areas. It approximates a mixture by a single
+distribution. Decode nonlinear encodings such as the one in §4.4 of
+the paper before interpolating.
+
+Scaling `s` by $`k^2`$ for positive `k` multiplies the projected area
+and normal distribution by `k`. The visible normal PDF and specular
+phase function stay the same.
+
+For densities and sampling, use positive definite matrices with
+eigenvalues between $`2^{-60}`$ and $`2^{60}`$ and a ratio of largest to smallest
+at most $`2^{16}`$. Widths of 1/128 or more in either constructor leave room
+for rounding. Check this condition again after quantization. Errors grow
+with the eigenvalue ratio as rounding obscures the smaller projected
+areas. [`sggx_projected_area`](light.md#light-sggx--fn-sggx_projected_area) also handles zero widths.
+
+<div id="light-sggx--fn-sggx_distribution"></div>
+
+### sggx_distribution
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L126" title="View the first implementation of sggx_distribution on GitHub">Source</a></p>
+
+Returns the SGGX density of flake normals along the unit vector `normal`.
+Its cosine-weighted integral over a hemisphere gives the projected area
+along the hemisphere axis. For a probability density per steradian, use
+[`sggx_visible_normal_pdf`](light.md#light-sggx--fn-sggx_visible_normal_pdf).
+
+```math
+D(m) = \frac{1}{\pi\sqrt{\det S}\,(m^T S^{-1}m)^2}
+```
+
+Requires a symmetric positive definite `s` with eigenvalues in
+[$`2^{-60}`$, $`2^{60}`$] and largest-to-smallest eigenvalue ratio at most $`2^{16}`$.
+The relative error grows with this ratio, especially at narrow peaks.
+
+<div class="nibe-variants" data-family="sggx_distribution" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_distribution">
+
+#### `nibe_gpu::light::sggx::sggx_distribution`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L126" title="View sggx_distribution on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_distribution(s: mat3x3f, normal: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_fiber"></div>
+
+### sggx_fiber
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L82" title="View the first implementation of sggx_fiber on GitHub">Source</a></p>
+
+Returns a fibre-like SGGX matrix with projected area `width` along the
+unit vector `tangent` and 1 in every direction perpendicular to it.
+
+Pass `width` in [0, 1]. At 1 the distribution is isotropic. At 0 the
+flake normals lie in the plane perpendicular to `tangent` and only
+[`sggx_projected_area`](light.md#light-sggx--fn-sggx_projected_area) applies. For densities and sampling, see the
+matrix limits in [`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution).
+
+<div class="nibe-variants" data-family="sggx_fiber" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_fiber">
+
+#### `nibe_gpu::light::sggx::sggx_fiber`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L82" title="View sggx_fiber on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_fiber(tangent: vec3f, width: f32) -> mat3x3f
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_phase_specular"></div>
+
+### sggx_phase_specular
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L181" title="View the first implementation of sggx_phase_specular on GitHub">Source</a></p>
+
+Returns the probability density per steradian of scattering towards
+`outgoing` after mirror reflection by an SGGX flake.
+
+Both unit vectors point away from the scattering point. `incident`
+points towards the light source. Use the matrix limits of
+[`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution). This phase function assumes perfect reflection.
+Apply the scattering albedo separately.
+
+At exactly opposite directions the half vector is undefined and the
+function returns zero. Close to this case, small changes in the input
+directions can turn the half vector by a large angle.
+
+<div class="nibe-variants" data-family="sggx_phase_specular" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_phase_specular">
+
+#### `nibe_gpu::light::sggx::sggx_phase_specular`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L181" title="View sggx_phase_specular on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_phase_specular(s: mat3x3f, incident: vec3f, outgoing: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_projected_area"></div>
+
+### sggx_projected_area
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L94" title="View the first implementation of sggx_projected_area on GitHub">Source</a></p>
+
+Returns the projected area $`\sqrt{w^T S w}`$ of the flakes seen from
+the unit direction `w`. Reversing `w` gives the same area.
+
+Pass a symmetric positive semidefinite matrix `s`. Near zero, rounding
+in the quadratic form can produce an area on the order of the largest
+projected area times the square root of machine epsilon. Negative
+squared areas from rounding give zero.
+
+<div class="nibe-variants" data-family="sggx_projected_area" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_projected_area">
+
+#### `nibe_gpu::light::sggx::sggx_projected_area`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L94" title="View sggx_projected_area on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_projected_area(s: mat3x3f, w: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_sample_visible_normal"></div>
+
+### sggx_sample_visible_normal
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L159" title="View the first implementation of sggx_sample_visible_normal on GitHub">Source</a></p>
+
+Returns a unit flake normal visible from the unit direction `view`,
+which points back towards the ray origin.
+
+Use the matrix limits of [`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution). Two independent uniform
+components of `u` in [0, 1) give [`sggx_visible_normal_pdf`](light.md#light-sggx--fn-sggx_visible_normal_pdf). At `u.x = 0`
+the normal points along `s * view`. At `u.x = 1` the normal lies on
+the horizon and rounding can move it to either side. Skip samples with
+zero density when dividing by the PDF.
+
+<div class="nibe-variants" data-family="sggx_sample_visible_normal" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_sample_visible_normal">
+
+#### `nibe_gpu::light::sggx::sggx_sample_visible_normal`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L159" title="View sggx_sample_visible_normal on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_sample_visible_normal(s: mat3x3f, view: vec3f, u: vec2f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_surface"></div>
+
+### sggx_surface
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L70" title="View the first implementation of sggx_surface on GitHub">Source</a></p>
+
+Returns a surface-like SGGX matrix with projected area 1 along the
+unit vector `normal` and `width` in every direction perpendicular to it.
+
+Pass `width` in [0, 1]. At 1 the distribution is isotropic. At 0 the
+flakes are parallel and only [`sggx_projected_area`](light.md#light-sggx--fn-sggx_projected_area) applies. For
+densities and sampling, see the matrix limits in [`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution).
+
+<div class="nibe-variants" data-family="sggx_surface" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_surface">
+
+#### `nibe_gpu::light::sggx::sggx_surface`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L70" title="View sggx_surface on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_surface(normal: vec3f, width: f32) -> mat3x3f
+```
+
+</div>
+
+</div>
+
+<div id="light-sggx--fn-sggx_visible_normal_pdf"></div>
+
+### sggx_visible_normal_pdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L145" title="View the first implementation of sggx_visible_normal_pdf on GitHub">Source</a></p>
+
+Returns the probability density per steradian of [`sggx_sample_visible_normal`](light.md#light-sggx--fn-sggx_sample_visible_normal).
+
+Pass unit vectors `view` pointing towards the observer and `normal`
+pointing out of the flake. Use the matrix limits of [`sggx_distribution`](light.md#light-sggx--fn-sggx_distribution).
+The density is proportional to the flake's projected area and is zero
+for normals perpendicular to or facing away from `view`. At grazing
+angles, rounding in the dot product can change which side is visible.
+
+<div class="nibe-variants" data-family="sggx_visible_normal_pdf" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::sggx::sggx_visible_normal_pdf">
+
+#### `nibe_gpu::light::sggx::sggx_visible_normal_pdf`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/sggx.wesl#L145" title="View sggx_visible_normal_pdf on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sggx_visible_normal_pdf(s: mat3x3f, view: vec3f, normal: vec3f) -> f32
+```
+
+</div>
+
+</div>
+
+## Module `light/soft_shadow`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl" title="View shaders/light/soft_shadow.wesl on GitHub">Source</a></p>
+
+Estimate how much of a round light is visible from a point. Use the
+result to shade the point with a soft shadow.
+
+Near the edge of a shadow, an object blocks only part of the light.
+Imagine a cone that widens from the point towards the light's rim.
+A single ray towards the light's centre is enough to estimate the shadow.
+At each step, the ray compares the distance to the nearest surface with
+the cone's radius. You don't need to cast random rays or blur the result.
+
+Supply a signed distance function (SDF) for your scene. It gives the
+distance to the nearest surface, positive outside objects and negative
+inside. You can build one with [`sdf::primitives`](sdf.md#module-sdfprimitives).
+Leave the light itself out of the scene.
+
+1. Create a ray with [`soft_shadow_begin`](light.md#light-soft_shadow--fn-soft_shadow_begin).
+2. While [`soft_shadow_done`](light.md#light-soft_shadow--fn-soft_shadow_done) is false, evaluate your SDF at
+   [`soft_shadow_point`](light.md#light-soft_shadow--fn-soft_shadow_point) and pass the result to [`soft_shadow_step`](light.md#light-soft_shadow--fn-soft_shadow_step).
+   Keep the ray it returns.
+3. Multiply the light's contribution by [`soft_shadow_visibility`](light.md#light-soft_shadow--fn-soft_shadow_visibility).
+
+```wesl
+import nibe_gpu::light::soft_shadow::{
+    soft_shadow_begin, soft_shadow_done, soft_shadow_point, soft_shadow_step, soft_shadow_visibility,
+};
+import nibe_gpu::sdf::primitives::{sdf_plane, sdf_sphere};
+
+// Combine the ground and a ball above it by taking the smaller distance.
+fn scene_distance(point: vec3f) -> f32 {
+    let ground = sdf_plane(point, vec3f(0.0, 1.0, 0.0), 0.0);
+    return min(ground, sdf_sphere(point - vec3f(0.0, 0.5, 0.0), 0.3));
+}
+
+// Partial shadows give values between 0 (fully hidden) and 1 (fully visible).
+fn light_visibility(point: vec3f, light_centre: vec3f, light_radius: f32) -> f32 {
+    let max_step = distance(point, light_centre);
+    var ray = soft_shadow_begin(point, light_centre, light_radius, 0.15, 0.15, max_step);
+    for (var i = 0u; i < 32u && !soft_shadow_done(ray); i++) {
+        ray = soft_shadow_step(ray, scene_distance(soft_shadow_point(ray)));
+    }
+    return soft_shadow_visibility(ray);
+}
+```
+
+Set a step limit even when you check [`soft_shadow_done`](light.md#light-soft_shadow--fn-soft_shadow_done). A ray that
+runs close to a surface can take many short steps.
+
+
+<h3 id="light-soft_shadow-choosing-distances">Choosing distances</h3>
+
+
+Measure all distances in scene units. The example suits objects at least
+0.6 units thick with the light's centre up to 4.5 units away.
+
+- Set `min_step` to about a quarter of the thickness of the thinnest object
+  that should cast a shadow. Shorter steps follow sharp corners more
+  closely but require more samples.
+- For the first sample, try setting `start` equal to `min_step`.
+  Sampling a little way off the surface helps prevent rounding or SDF
+  errors from making it shadow itself. Increase `start` if you see dark
+  specks on lit surfaces. Reduce it if shadows look detached from objects.
+- Set `max_step` to the distance to the light's centre if your SDF never
+  overestimates the distance to a surface. Otherwise, choose a value
+  smaller than both the narrowest gap and the thinnest object the ray
+  could skip.
+
+Allow enough steps to reach the light. If the loop ends early, the ray
+can miss an object and leave a point lit when it should be in shadow.
+For a limit of `n` steps, from 2 to 1000, the ray always finishes if
+`min_step` is at least the distance to the light's centre divided by
+`n - 1`. With [`soft_shadow_jitter`](light.md#light-soft_shadow--fn-soft_shadow_jitter), double this minimum because jitter
+can halve each step.
+
+
+<h3 id="light-soft_shadow-accuracy">Accuracy</h3>
+
+
+The estimate treats the nearest object's outline as a straight edge
+across the light. The table compares the estimate with the actual
+visible fraction for a light whose radius was 1/8 of the distance to
+its centre. The measurements used very short steps. An error of 0.03
+means 3 percentage points of visibility.
+
+| Object | Largest error |
+| --- | --- |
+| Edge of a thick wall | 0.03 too bright |
+| Ball that looks 4 times as wide as the light | 0.03 too dark |
+| Ball that looks 2 times as wide as the light | 0.06 too dark |
+| Ball that looks as wide as the light | 0.13 too dark |
+| Ball that looks half as wide as the light | 0.56 too dark |
+
+Using the example's step settings increased the largest error for the
+wall to 0.04. With very short steps and a light radius of 3/8 of the
+distance to the centre, the wall error reached 0.07.
+
+
+<h3 id="light-soft_shadow-where-the-estimate-can-be-misleading">Where the estimate can be misleading</h3>
+
+
+- Small objects can cast shadows that are too dark. Even a speck seen
+  against the centre of the light appears to block about half of it.
+- Thin objects can cast shadows that are too light. For full shadow, an
+  object must be at least as thick along the ray as the cone is wide
+  at the sample. A thin sheet across the ray blocks about half the
+  light in the estimate.
+- Only the sample that blocks the most light counts. If two objects
+  cover opposite sides of the light, their shadows don't add together.
+
+<div id="light-soft_shadow--struct-softshadow"></div>
+
+### SoftShadow
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L112" title="View the first implementation of SoftShadow on GitHub">Source</a></p>
+
+Tracks the samples along one ray from the shaded point to the light.
+Create it with [`soft_shadow_begin`](light.md#light-soft_shadow--fn-soft_shadow_begin) and replace it with the result of
+each [`soft_shadow_step`](light.md#light-soft_shadow--fn-soft_shadow_step). Use the module's functions to read it.
+
+<div class="nibe-variants" data-family="SoftShadow" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::soft_shadow::SoftShadow">
+
+#### `nibe_gpu::light::soft_shadow::SoftShadow`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L112" title="View SoftShadow on GitHub">Source</a></p>
+
+```wgsl
+public struct SoftShadow {
+    origin: vec3f,
+    travelled: f32,
+    direction: vec3f,
+    reach: f32,
+    cone_slope: f32,
+    clearance: f32,
+    min_step: f32,
+    max_step: f32,
+    step_scale: f32,
+}
+```
+
+</div>
+
+</div>
+
+<div id="light-soft_shadow--fn-soft_shadow_begin"></div>
+
+### soft_shadow_begin
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L167" title="View the first implementation of soft_shadow_begin on GitHub">Source</a></p>
+
+Returns a ray from the shaded `point` towards `light_centre`, the centre
+of a spherical light. Use scene units for all positions and distances.
+
+- `light_radius` sets the light's radius. A zero or negative radius
+  gives a point light with hard shadows.
+- `start` is the distance from `point` to the first sample along the ray.
+  Use a positive value. Zero or negative values put the first sample
+  at `point`. Sampling the surface itself gives full shadow.
+- `min_step` and `max_step` set the shortest and longest steps before
+  jitter. If `max_step` is smaller than `min_step`, every step has
+  length `min_step` before jitter.
+
+Set `min_step` to at least one millionth of the distance to the light's
+centre. With a smaller step, rounding can leave the distance travelled
+unchanged. See the module introduction for
+help choosing these distances.
+
+For soft edges, keep `light_radius * start / light_distance` at least
+`2^-126`, where `light_distance` is the distance to the light's centre.
+Below this limit the light can behave like a point light.
+
+Sampling stops at the near surface of the light. If `start` reaches
+or passes that surface, or if `point` is on or inside the light, the
+ray is already done. Visibility is 1 because the ray takes no samples.
+
+An object entirely inside the light can still dim it if it lies close
+enough to the near surface to affect samples just outside the light.
+
+<div class="nibe-variants" data-family="soft_shadow_begin" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::soft_shadow::soft_shadow_begin">
+
+#### `nibe_gpu::light::soft_shadow::soft_shadow_begin`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L167" title="View soft_shadow_begin on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn soft_shadow_begin(point: vec3f, light_centre: vec3f, light_radius: f32, start: f32, min_step: f32, max_step: f32) -> SoftShadow
+```
+
+</div>
+
+</div>
+
+<div id="light-soft_shadow--fn-soft_shadow_done"></div>
+
+### soft_shadow_done
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L219" title="View the first implementation of soft_shadow_done on GitHub">Source</a></p>
+
+Returns `true` when the light is fully hidden or the next sample
+would be at or beyond the light's near surface. Stop sampling then.
+
+<div class="nibe-variants" data-family="soft_shadow_done" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::soft_shadow::soft_shadow_done">
+
+#### `nibe_gpu::light::soft_shadow::soft_shadow_done`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L219" title="View soft_shadow_done on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn soft_shadow_done(ray: SoftShadow) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="light-soft_shadow--fn-soft_shadow_jitter"></div>
+
+### soft_shadow_jitter
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L211" title="View the first implementation of soft_shadow_jitter on GitHub">Source</a></p>
+
+Returns `ray` with a step length multiplier to reduce visible bands
+in a shadow.
+
+Neighbouring pixels often sample similar positions, so errors can line
+up in bands. Varying the spacing from pixel to pixel turns those bands
+into fine noise.
+
+Call this once just after [`soft_shadow_begin`](light.md#light-soft_shadow--fn-soft_shadow_begin). Vary `random` from 0 to 1
+across pixels, for example with
+[`bayer_threshold`](filtering.md#filtering-dither--fn-bayer_threshold).
+Each step is multiplied by `1 - random / 2` after applying the step
+limits. Steps can be as short as half of `min_step`, so allow up to
+twice as many steps to cover the same distance.
+
+<div class="nibe-variants" data-family="soft_shadow_jitter" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::soft_shadow::soft_shadow_jitter">
+
+#### `nibe_gpu::light::soft_shadow::soft_shadow_jitter`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L211" title="View soft_shadow_jitter on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn soft_shadow_jitter(ray: SoftShadow, random: f32) -> SoftShadow
+```
+
+</div>
+
+</div>
+
+<div id="light-soft_shadow--fn-soft_shadow_point"></div>
+
+### soft_shadow_point
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L227" title="View the first implementation of soft_shadow_point on GitHub">Source</a></p>
+
+Returns the next position at which to evaluate your scene's signed
+distance function.
+
+Call only while [`soft_shadow_done`](light.md#light-soft_shadow--fn-soft_shadow_done) returns `false`.
+
+<div class="nibe-variants" data-family="soft_shadow_point" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::soft_shadow::soft_shadow_point">
+
+#### `nibe_gpu::light::soft_shadow::soft_shadow_point`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L227" title="View soft_shadow_point on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn soft_shadow_point(ray: SoftShadow) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="light-soft_shadow--fn-soft_shadow_step"></div>
+
+### soft_shadow_step
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L244" title="View the first implementation of soft_shadow_step on GitHub">Source</a></p>
+
+Returns the updated ray after recording one sample and advancing
+towards the light. Call only while [`soft_shadow_done`](light.md#light-soft_shadow--fn-soft_shadow_done) returns `false`.
+
+Pass the signed distance from [`soft_shadow_point`](light.md#light-soft_shadow--fn-soft_shadow_point) to the nearest
+surface in scene units. Use a positive `scene_distance` outside objects,
+zero on a surface and a negative value inside. At a nonzero cone radius,
+a surface through the sample hides half the light. Negative distances
+let the estimate reach the darker half of the shadow.
+
+The ray advances by the absolute distance to the surface, subject to
+the limits in [`soft_shadow_begin`](light.md#light-soft_shadow--fn-soft_shadow_begin) and any [`soft_shadow_jitter`](light.md#light-soft_shadow--fn-soft_shadow_jitter).
+It keeps sampling inside objects until the light is fully hidden or
+the ray reaches the light.
+
+<div class="nibe-variants" data-family="soft_shadow_step" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::soft_shadow::soft_shadow_step">
+
+#### `nibe_gpu::light::soft_shadow::soft_shadow_step`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L244" title="View soft_shadow_step on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn soft_shadow_step(ray: SoftShadow, scene_distance: f32) -> SoftShadow
+```
+
+</div>
+
+</div>
+
+<div id="light-soft_shadow--fn-soft_shadow_visibility"></div>
+
+### soft_shadow_visibility
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L271" title="View the first implementation of soft_shadow_visibility on GitHub">Source</a></p>
+
+Returns the estimated visible fraction of the light so far, from 0
+in full shadow to 1 in full light. Multiply this light's contribution
+by the result.
+
+If you reach your step limit before [`soft_shadow_done`](light.md#light-soft_shadow--fn-soft_shadow_done) returns `true`,
+the estimate treats the remaining path as clear. The point may look
+too bright.
+
+For a point light, any sample on or inside an object gives 0.
+Otherwise the result is 1.
+
+<div class="nibe-variants" data-family="soft_shadow_visibility" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::soft_shadow::soft_shadow_visibility">
+
+#### `nibe_gpu::light::soft_shadow::soft_shadow_visibility`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/soft_shadow.wesl#L271" title="View soft_shadow_visibility on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn soft_shadow_visibility(ray: SoftShadow) -> f32
+```
 
 </div>
 

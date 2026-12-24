@@ -43,8 +43,15 @@
 //! }
 //! ```
 //!
-//! Each invocation holds its own query, with constant space at any tree
-//! depth. No barriers or workgroup storage are needed.
+//! Each invocation stores its query in function memory. A ray query uses
+//! 384 bytes, a box overlap query uses 240 bytes and a nearest-point query
+//! uses about 64 bytes. These sizes stay fixed even for deep trees.
+//!
+//! If memory is tight, use [`bvh_cursor`] to write your own search.
+//! A [`BvhCursor`] uses 32 bytes. Ray and overlap searches took longer
+//! with a cursor in benchmarks, but the smaller size can help the shader
+//! as a whole. In one large shader, including a ray query as a rarely used
+//! fallback slowed the shader by 10 to 16%.
 //!
 //! ### Loading nodes yourself
 //!
@@ -93,9 +100,7 @@
 //! - **Bounds** — Each child box must be nonempty and enclose its entire
 //!   subtree. Allow for rounding in your object tests when sizing the box.
 //!
-//! A full walk of a valid tree takes at most three steps per node.
-//! Each child takes one step to descend or yield an ID, and returning
-//! to the parent takes one more.
+//! On a valid tree, three steps per node are enough to finish any search.
 
 import nibe_gpu::bits::float::classify::is_finite_bits_f32;
 import nibe_gpu::geom::box::{
@@ -150,8 +155,8 @@ public fn bvh_node_count(count: u32) -> u32 {
 {% set limit = "t_max" if kind == "ray" else "distance_squared" %}
 /// State of a [`bvh_{{ kind }}`] query. Read its fields only.
 public struct {{ name }} {
-    /// Traversal state for callers that load their own nodes.
-    cursor: BvhCursor,
+    /// Use `cursor.index` and `cursor.done` when loading nodes yourself.
+    cursor: {{ "BvhCursor" if kind == "nearest" else "BvhPosition" }},
     /// Current candidate, valid after a successful next step.
     id: u32,
 {% if kind == "overlap" %}
@@ -173,12 +178,18 @@ public struct {{ name }} {
     t_max: f32,
     // Original upper ray parameter for stable ordering.
     end: f32,
+    // Earliest possible hit along the ray for each child in `waiting`.
+    bounds: array<f32, stack_size>,
 {% else %}
     /// Search point.
     point: vec3f,
     /// Current inclusive upper bound in squared distance units.
     distance_squared: f32,
 {% endif %}
+{% endif %}
+{% if kind != "nearest" %}
+    // Stack of object IDs or tree-relative node indices to visit later.
+    waiting: array<u32, stack_size>,
 {% endif %}
 }
 
@@ -187,7 +198,10 @@ public struct {{ name }} {
 /// faces, edges and corners. An empty region gives no candidates.
 @must_use
 public fn bvh_overlap(tree: Bvh, region: Box_3d_f32) -> BvhOverlapQuery {
-    return BvhOverlapQuery(bvh_cursor(tree), 0u, region);
+    var q: BvhOverlapQuery;
+    q.cursor = position(tree);
+    q.region = region;
+    return q;
 }
 {% elif kind == "ray" %}
 /// Starts a ray search over the inclusive interval `t_min` to `t_max`.
@@ -201,13 +215,18 @@ public fn bvh_overlap(tree: Bvh, region: Box_3d_f32) -> BvhOverlapQuery {
 /// as described by
 /// [`nibe_gpu::geom::box::box_ray_interval_conservative_3d`].
 ///
-/// Known issue: Metal fast math can miss grazing hits. See
-/// [known issues](../known_issues.md#fast-math-on-metal). On an Apple
-/// M1 Max, a loop accepting a constant hit at the upper endpoint also
-/// gave incorrect IDs. See [Metal endpoint hits](../known_issues.md#metal-bvh-endpoint-hits).
+/// Known issue on Metal. With [fast math](../known_issues.md#fast-math-on-metal),
+/// the search can skip a box if the ray just touches an edge or corner.
 @must_use
 public fn bvh_ray(tree: Bvh, origin: vec3f, direction: vec3f, t_min: f32, t_max: f32) -> BvhRayQuery {
-    return BvhRayQuery(bvh_cursor(tree), 0u, false, 0u, origin, direction, t_min, t_max, t_max);
+    var q: BvhRayQuery;
+    q.cursor = position(tree);
+    q.origin = origin;
+    q.direction = direction;
+    q.t_min = t_min;
+    q.t_max = t_max;
+    q.end = t_max;
+    return q;
 }
 {% else %}
 /// Starts a search around `point` within `max_distance_squared`.
@@ -238,6 +257,13 @@ public fn bvh_nearest(tree: Bvh, point: vec3f, max_distance_squared: f32) -> Bvh
 @must_use
 public fn bvh_{{ kind }}_next(q: ptr<function, {{ name }}>, nodes: ptr<storage, array<BvhNode>, read>) -> bool {
     while !(*q).cursor.done {
+{% if kind != "nearest" %}
+        // The query already has the leaf ID, so skip the buffer read.
+        if (*q).cursor.leaf {
+            {{ kind }}_take_leaf(q);
+            return true;
+        }
+{% endif %}
         if bvh_{{ kind }}_step(q, (*nodes)[(*q).cursor.index]) {
             return true;
         }
@@ -271,6 +297,13 @@ public fn bvh_{{ kind }}_accept(q: ptr<function, {{ name }}>, value: f32) -> boo
     (*q).found = true;
     (*q).best_id = (*q).id;
     (*q).{{ limit }} = value;
+{% if kind == "ray" %}
+
+    // Skip the next child if the ray reaches its box only beyond this hit.
+    if !(*q).cursor.done && !(*q).cursor.climbing && (*q).cursor.bound > value {
+        ray_pop(q);
+    }
+{% endif %}
     return true;
 }
 {% endif %}
@@ -292,7 +325,10 @@ public struct BvhCursor {
     done: bool,
     /// Object ID after a step yields a leaf.
     id: u32,
+    // Add `base` to node indices stored in the tree.
+    // Stop climbing at `root`, which can be the root of a subtree.
     base: u32,
+    root: u32,
     single: bool,
     phase: u32,
     previous: u32,
@@ -301,7 +337,7 @@ public struct BvhCursor {
 /// Starts at the root of `tree`, or finishes immediately on an empty view.
 @must_use
 public fn bvh_cursor(tree: Bvh) -> BvhCursor {
-    return BvhCursor(tree.offset, tree.count == 0u, 0u, tree.offset, tree.count == 1u, enter, 0u);
+    return BvhCursor(tree.offset, tree.count == 0u, 0u, tree.offset, tree.offset, tree.count == 1u, enter, 0u);
 }
 
 /// Advances a live cursor by one node visit. Supply the node at `c.index`,
@@ -324,7 +360,7 @@ public fn bvh_step(c: ptr<function, BvhCursor>, node: BvhNode, left: bool, right
     let take_left = left && (phase == enter || (phase == after_right && right_first));
     let take_right = !(*c).single && right && (phase == enter || (phase == after_left && !right_first));
     if !take_left && !take_right {
-        (*c).done = (*c).index == (*c).base;
+        (*c).done = (*c).index == (*c).root;
         (*c).previous = (*c).index - (*c).base;
         (*c).index = (*c).base + node.parent;
         (*c).phase = ascending;
@@ -344,38 +380,188 @@ public fn bvh_step(c: ptr<function, BvhCursor>, node: BvhNode, left: bool, right
     return false;
 }
 
-{% for kind in ["overlap", "ray", "nearest"] %}
-/// Advances a live [`bvh_{{ kind }}`] query
-/// using the node at `q.cursor.index`. Returns `true` for a candidate
-/// in `q.id`. Continue until `q.cursor.done`.
+// Ray and overlap queries can save this many children before using parent links.
+const stack_size = 32u;
+
+/// Tracks a ray or overlap search. Read only `index` and `done`.
+public struct BvhPosition {
+    /// While `done` is false, load this array index. It includes the tree offset.
+    index: u32,
+    /// When `true`, stop calling the step function.
+    done: bool,
+    // When `leaf` is true, the next step returns `leaf_id` and ignores the node.
+    leaf: bool,
+    leaf_id: u32,
+    // Earliest possible ray hit for the next child. Overlap searches ignore it.
+    bound: f32,
+    // `top` counts saved children. Bit `i` of `leaves` marks a saved object ID.
+    top: u32,
+    leaves: u32,
+    // While `climbing` is true, `climb` follows parent links within a subtree.
+    climbing: bool,
+    climb: BvhCursor,
+}
+
+fn position(tree: Bvh) -> BvhPosition {
+    let climb = bvh_cursor(tree);
+    return BvhPosition(climb.index, climb.done, false, 0u, 0.0, 0u, 0u, false, climb);
+}
+
+/// Advances [`bvh_nearest`] by one step. While `q.cursor.done` is false,
+/// pass the node at `q.cursor.index`. A `true` result puts a candidate ID
+/// in `q.id`. On `false`, check `q.cursor.done` again.
 @must_use
-public fn bvh_{{ kind }}_step(q: ptr<function, Bvh{{ kind|capitalize }}Query>, node: BvhNode) -> bool {
+public fn bvh_nearest_step(q: ptr<function, BvhNearestQuery>, node: BvhNode) -> bool {
     var cursor = (*q).cursor;
     let left = Box_3d_f32(node.left_low, node.left_high);
     let right = Box_3d_f32(node.right_low, node.right_high);
-{% if kind == "overlap" %}
-    let a = box_overlaps_3d_f32(left, (*q).region);
-    let b = box_overlaps_3d_f32(right, (*q).region);
-    let ready = bvh_step(&cursor, node, a, b, false);
-{% elif kind == "ray" %}
-    // Order by the original interval even when the accepted hit changes.
-    let a = box_ray_interval_conservative_3d(left, (*q).origin, (*q).direction, (*q).t_min, (*q).end);
-    let b = box_ray_interval_conservative_3d(right, (*q).origin, (*q).direction, (*q).t_min, (*q).end);
-    let visit_a = a.x <= a.y && a.x <= (*q).t_max;
-    let visit_b = b.x <= b.y && b.x <= (*q).t_max;
-    let ready = bvh_step(&cursor, node, visit_a, visit_b, b.x < a.x);
-{% else %}
     let a = box_distance_squared_3d(left, (*q).point);
     let b = box_distance_squared_3d(right, (*q).point);
-    // Allow for rounding in subtraction, squaring and summation. Scale
-    // the lower bound down so a large search radius cannot overflow.
+    // Reduce the box distances slightly to allow for rounding. Increasing
+    // the squared search radius instead could overflow.
     let widen = 0.99999904632568359375;
     let visit_a = a * widen <= (*q).distance_squared;
     let visit_b = b * widen <= (*q).distance_squared;
     let ready = bvh_step(&cursor, node, visit_a, visit_b, b < a);
-{% endif %}
     (*q).cursor = cursor;
     (*q).id = cursor.id;
+    return ready;
+}
+
+{% for kind in ["overlap", "ray"] %}
+{% set name = "Bvh" ~ kind|capitalize ~ "Query" %}
+{% macro bound_of(value) %}{% if kind == "ray" %}, {{ value }}{% endif %}{% endmacro %}
+/// Advances [`bvh_{{ kind }}`] by one step. While `q.cursor.done` is false,
+/// pass the node at `q.cursor.index`. A `true` result puts a candidate ID
+/// in `q.id`. On `false`, check `q.cursor.done` again.
+@must_use
+public fn bvh_{{ kind }}_step(q: ptr<function, {{ name }}>, node: BvhNode) -> bool {
+    if (*q).cursor.leaf {
+        {{ kind }}_take_leaf(q);
+        return true;
+    }
+    let left = Box_3d_f32(node.left_low, node.left_high);
+    let right = Box_3d_f32(node.right_low, node.right_high);
+{% if kind == "overlap" %}
+    let visit_a = box_overlaps_3d_f32(left, (*q).region);
+    let visit_b = box_overlaps_3d_f32(right, (*q).region);
+    let swap = false;
+{% else %}
+    // Use the original ray interval so revisiting a node preserves child order.
+    let span_a = box_ray_interval_conservative_3d(left, (*q).origin, (*q).direction, (*q).t_min, (*q).end);
+    let span_b = box_ray_interval_conservative_3d(right, (*q).origin, (*q).direction, (*q).t_min, (*q).end);
+    let a = span_a.x;
+    let b = span_b.x;
+    let visit_a = a <= span_a.y && a <= (*q).t_max;
+    let visit_b = b <= span_b.y && b <= (*q).t_max;
+    let swap = b < a;
+{% endif %}
+    if (*q).cursor.climbing {
+        return {{ kind }}_climb(q, node, visit_a, visit_b, swap);
+    }
+
+    // A single object always occupies the left child.
+    let take_b = visit_b && !(*q).cursor.climb.single;
+    if !visit_a && !take_b {
+        {{ kind }}_pop(q);
+        return false;
+    }
+    let both = visit_a && take_b;
+    let right_first = take_b && (swap || !visit_a);
+    let first = select(node.left, node.right, right_first);
+    let second = select(node.right, node.left, right_first);
+    let first_leaf = (node.flags & select(1u, 2u, right_first)) != 0u;
+    let second_leaf = (node.flags & select(2u, 1u, right_first)) != 0u;
+
+    // Return the first leaf now and schedule its sibling if it qualifies.
+    if first_leaf {
+        (*q).id = first;
+        if both {
+            {{ kind }}_go(q, second, second_leaf{{ bound_of("select(b, a, right_first)") }});
+        } else {
+            {{ kind }}_pop(q);
+        }
+        return true;
+    }
+
+    // Save the second child before searching the first.
+    if both {
+        let top = (*q).cursor.top;
+        if top == stack_size {
+            // The stack is full. Follow parent links within this subtree.
+            (*q).cursor.climbing = true;
+            (*q).cursor.climb.index = (*q).cursor.index;
+            (*q).cursor.climb.root = (*q).cursor.index;
+            (*q).cursor.climb.phase = enter;
+            return {{ kind }}_climb(q, node, visit_a, visit_b, swap);
+        }
+        (*q).waiting[top] = second;
+{% if kind == "ray" %}
+        (*q).bounds[top] = select(b, a, right_first);
+{% endif %}
+        (*q).cursor.leaves = insertBits((*q).cursor.leaves, u32(second_leaf), top, 1u);
+        (*q).cursor.top = top + 1u;
+    }
+    {{ kind }}_go(q, first, false{{ bound_of("select(a, b, right_first)") }});
+    return false;
+}
+
+// Sets up the next step for a leaf or a branch.
+fn {{ kind }}_go(q: ptr<function, {{ name }}>, child: u32, leaf: bool{{ ", bound: f32" if kind == "ray" }}) {
+    (*q).cursor.leaf = leaf;
+    if leaf {
+        // Keep `index` valid for callers that load a node before every step.
+        (*q).cursor.leaf_id = child;
+    } else {
+        (*q).cursor.index = (*q).cursor.climb.base + child;
+    }
+{% if kind == "ray" %}
+    (*q).cursor.bound = bound;
+{% endif %}
+}
+
+// Resumes at the most recently saved child still in range, or ends the search.
+fn {{ kind }}_pop(q: ptr<function, {{ name }}>) {
+    while (*q).cursor.top > 0u {
+        let top = (*q).cursor.top - 1u;
+        (*q).cursor.top = top;
+{% if kind == "ray" %}
+        let bound = (*q).bounds[top];
+        if bound > (*q).t_max {
+            continue;
+        }
+{% endif %}
+        let leaf = extractBits((*q).cursor.leaves, top, 1u) != 0u;
+        {{ kind }}_go(q, (*q).waiting[top], leaf{{ bound_of("bound") }});
+        return;
+    }
+    (*q).cursor.leaf = false;
+    (*q).cursor.done = true;
+}
+
+// Copies the saved leaf ID to the result and advances the search.
+fn {{ kind }}_take_leaf(q: ptr<function, {{ name }}>) {
+    (*q).id = (*q).cursor.leaf_id;
+    {{ kind }}_pop(q);
+}
+
+// Follows parent links one step at a time until the subtree is complete,
+// then resumes the search from the stack.
+fn {{ kind }}_climb(q: ptr<function, {{ name }}>, node: BvhNode, left: bool, right: bool, right_first: bool) -> bool {
+    var climb = (*q).cursor.climb;
+    let ready = bvh_step(&climb, node, left, right, right_first);
+    if climb.done {
+        climb.done = false;
+        (*q).cursor.climbing = false;
+        (*q).cursor.climb = climb;
+        {{ kind }}_pop(q);
+        return false;
+    }
+    (*q).cursor.climb = climb;
+    (*q).cursor.index = climb.index;
+    if ready {
+        (*q).id = climb.id;
+    }
     return ready;
 }
 {% endfor %}

@@ -1,0 +1,64 @@
+import workgroup::arena::{Allocation, allocation_ok};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{SCRATCH_SIZE, scratch, scratch_acquire, scratch_max_missing, scratch_release};
+{% for t in types(kind="float") %}
+import nibe_gpu::math::float::comparison::approx_eq_{{ t.name }};
+import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
+import nibe_gpu::stats::online::{OnlineCovariance_{{ t.name }}, OnlineStats_{{ t.name }}};
+import nibe_gpu::stats::workgroup::{
+    reduce_online_covariance_{{ t.name }}, reduce_online_covariance_fast_{{ t.name }}, reduce_online_moments_{{ t.name }},
+    reduce_online_stats_{{ t.name }}, reduce_online_stats_fast_{{ t.name }},
+};
+{% endfor %}
+
+{% from "testing/accumulators.j2" import components %}
+{% from "testing/held_scratch.j2" import define_held_scratch %}
+{{ define_held_scratch() }}
+
+// Combining statistics needs one 4-byte word of ordinary scratch per lane
+// for scalars and four per lane for vectors. At that limit, check the result
+// and expect no shortfall. With one word less, ignore the result and expect
+// one missing word. Both tests check that the caller's scratch stays intact.
+//
+// Every lane supplies the same summary of eight samples. Combining them leaves the means
+// unchanged and multiplies every other field by the number of lanes. The
+// comparisons allow an absolute error of `0.001` for floating-point rounding.
+//
+// At 1024 lanes, a vector reduction needs 4096 of the 5120 words. That
+// leaves 1024 words for the caller even at the largest size tested.
+{% for t in types(kind="float") %}
+{% set mean = components(t, [3.0, 5.0, 7.0, 9.0]) %}
+{% set other = components(t, [2.0, 4.0, 6.0, 8.0]) %}
+{% set last = components(t, [1.5, 2.5, 3.5, 4.5]) %}
+{% set fourth = components(t, [5.5, 6.5, 7.5, 8.5]) %}
+{% for name, kind, fields in [
+    ("reduce_online_stats", "OnlineStats", [("mean", mean), ("m2", other)]),
+    ("reduce_online_stats_fast", "OnlineStats", [("mean", mean), ("m2", other)]),
+    ("reduce_online_covariance", "OnlineCovariance", [("mean_x", mean), ("mean_y", other), ("comoment", last)]),
+    ("reduce_online_covariance_fast", "OnlineCovariance", [("mean_x", mean), ("mean_y", other), ("comoment", last)]),
+    ("reduce_online_moments", "OnlineMoments", [("mean", mean), ("m2", other), ("m3", last), ("m4", fourth)]),
+] %}
+{% for short in [0, 1] %}
+
+@pipeline_override(SCRATCH_SIZE, 5120u)
+{% set checks = "vec2<bool>" if short else "vec3<bool>" %}
+@expects({{ checks }}(true))
+fn test_{{ name }}_{{ "one_word_short" if short else "exact_scratch" }}_{{ t.name }}(ctx: WorkgroupContext) -> {{ checks }} {
+    let held = hold_scratch_except({{ "" if t.lanes == 1 else "4u * " }}WORKGROUP_SIZE{{ " - 1u" if short }}, ctx);
+    let lane = {{ kind }}_{{ t.name }}(8u{% for field, value in fields %}, {{ value }}{% endfor %});
+    let combined = {{ name }}_{{ t.name }}(lane, ctx);
+    let missing = scratch_max_missing(ctx);
+    let kept = release_held_scratch(held, ctx);
+{% if not short %}
+    let lanes = f32(WORKGROUP_SIZE);
+    let correct = combined.count == 8u * WORKGROUP_SIZE
+{%- for field, value in fields %}
+
+        && approx_eq_{{ t.name }}(combined.{{ field }}, {{ value }}{{ "" if "mean" in field else " * lanes" }}, 0.001, 0.0)
+{%- endfor %};
+{% endif %}
+    return {{ checks }}(missing == {{ short }}u, kept{{ ", correct" if not short }});
+}
+{% endfor %}
+{% endfor %}
+{% endfor %}

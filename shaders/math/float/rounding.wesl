@@ -33,10 +33,16 @@ const min_normal = 1.1754943508222875e-38;
 /// @family round_half_away
 /// @variant type=f32
 @must_use public fn round_half_away_f32(value: f32) -> f32 {
-    // Remove the fractional part, then add a step away from zero if that
-    // fraction has magnitude at least one half. The subtraction is exact.
+    // Double the signed fraction and truncate it toward zero. This gives
+    // `0` when the fraction is smaller than half in magnitude. Otherwise
+    // it gives `1` or `-1`, moving the result one step away from zero.
+    //
+    // Adding the fraction to itself avoids an overflow seen on NVIDIA
+    // Vulkan driver 566.07. With multiplication, constants near the largest
+    // `f32` could give NaN even though they were already whole numbers.
     let whole = trunc(value);
-    return whole + trunc(2.0 * (value - whole));
+    let fraction = value - whole;
+    return whole + trunc(fraction + fraction);
 }
 
 /// Returns the nearest integer to `value`. Exact [halfway values](https://en.wikipedia.org/wiki/Rounding#Rounding_half_away_from_zero) round away from
@@ -51,10 +57,16 @@ const min_normal = 1.1754943508222875e-38;
 /// @family round_half_away
 /// @variant type=vec2f
 @must_use public fn round_half_away_vec2f(value: vec2f) -> vec2f {
-    // Remove the fractional part, then add a step away from zero if that
-    // fraction has magnitude at least one half. The subtraction is exact.
+    // Double the signed fraction and truncate it toward zero. This gives
+    // `0` when the fraction is smaller than half in magnitude. Otherwise
+    // it gives `1` or `-1`, moving the result one step away from zero.
+    //
+    // Adding the fraction to itself avoids an overflow seen on NVIDIA
+    // Vulkan driver 566.07. With multiplication, constants near the largest
+    // `f32` could give NaN even though they were already whole numbers.
     let whole = trunc(value);
-    return whole + trunc(2.0 * (value - whole));
+    let fraction = value - whole;
+    return whole + trunc(fraction + fraction);
 }
 
 /// Returns the nearest integer to `value`. Exact [halfway values](https://en.wikipedia.org/wiki/Rounding#Rounding_half_away_from_zero) round away from
@@ -69,10 +81,16 @@ const min_normal = 1.1754943508222875e-38;
 /// @family round_half_away
 /// @variant type=vec3f
 @must_use public fn round_half_away_vec3f(value: vec3f) -> vec3f {
-    // Remove the fractional part, then add a step away from zero if that
-    // fraction has magnitude at least one half. The subtraction is exact.
+    // Double the signed fraction and truncate it toward zero. This gives
+    // `0` when the fraction is smaller than half in magnitude. Otherwise
+    // it gives `1` or `-1`, moving the result one step away from zero.
+    //
+    // Adding the fraction to itself avoids an overflow seen on NVIDIA
+    // Vulkan driver 566.07. With multiplication, constants near the largest
+    // `f32` could give NaN even though they were already whole numbers.
     let whole = trunc(value);
-    return whole + trunc(2.0 * (value - whole));
+    let fraction = value - whole;
+    return whole + trunc(fraction + fraction);
 }
 
 /// Returns the nearest integer to `value`. Exact [halfway values](https://en.wikipedia.org/wiki/Rounding#Rounding_half_away_from_zero) round away from
@@ -87,10 +105,16 @@ const min_normal = 1.1754943508222875e-38;
 /// @family round_half_away
 /// @variant type=vec4f
 @must_use public fn round_half_away_vec4f(value: vec4f) -> vec4f {
-    // Remove the fractional part, then add a step away from zero if that
-    // fraction has magnitude at least one half. The subtraction is exact.
+    // Double the signed fraction and truncate it toward zero. This gives
+    // `0` when the fraction is smaller than half in magnitude. Otherwise
+    // it gives `1` or `-1`, moving the result one step away from zero.
+    //
+    // Adding the fraction to itself avoids an overflow seen on NVIDIA
+    // Vulkan driver 566.07. With multiplication, constants near the largest
+    // `f32` could give NaN even though they were already whole numbers.
     let whole = trunc(value);
-    return whole + trunc(2.0 * (value - whole));
+    let fraction = value - whole;
+    return whole + trunc(fraction + fraction);
 }
 
 // Why the `*_to_multiple` contracts hold for every evaluation WGSL permits.

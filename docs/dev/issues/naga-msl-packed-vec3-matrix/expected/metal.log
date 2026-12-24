@@ -1,0 +1,7 @@
+expected/repro.metal: program_source:20:14: error: cannot convert between vector and non-scalar values ('metal::float3x3' (aka 'matrix<float, 3, 3>') and 'metal::packed_float3' (aka 'packed_float3'))
+    return m * (sphere.centre + (sphere.radius * direction));
+           ~ ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+expected/repro_product.metal: program_source:20:14: error: cannot convert between vector and non-scalar values ('metal::float3x3' (aka 'matrix<float, 3, 3>') and 'metal::packed_float3' (aka 'packed_float3'))
+    return m * (body.inverse_inertia * v);
+           ~ ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~
+expected/control.metal: compiled

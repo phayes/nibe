@@ -1,13 +1,13 @@
 # Reference scripts
 
-Host-side Python scripts that produced or checked the expected values in the
-shader tests added while porting from procgena (see
-[the porting plan](../../docs/dev/roadmap_procgena.md)). They are not part of
-the build, and no check runs them. Use them to re-derive a test literal, or to
+Host-side Python scripts that produced or checked expected values in the shader
+tests. The `noise/`, `geom/` and `transforms/` scripts were added while porting from
+procgena (see [the porting plan](../../../docs/dev/roadmap_procgena.md)). They are not
+part of the build, and no check runs them. Use them to re-derive a test literal, or to
 extend a test with new cases.
 
 Each script prints its results. Most need only the Python standard library;
-some use NumPy.
+some use NumPy or mpmath.
 
 ## `noise/`
 
@@ -27,7 +27,8 @@ python3 -I tools/references/noise/fbm.py tools/references/noise
 - `s4.py`, `s4geom.py`, `s4scale.py` and `s4tie.py`: 4D simplex noise, its
   kernel-radius check, output scale and tie cases.
 - `fbm.py`, `ridged.py`, `eroded.py` and `warp.py`: the fractal sums and domain
-  warp. `periodic.py`: periodic gradient noise.
+  warp. `periodic.py`: periodic gradient noise. `curl.py`: curl noise and its
+  typical speeds.
 - `gmax.py` and `hmax.py`: the largest 2D gradient-noise gradient and Hessian
   norm over every choice of corner gradients.
 
@@ -39,6 +40,13 @@ Run from inside the folder; some scripts read their siblings by relative path.
   `math::integer::wide`.
 - `preds.py`, `incircle_bound.py` and `insphere*.py`: signs and bounds for the
   exact grid predicates in `geom::predicates`.
+- `marching.py`: derives the case tables of `geom::marching` and prints them as
+  WESL constants.
+- `screen_bounds.py`: double-precision bounds, and the largest documented margin,
+  for the run-time test of `geom::screen_bounds`.
+- `screen_barycentric.py`: weights and screen gradients for
+  `geom::screen_barycentric`, from ray and plane intersections in exact
+  rationals.
 
 ## `transforms/`
 
@@ -48,3 +56,28 @@ Run from inside the folder; `qshort.py` reads `grid.py`.
 - `gl.py`, `grid.py`, `cgrid.py`, `qlen.py` and `qshort.py`: arc-length
   references and the measured error of `curve`'s quadrature and quadratic
   length estimate.
+
+## `colour/`
+
+- `tone_map.py`: values, error bounds and matrix checks for the ACES (Hill) and
+  AgX functions of `colour::tone_map`. Needs NumPy. It carries the MIT licence
+  notices of the sources its constants come from.
+
+## `curve/`
+
+- `curve.py`: closest points for `curve::closest_point`, from polynomial roots at 50
+  digits, and surface curvatures for `curve::bezier_patch`, from exact rationals.
+  Needs mpmath.
+- `closest_point_sweep.py`: measures the largest error of `curve::closest_point` on
+  this machine's GPU, through niffer. Needs NumPy. Its generated tests fail on
+  purpose, because that is how niffer prints the measurements.
+
+## `sdf/`
+
+- `ellipse.py`: exact distances for the test table of `sdf_ellipse` and
+  `sdf_spheroid`.
+
+## `signal/`
+
+- `signal.py`: values for the `signal` tests, the fitted coefficients of the Kaiser
+  window, and the error figures in the documentation. Needs mpmath and NumPy.

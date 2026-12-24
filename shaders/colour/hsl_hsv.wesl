@@ -45,6 +45,14 @@
 // `1e-30`, so the floor changes only the results for greys.
 const min_divisor = 1e-30;
 
+// Wrap the hue around the colour wheel. A tiny negative hue can round to
+// `1`, which marks the same colour as `0`.
+// On DX12, DXC can make `fract(hue)` return `0.75` instead of `0.25` when
+// the caller passes the constant `-0.75`. Subtracting `floor(hue)` avoids this.
+fn one_turn(hue: f32) -> f32 {
+    return hue - floor(hue);
+}
+
 /// Returns the pure colour of `hue`: the fully saturated RGB colour of that
 /// hue, with its largest component `1` and its smallest `0`.
 ///
@@ -59,13 +67,9 @@ const min_divisor = 1e-30;
 /// when you need smooth changes. From a magnitude of 2^23, every hue is
 /// a whole number of turns and gives red.
 @must_use public fn hue_to_rgb(hue: f32) -> vec3f {
-    // Each channel is a periodic trapezoid of the hue: `1` for the sixth of a
-    // turn either side of its primary, `0` over the opposite third, and
-    // linear between. Reducing the hue to one turn before adding the channel
-    // offsets keeps the offsets exact for hues of any magnitude. When `fract`
-    // rounds a tiny negative input up to `1`, the trapezoid gives the same
-    // value as at `0`.
-    let turns = fract(fract(hue) + vec3f(0.0, 2.0 / 3.0, 1.0 / 3.0));
+    // Red, green and blue peak a third of a turn apart. Remove whole turns
+    // first so rounding at large hues does not erase the channel offsets.
+    let turns = fract(one_turn(hue) + vec3f(0.0, 2.0 / 3.0, 1.0 / 3.0));
     return saturate(abs(turns * 6.0 - 3.0) - 1.0);
 }
 
@@ -218,6 +222,11 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// about $`23 - \log_2 |t|`$ for `turns` $`t`$, so keep it small when you
 /// need smooth changes.
 ///
+/// Known issue: on NVIDIA GPUs with Vulkan, the colour error can exceed
+/// the bound above when `turns` is a shader constant thousands of turns
+/// from zero. Leave out whole turns or read `turns` from a buffer. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
+///
 /// @family rotate_hue
 /// @variant type=vec3f
 @must_use public fn rotate_hue_vec3f(rgb: vec3f, turns: f32) -> vec3f {
@@ -227,7 +236,7 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
     let hi = max(rgb.r, max(rgb.g, rgb.b));
     let lo = min(rgb.r, min(rgb.g, rgb.b));
     let chroma = hi - lo;
-    let hue = rgb_hue(rgb, hi, chroma) + fract(turns);
+    let hue = rgb_hue(rgb, hi, chroma) + one_turn(turns);
     return lo + chroma * hue_to_rgb(hue);
 }
 
@@ -369,6 +378,11 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// about $`23 - \log_2 |t|`$ for `turns` $`t`$, so keep it small when you
 /// need smooth changes.
 ///
+/// Known issue: on NVIDIA GPUs with Vulkan, the colour error can exceed
+/// the bound above when `turns` is a shader constant thousands of turns
+/// from zero. Leave out whole turns or read `turns` from a buffer. See
+/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
+///
 /// @family rotate_hue
 /// @variant type=vec4f
 @must_use public fn rotate_hue_vec4f(rgb: vec4f, turns: f32) -> vec4f {
@@ -383,8 +397,8 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// `t = 1` gives `b`, reduced to [0, 1). Values of `t` outside [0, 1]
 /// continue along the same arc.
 ///
-/// When `a` and `b` are exactly half a turn apart, both ways are equally
-/// short. The blend then goes directly between the hues reduced to [0, 1),
+/// When `a` and `b` are half a turn apart, to within rounding, both ways are
+/// equally short. The blend then goes directly between the hues reduced to [0, 1),
 /// increasing when reduced `b` is the larger, as CSS `color-mix` does with
 /// its default `shorter` hue method.
 ///
@@ -397,14 +411,14 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
     // signed shorter arc, in [-0.5, 0.5]. Comparing the difference directly
     // avoids the rounding of `difference + 0.5` just below half a turn, and
     // subtracting or adding a whole turn here is exact.
-    let start = fract(a);
-    let difference = fract(b) - start;
+    let start = one_turn(a);
+    let difference = one_turn(b) - start;
     var arc = select(difference, difference - 1.0, difference > 0.5);
     arc = select(arc, difference + 1.0, difference < -0.5);
 
     // Wrap the blended hue back into one turn. A hue just below a whole turn
     // can round up to `1`, which is red again.
-    let hue = fract(start + t * arc);
+    let hue = one_turn(start + t * arc);
     return select(hue, 0.0, hue >= 1.0);
 }
 

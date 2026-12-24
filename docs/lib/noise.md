@@ -269,6 +269,119 @@ missed, giving a slightly larger result.
 
 </div>
 
+## Module `noise/curl`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/curl.wesl" title="View shaders/noise/curl.wesl on GitHub">Source</a></p>
+
+Use curl noise to move particles through a smooth, pseudo-random flow
+in 2D or 3D. Sample the velocity at each particle's position to make it
+swirl like smoke or dust.
+
+Using noise directly as velocity can make particles gather in clumps or
+leave gaps. Curl noise has zero divergence, which means as much flows
+into any region as flows out. The flow preserves the area of a patch
+in 2D or the volume of a cloud in 3D.
+
+Choose how many cells the flow spans before it repeats along each axis.
+The copies join seamlessly, so you can scroll through the flow indefinitely
+by wrapping the sampling position back into the same tile.
+
+```wesl
+import nibe_gpu::noise::curl::curl_noise_periodic_3d;
+
+// Each cell spans 2 metres, so 16 cells give a 32-metre repeat distance.
+const eddy_metres = 2.0;
+const cells = vec3i(16);
+
+// Returns a velocity in metres per second. `speed` sets the approximate
+// speed of the flow. Individual particles can move faster or slower.
+fn turbulence(position_metres: vec3f, speed: f32, seed: u32) -> vec3f {
+    return speed * curl_noise_periodic_3d(position_metres / eddy_metres, cells, seed);
+}
+```
+
+
+<h3 id="noise-curl-scaling-the-position">Scaling the position</h3>
+
+
+To change the size of the swirls, scale every coordinate by the same
+factor, as in the example. This keeps the divergence zero.
+
+If you scale each coordinate by a different factor, divide each velocity
+component by the same factor you used for its coordinate. For example,
+doubling the x coordinate halves the width of the swirls. Halve the x
+velocity as well to keep the divergence zero. These adjustments change
+the typical speeds given below.
+
+<div id="noise-curl--fn-family-curl_noise_periodic"></div>
+
+### curl_noise_periodic
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/curl.wesl#L76" title="View the first implementation of curl_noise_periodic on GitHub">Source</a></p>
+
+Measure `position` in cells. Each component must be strictly between
+the minimum and maximum `i32` values. Each component of `period` must
+be at least 1 and gives the number of cells before the flow repeats
+along that axis.
+
+The velocity and its first derivatives are continuous, including where
+tiles meet. The flow has zero divergence.
+
+Wrap `position` by whole periods to keep it near the origin. Farther
+away, `f32` values are spaced farther apart and fine detail disappears.
+At $`2^{16}`$, the step to the next larger value is already $`2^{-7}`$ of a cell.
+
+<div class="nibe-variants" data-family="curl_noise_periodic" data-axes="dim">
+
+<div class="nibe-variant" id="noise-curl--fn-curl_noise_periodic_2d" data-dim="2d" data-qualified-name="nibe_gpu::noise::curl::curl_noise_periodic_2d">
+
+#### `nibe_gpu::noise::curl::curl_noise_periodic_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/curl.wesl#L76" title="View curl_noise_periodic_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn curl_noise_periodic_2d(position: vec2f, period: vec2i, seed: u32) -> vec2f
+```
+
+Returns the 2D velocity at `position`. Use `seed` to choose a flow
+pattern. Swirls are about one cell across.
+
+The flow follows lines of constant value in
+[`gradient_noise_periodic_2d`](noise.md#noise-gradient--fn-gradient_noise_periodic_2d)
+with the same arguments. With y pointing up, higher values lie to your
+left as you move with the flow.
+
+Speed never exceeds 2.1. The root mean square speed (the square root
+of the average squared speed) is typically about 0.9. It varies more
+from seed to seed when the tile is only a few cells across.
+
+</div>
+
+<div class="nibe-variant" id="noise-curl--fn-curl_noise_periodic_3d" data-dim="3d" data-qualified-name="nibe_gpu::noise::curl::curl_noise_periodic_3d">
+
+#### `nibe_gpu::noise::curl::curl_noise_periodic_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/curl.wesl#L104" title="View curl_noise_periodic_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn curl_noise_periodic_3d(position: vec3f, period: vec3i, seed: u32) -> vec3f
+```
+
+Returns the 3D velocity at `position`. Use `seed` to choose a flow
+pattern. Swirls are about one cell across.
+
+Speeds rarely exceed 3. The root mean square speed (the square root
+of the average squared speed) is typically about 1.2. It varies more
+from seed to seed when the tile is only a few cells across.
+
+One sample costs about as much as three samples of 3D gradient noise.
+
+</div>
+
+</div>
+
 ## Module `noise/fractal`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl" title="View shaders/noise/fractal.wesl on GitHub">Source</a></p>
@@ -287,6 +400,10 @@ frequencies and shrinking amplitudes, for detail at many scales.
 - [`eroded_gradient_split`](noise.md#noise-fractal--fn-eroded_gradient_split) damps each octave where the octaves below it
   are steep, for terrain with smooth slopes and detailed valleys and
   crests. It is 2D only.
+- [`weighted_gradient_split`](noise.md#noise-fractal--fn-family-weighted_gradient_split) adds more fine detail on peaks than in
+  valleys, giving you rough peaks and smooth valleys.
+- [`ping_pong_gradient_split`](noise.md#noise-fractal--fn-family-ping_pong_gradient_split) creates bands and ripples by reversing
+  the direction of each octave whenever its value reaches `-1` or `1`.
 - [`warp_gradient_split`](noise.md#noise-fractal--fn-family-warp_gradient_split) samples fBm at a position moved by more fBm, for
   swirling, folded patterns.
 - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient).
@@ -319,16 +436,17 @@ fn value_fbm(p: Split_2d, seed: u32) -> f32 {
 }
 ```
 
-Every sum is divided by the total amplitude. fBm, turbulence and eroded
-noise then stay within the range of one octave of gradient noise: at most
-`sqrt(2) / 2`, about `0.7071`, in magnitude in 2D, and `sqrt(3) / 2`, about
-`0.8660`, in 3D. Ridged noise is from `0` to `1`.
+Each sum is divided by the total amplitude. For fBm, turbulence, eroded
+noise and weighted noise, the magnitude stays within the bound for one
+octave of gradient noise. That's `sqrt(2) / 2` (about `0.7071`) in 2D and
+`sqrt(3) / 2` (about `0.8660`) in 3D. Ridged noise ranges from `0` to `1`.
+Ping-pong noise ranges from `-1` to `1`.
 
 <div id="noise-fractal--fn-eroded_gradient_split"></div>
 
 ### eroded_gradient_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1123" title="View the first implementation of eroded_gradient_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1144" title="View the first implementation of eroded_gradient_split on GitHub">Source</a></p>
 
 Returns derivative-damped ("eroded") fractal 2D gradient noise at split
 coordinate `p` for `seed`.
@@ -358,7 +476,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 #### `nibe_gpu::noise::fractal::eroded_gradient_split`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1123" title="View eroded_gradient_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1144" title="View eroded_gradient_split on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -373,7 +491,7 @@ public fn eroded_gradient_split(p: Split_2d, seed: u32, octaves: u32, gain: f32,
 
 ### eroded_gradient_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1185" title="View the first implementation of eroded_gradient_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1206" title="View the first implementation of eroded_gradient_split_grad on GitHub">Source</a></p>
 
 Returns derivative-damped ("eroded") fractal 2D gradient noise at split
 coordinate `p` for `seed`, with its gradient: `(value, d/dx, d/dy)`.
@@ -407,7 +525,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 #### `nibe_gpu::noise::fractal::eroded_gradient_split_grad`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1185" title="View eroded_gradient_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1206" title="View eroded_gradient_split_grad on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -422,7 +540,7 @@ public fn eroded_gradient_split_grad(p: Split_2d, seed: u32, octaves: u32, gain:
 
 ### fbm_gradient
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L392" title="View the first implementation of fbm_gradient on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L413" title="View the first implementation of fbm_gradient on GitHub">Source</a></p>
 
 Octave `i`, from `0`, samples
 [`gradient_noise`](noise.md#noise-gradient--fn-family-gradient_noise) at
@@ -454,7 +572,7 @@ position of $`2^{16}`$ is already rounded to $`2^{-7}`$ of a cell. Use
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L392" title="View fbm_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L413" title="View fbm_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -476,7 +594,7 @@ The sum is divided by the total amplitude, so it is at most
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L543" title="View fbm_gradient_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L564" title="View fbm_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -504,7 +622,7 @@ diagonal, given by columns:
 
 ### fbm_gradient_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L456" title="View the first implementation of fbm_gradient_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L477" title="View the first implementation of fbm_gradient_grad on GitHub">Source</a></p>
 
 The value is the same as [`fbm_gradient`](noise.md#noise-fractal--fn-family-fbm_gradient) gives, up to rounding. The
 gradient is the rate of change per unit of `position`, along each axis.
@@ -531,7 +649,7 @@ position of $`2^{16}`$ is already rounded to $`2^{-7}`$ of a cell. Use
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L456" title="View fbm_gradient_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L477" title="View fbm_gradient_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -554,7 +672,7 @@ The sum is divided by the total amplitude, so it is at most
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L612" title="View fbm_gradient_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L633" title="View fbm_gradient_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -583,7 +701,7 @@ diagonal, given by columns:
 
 ### fbm_gradient_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L179" title="View the first implementation of fbm_gradient_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L200" title="View the first implementation of fbm_gradient_split on GitHub">Source</a></p>
 
 Octave `i`, from `0`, samples
 [`gradient_noise_split`](noise.md#noise-gradient--fn-family-gradient_noise_split)
@@ -604,7 +722,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L179" title="View fbm_gradient_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L200" title="View fbm_gradient_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -626,7 +744,7 @@ The sum is divided by the total amplitude, so it is at most
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L276" title="View fbm_gradient_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L297" title="View fbm_gradient_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -650,7 +768,7 @@ The sum is divided by the total amplitude, so it is at most
 
 ### fbm_gradient_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L220" title="View the first implementation of fbm_gradient_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L241" title="View the first implementation of fbm_gradient_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`fbm_gradient_split`](noise.md#noise-fractal--fn-family-fbm_gradient_split) gives, up to rounding. The
 gradient is the rate of change per cell of `p`, along each axis.
@@ -665,7 +783,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L220" title="View fbm_gradient_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L241" title="View fbm_gradient_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -688,7 +806,7 @@ The sum is divided by the total amplitude, so it is at most
 
 #### `nibe_gpu::noise::fractal::fbm_gradient_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L317" title="View fbm_gradient_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L338" title="View fbm_gradient_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -713,7 +831,7 @@ The sum is divided by the total amplitude, so it is at most
 
 ### fractal_octave_offset
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L112" title="View the first implementation of fractal_octave_offset on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L133" title="View the first implementation of fractal_octave_offset on GitHub">Source</a></p>
 
 Returns a pseudo-random shift for octave `octave` of a fractal sum with seed
 `seed`, at least `0` and below `1` in every component.
@@ -724,7 +842,7 @@ Returns a pseudo-random shift for octave `octave` of a fractal sum with seed
 
 #### `nibe_gpu::noise::fractal::fractal_octave_offset_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L112" title="View fractal_octave_offset_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L133" title="View fractal_octave_offset_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -741,7 +859,7 @@ of the 3D one.
 
 #### `nibe_gpu::noise::fractal::fractal_octave_offset_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L124" title="View fractal_octave_offset_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L145" title="View fractal_octave_offset_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -759,7 +877,7 @@ different octaves don't line up.
 
 ### fractal_octave_seed
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L99" title="View the first implementation of fractal_octave_seed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L120" title="View the first implementation of fractal_octave_seed on GitHub">Source</a></p>
 
 Returns the seed for octave `octave` of a fractal sum with seed `seed`.
 
@@ -771,7 +889,7 @@ Different octaves, and different seeds, give unrelated octave seeds.
 
 #### `nibe_gpu::noise::fractal::fractal_octave_seed`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L99" title="View fractal_octave_seed on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L120" title="View fractal_octave_seed on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -782,11 +900,177 @@ public fn fractal_octave_seed(seed: u32, octave: u32) -> u32
 
 </div>
 
+<div id="noise-fractal--fn-family-ping_pong_gradient_split"></div>
+
+### ping_pong_gradient_split
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1604" title="View the first implementation of ping_pong_gradient_split on GitHub">Source</a></p>
+
+Each octave takes the same sample as [`fbm_gradient_split`](noise.md#noise-fractal--fn-family-fbm_gradient_split), scales it
+to a maximum magnitude of `strength`, then adds `phase`. The result
+folds back down at `1` and back up at `-1`, forming bands. Octave `i`
+contributes its folded value times `gain^i`. Dividing the sum by the
+total amplitude keeps the value between `-1` and `1`, up to rounding.
+
+When `phase` is `0` and `strength` is at most `1`, no sample folds.
+The result is `fbm_gradient_split` multiplied by `strength / b`, where
+`b` is the maximum magnitude of a single octave.
+
+Increasing `strength` above `1` produces more, narrower bands. At its
+largest possible magnitude, an octave has folded about `strength / 2`
+times.
+
+A `phase` of `0` leaves the bands unshifted. Each octave then contributes
+zero wherever its sample is zero. Vary `phase` over time to move the
+bands without changing their spacing. The pattern repeats every `4`
+units of `phase`. Adding `2` to `phase` flips the sign of the result.
+
+The value stays continuous across folds. A fold occurs when an octave's
+scaled value reaches an odd integer, creating a sharp crease.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+
+Use `strength` from `0` to `1024` and `phase` from `-1024` to `1024`.
+Rounding error in each octave grows in proportion to `strength`.
+
+Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+where `n` is the number of octaves summed, so every octave's cells stay in
+the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+
+<div class="nibe-variants" data-family="ping_pong_gradient_split" data-axes="dim">
+
+<div class="nibe-variant" id="noise-fractal--fn-ping_pong_gradient_split_2d" data-dim="2d" data-qualified-name="nibe_gpu::noise::fractal::ping_pong_gradient_split_2d">
+
+#### `nibe_gpu::noise::fractal::ping_pong_gradient_split_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1604" title="View ping_pong_gradient_split_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ping_pong_gradient_split_2d(p: Split_2d, seed: u32, octaves: u32, gain: f32, strength: f32, phase: f32) -> f32
+```
+
+Returns ping-pong 2D fractal gradient noise at split coordinate `p`
+for `seed`.
+
+The bound `b` is `sqrt(2) / 2`, about `0.7071`.
+
+</div>
+
+<div class="nibe-variant" id="noise-fractal--fn-ping_pong_gradient_split_3d" data-dim="3d" data-qualified-name="nibe_gpu::noise::fractal::ping_pong_gradient_split_3d">
+
+#### `nibe_gpu::noise::fractal::ping_pong_gradient_split_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1767" title="View ping_pong_gradient_split_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ping_pong_gradient_split_3d(p: Split_3d, seed: u32, octaves: u32, gain: f32, strength: f32, phase: f32) -> f32
+```
+
+Returns ping-pong 3D fractal gradient noise at split coordinate `p`
+for `seed`.
+
+The bound `b` is `sqrt(3) / 2`, about `0.8660`.
+
+</div>
+
+</div>
+
+<div id="noise-fractal--fn-family-ping_pong_gradient_split_grad"></div>
+
+### ping_pong_gradient_split_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1685" title="View the first implementation of ping_pong_gradient_split_grad on GitHub">Source</a></p>
+
+Each octave takes the same sample as [`fbm_gradient_split`](noise.md#noise-fractal--fn-family-fbm_gradient_split), scales it
+to a maximum magnitude of `strength`, then adds `phase`. The result
+folds back down at `1` and back up at `-1`, forming bands. Octave `i`
+contributes its folded value times `gain^i`. Dividing the sum by the
+total amplitude keeps the value between `-1` and `1`, up to rounding.
+
+When `phase` is `0` and `strength` is at most `1`, no sample folds.
+The result is `fbm_gradient_split` multiplied by `strength / b`, where
+`b` is the maximum magnitude of a single octave.
+
+Increasing `strength` above `1` produces more, narrower bands. At its
+largest possible magnitude, an octave has folded about `strength / 2`
+times.
+
+A `phase` of `0` leaves the bands unshifted. Each octave then contributes
+zero wherever its sample is zero. Vary `phase` over time to move the
+bands without changing their spacing. The pattern repeats every `4`
+units of `phase`. Adding `2` to `phase` flips the sign of the result.
+
+The value matches [`ping_pong_gradient_split`](noise.md#noise-fractal--fn-family-ping_pong_gradient_split) up to rounding.
+The gradient measures change per cell of `p`.
+
+The value stays continuous across folds. A fold occurs when an octave's
+scaled value reaches an odd integer, creating a sharp crease.
+
+The gradient is undefined at a crease. The function returns the
+gradient from one side of the crease.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+
+Use `strength` from `0` to `1024` and `phase` from `-1024` to `1024`.
+Rounding error in each octave grows in proportion to `strength`.
+
+Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+where `n` is the number of octaves summed, so every octave's cells stay in
+the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+
+<div class="nibe-variants" data-family="ping_pong_gradient_split_grad" data-axes="dim">
+
+<div class="nibe-variant" id="noise-fractal--fn-ping_pong_gradient_split_grad_2d" data-dim="2d" data-qualified-name="nibe_gpu::noise::fractal::ping_pong_gradient_split_grad_2d">
+
+#### `nibe_gpu::noise::fractal::ping_pong_gradient_split_grad_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1685" title="View ping_pong_gradient_split_grad_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ping_pong_gradient_split_grad_2d(p: Split_2d, seed: u32, octaves: u32, gain: f32, strength: f32, phase: f32) -> vec3f
+```
+
+Returns ping-pong 2D fractal gradient noise at split coordinate `p`
+for `seed`, with its gradient as `(value, d/dx, d/dy)`.
+
+The bound `b` is `sqrt(2) / 2`, about `0.7071`.
+
+</div>
+
+<div class="nibe-variant" id="noise-fractal--fn-ping_pong_gradient_split_grad_3d" data-dim="3d" data-qualified-name="nibe_gpu::noise::fractal::ping_pong_gradient_split_grad_3d">
+
+#### `nibe_gpu::noise::fractal::ping_pong_gradient_split_grad_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1848" title="View ping_pong_gradient_split_grad_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ping_pong_gradient_split_grad_3d(p: Split_3d, seed: u32, octaves: u32, gain: f32, strength: f32, phase: f32) -> vec4f
+```
+
+Returns ping-pong 3D fractal gradient noise at split coordinate `p`
+for `seed`, with its gradient as `(value, d/dx, d/dy, d/dz)`.
+
+The bound `b` is `sqrt(3) / 2`, about `0.8660`.
+
+</div>
+
+</div>
+
 <div id="noise-fractal--fn-family-ridged_gradient_split"></div>
 
 ### ridged_gradient_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L646" title="View the first implementation of ridged_gradient_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L667" title="View the first implementation of ridged_gradient_split on GitHub">Source</a></p>
 
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
@@ -803,7 +1087,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 #### `nibe_gpu::noise::fractal::ridged_gradient_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L646" title="View ridged_gradient_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L667" title="View ridged_gradient_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -827,7 +1111,7 @@ result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 
 #### `nibe_gpu::noise::fractal::ridged_gradient_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L780" title="View ridged_gradient_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L801" title="View ridged_gradient_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -854,7 +1138,7 @@ result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 
 ### ridged_gradient_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L709" title="View the first implementation of ridged_gradient_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L730" title="View the first implementation of ridged_gradient_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`ridged_gradient_split`](noise.md#noise-fractal--fn-family-ridged_gradient_split) gives, up to rounding.
 The gradient is the rate of change per cell of `p`. On a crest, where an
@@ -876,7 +1160,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 #### `nibe_gpu::noise::fractal::ridged_gradient_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L709" title="View ridged_gradient_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L730" title="View ridged_gradient_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -900,7 +1184,7 @@ result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 
 #### `nibe_gpu::noise::fractal::ridged_gradient_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L844" title="View ridged_gradient_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L865" title="View ridged_gradient_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -927,7 +1211,7 @@ result is the sum of `gain^i * r * w`, divided by the total amplitude, from
 
 ### turbulence_gradient_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L911" title="View the first implementation of turbulence_gradient_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L932" title="View the first implementation of turbulence_gradient_split on GitHub">Source</a></p>
 
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
@@ -944,7 +1228,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 #### `nibe_gpu::noise::fractal::turbulence_gradient_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L911" title="View turbulence_gradient_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L932" title="View turbulence_gradient_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -965,7 +1249,7 @@ rounding.
 
 #### `nibe_gpu::noise::fractal::turbulence_gradient_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1016" title="View turbulence_gradient_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1037" title="View turbulence_gradient_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -988,7 +1272,7 @@ rounding.
 
 ### turbulence_gradient_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L960" title="View the first implementation of turbulence_gradient_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L981" title="View the first implementation of turbulence_gradient_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`turbulence_gradient_split`](noise.md#noise-fractal--fn-family-turbulence_gradient_split) gives, up to
 rounding. The gradient is the rate of change per cell of `p`. Where an
@@ -1010,7 +1294,7 @@ the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
 
 #### `nibe_gpu::noise::fractal::turbulence_gradient_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L960" title="View turbulence_gradient_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L981" title="View turbulence_gradient_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1031,7 +1315,7 @@ rounding.
 
 #### `nibe_gpu::noise::fractal::turbulence_gradient_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1065" title="View turbulence_gradient_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1086" title="View turbulence_gradient_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1054,7 +1338,7 @@ rounding.
 
 ### warp_gradient_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1267" title="View the first implementation of warp_gradient_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1916" title="View the first implementation of warp_gradient_split on GitHub">Source</a></p>
 
 `octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
 count as 24. `gain` is the amplitude of each octave relative to the one
@@ -1067,7 +1351,7 @@ before, from `0` to `1`. It sets the Hurst exponent `H` by
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1267" title="View warp_gradient_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1916" title="View warp_gradient_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1100,7 +1384,7 @@ Requires, where `n` is the number of octaves summed:
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1370" title="View warp_gradient_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L2019" title="View warp_gradient_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1136,7 +1420,7 @@ Requires, where `n` is the number of octaves summed:
 
 ### warp_gradient_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1317" title="View the first implementation of warp_gradient_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1966" title="View the first implementation of warp_gradient_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`warp_gradient_split`](noise.md#noise-fractal--fn-family-warp_gradient_split) gives, up to rounding. The
 gradient is the full analytic derivative per cell of `p`, by the chain
@@ -1153,7 +1437,7 @@ before, from `0` to `1`. It sets the Hurst exponent `H` by
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1317" title="View warp_gradient_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1966" title="View warp_gradient_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1185,7 +1469,7 @@ Requires, where `n` is the number of octaves summed:
 
 #### `nibe_gpu::noise::fractal::warp_gradient_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1423" title="View warp_gradient_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L2072" title="View warp_gradient_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1211,6 +1495,151 @@ Requires, where `n` is the number of octaves summed:
   `|offset_y| + 1`, by up to `|offset_z| + 1`, and by up to
   `|strength| + 1`, still from `-2^(31 - n)` to `2^(31 - n) - 1`, so every
   sample is within `fbm_gradient_split`'s domain.
+
+</div>
+
+</div>
+
+<div id="noise-fractal--fn-family-weighted_gradient_split"></div>
+
+### weighted_gradient_split
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1292" title="View the first implementation of weighted_gradient_split on GitHub">Source</a></p>
+
+Each octave adds fine detail where earlier octaves have high values.
+This keeps peaks rough and valleys smooth.
+
+Octave `i` uses the same sample `n` as [`fbm_gradient_split`](noise.md#noise-fractal--fn-family-fbm_gradient_split) and adds
+`gain^i * w * n` to the sum. The weight `w` starts at `1`. Each sample
+sets a height `h` from `0` at the lowest possible value to `1` at the
+highest. After each octave, multiplying `w` by
+`(1 - weighting) + weighting * h` reduces later detail most in valleys.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+
+Choose `weighting` between `0` and `1`. At `0`, the result matches
+`fbm_gradient_split` up to rounding. Higher values smooth the valleys
+and reduce detail across the whole pattern.
+
+The weighted sum is divided by the total unweighted amplitude.
+
+Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+where `n` is the number of octaves summed, so every octave's cells stay in
+the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+
+<div class="nibe-variants" data-family="weighted_gradient_split" data-axes="dim">
+
+<div class="nibe-variant" id="noise-fractal--fn-weighted_gradient_split_2d" data-dim="2d" data-qualified-name="nibe_gpu::noise::fractal::weighted_gradient_split_2d">
+
+#### `nibe_gpu::noise::fractal::weighted_gradient_split_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1292" title="View weighted_gradient_split_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn weighted_gradient_split_2d(p: Split_2d, seed: u32, octaves: u32, gain: f32, weighting: f32) -> f32
+```
+
+Returns weighted 2D fractal gradient noise at split coordinate `p`
+for `seed`.
+
+The value's magnitude is at most `sqrt(2) / 2`, about `0.7071`, up to rounding.
+
+</div>
+
+<div class="nibe-variant" id="noise-fractal--fn-weighted_gradient_split_3d" data-dim="3d" data-qualified-name="nibe_gpu::noise::fractal::weighted_gradient_split_3d">
+
+#### `nibe_gpu::noise::fractal::weighted_gradient_split_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1443" title="View weighted_gradient_split_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn weighted_gradient_split_3d(p: Split_3d, seed: u32, octaves: u32, gain: f32, weighting: f32) -> f32
+```
+
+Returns weighted 3D fractal gradient noise at split coordinate `p`
+for `seed`.
+
+The value's magnitude is at most `sqrt(3) / 2`, about `0.8660`, up to rounding.
+
+</div>
+
+</div>
+
+<div id="noise-fractal--fn-family-weighted_gradient_split_grad"></div>
+
+### weighted_gradient_split_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1365" title="View the first implementation of weighted_gradient_split_grad on GitHub">Source</a></p>
+
+Each octave adds fine detail where earlier octaves have high values.
+This keeps peaks rough and valleys smooth.
+
+Octave `i` uses the same sample `n` as [`fbm_gradient_split`](noise.md#noise-fractal--fn-family-fbm_gradient_split) and adds
+`gain^i * w * n` to the sum. The weight `w` starts at `1`. Each sample
+sets a height `h` from `0` at the lowest possible value to `1` at the
+highest. After each octave, multiplying `w` by
+`(1 - weighting) + weighting * h` reduces later detail most in valleys.
+
+The value matches [`weighted_gradient_split`](noise.md#noise-fractal--fn-family-weighted_gradient_split) up to rounding.
+The analytic gradient measures change per cell of `p`. It accounts
+for changes in both the samples and their weights. It exists and is
+continuous everywhere.
+
+`octaves` sets how many octaves to sum: `0` gives `0`, and values above 24
+count as 24. `gain` is the amplitude of each octave relative to the one
+before, from `0` to `1`. It sets the Hurst exponent `H` by
+`gain = 2^-H`: the usual `0.5` is `H = 1`, and larger `gain` is rougher.
+
+Choose `weighting` between `0` and `1`. At `0`, the result matches
+`fbm_gradient_split` up to rounding. Higher values smooth the valleys
+and reduce detail across the whole pattern.
+
+The weighted sum is divided by the total unweighted amplitude.
+
+Requires every `p.cell` component from `-2^(31 - n)` to `2^(31 - n) - 1`,
+where `n` is the number of octaves summed, so every octave's cells stay in
+the `i32` range. For 8 octaves that is `-2^23` to `2^23 - 1`.
+
+<div class="nibe-variants" data-family="weighted_gradient_split_grad" data-axes="dim">
+
+<div class="nibe-variant" id="noise-fractal--fn-weighted_gradient_split_grad_2d" data-dim="2d" data-qualified-name="nibe_gpu::noise::fractal::weighted_gradient_split_grad_2d">
+
+#### `nibe_gpu::noise::fractal::weighted_gradient_split_grad_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1365" title="View weighted_gradient_split_grad_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn weighted_gradient_split_grad_2d(p: Split_2d, seed: u32, octaves: u32, gain: f32, weighting: f32) -> vec3f
+```
+
+Returns weighted 2D fractal gradient noise at split coordinate `p`
+for `seed`, with its gradient as `(value, d/dx, d/dy)`.
+
+The value's magnitude is at most `sqrt(2) / 2`, about `0.7071`, up to rounding.
+
+</div>
+
+<div class="nibe-variant" id="noise-fractal--fn-weighted_gradient_split_grad_3d" data-dim="3d" data-qualified-name="nibe_gpu::noise::fractal::weighted_gradient_split_grad_3d">
+
+#### `nibe_gpu::noise::fractal::weighted_gradient_split_grad_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/fractal.wesl#L1516" title="View weighted_gradient_split_grad_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn weighted_gradient_split_grad_3d(p: Split_3d, seed: u32, octaves: u32, gain: f32, weighting: f32) -> vec4f
+```
+
+Returns weighted 3D fractal gradient noise at split coordinate `p`
+for `seed`, with its gradient as `(value, d/dx, d/dy, d/dz)`.
+
+The value's magnitude is at most `sqrt(3) / 2`, about `0.8660`, up to rounding.
 
 </div>
 
@@ -1287,7 +1716,7 @@ fn sample_cell(fraction: vec2f, hashes: vec4u) -> vec3f {
 
 ### gradient_direction
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L146" title="View the first implementation of gradient_direction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L195" title="View the first implementation of gradient_direction on GitHub">Source</a></p>
 
 Returns one of 16 unit vectors in the plane, up to `f32` rounding.
 
@@ -1301,7 +1730,7 @@ The low four bits of `index` count anticlockwise from +x in steps of
 
 #### `nibe_gpu::noise::gradient::gradient_direction`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L146" title="View gradient_direction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L195" title="View gradient_direction on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1316,7 +1745,7 @@ public fn gradient_direction(index: u32) -> vec2f
 
 ### gradient_noise
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L350" title="View the first implementation of gradient_noise on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L399" title="View the first implementation of gradient_noise on GitHub">Source</a></p>
 
 The same as [`gradient_noise_split`](noise.md#noise-gradient--fn-family-gradient_noise_split) at
 [`split_from(position)`](noise.md#noise-split--fn-family-split_from).
@@ -1332,7 +1761,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L350" title="View gradient_noise_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L399" title="View gradient_noise_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1347,7 +1776,7 @@ Returns 2D gradient noise at `position` for `seed`.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L559" title="View gradient_noise_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L608" title="View gradient_noise_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1364,7 +1793,7 @@ Returns 3D gradient noise at `position` for `seed`.
 
 ### gradient_noise_cell
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L262" title="View the first implementation of gradient_noise_cell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L311" title="View the first implementation of gradient_noise_cell on GitHub">Source</a></p>
 
 Returns 2D gradient noise at `fraction` inside one cell, using a quintic
 fade to blend the four corner ramps.
@@ -1385,7 +1814,7 @@ to choose unit gradients by index.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_cell`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L262" title="View gradient_noise_cell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L311" title="View gradient_noise_cell on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1400,7 +1829,7 @@ public fn gradient_noise_cell(fraction: vec2f, gradients: mat4x2f) -> f32
 
 ### gradient_noise_cell_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L277" title="View the first implementation of gradient_noise_cell_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L326" title="View the first implementation of gradient_noise_cell_grad on GitHub">Source</a></p>
 
 Returns [`gradient_noise_cell`](noise.md#noise-gradient--fn-gradient_noise_cell) and its gradient as `(value, d/dx, d/dy)`.
 
@@ -1419,7 +1848,7 @@ vector, up to rounding.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_cell_grad`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L277" title="View gradient_noise_cell_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L326" title="View gradient_noise_cell_grad on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1434,7 +1863,7 @@ public fn gradient_noise_cell_grad(fraction: vec2f, gradients: mat4x2f) -> vec3f
 
 ### gradient_noise_cell_hessian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L292" title="View the first implementation of gradient_noise_cell_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L341" title="View the first implementation of gradient_noise_cell_hessian on GitHub">Source</a></p>
 
 Returns the second derivatives of [`gradient_noise_cell`](noise.md#noise-gradient--fn-gradient_noise_cell) as
 `(d2/dx2, d2/dxdy, d2/dy2)`, per cell squared.
@@ -1453,7 +1882,7 @@ All three derivatives vanish at the corners.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_cell_hessian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L292" title="View gradient_noise_cell_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L341" title="View gradient_noise_cell_hessian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1468,7 +1897,7 @@ public fn gradient_noise_cell_hessian(fraction: vec2f, gradients: mat4x2f) -> ve
 
 ### gradient_noise_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L367" title="View the first implementation of gradient_noise_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L416" title="View the first implementation of gradient_noise_grad on GitHub">Source</a></p>
 
 The same as [`gradient_noise_split_grad`](noise.md#noise-gradient--fn-family-gradient_noise_split_grad) at
 [`split_from(position)`](noise.md#noise-split--fn-family-split_from).
@@ -1484,7 +1913,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L367" title="View gradient_noise_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L416" title="View gradient_noise_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1500,7 +1929,7 @@ Returns 2D gradient noise at `position` for `seed`, with its gradient:
 
 #### `nibe_gpu::noise::gradient::gradient_noise_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L576" title="View gradient_noise_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L625" title="View gradient_noise_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1518,7 +1947,7 @@ Returns 3D gradient noise at `position` for `seed`, with its gradient:
 
 ### gradient_noise_hessian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L381" title="View the first implementation of gradient_noise_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L430" title="View the first implementation of gradient_noise_hessian on GitHub">Source</a></p>
 
 Returns the second derivatives of 2D gradient noise at `position` for
 `seed`: `(d2/dx2, d2/dxdy, d2/dy2)`.
@@ -1537,7 +1966,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_hessian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L381" title="View gradient_noise_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L430" title="View gradient_noise_hessian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1552,7 +1981,7 @@ public fn gradient_noise_hessian(position: vec2f, seed: u32) -> vec3f
 
 ### gradient_noise_periodic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L634" title="View the first implementation of gradient_noise_periodic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L683" title="View the first implementation of gradient_noise_periodic on GitHub">Source</a></p>
 
 The same as [`gradient_noise_periodic_split`](noise.md#noise-gradient--fn-family-gradient_noise_periodic_split) at
 [`split_from(position)`](noise.md#noise-split--fn-family-split_from).
@@ -1569,7 +1998,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L634" title="View gradient_noise_periodic_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L683" title="View gradient_noise_periodic_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1585,7 +2014,7 @@ every `period` units along each axis.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L711" title="View gradient_noise_periodic_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L760" title="View gradient_noise_periodic_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1603,7 +2032,7 @@ every `period` units along each axis.
 
 ### gradient_noise_periodic_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L652" title="View the first implementation of gradient_noise_periodic_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L701" title="View the first implementation of gradient_noise_periodic_grad on GitHub">Source</a></p>
 
 The same as [`gradient_noise_periodic_split_grad`](noise.md#noise-gradient--fn-family-gradient_noise_periodic_split_grad) at
 [`split_from(position)`](noise.md#noise-split--fn-family-split_from).
@@ -1620,7 +2049,7 @@ split version there.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L652" title="View gradient_noise_periodic_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L701" title="View gradient_noise_periodic_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1636,7 +2065,7 @@ every `period` units along each axis, with its gradient: `(value, d/dx, d/dy)`.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L729" title="View gradient_noise_periodic_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L778" title="View gradient_noise_periodic_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1654,7 +2083,7 @@ every `period` units along each axis, with its gradient: `(value, d/dx, d/dy, d/
 
 ### gradient_noise_periodic_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L594" title="View the first implementation of gradient_noise_periodic_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L643" title="View the first implementation of gradient_noise_periodic_split on GitHub">Source</a></p>
 
 The noise repeats every `period` cells along each axis: it takes the same
 value at `p` and at `p` moved by any whole number of periods, so it tiles
@@ -1671,7 +2100,7 @@ accepted.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L594" title="View gradient_noise_periodic_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L643" title="View gradient_noise_periodic_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1687,7 +2116,7 @@ repeating every `period` cells.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L671" title="View gradient_noise_periodic_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L720" title="View gradient_noise_periodic_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1705,7 +2134,7 @@ repeating every `period` cells.
 
 ### gradient_noise_periodic_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L615" title="View the first implementation of gradient_noise_periodic_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L664" title="View the first implementation of gradient_noise_periodic_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`gradient_noise_periodic_split`](noise.md#noise-gradient--fn-family-gradient_noise_periodic_split) gives, up to
 rounding. The gradient is the rate of change per cell, along each axis.
@@ -1725,7 +2154,7 @@ accepted.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L615" title="View gradient_noise_periodic_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L664" title="View gradient_noise_periodic_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1741,7 +2170,7 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy)`.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_periodic_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L692" title="View gradient_noise_periodic_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L741" title="View gradient_noise_periodic_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1759,7 +2188,7 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 
 ### gradient_noise_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L308" title="View the first implementation of gradient_noise_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L357" title="View the first implementation of gradient_noise_split on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="gradient_noise_split" data-axes="dim">
 
@@ -1767,7 +2196,7 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L308" title="View gradient_noise_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L357" title="View gradient_noise_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1789,7 +2218,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L528" title="View gradient_noise_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L577" title="View gradient_noise_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1813,7 +2242,7 @@ far corners can be addressed.
 
 ### gradient_noise_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L323" title="View the first implementation of gradient_noise_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L372" title="View the first implementation of gradient_noise_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`gradient_noise_split`](noise.md#noise-gradient--fn-family-gradient_noise_split) gives, up to rounding.
 The gradient is the rate of change per cell, along each axis.
@@ -1824,7 +2253,7 @@ The gradient is the rate of change per cell, along each axis.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L323" title="View gradient_noise_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L372" title="View gradient_noise_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1843,7 +2272,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L543" title="View gradient_noise_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L592" title="View gradient_noise_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1864,7 +2293,7 @@ far corners can be addressed.
 
 ### gradient_noise_split_hessian
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L334" title="View the first implementation of gradient_noise_split_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L383" title="View the first implementation of gradient_noise_split_hessian on GitHub">Source</a></p>
 
 Returns the second derivatives of 2D gradient noise at split coordinate `p`
 for `seed`: `(d2/dx2, d2/dxdy, d2/dy2)`, per cell squared.
@@ -1880,7 +2309,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::gradient::gradient_noise_split_hessian`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L334" title="View gradient_noise_split_hessian on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/gradient.wesl#L383" title="View gradient_noise_split_hessian on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2503,6 +2932,9 @@ the position to choose their size.
   along each axis, for textures that tile seamlessly.
 - The `_grad` versions also return the [gradient](https://en.wikipedia.org/wiki/Gradient),
   or in 1D the derivative.
+- [`value_noise_second_derivative`](noise.md#noise-value--fn-value_noise_second_derivative) and
+  [`value_noise_periodic_second_derivative`](noise.md#noise-value--fn-value_noise_periodic_second_derivative) give the second derivative
+  in 1D, which tells you how quickly the slope changes.
 
 ```wesl
 import nibe_gpu::noise::value::value_noise_grad_3d;
@@ -2522,7 +2954,7 @@ The same position and seed give the same result on every device, up to
 
 ### value_noise
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L177" title="View the first implementation of value_noise on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L181" title="View the first implementation of value_noise on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise" data-axes="dim">
 
@@ -2530,7 +2962,7 @@ The same position and seed give the same result on every device, up to
 
 #### `nibe_gpu::noise::value::value_noise_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L177" title="View value_noise_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L181" title="View value_noise_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2552,7 +2984,7 @@ the position is already rounded to $`2^{-7}`$ of a cell.
 
 #### `nibe_gpu::noise::value::value_noise_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L242" title="View value_noise_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L266" title="View value_noise_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2575,7 +3007,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L305" title="View value_noise_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L329" title="View value_noise_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2600,7 +3032,7 @@ split version there.
 
 ### value_noise_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L195" title="View the first implementation of value_noise_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L199" title="View the first implementation of value_noise_grad on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise_grad" data-axes="dim">
 
@@ -2608,7 +3040,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_grad_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L195" title="View value_noise_grad_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L199" title="View value_noise_grad_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2632,7 +3064,7 @@ the position is already rounded to $`2^{-7}`$ of a cell.
 
 #### `nibe_gpu::noise::value::value_noise_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L259" title="View value_noise_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L283" title="View value_noise_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2656,7 +3088,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L322" title="View value_noise_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L346" title="View value_noise_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2682,7 +3114,7 @@ split version there.
 
 ### value_noise_periodic
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L346" title="View the first implementation of value_noise_periodic on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L370" title="View the first implementation of value_noise_periodic on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise_periodic" data-axes="dim">
 
@@ -2690,7 +3122,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L346" title="View value_noise_periodic_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L370" title="View value_noise_periodic_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2721,7 +3153,7 @@ the position is already rounded to $`2^{-7}`$ of a cell.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L441" title="View value_noise_periodic_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L492" title="View value_noise_periodic_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2746,7 +3178,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L534" title="View value_noise_periodic_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L585" title="View value_noise_periodic_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2773,7 +3205,7 @@ split version there.
 
 ### value_noise_periodic_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L366" title="View the first implementation of value_noise_periodic_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L390" title="View the first implementation of value_noise_periodic_grad on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="value_noise_periodic_grad" data-axes="dim">
 
@@ -2781,7 +3213,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_grad_1d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L366" title="View value_noise_periodic_grad_1d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L390" title="View value_noise_periodic_grad_1d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2807,7 +3239,7 @@ the position is already rounded to $`2^{-7}`$ of a cell.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L459" title="View value_noise_periodic_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L510" title="View value_noise_periodic_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2832,7 +3264,7 @@ split version there.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L552" title="View value_noise_periodic_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L603" title="View value_noise_periodic_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2855,11 +3287,56 @@ split version there.
 
 </div>
 
+<div id="noise-value--fn-value_noise_periodic_second_derivative"></div>
+
+### value_noise_periodic_second_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L416" title="View the first implementation of value_noise_periodic_second_derivative on GitHub">Source</a></p>
+
+Returns the second derivative of [`value_noise_periodic_1d`](noise.md#noise-value--fn-value_noise_periodic_1d) with
+respect to `position` for the given `seed`.
+
+Like the noise, the second derivative repeats every `period` cells.
+It stays continuous where the pattern repeats. A period of `1` makes
+the noise constant, so the second derivative is zero everywhere.
+
+The second derivative measures how quickly the slope changes. Its units
+are noise units per cell squared, and its magnitude is below `11.55`.
+If you sample at `position * k`, multiply the result by `k * k` to get
+the second derivative with respect to `position`.
+
+The second derivative is continuous everywhere and zero at every integer
+position (a lattice point). Its slope generally jumps at these points,
+so the third derivative generally does not exist there.
+
+`period` must be at least `1`.
+
+Requires `position` above the `i32` minimum and below the `i32`
+maximum. Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$
+the position is already rounded to $`2^{-7}`$ of a cell.
+
+<div class="nibe-variants" data-family="value_noise_periodic_second_derivative" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::noise::value::value_noise_periodic_second_derivative">
+
+#### `nibe_gpu::noise::value::value_noise_periodic_second_derivative`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L416" title="View value_noise_periodic_second_derivative on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_periodic_second_derivative(position: f32, period: i32, seed: u32) -> f32
+```
+
+</div>
+
+</div>
+
 <div id="noise-value--fn-family-value_noise_periodic_split"></div>
 
 ### value_noise_periodic_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L399" title="View the first implementation of value_noise_periodic_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L450" title="View the first implementation of value_noise_periodic_split on GitHub">Source</a></p>
 
 The result is from `-1` to below `1`, up to rounding, and equals the lattice
 value at each lattice point. It has continuous first and second derivatives.
@@ -2880,7 +3357,7 @@ accepted.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L399" title="View value_noise_periodic_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L450" title="View value_noise_periodic_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2896,7 +3373,7 @@ repeating every `period` cells.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L492" title="View value_noise_periodic_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L543" title="View value_noise_periodic_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2914,7 +3391,7 @@ repeating every `period` cells.
 
 ### value_noise_periodic_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L422" title="View the first implementation of value_noise_periodic_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L473" title="View the first implementation of value_noise_periodic_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`value_noise_periodic_split`](noise.md#noise-value--fn-family-value_noise_periodic_split) gives, up to
 rounding. The gradient is the rate of change per cell, along each axis, and
@@ -2936,7 +3413,7 @@ accepted.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L422" title="View value_noise_periodic_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L473" title="View value_noise_periodic_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2952,7 +3429,7 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy)`.
 
 #### `nibe_gpu::noise::value::value_noise_periodic_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L515" title="View value_noise_periodic_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L566" title="View value_noise_periodic_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2966,11 +3443,50 @@ repeating every `period` cells, with its gradient: `(value, d/dx, d/dy, d/dz)`.
 
 </div>
 
+<div id="noise-value--fn-value_noise_second_derivative"></div>
+
+### value_noise_second_derivative
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L219" title="View the first implementation of value_noise_second_derivative on GitHub">Source</a></p>
+
+Returns the second derivative of [`value_noise_1d`](noise.md#noise-value--fn-value_noise_1d) with respect to
+`position` for the given `seed`.
+
+The second derivative measures how quickly the slope changes. Its units
+are noise units per cell squared, and its magnitude is below `11.55`.
+If you sample at `position * k`, multiply the result by `k * k` to get
+the second derivative with respect to `position`.
+
+The second derivative is continuous everywhere and zero at every integer
+position (a lattice point). Its slope generally jumps at these points,
+so the third derivative generally does not exist there.
+
+Requires `position` above the `i32` minimum and below the `i32`
+maximum. Detail fades far from the origin, as `f32` spacing grows: at $`2^{16}`$
+the position is already rounded to $`2^{-7}`$ of a cell.
+
+<div class="nibe-variants" data-family="value_noise_second_derivative" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::noise::value::value_noise_second_derivative">
+
+#### `nibe_gpu::noise::value::value_noise_second_derivative`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L219" title="View value_noise_second_derivative on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn value_noise_second_derivative(position: f32, seed: u32) -> f32
+```
+
+</div>
+
+</div>
+
 <div id="noise-value--fn-family-value_noise_split"></div>
 
 ### value_noise_split
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L210" title="View the first implementation of value_noise_split on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L234" title="View the first implementation of value_noise_split on GitHub">Source</a></p>
 
 The result is from `-1` to below `1`, up to rounding, and equals the lattice
 value at each lattice point. It has continuous first and second derivatives.
@@ -2981,7 +3497,7 @@ value at each lattice point. It has continuous first and second derivatives.
 
 #### `nibe_gpu::noise::value::value_noise_split_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L210" title="View value_noise_split_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L234" title="View value_noise_split_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2999,7 +3515,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::value::value_noise_split_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L273" title="View value_noise_split_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L297" title="View value_noise_split_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3019,7 +3535,7 @@ far corners can be addressed.
 
 ### value_noise_split_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L226" title="View the first implementation of value_noise_split_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L250" title="View the first implementation of value_noise_split_grad on GitHub">Source</a></p>
 
 The value is the same as [`value_noise_split`](noise.md#noise-value--fn-family-value_noise_split) gives, up to rounding. The
 gradient is the rate of change per cell, along each axis, and is zero at
@@ -3031,7 +3547,7 @@ lattice points.
 
 #### `nibe_gpu::noise::value::value_noise_split_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L226" title="View value_noise_split_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L250" title="View value_noise_split_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3050,7 +3566,7 @@ far corner can be addressed.
 
 #### `nibe_gpu::noise::value::value_noise_split_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L289" title="View value_noise_split_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/noise/value.wesl#L313" title="View value_noise_split_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

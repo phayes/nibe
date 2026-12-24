@@ -1,0 +1,50 @@
+{% for t in types(kind="float") %}
+{% if t.lanes > 1 %}
+import nibe_gpu::filtering::edge::{sobel_jacobian_{{ t.name }}, scharr_jacobian_{{ t.name }}, prewitt_jacobian_{{ t.name }}};
+import nibe_gpu::math::float::comparison::approx_eq_each_mat2x{{ t.lanes }}f;
+{% endif %}
+{% endfor %}
+
+// Each channel holds its own 3×3 block of distinct samples. Worked by hand,
+// the row differences along x and the column differences along y are:
+// - channel 0: (3, 5, 11) and (4, 5, 12)
+// - channel 1: (7, 9, 17) and (4, 6, 14)
+// - channel 2: (9, 12, 20) and (17, 13, 28)
+// - channel 3: (-2, -4, 7) and (4, 2, 13)
+// The centre sample is large and must not affect any result.
+{% set samples = [
+    [[1, 6, 3, 0], [2, 9, 4, 1], [4, 13, 12, -2]],
+    [[3, 2, 9, 5], [100, 1000, 500, -700], [8, 11, 21, 1]],
+    [[5, 10, 20, 4], [7, 15, 17, 3], [16, 27, 40, 11]],
+] %}
+{% for t in types(kind="float") %}
+{% if t.lanes > 1 %}
+{% for name, row in [("minus", samples[0]), ("centre", samples[1]), ("plus", samples[2])] %}
+
+fn row_{{ name }}_{{ t.name }}() -> array<{{ t.wgsl }}, 3> {
+    return array({{ literal(t, row[0][:t.lanes]) }}, {{ literal(t, row[1][:t.lanes]) }}, {{ literal(t, row[2][:t.lanes]) }});
+}
+{% endfor %}
+
+// Weights 1, 2, 1 over 8 · (0.25, 2).
+@expects(mat2x{{ t.lanes }}f({{ literal(t, [12, 21, 26.5, -1.5][:t.lanes]) }}, {{ literal(t, [1.625, 1.875, 4.4375, 1.3125][:t.lanes]) }}))
+fn test_sobel_jacobian_weights_{{ t.name }}() -> mat2x{{ t.lanes }}f {
+    return sobel_jacobian_{{ t.name }}(row_minus_{{ t.name }}(), row_centre_{{ t.name }}(), row_plus_{{ t.name }}(), vec2f(0.25, 2.0));
+}
+
+// Weights 3, 10, 3 over 32 · (0.25, 2).
+@expects(mat2x{{ t.lanes }}f({{ literal(t, [11.5, 20.25, 25.875, -3.125][:t.lanes]) }}, {{ literal(t, [1.53125, 1.78125, 4.140625, 1.109375][:t.lanes]) }}))
+fn test_scharr_jacobian_weights_{{ t.name }}() -> mat2x{{ t.lanes }}f {
+    return scharr_jacobian_{{ t.name }}(row_minus_{{ t.name }}(), row_centre_{{ t.name }}(), row_plus_{{ t.name }}(), vec2f(0.25, 2.0));
+}
+
+// Equal weights over 6 · (0.25, 2): (19, 33, 41, 1) / 1.5 along x and
+// (21, 24, 58, 19) / 12 along y. The tolerance covers the inexact division.
+@expects(mat2x{{ t.lanes }}f({{ t.one }}, {{ t.one }}))
+fn test_prewitt_jacobian_weights_{{ t.name }}() -> mat2x{{ t.lanes }}f {
+    let actual = prewitt_jacobian_{{ t.name }}(row_minus_{{ t.name }}(), row_centre_{{ t.name }}(), row_plus_{{ t.name }}(), vec2f(0.25, 2.0));
+    let expected = mat2x{{ t.lanes }}f({{ literal(t, [19, 33, 41, 1][:t.lanes]) }} / 1.5, {{ literal(t, [21, 24, 58, 19][:t.lanes]) }} / 12.0);
+    return approx_eq_each_mat2x{{ t.lanes }}f(actual, expected, 0.0, 1e-6);
+}
+{% endif %}
+{% endfor %}

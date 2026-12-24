@@ -1,0 +1,587 @@
+// Compare both packed transforms with direct sums of the definition, computed
+// in double precision by Python 3.14.8 (`math.cos`, `math.sin` and `math.fsum`)
+// with whole turns removed as integers. The larger cases agree with NumPy 2.4.4
+// (`numpy.fft.rfft` and `numpy.fft.irfft`) to within 2e-13. Skip sizes that
+// cannot fit a complete block. Partial groups of lanes let us check that
+// leftover lanes return zeros.
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::arena::{Allocation, allocation_ok};
+import workgroup::scratch::{SCRATCH_SIZE, scratch, scratch_acquire, scratch_release, scratch_max_missing};
+import nibe_gpu::collectives::fft::{inverse_real_fft, real_fft, real_fft_index, real_fft_mul, real_fft_mul_conj};
+import nibe_gpu::collectives::raw::fft::{inverse_real_fft as raw_inverse_real_fft, real_fft as raw_real_fft};
+import nibe_gpu::math::float::comparison::approx_eq_abs_mat4x2f;
+{% from "testing/held_scratch.j2" import define_held_scratch %}
+{{ define_held_scratch() }}
+
+const none = 0xffffffffu;
+
+// Each case lists the samples, their packed spectrum, another packed
+// spectrum and the samples that belong to it.
+{% set cases = [
+    (8,
+     ["0.0, 0.75", "-1.875, 1.625", "-0.125, -1.625", "-0.75, -1.125"],
+     ["-3.125, -2.375", "-0.140165043, -2.49892225", "2.5, 1.375", "0.390165043, -4.74892225"],
+     ["0.875, 1.75", "-0.125, 1.0", "-1.25, -0.125", "-2.0, -0.375"],
+     ["-0.515625, 0.142845869", "0.296875, -0.582566738", "0.546875, -0.299095869", "0.984375, 0.301316738"]),
+    (16,
+     ["1.25, 0.125", "-0.625, 1.0", "-0.75, -1.5", "-1.0, 1.5", "-1.0, -1.0", "-2.0, -2.0", "-0.375, -0.375", "-0.75, -0.75"],
+     ["-8.25, -2.25", "3.9382532, -3.44432584", "3.31954365, 1.40533009", "-3.14057045, -3.57105712",
+      "3.5, 2.5", "5.34247341, -1.23006686", "-0.569543648, -0.344669914", "2.85984383, -2.60333558"],
+     ["0.25, 0.5", "-0.5, -0.375", "-0.625, -0.5", "1.0, 0.375", "-1.875, 0.875", "1.25, -0.75", "-0.875, 0.0", "-1.5, 0.625"],
+     ["-0.34375, 0.0761653409", "-0.042949021, 0.14574423", "0.265625, -0.314807446", "0.583351934, -0.00052517539",
+      "-0.40625, -0.193582819", "0.730449021, 0.0859499438", "-0.265625, -0.067775075", "-0.145851934, 0.143831002"]),
+] %}
+{% macro table(name, values) %}
+const {{ name }} = array<vec2f, {{ values | length }}>(
+{% for v in values %}
+    vec2f({{ v }}),
+{% endfor %}
+);
+{% endmacro %}
+{% for n, samples, spectrum, other, other_samples in cases %}
+{{ table("samples_" ~ n, samples) }}
+{{ table("spectrum_" ~ n, spectrum) }}
+{{ table("other_" ~ n, other) }}
+{{ table("other_samples_" ~ n, other_samples) }}
+
+// Build the column layout independently of `real_fft_index`. Give each block
+// a different scale so the test detects values crossing block boundaries.
+// Fill unused lanes with `leftover`.
+fn pick_{{ n }}(table: array<vec2f, {{ n // 2 }}>, leftover: f32, ctx: WorkgroupContext) -> mat4x2f {
+    var values = table;
+    let number = ctx.index / {{ n // 8 }}u;
+    if (number + 1u) * {{ n // 8 }}u > WORKGROUP_SIZE {
+        return mat4x2f(vec2f(leftover), vec2f(leftover), vec2f(leftover), vec2f(leftover));
+    }
+    let lane = ctx.index % {{ n // 8 }}u;
+    let scale = f32(number + 1u);
+    return mat4x2f(
+{% for k in range(4) %}
+        scale * values[lane + {{ k * n // 8 }}u],
+{% endfor %}
+    );
+}
+{% for name, input, expected in [("real_fft", "samples", "spectrum"), ("inverse_real_fft", "other", "other_samples")] %}
+
+@expects(true)
+fn test_{{ name }}_{{ n }}_points(ctx: WorkgroupContext) -> bool {
+    if 8u * WORKGROUP_SIZE < {{ n }}u { return true; }
+    let result = {{ name }}(pick_{{ n }}({{ input }}_{{ n }}, 7.0, ctx), {{ n }}u, ctx);
+    let scale = f32(ctx.index / {{ n // 8 }}u + 1u);
+    return approx_eq_abs_mat4x2f(result, pick_{{ n }}({{ expected }}_{{ n }}, 0.0, ctx), 0.000005 * scale);
+}
+{% endfor %}
+{% endfor %}
+
+// Returns the elements this lane holds, worked out from the documented layout.
+fn elements_of(points: u32, ctx: WorkgroupContext) -> vec4u {
+    let span = points / 8u;
+    return ctx.index % span + span * vec4u(0u, 1u, 2u, 3u);
+}
+
+fn in_block(points: u32, ctx: WorkgroupContext) -> bool {
+    let span = points / 8u;
+    return (ctx.index / span + 1u) * span <= WORKGROUP_SIZE;
+}
+
+// Remove whole turns before calling `cos` and `sin`, whose error is at most
+// 2^-11 on [-π, π].
+fn turn(steps: u32, points: u32) -> vec2f {
+    let fraction = f32(steps % points) / f32(points);
+    let angle = 6.283185307179586 * (fraction - round(fraction));
+    return vec2f(cos(angle), sin(angle));
+}
+
+// Set one of the `points` numbers in each block. Later blocks move it three
+// places along and make it larger, so values that cross into another block
+// give a wrong result.
+
+fn impulse_position(points: u32, position: u32, ctx: WorkgroupContext) -> u32 {
+    return (position + 3u * (ctx.index / (points / 8u))) % points;
+}
+
+fn impulse_size(points: u32, ctx: WorkgroupContext) -> f32 {
+    return f32(1u + ctx.index / (points / 8u) % 5u);
+}
+
+fn impulse(points: u32, position: u32, ctx: WorkgroupContext) -> mat4x2f {
+    let elements = elements_of(points, ctx);
+    let own = impulse_position(points, position, ctx);
+    var x: mat4x2f;
+    for (var k = 0u; k < 4u; k++) {
+        x[k] = impulse_size(points, ctx) * vec2f(vec2u(2u * elements[k], 2u * elements[k] + 1u) == vec2u(own));
+    }
+    return x;
+}
+
+// One nonzero sample gives every frequency the same magnitude. Its phase turns
+// clockwise by `own / points` turns per frequency.
+fn impulse_spectrum_ok(x: mat4x2f, points: u32, position: u32, ctx: WorkgroupContext) -> bool {
+    if !in_block(points, ctx) { return approx_eq_abs_mat4x2f(x, mat4x2f(), 0.0); }
+    let elements = elements_of(points, ctx);
+    let own = impulse_position(points, position, ctx);
+    let size = impulse_size(points, ctx);
+    var ok = true;
+    for (var k = 0u; k < 4u; k++) {
+        var expected = turn(elements[k] * own, points) * vec2f(1.0, -1.0);
+        if elements[k] == 0u { expected = vec2f(1.0, select(1.0, -1.0, own % 2u == 1u)); }
+        ok = ok && all(abs(x[k] - size * expected) < vec2f(0.001 * size));
+    }
+    return ok;
+}
+
+// One nonzero number in a packed spectrum gives a wave. Even positions hold
+// real parts, which give cosines. Odd positions hold imaginary parts, which
+// give negated sines. Other than in element 0, the mirror image doubles the
+// wave. `x` is the inverse multiplied by `points`.
+fn impulse_wave_ok(x: mat4x2f, points: u32, position: u32, ctx: WorkgroupContext) -> bool {
+    if !in_block(points, ctx) { return approx_eq_abs_mat4x2f(x, mat4x2f(), 0.0); }
+    let elements = elements_of(points, ctx);
+    let own = impulse_position(points, position, ctx);
+    let size = impulse_size(points, ctx);
+    var ok = true;
+    for (var k = 0u; k < 4u; k++) {
+        for (var part = 0u; part < 2u; part++) {
+            let s = 2u * elements[k] + part;
+            let wave = 2.0 * turn(own / 2u * s, points);
+            var expected = select(wave.x, -wave.y, own % 2u == 1u);
+            if own == 0u { expected = 1.0; }
+            if own == 1u { expected = select(1.0, -1.0, s % 2u == 1u); }
+            ok = ok && abs(x[k][part] - size * expected) < 0.002 * size;
+        }
+    }
+    return ok;
+}
+
+fn impulse_ok(points: u32, position: u32, ctx: WorkgroupContext) -> bool {
+    return impulse_spectrum_ok(real_fft(impulse(points, position, ctx), points, ctx), points, position, ctx);
+}
+
+fn inverse_impulse_ok(points: u32, position: u32, ctx: WorkgroupContext) -> bool {
+    let x = inverse_real_fft(f32(points) * impulse(points, position, ctx), points, ctx);
+    return impulse_wave_ok(x, points, position, ctx);
+}
+
+{% for name, check in [("real_fft", "impulse_ok"), ("inverse_real_fft", "inverse_impulse_ok")] %}
+// Try every position with and without an initial pass over pairs.
+{% for n in [32, 64] %}
+@expects(true)
+fn test_{{ name }}_every_impulse_{{ n }}(ctx: WorkgroupContext) -> bool {
+    if 8u * WORKGROUP_SIZE < {{ n }}u { return true; }
+    var ok = true;
+    for (var position = 0u; position < {{ n }}u; position++) {
+        ok = {{ check }}({{ n }}u, position, ctx) && ok;
+    }
+    return ok;
+}
+
+{% endfor %}
+@expects(true)
+fn test_{{ name }}_impulses_at_every_size(ctx: WorkgroupContext) -> bool {
+    var ok = true;
+    for (var points = 8u; points <= 8u * WORKGROUP_SIZE; points *= 2u) {
+        ok = {{ check }}(points, 0u, ctx) && ok;
+        ok = {{ check }}(points, 1u, ctx) && ok;
+        ok = {{ check }}(points, points - 1u, ctx) && ok;
+        ok = {{ check }}(points, (points * 5u) / 7u, ctx) && ok;
+    }
+    return ok;
+}
+
+{% endfor %}
+// Check a wave with one frequency in both directions. Wave `cycles` has a
+// quarter-turn phase offset when `shifted` is true, which makes it a sine.
+// Its spectrum has one nonzero frequency, of magnitude `points / 2`, or
+// `points` for the two real frequencies. Scale by `points` on both sides so
+// all values have unit size.
+fn wave_ok(points: u32, cycles: u32, shifted: bool, ctx: WorkgroupContext) -> bool {
+    let whole = in_block(points, ctx);
+    let elements = elements_of(points, ctx);
+    var wave: mat4x2f;
+    var spectrum: mat4x2f;
+    for (var k = 0u; k < 4u; k++) {
+        let first = turn(2u * elements[k] * cycles, points);
+        let second = turn((2u * elements[k] + 1u) * cycles, points);
+        wave[k] = select(vec2f(first.x, second.x), vec2f(first.y, second.y), shifted);
+        if elements[k] == cycles { spectrum[k] = select(vec2f(0.5, 0.0), vec2f(0.0, -0.5), shifted); }
+        if elements[k] == 0u { spectrum[k] = vec2f(vec2u(cycles) == vec2u(0u, points / 2u)); }
+    }
+
+    // Leftover lanes receive the same inputs but must return zeros.
+    let size = f32(points);
+    let forward = real_fft(wave * (1.0 / size), points, ctx);
+    let inverse = inverse_real_fft(spectrum * size, points, ctx);
+    if !whole { return approx_eq_abs_mat4x2f(forward, mat4x2f(), 0.0) && approx_eq_abs_mat4x2f(inverse, mat4x2f(), 0.0); }
+    return approx_eq_abs_mat4x2f(forward, spectrum, 0.001) && approx_eq_abs_mat4x2f(inverse, wave, 0.001);
+}
+
+@expects(true)
+fn test_waves_at_every_size(ctx: WorkgroupContext) -> bool {
+    var ok = true;
+    for (var points = 8u; points <= 8u * WORKGROUP_SIZE; points *= 2u) {
+        let half = points / 2u;
+        ok = wave_ok(points, 0u, false, ctx) && ok;
+        ok = wave_ok(points, half, false, ctx) && ok;
+        for (var shifted = 0u; shifted < 2u; shifted++) {
+            ok = wave_ok(points, 1u, shifted == 1u, ctx) && ok;
+            ok = wave_ok(points, half / 2u, shifted == 1u, ctx) && ok;
+            ok = wave_ok(points, half - 1u, shifted == 1u, ctx) && ok;
+        }
+    }
+    return ok;
+}
+
+// Generate repeatable values in the range [-2, 2) from a sample number.
+fn scattered(position: u32) -> f32 {
+    return f32((position * 2654435769u) >> 24u) / 64.0 - 2.0;
+}
+
+fn scattered_samples(elements: vec4u) -> mat4x2f {
+    var x: mat4x2f;
+    for (var k = 0u; k < 4u; k++) {
+        x[k] = vec2f(scattered(2u * elements[k]), scattered(2u * elements[k] + 1u));
+    }
+    return x;
+}
+
+fn scattered_spectrum(elements: vec4u) -> mat4x2f {
+    let real = vec4f((elements * 2654435769u) >> vec4u(24u)) / 64.0 - 2.0;
+    let imaginary = vec4f((elements * 1640531527u) >> vec4u(24u)) / 64.0 - 2.0;
+    return transpose(mat2x4f(real, imaginary));
+}
+
+// Compare five outputs per block with direct sums. Each depends on every
+// input. The first is the packed pair of real frequencies, and the fourth is
+// its own mirror image. These inputs have no strong frequency or sample, so
+// the results grow with sqrt(points), or shrink with it for the inverse. The
+// tolerances are below the documented 2^-20 of the largest result.
+{% set dense = [
+    (64, [0, 1, 10, 16, 30],
+     ["-0.65625, -7.09375", "0.622745368, 0.524346044", "-7.3657372, 4.43646934", "0.90625, -0.90625", "-11.0429314, 8.6156193"],
+     ["-0.064453125, 0.0231061879", "-0.108066927, 0.0871873365", "-0.101814047, -0.0245773049", "-0.110351562, 0.090362237", "-0.180210971, 0.0514592505"]),
+    (128, [0, 1, 21, 32, 62],
+     ["-3.453125, 1.796875", "-2.10765984, -0.997532993", "-0.692236365, -1.56362799", "1.796875, -1.8125", "2.5668189, 0.109275273"],
+     ["-0.0102539062, -0.0229677861", "0.00153748944, 0.0047855974", "-0.00793601102, 0.039294871", "-0.110839844, 0.0278780601", "0.00296714921, -0.069541811"]),
+    (256, [0, 1, 42, 64, 126],
+     ["-3.453125, -0.390625", "-2.42802344, -0.0884114676", "-4.64846893, 6.24647791", "7.578125, 4.40625", "5.70876145, -5.2664082"],
+     ["-0.0269775391, 0.00813433839", "-0.00867286602, -0.0156235557", "-0.0247817331, 0.0827042665", "0.0140380859, -0.0641971042", "0.0164233993, -0.00389478828"]),
+    (512, [0, 1, 85, 128, 254],
+     ["-5.046875, -4.796875", "-1.16061517, 0.904804465", "2.83344932, 0.266307709", "7.203125, 4.8125", "-5.56379484, -1.13700429"],
+     ["-0.0134887695, 0.00542671487", "-0.00913910927, -0.000992921983", "0.01409839, 0.0316211749", "-0.00152587891, -0.004446071", "-0.0142423341, 0.00963333892"]),
+    (1024, [0, 1, 170, 256, 510],
+     ["-10.5, -1.71875", "-1.5096392, -0.589337888", "-3.39092797, -1.16365846", "6.390625, 1.734375", "-8.84325414, 2.75837826"],
+     ["-0.00985717773, 0.00399927928", "-0.00403402272, 0.00651129234", "0.00584372679, 0.0128502677", "-0.00936889648, 0.0109531051", "-0.0112520997, -0.00238270887"]),
+    (2048, [0, 1, 341, 512, 1022],
+     ["-18.59375, -7.4375", "-2.76506477, -1.04316785", "3.90845121, -5.54013446", "12.546875, -0.546875", "-7.29754042, 1.13310446"],
+     ["-0.0102539062, 0.0051708557", "-0.000898731754, 0.00112806309", "-0.000915435393, 0.00774154616", "-0.0016784668, -0.00301199556", "0.000494426742, -0.00352029603"]),
+    (4096, [0, 1, 682, 1024, 2046],
+     ["-31.46875, -2.90625", "-0.259772895, 1.05007483", "-1.76796467, 0.339980985", "5.09375, 6.90625", "3.52766968, 1.10415686"],
+     ["-0.00907897949, 0.00533661061", "-0.000840769983, 0.000409950566", "0.0014322774, 0.000608695097", "-0.0036315918, -0.0000526800267", "0.000312037339, -0.000732570747"]),
+    (8192, [0, 1, 1365, 2048, 4094],
+     ["-64.078125, 2.203125", "0.498896353, 0.943848393", "7.55388116, 1.90084973", "10.1875, 5.828125", "2.12053104, 0.939807994"],
+     ["-0.00768280029, 0.00457513161", "-0.000319787042, 0.00170491545", "0.00211080851, 0.00129388251", "-0.000709533691, 0.000255874566", "-0.000673425714, -0.00175132304"]),
+] %}
+{% for n, elements, forward, inverse in dense %}
+{% for name, input, values in [("real_fft", "scattered_samples", forward), ("inverse_real_fft", "scattered_spectrum", inverse)] %}
+@expects(true)
+fn test_{{ name }}_irregular_{{ n }}(ctx: WorkgroupContext) -> bool {
+    if 8u * WORKGROUP_SIZE < {{ n }}u { return true; }
+    let elements = elements_of({{ n }}u, ctx);
+    let result = {{ name }}({{ input }}(elements), {{ n }}u, ctx);
+    if !in_block({{ n }}u, ctx) { return true; }
+
+    var ok = true;
+    let tolerance = vec2f({{ "0.0000022" if name == "inverse_real_fft" else "0.0000011" }} * sqrt({{ n }}.0){{ " / " ~ n ~ ".0" if name == "inverse_real_fft" }});
+    for (var k = 0u; k < 4u; k++) {
+{% for element in elements %}
+        if elements[k] == {{ element }}u { ok = ok && all(abs(result[k] - vec2f({{ values[loop.index0] }})) < tolerance); }
+{% endfor %}
+    }
+    return ok;
+}
+
+{% endfor %}
+{% endfor %}
+// Samples from 0 to 1 have a large average, so frequency 0 is about
+// `points / 2`. Allow the documented 2^-20 of that largest frequency.
+{% set positive = [
+    (64, [0, 1, 10, 16, 30], ["31.8359375, -1.7734375", "0.155686342, 0.131086511", "-1.8414343, 1.10911733", "0.2265625, -0.2265625", "-2.76073286, 2.15390483"]),
+    (128, [0, 1, 21, 32, 62], ["63.1367188, 0.44921875", "-0.526914961, -0.249383248", "-0.173059091, -0.390906998", "0.44921875, -0.453125", "0.641704726, 0.0273188184"]),
+    (256, [0, 1, 42, 64, 126], ["127.136719, -0.09765625", "-0.60700586, -0.0221028669", "-1.16211723, 1.56161948", "1.89453125, 1.1015625", "1.42719036, -1.31660205"]),
+    (512, [0, 1, 85, 128, 254], ["254.738281, -1.19921875", "-0.290153792, 0.226201116", "0.708362329, 0.0665769273", "1.80078125, 1.203125", "-1.39094871, -0.284251072"]),
+    (1024, [0, 1, 170, 256, 510], ["509.375, -0.4296875", "-0.377409801, -0.147334472", "-0.847731993, -0.290914614", "1.59765625, 0.43359375", "-2.21081353, 0.689594565"]),
+    (2048, [0, 1, 341, 512, 1022], ["1019.35156, -1.859375", "-0.691266194, -0.260791962", "0.977112802, -1.38503362", "3.13671875, -0.13671875", "-1.82438511, 0.283276115"]),
+    (4096, [0, 1, 682, 1024, 2046], ["2040.13281, -0.7265625", "-0.0649432237, 0.262518707", "-0.441991167, 0.0849952461", "1.2734375, 1.7265625", "0.881917419, 0.276039215"]),
+    (8192, [0, 1, 1365, 2048, 4094], ["4079.98047, 0.55078125", "0.124724088, 0.235962098", "1.88847029, 0.475212433", "2.546875, 1.45703125", "0.530132761, 0.234951999"]),
+] %}
+{% for n, elements, values in positive %}
+@expects(true)
+fn test_real_fft_positive_{{ n }}(ctx: WorkgroupContext) -> bool {
+    if 8u * WORKGROUP_SIZE < {{ n }}u { return true; }
+    let elements = elements_of({{ n }}u, ctx);
+    let half = mat4x2f(vec2f(0.5), vec2f(0.5), vec2f(0.5), vec2f(0.5));
+    let result = real_fft(0.25 * scattered_samples(elements) + half, {{ n }}u, ctx);
+    if !in_block({{ n }}u, ctx) { return true; }
+
+    var ok = true;
+    let tolerance = vec2f(0.00000095367431640625 * {{ n // 2 }}.0);
+    for (var k = 0u; k < 4u; k++) {
+{% for element in elements %}
+        if elements[k] == {{ element }}u { ok = ok && all(abs(result[k] - vec2f({{ values[loop.index0] }})) < tolerance); }
+{% endfor %}
+    }
+    return ok;
+}
+
+{% endfor %}
+// Number the samples across the whole workgroup so every block differs.
+@expects(true)
+fn test_round_trip_at_every_size(ctx: WorkgroupContext) -> bool {
+    var ok = true;
+    for (var points = 8u; points <= 8u * WORKGROUP_SIZE; points *= 2u) {
+        let block = ctx.index / (points / 8u);
+        let x = scattered_samples(block * (points / 2u) + elements_of(points, ctx));
+        let back = inverse_real_fft(real_fft(x, points, ctx), points, ctx);
+        ok = ok && approx_eq_abs_mat4x2f(back, select(0.0, 1.0, in_block(points, ctx)) * x, 0.00001);
+    }
+    return ok;
+}
+
+// Combine each block with one that has only three nonzero samples, 0.5, -1.5
+// and 0.75 at positions 0, 1 and -1. Compare with the circular convolution and
+// correlation summed directly. The two differ in the direction of each shift.
+// Block numbers change the samples, so blocks must not mix.
+{% for test, product, minus_one, plus_one in [("filter", "real_fft_mul", "-1.5", "0.75"), ("correlation", "real_fft_mul_conj", "0.75", "-1.5")] %}
+@expects(true)
+fn test_{{ test }}_at_every_size(ctx: WorkgroupContext) -> bool {
+    var ok = true;
+    for (var points = 8u; points <= 8u * WORKGROUP_SIZE; points *= 2u) {
+        let start = ctx.index / (points / 8u) * points;
+        let elements = elements_of(points, ctx);
+        let last = points - 1u;
+        var x: mat4x2f;
+        var h: mat4x2f;
+        var expected: mat4x2f;
+        for (var k = 0u; k < 4u; k++) {
+            for (var part = 0u; part < 2u; part++) {
+                let s = 2u * elements[k] + part;
+                x[k][part] = scattered(start + s);
+                h[k][part] = select(0.0, 0.5, s == 0u) + select(0.0, -1.5, s == 1u) + select(0.0, 0.75, s == last);
+                expected[k][part] = 0.5 * scattered(start + s)
+                    + {{ minus_one }} * scattered(start + ((s + last) & last))
+                    + {{ plus_one }} * scattered(start + ((s + 1u) & last));
+            }
+        }
+        let product = {{ product }}(real_fft(x, points, ctx), real_fft(h, points, ctx), points, ctx);
+        let filtered = inverse_real_fft(product, points, ctx);
+        if !in_block(points, ctx) { expected = mat4x2f(); }
+        ok = ok && approx_eq_abs_mat4x2f(filtered, expected, 0.00002);
+    }
+    return ok;
+}
+
+{% endfor %}
+{% for name, first, second in [("real_fft_mul", "31.0, 1.0", "-4.0, 6.0"), ("real_fft_mul_conj", "-11.0, 29.0", "-4.0, -6.0")] %}
+// Every lane holds element 0 of its own 8-point spectrum in column 0.
+@expects(mat4x2f(vec2f(10.0, -21.0), vec2f({{ first }}), vec2f({{ second }}), vec2f(0.0, -1.0)))
+fn test_{{ name }}_8_points(ctx: WorkgroupContext) -> mat4x2f {
+    let a = mat4x2f(vec2f(2.0, 3.0), vec2f(2.0, 3.0), vec2f(2.0, 0.0), vec2f(0.0, 1.0));
+    let b = mat4x2f(vec2f(5.0, -7.0), vec2f(5.0, -7.0), vec2f(-2.0, 3.0), vec2f(-1.0, 0.0));
+    return {{ name }}(a, b, 8u, ctx);
+}
+
+// Only the first lane of each block holds element 0. A lane without a block returns zeros.
+@expects(true)
+fn test_{{ name }}_32_points(ctx: WorkgroupContext) -> bool {
+    let a = mat4x2f(vec2f(2.0, 3.0), vec2f(2.0, 3.0), vec2f(2.0, 3.0), vec2f(2.0, 3.0));
+    let b = mat4x2f(vec2f(5.0, -7.0), vec2f(5.0, -7.0), vec2f(5.0, -7.0), vec2f(5.0, -7.0));
+    let ordinary = vec2f({{ first }});
+    var expected = mat4x2f(ordinary, ordinary, ordinary, ordinary);
+    if ctx.index % 4u == 0u { expected[0] = vec2f(10.0, -21.0); }
+    if ctx.index >= WORKGROUP_SIZE / 4u * 4u { expected = mat4x2f(); }
+    return approx_eq_abs_mat4x2f({{ name }}(a, b, 32u, ctx), expected, 0.0)
+        && approx_eq_abs_mat4x2f({{ name }}(a, b, 12u, ctx), mat4x2f(), 0.0);
+}
+
+{% endfor %}
+// Check how columns map to elements within and across blocks.
+
+fn indices(points: u32, ctx: WorkgroupContext) -> vec4u {
+    return vec4u(real_fft_index(0u, points, ctx), real_fft_index(1u, points, ctx),
+                 real_fft_index(2u, points, ctx), real_fft_index(3u, points, ctx));
+}
+
+@expects(vec4u(0u, 1u, 2u, 3u))
+fn test_real_fft_index_8_points(ctx: WorkgroupContext) -> vec4u {
+    return indices(8u, ctx) - 4u * ctx.index;
+}
+
+@expects(true)
+fn test_real_fft_index_32_points(ctx: WorkgroupContext) -> bool {
+    var expected = array<vec4u, 8>(
+        vec4u(0u, 4u, 8u, 12u), vec4u(1u, 5u, 9u, 13u), vec4u(2u, 6u, 10u, 14u), vec4u(3u, 7u, 11u, 15u),
+        vec4u(16u, 20u, 24u, 28u), vec4u(17u, 21u, 25u, 29u), vec4u(18u, 22u, 26u, 30u), vec4u(19u, 23u, 27u, 31u),
+    );
+    if ctx.index >= 8u { return true; }
+    // A second block needs all 8 lanes. With 7, lanes 4 through 6 have no index.
+    let whole = WORKGROUP_SIZE >= 8u || (WORKGROUP_SIZE >= 4u && ctx.index < 4u);
+    return all(indices(32u, ctx) == select(vec4u(none), expected[ctx.index], whole));
+}
+
+// Check single lanes in later blocks and at larger sizes. Lane 37 at 128
+// samples, for example, is lane 5 of block 2, which starts at element 128.
+{% for n, lane, needed, expected in [
+    (16, 5, 6, "17u, 19u, 21u, 23u"),
+    (64, 9, 16, "33u, 41u, 49u, 57u"),
+    (128, 37, 48, "133u, 149u, 165u, 181u"),
+    (256, 100, 128, "388u, 420u, 452u, 484u"),
+    (2048, 255, 256, "255u, 511u, 767u, 1023u"),
+    (256, 1023, 1024, "3999u, 4031u, 4063u, 4095u"),
+] %}
+@expects(true)
+fn test_real_fft_index_lane_{{ lane }}_of_{{ n }}_points(ctx: WorkgroupContext) -> bool {
+    if ctx.index != {{ lane }}u || WORKGROUP_SIZE < {{ needed }}u { return true; }
+    return all(indices({{ n }}u, ctx) == vec4u({{ expected }}));
+}
+
+{% endfor %}
+// An odd size must not round down to a valid number of pairs.
+@expects(array<u32, 7>(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu))
+fn test_real_fft_index_rejects(ctx: WorkgroupContext) -> array<u32, 7> {
+    return array<u32, 7>(
+        real_fft_index(4u, 8u, ctx), real_fft_index(0u, 0u, ctx), real_fft_index(0u, 4u, ctx),
+        real_fft_index(0u, 9u, ctx), real_fft_index(0u, 12u, ctx), real_fft_index(0u, 16384u, ctx),
+        real_fft_index(0u, 16u * WORKGROUP_SIZE, ctx),
+    );
+}
+
+// With no free scratch, an allocation for an invalid size would record a shortfall.
+@expects(true)
+fn test_invalid_sizes_return_zeros(ctx: WorkgroupContext) -> bool {
+    let held = hold_scratch_except(0u, ctx);
+    let x = scattered_samples(4u * ctx.index + vec4u(0u, 1u, 2u, 3u)) + mat4x2f(vec2f(5.0), vec2f(5.0), vec2f(5.0), vec2f(5.0));
+    let zero = mat4x2f();
+    var ok = true;
+{% for n in ["0u", "1u", "4u", "9u", "12u", "16384u", "2147483648u", "4294967295u"] %}
+    ok = approx_eq_abs_mat4x2f(real_fft(x, {{ n }}, ctx), zero, 0.0) && ok;
+    ok = approx_eq_abs_mat4x2f(inverse_real_fft(x, {{ n }}, ctx), zero, 0.0) && ok;
+{% endfor %}
+    let missing = scratch_max_missing(ctx);
+    return release_held_scratch(held, ctx) && ok && missing == 0u;
+}
+
+// Each pair of lanes needs 8 words for one 16-point transform. Leave exactly
+// that much space per pair, then repeat with one word missing in total.
+// The 2048-word pool also holds the surrounding allocations for up to 256 lanes.
+
+fn busy_words() -> u32 {
+    return 4u * (WORKGROUP_SIZE / 2u * 2u);
+}
+{% for name, input, expected in [("real_fft", "samples", "spectrum"), ("inverse_real_fft", "other", "other_samples")] %}
+
+@pipeline_override(SCRATCH_SIZE, 2048u)
+@expects(true)
+fn test_{{ name }}_exact_scratch(ctx: WorkgroupContext) -> bool {
+    if WORKGROUP_SIZE < 2u || WORKGROUP_SIZE > 256u { return true; }
+    let held = hold_scratch_except(busy_words(), ctx);
+    var ok = true;
+    for (var round = 0u; round < 2u; round++) {
+        let result = {{ name }}(pick_16({{ input }}_16, 7.0, ctx), 16u, ctx);
+        let scale = f32(ctx.index / 2u + 1u);
+        ok = ok && approx_eq_abs_mat4x2f(result, pick_16({{ expected }}_16, 0.0, ctx), 0.000005 * scale);
+    }
+    let missing = scratch_max_missing(ctx);
+    return release_held_scratch(held, ctx) && ok && missing == 0u;
+}
+
+@pipeline_override(SCRATCH_SIZE, 2048u)
+@expects(true)
+fn test_{{ name }}_short_scratch(ctx: WorkgroupContext) -> bool {
+    if WORKGROUP_SIZE < 2u || WORKGROUP_SIZE > 256u { return true; }
+    let held = hold_scratch_except(busy_words() - 1u, ctx);
+    let result = {{ name }}(pick_16({{ input }}_16, 7.0, ctx), 16u, ctx);
+    let missing = scratch_max_missing(ctx);
+    return release_held_scratch(held, ctx) && missing == 1u
+        && approx_eq_abs_mat4x2f(result, mat4x2f(), 0.0);
+}
+{% endfor %}
+
+// At 16 points every lane holds both an element and its mirror image. Use 64
+// points as well, so that lanes exchange mirrored elements and make several
+// passes. Each group of eight lanes needs 32 words.
+
+fn busy_words_64() -> u32 {
+    return 4u * (WORKGROUP_SIZE / 8u * 8u);
+}
+
+@pipeline_override(SCRATCH_SIZE, 2048u)
+@expects(true)
+fn test_exact_scratch_64_points(ctx: WorkgroupContext) -> bool {
+    if WORKGROUP_SIZE < 8u || WORKGROUP_SIZE > 256u { return true; }
+    let held = hold_scratch_except(busy_words_64(), ctx);
+    var ok = true;
+    for (var position = 0u; position < 64u; position += 9u) {
+        ok = impulse_ok(64u, position, ctx) && ok;
+        ok = inverse_impulse_ok(64u, position, ctx) && ok;
+    }
+    let missing = scratch_max_missing(ctx);
+    return release_held_scratch(held, ctx) && ok && missing == 0u;
+}
+
+// Keep the entire pool occupied. The held words must survive 8-point
+// transforms, which need no scratch, and invalid sizes.
+@expects(true)
+fn test_8_points_need_no_scratch(ctx: WorkgroupContext) -> bool {
+    let held = hold_scratch_except(0u, ctx);
+    let ones = mat4x2f(vec2f(1.0), vec2f(1.0), vec2f(1.0), vec2f(1.0));
+    let sum = mat4x2f(vec2f(8.0, 0.0), vec2f(0.0), vec2f(0.0), vec2f(0.0));
+    let forward = real_fft(ones, 8u, ctx);
+    let inverse = inverse_real_fft(sum, 8u, ctx);
+    let raw_forward = raw_real_fft(&scratch, held, ones, 8u, ctx);
+    let raw_inverse = raw_inverse_real_fft(&scratch, held, sum, 8u, ctx);
+    let invalid = raw_real_fft(&scratch, held, ones, 12u, ctx);
+    let invalid_inverse = raw_inverse_real_fft(&scratch, held, ones, 4u, ctx);
+    let missing = scratch_max_missing(ctx);
+    return release_held_scratch(held, ctx) && missing == 0u
+        && approx_eq_abs_mat4x2f(forward, sum, 0.0) && approx_eq_abs_mat4x2f(inverse, ones, 0.0)
+        && approx_eq_abs_mat4x2f(raw_forward, sum, 0.0) && approx_eq_abs_mat4x2f(raw_inverse, ones, 0.0)
+        && approx_eq_abs_mat4x2f(invalid, mat4x2f(), 0.0) && approx_eq_abs_mat4x2f(invalid_inverse, mat4x2f(), 0.0);
+}
+
+// Reuse one region for both directions with live allocations on either side.
+{% for n, busy, checks in [
+    (16, "busy_words()", ["approx_eq_abs_mat4x2f(forward, pick_16(spectrum_16, 0.0, ctx), 0.000005 * f32(ctx.index / 2u + 1u))",
+                          "approx_eq_abs_mat4x2f(inverse, pick_16(other_samples_16, 0.0, ctx), 0.000005 * f32(ctx.index / 2u + 1u))"]),
+    (64, "busy_words_64()", ["impulse_spectrum_ok(forward, 64u, 13u, ctx)", "impulse_wave_ok(inverse, 64u, 13u, ctx)"]),
+] %}
+@pipeline_override(SCRATCH_SIZE, 2048u)
+@expects(true)
+fn test_raw_transforms_share_a_region_{{ n }}_points(ctx: WorkgroupContext) -> bool {
+    if WORKGROUP_SIZE < {{ n // 8 }}u || WORKGROUP_SIZE > 256u { return true; }
+    let held = scratch_acquire(WORKGROUP_SIZE, ctx);
+    scratch[held.first + ctx.index] = 1000u + ctx.index;
+    let region = scratch_acquire({{ busy }}, ctx);
+    let after = scratch_acquire(WORKGROUP_SIZE, ctx);
+    scratch[after.first + ctx.index] = 5000u + ctx.index;
+
+{% if n == 16 %}
+    let forward = raw_real_fft(&scratch, region, pick_16(samples_16, 7.0, ctx), 16u, ctx);
+    let inverse = raw_inverse_real_fft(&scratch, region, pick_16(other_16, 7.0, ctx), 16u, ctx);
+{% else %}
+    let x = impulse(64u, 13u, ctx);
+    let forward = raw_real_fft(&scratch, region, x, 64u, ctx);
+    let inverse = raw_inverse_real_fft(&scratch, region, 64.0 * x, 64u, ctx);
+{% endif %}
+
+    // Read the next lane's words to detect writes past either end of the region.
+    let next = (ctx.index + 1u) % WORKGROUP_SIZE;
+    let intact = scratch[held.first + next] == 1000u + next && scratch[after.first + next] == 5000u + next;
+    let released = scratch_release(after, ctx);
+    let released_region = scratch_release(region, ctx);
+    let released_held = scratch_release(held, ctx);
+    return intact && released && released_region && released_held
+        && {{ checks[0] }}
+        && {{ checks[1] }};
+}
+
+{% endfor %}

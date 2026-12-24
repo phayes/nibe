@@ -254,10 +254,14 @@ public fn sdf_stroke_coverage_fwidth(distance: f32, half_width: f32) -> f32
 Signed distances that come with their gradient: the direction in which
 the distance grows fastest, and how fast. On and near a surface, the
 normalized gradient is the surface normal, so carrying it along avoids
-sampling the distance several more times to estimate a normal. For
-distances without a gradient function here, estimate one from samples
-with [`central_gradient_3d`](diff.md#diff-stencil--fn-central_gradient_3d)
-in `nibe_gpu::diff::stencil`.
+sampling the distance several more times to estimate a normal.
+
+For distances without a gradient function here, write the formula with the
+dual numbers of `nibe_gpu::math::dual`, starting from
+[`dual_point`](math.md#math-dual--fn-family-dual_point). If you can only sample
+the distance, estimate its gradient with
+[`central_gradient_3d`](diff.md#diff-stencil--fn-central_gradient_3d) in
+`nibe_gpu::diff::stencil`.
 
 Every function here returns a packed vector: the signed distance in `x`,
 followed by its gradient. A 2D result is `vec3f(distance, d/dx, d/dy)`
@@ -265,6 +269,9 @@ and a 3D result is `vec4f(distance, d/dx, d/dy, d/dz)`, the same layout
 as the `_grad` functions of `noise::gradient` and `noise::value`, with the
 distance in place of the noise value. The distances match `sdf::primitives`
 and `sdf::operators`, up to rounding.
+
+For a stored distance grid, use [`sdf_extend_grad`](sdf.md#sdf-gradient--fn-family-sdf_extend_grad) to estimate distance and
+slope beyond the outermost samples.
 
 This example carves a smooth dent into a ball and returns the
 surface normal along with the distance:
@@ -282,11 +289,151 @@ fn dented_ball(point: vec3f) -> vec4f {
 }
 ```
 
+<div id="sdf-gradient--fn-family-sdf_box_grad"></div>
+
+### sdf_box_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L121" title="View the first implementation of sdf_box_grad on GitHub">Source</a></p>
+
+`half_extents` is as in [`sdf_box`](sdf.md#sdf-primitives--fn-family-sdf_box),
+and the distance is the same as it gives. Every component must be
+nonnegative.
+
+The gradient always has unit length, within a few ULP. Outside the box it
+points away from the nearest point of the box. Inside, it is the outward
+normal of the nearest face.
+
+On the surface, and outside it by less than about $`4.4 \times 10^{-16}`$, the threshold
+of [`normalize_or`](math.md#math-vector--fn-family-normalize_or), the result uses
+the normal of the nearest face, as it does inside.
+
+<div class="nibe-variants" data-family="sdf_box_grad" data-axes="dim">
+
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_box_grad_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::gradient::sdf_box_grad_2d">
+
+#### `nibe_gpu::sdf::gradient::sdf_box_grad_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L121" title="View sdf_box_grad_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_box_grad_2d(point: vec2f, half_extents: vec2f) -> vec3f
+```
+
+Returns the signed distance from `point` to a box with sharp corners,
+with its gradient: `(distance, d/dx, d/dy)`. The box is centred
+on the origin and aligned with the coordinate axes.
+
+Where two faces are equally near, such as along the box's diagonals, the
+gradient is undefined. The result then uses the face crossing the x axis
+over the one crossing the y axis.
+A point with a zero coordinate counts as being on the positive side of
+that axis.
+
+For a box with rounded corners, use [`sdf_rounded_box_grad`](sdf.md#sdf-gradient--fn-family-sdf_rounded_box_grad).
+
+</div>
+
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_box_grad_3d" data-dim="3d" data-qualified-name="nibe_gpu::sdf::gradient::sdf_box_grad_3d">
+
+#### `nibe_gpu::sdf::gradient::sdf_box_grad_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L330" title="View sdf_box_grad_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_box_grad_3d(point: vec3f, half_extents: vec3f) -> vec4f
+```
+
+Returns the signed distance from `point` to a box with sharp edges and corners,
+with its gradient: `(distance, d/dx, d/dy, d/dz)`. The box is centred
+on the origin and aligned with the coordinate axes.
+
+Where two faces are equally near, such as along the box's diagonal planes, the
+gradient is undefined. The result then uses the face crossing the x axis
+over the one crossing the y axis, and either of those over the one crossing the z axis.
+A point with a zero coordinate counts as being on the positive side of
+that axis.
+
+For a box with rounded edges and corners, use [`sdf_rounded_box_grad`](sdf.md#sdf-gradient--fn-family-sdf_rounded_box_grad).
+
+</div>
+
+</div>
+
+<div id="sdf-gradient--fn-family-sdf_capsule_grad"></div>
+
+### sdf_capsule_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L201" title="View the first implementation of sdf_capsule_grad on GitHub">Source</a></p>
+
+The distance matches [`sdf_capsule`](sdf.md#sdf-primitives--fn-family-sdf_capsule).
+It is negative inside, zero on the surface and positive outside.
+
+The gradient points from the closest point on the segment towards
+`point`. A nonzero gradient has length within a few ULP of 1 and
+gives the outward normal on the surface.
+
+On the segment there is no unique direction. The function returns a
+zero gradient when the computed distance to the segment falls below
+about $`4.4 \times 10^{-16}`$, the cutoff for
+[`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero).
+
+Close to the segment, rounding can change the direction even when the
+gradient has unit length. Estimate the error by dividing a few ULP of
+the segment length by the distance to the segment. For example, if the
+segment is 100,000 times as long as the radius, the direction error at
+the surface can be about 2%.
+
+<div class="nibe-variants" data-family="sdf_capsule_grad" data-axes="dim">
+
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_capsule_grad_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::gradient::sdf_capsule_grad_2d">
+
+#### `nibe_gpu::sdf::gradient::sdf_capsule_grad_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L201" title="View sdf_capsule_grad_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_capsule_grad_2d(point: vec2f, a: vec2f, b: vec2f, radius: f32) -> vec3f
+```
+
+Returns the signed distance to a capsule and its gradient at `point`,
+packed as `(distance, d/dx, d/dy)`.
+
+The capsule contains all points within `radius` of the segment from `a`
+to `b`. Use a nonnegative `radius`. If the endpoints coincide or are
+less than about $`2^{-63}`$ apart, the capsule is a circle centred on `a`.
+
+</div>
+
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_capsule_grad_3d" data-dim="3d" data-qualified-name="nibe_gpu::sdf::gradient::sdf_capsule_grad_3d">
+
+#### `nibe_gpu::sdf::gradient::sdf_capsule_grad_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L411" title="View sdf_capsule_grad_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_capsule_grad_3d(point: vec3f, a: vec3f, b: vec3f, radius: f32) -> vec4f
+```
+
+Returns the signed distance to a capsule and its gradient at `point`,
+packed as `(distance, d/dx, d/dy, d/dz)`.
+
+The capsule contains all points within `radius` of the segment from `a`
+to `b`. Use a nonnegative `radius`. If the endpoints coincide or are
+less than about $`2^{-63}`$ apart, the capsule is a sphere centred on `a`.
+
+</div>
+
+</div>
+
 <div id="sdf-gradient--fn-sdf_circle_grad"></div>
 
 ### sdf_circle_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L62" title="View the first implementation of sdf_circle_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L78" title="View the first implementation of sdf_circle_grad on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a circle with the given
 `radius`, centred on the origin, with its gradient:
@@ -308,7 +455,7 @@ $`4.4 \times 10^{-16}`$, the threshold of
 
 #### `nibe_gpu::sdf::gradient::sdf_circle_grad`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L62" title="View sdf_circle_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L78" title="View sdf_circle_grad on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -319,11 +466,190 @@ public fn sdf_circle_grad(point: vec2f, radius: f32) -> vec3f
 
 </div>
 
+<div id="sdf-gradient--fn-family-sdf_extend_grad"></div>
+
+### sdf_extend_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L259" title="View the first implementation of sdf_extend_grad on GitHub">Source</a></p>
+
+A zero `offset` means the point lies in the box. The function returns
+`sample` unchanged, even for negative distances.
+
+The box must contain the entire shape. This estimate ignores anything
+outside the box, so it gives incorrect results for terrain and shapes cut
+off by the grid.
+
+With an exact `sample`, the estimate outside the box lies between about
+0.707 times the true distance and the true distance, up to rounding. If
+`sample.x` is also nonnegative, `sample.x + length(offset)` is an upper
+bound on the true distance.
+
+Capping grid distances at a maximum still gives a lower bound, but the
+estimate can fall far below the true distance.
+
+An error in the sampled distance changes the estimate by at most that
+amount. Interpolation often overestimates distance and can put the result
+above the true distance. For ray marching, subtract the grid's maximum error
+from the sampled distance first.
+
+The gradient usually has length below 1. Use
+[`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero) for a
+direction. Outside the box, distances below about $`4.4 \times 10^{-16}`$ have no reliable
+direction and give a zero gradient.
+
+<div class="nibe-variants" data-family="sdf_extend_grad" data-axes="dim">
+
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_extend_grad_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::gradient::sdf_extend_grad_2d">
+
+#### `nibe_gpu::sdf::gradient::sdf_extend_grad_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L259" title="View sdf_extend_grad_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_extend_grad_2d(sample: vec3f, offset: vec2f) -> vec3f
+```
+
+Returns the estimated signed distance to a shape stored in a grid and its
+gradient at a point outside the grid, packed as
+`(distance, d/dx, d/dy)`.
+
+First clamp the point to the box whose
+edges pass through the
+outermost sample centres. Read the grid at that clamped point.
+
+- Pass the distance and gradient there as `sample` in `yz`, as returned
+  by
+  [`bilinear_grad`](math.md#math-interpolation--fn-bilinear_grad).
+- For `offset`, subtract the clamped point from the original point. Use grid
+  axes and the same units as the distance. Set each component to exactly
+  zero where clamping left that coordinate unchanged.
+
+Distance varies continuously across the box's
+edges unless the sampled
+distance there is negative. Outside the box, negative `sample.x` acts like
+zero, as if the shape reached the
+edge.
+
+If the input gradient describes the sampled distance, the output gradient
+describes the returned distance. It drops the sampled slope along each
+clamped axis, so it jumps at the box's
+edges.
+
+</div>
+
+<div class="nibe-variant" id="sdf-gradient--fn-sdf_extend_grad_3d" data-dim="3d" data-qualified-name="nibe_gpu::sdf::gradient::sdf_extend_grad_3d">
+
+#### `nibe_gpu::sdf::gradient::sdf_extend_grad_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L469" title="View sdf_extend_grad_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_extend_grad_3d(sample: vec4f, offset: vec3f) -> vec4f
+```
+
+Returns the estimated signed distance to a shape stored in a grid and its
+gradient at a point outside the grid, packed as
+`(distance, d/dx, d/dy, d/dz)`.
+
+First clamp the point to the box whose
+faces pass through the
+outermost sample centres. Read the grid at that clamped point.
+
+- Pass the distance and gradient there as `sample` in `yzw`, as returned
+  by
+  [`trilinear_grad`](math.md#math-interpolation--fn-trilinear_grad).
+- For `offset`, subtract the clamped point from the original point. Use grid
+  axes and the same units as the distance. Set each component to exactly
+  zero where clamping left that coordinate unchanged.
+
+Distance varies continuously across the box's
+faces unless the sampled
+distance there is negative. Outside the box, negative `sample.x` acts like
+zero, as if the shape reached the
+face.
+
+If the input gradient describes the sampled distance, the output gradient
+describes the returned distance. It drops the sampled slope along each
+clamped axis, so it jumps at the box's
+faces.
+
+</div>
+
+</div>
+
+<div id="sdf-gradient--fn-sdf_line_grad"></div>
+
+### sdf_line_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L91" title="View the first implementation of sdf_line_grad on GitHub">Source</a></p>
+
+Returns the signed distance from `point` to an infinite line, with its
+gradient: `(distance, d/dx, d/dy)`. The negative side is a
+half-plane: everything on the side opposite `normal`.
+
+`normal` and `offset` are as in
+[`sdf_line`](sdf.md#sdf-primitives--fn-sdf_line), and the distance
+is the same as it gives. `normal` must have length 1.
+
+The gradient is `normal` everywhere, on both sides.
+
+<div class="nibe-variants" data-family="sdf_line_grad" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::gradient::sdf_line_grad">
+
+#### `nibe_gpu::sdf::gradient::sdf_line_grad`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L91" title="View sdf_line_grad on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_line_grad(point: vec2f, normal: vec2f, offset: f32) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="sdf-gradient--fn-sdf_plane_grad"></div>
+
+### sdf_plane_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L300" title="View the first implementation of sdf_plane_grad on GitHub">Source</a></p>
+
+Returns the signed distance from `point` to an infinite plane, with its
+gradient: `(distance, d/dx, d/dy, d/dz)`. The negative side is a
+half-space: everything on the side opposite `normal`.
+
+`normal` and `offset` are as in
+[`sdf_plane`](sdf.md#sdf-primitives--fn-sdf_plane), and the distance
+is the same as it gives. `normal` must have length 1.
+
+The gradient is `normal` everywhere, on both sides.
+
+<div class="nibe-variants" data-family="sdf_plane_grad" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::gradient::sdf_plane_grad">
+
+#### `nibe_gpu::sdf::gradient::sdf_plane_grad`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L300" title="View sdf_plane_grad on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_plane_grad(point: vec3f, normal: vec3f, offset: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
 <div id="sdf-gradient--fn-family-sdf_rounded_box_grad"></div>
 
 ### sdf_rounded_box_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L95" title="View the first implementation of sdf_rounded_box_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L166" title="View the first implementation of sdf_rounded_box_grad on GitHub">Source</a></p>
 
 `half_extents` and `radius` are as in
 [`sdf_rounded_box`](sdf.md#sdf-primitives--fn-family-sdf_rounded_box), and the
@@ -348,7 +674,7 @@ of the surface.
 
 #### `nibe_gpu::sdf::gradient::sdf_rounded_box_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L95" title="View sdf_rounded_box_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L166" title="View sdf_rounded_box_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -371,7 +697,7 @@ that axis.
 
 #### `nibe_gpu::sdf::gradient::sdf_rounded_box_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L158" title="View sdf_rounded_box_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L376" title="View sdf_rounded_box_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -396,7 +722,7 @@ that axis.
 
 ### sdf_smooth_intersection_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L239" title="View the first implementation of sdf_smooth_intersection_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L594" title="View the first implementation of sdf_smooth_intersection_grad on GitHub">Source</a></p>
 
 Returns a distance bound for the region shared by two shapes, with a
 smooth blend along their join, and its gradient. The distance is the
@@ -419,7 +745,7 @@ a surface normal from it.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L239" title="View sdf_smooth_intersection_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L594" title="View sdf_smooth_intersection_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -444,7 +770,7 @@ same weights.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_intersection_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L344" title="View sdf_smooth_intersection_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L699" title="View sdf_smooth_intersection_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -471,7 +797,7 @@ same weights.
 
 ### sdf_smooth_subtraction_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L275" title="View the first implementation of sdf_smooth_subtraction_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L630" title="View the first implementation of sdf_smooth_subtraction_grad on GitHub">Source</a></p>
 
 Returns a distance bound for a shape with another shape cut out of it,
 with a smooth blend along the cut, and its gradient. `a` is the shape to
@@ -495,7 +821,7 @@ a surface normal from it.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L275" title="View sdf_smooth_subtraction_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L630" title="View sdf_smooth_subtraction_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -520,7 +846,7 @@ same weights.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_subtraction_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L380" title="View sdf_smooth_subtraction_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L735" title="View sdf_smooth_subtraction_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -547,7 +873,7 @@ same weights.
 
 ### sdf_smooth_union_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L204" title="View the first implementation of sdf_smooth_union_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L559" title="View the first implementation of sdf_smooth_union_grad on GitHub">Source</a></p>
 
 Returns a distance bound for two shapes joined with a smooth blend, with
 its gradient. The distance is the same as
@@ -569,7 +895,7 @@ a surface normal from it.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_union_grad_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L204" title="View sdf_smooth_union_grad_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L559" title="View sdf_smooth_union_grad_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -594,7 +920,7 @@ same weights.
 
 #### `nibe_gpu::sdf::gradient::sdf_smooth_union_grad_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L309" title="View sdf_smooth_union_grad_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L664" title="View sdf_smooth_union_grad_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -621,7 +947,7 @@ same weights.
 
 ### sdf_sphere_grad
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L125" title="View the first implementation of sdf_sphere_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L287" title="View the first implementation of sdf_sphere_grad on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a sphere with the given
 `radius`, centred on the origin, with its gradient:
@@ -643,11 +969,72 @@ $`4.4 \times 10^{-16}`$, the threshold of
 
 #### `nibe_gpu::sdf::gradient::sdf_sphere_grad`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L125" title="View sdf_sphere_grad on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L287" title="View sdf_sphere_grad on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn sdf_sphere_grad(point: vec3f, radius: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="sdf-gradient--fn-sdf_torus_grad"></div>
+
+### sdf_torus_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L521" title="View the first implementation of sdf_torus_grad on GitHub">Source</a></p>
+
+Returns the signed distance from `point` to a torus (a ring-shaped tube),
+with its gradient: `(distance, d/dx, d/dy, d/dz)`. The torus is centred on
+the origin with its axis of symmetry along y.
+
+`major_radius` and `minor_radius` are as in
+[`sdf_torus`](sdf.md#sdf-primitives--fn-sdf_torus), and the distance is the
+same as it gives. Both must be nonnegative.
+
+The gradient points from the nearest point of the circle at the tube's
+centre towards `point`. It has unit length, within a few ULP, except where
+that direction is undefined:
+
+- On the y axis, every point of the circle is equally near, and the
+  sideways parts of the gradient are zero. What remains is
+  $`y / \sqrt{y^2 + R^2}`$ along y, where $`R`$ is `major_radius`. It is
+  shorter than 1 unless `major_radius` is zero, and it is zero at the
+  origin.
+- On the circle at the tube's centre, the gradient is zero.
+
+Both exceptions also apply to points closer than about $`4.4 \times 10^{-16}`$ to the axis
+or the circle, the threshold of
+[`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero).
+
+Elsewhere, `point - distance * gradient` is the nearest point of the
+surface when `minor_radius` is no greater than `major_radius`. Where the
+gradient is shorter than 1, that formula does not reach the surface.
+
+When `minor_radius` is greater than `major_radius`, the tube overlaps
+itself near the y axis. Inside the shape, the distance is then only a bound,
+and the gradient can belong to a part of the tube's surface that is buried
+inside the shape. It need not point away from the nearest point of the outer
+surface. Outside the shape, both are still exact.
+
+Close to the circle, rounding can change the direction even when the
+gradient has unit length. Estimate the error by dividing a few ULP of
+`major_radius` by the distance to the circle. In a tube 100,000 times
+thinner than the ring, the direction error at the surface can be about 2%.
+
+<div class="nibe-variants" data-family="sdf_torus_grad" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::gradient::sdf_torus_grad">
+
+#### `nibe_gpu::sdf::gradient::sdf_torus_grad`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/gradient.wesl#L521" title="View sdf_torus_grad on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_torus_grad(point: vec3f, major_radius: f32, minor_radius: f32) -> vec4f
 ```
 
 </div>
@@ -708,14 +1095,44 @@ fn scene(point: vec3f) -> f32 {
 }
 ```
 
+
+<h3 id="sdf-operators-repeat-a-shape-without-mirror-symmetry">Repeat a shape without mirror symmetry</h3>
+
+
+[`sdf_repeat`](sdf.md#sdf-operators--fn-family-sdf_repeat), [`sdf_repeat_limited`](sdf.md#sdf-operators--fn-family-sdf_repeat_limited) and [`sdf_repeat_polar`](sdf.md#sdf-operators--fn-sdf_repeat_polar) pick one
+cell. When a shape is off centre or differs from side to side, the copy in
+another cell can be closer. The candidate functions, such as
+[`sdf_repeat_candidate`](sdf.md#sdf-operators--fn-family-sdf_repeat_candidate), give the few cells that can hold the closest
+copy. Evaluate the shape in each and keep the smallest distance:
+
+```wesl
+import nibe_gpu::sdf::operators::sdf_repeat_candidate_2d;
+import nibe_gpu::sdf::primitives::sdf_round_cone_2d;
+
+// Measure a grid of leaning drops, 2 units apart.
+fn drops(point: vec2f) -> f32 {
+    var distance = 1e30;
+    for (var i = 0u; i < 4u; i++) {
+        let local = sdf_repeat_candidate_2d(point, vec2f(2.0), i).local;
+        let drop = sdf_round_cone_2d(local, vec2f(-0.4), vec2f(0.5, 0.6), 0.4, 0.1);
+        distance = min(distance, drop);
+    }
+    return distance;
+}
+```
+
+If every other copy may be a mirror image, [`sdf_repeat_mirrored`](sdf.md#sdf-operators--fn-family-sdf_repeat_mirrored) needs
+only one evaluation.
+
 <div id="sdf-operators--struct-family-sdfrepeatcell"></div>
 
 ### SdfRepeatCell
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L358" title="View the first implementation of SdfRepeatCell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L416" title="View the first implementation of SdfRepeatCell on GitHub">Source</a></p>
 
 The result from [`sdf_repeat`](sdf.md#sdf-operators--fn-family-sdf_repeat), [`sdf_repeat_limited`](sdf.md#sdf-operators--fn-family-sdf_repeat_limited),
-[`sdf_repeat_mirrored`](sdf.md#sdf-operators--fn-family-sdf_repeat_mirrored) or [`sdf_repeat_limited_mirrored`](sdf.md#sdf-operators--fn-family-sdf_repeat_limited_mirrored), identifying the
+[`sdf_repeat_mirrored`](sdf.md#sdf-operators--fn-family-sdf_repeat_mirrored), [`sdf_repeat_limited_mirrored`](sdf.md#sdf-operators--fn-family-sdf_repeat_limited_mirrored),
+[`sdf_repeat_candidate`](sdf.md#sdf-operators--fn-family-sdf_repeat_candidate) or [`sdf_repeat_limited_candidate`](sdf.md#sdf-operators--fn-family-sdf_repeat_limited_candidate), identifying the
 selected grid cell and locating the point relative to its centre.
 
 <div class="nibe-variants" data-family="SdfRepeatCell" data-axes="dim">
@@ -724,7 +1141,7 @@ selected grid cell and locating the point relative to its centre.
 
 #### `nibe_gpu::sdf::operators::SdfRepeatCell_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L358" title="View SdfRepeatCell_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L416" title="View SdfRepeatCell_2d on GitHub">Source</a></p>
 
 ```wgsl
 public struct SdfRepeatCell_2d {
@@ -752,7 +1169,7 @@ Fields:
 
 #### `nibe_gpu::sdf::operators::SdfRepeatCell_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L630" title="View SdfRepeatCell_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L835" title="View SdfRepeatCell_3d on GitHub">Source</a></p>
 
 ```wgsl
 public struct SdfRepeatCell_3d {
@@ -782,10 +1199,11 @@ Fields:
 
 ### SdfRepeatPolarCell
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L899" title="View the first implementation of SdfRepeatPolarCell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1251" title="View the first implementation of SdfRepeatPolarCell on GitHub">Source</a></p>
 
-The result from [`sdf_repeat_polar`](sdf.md#sdf-operators--fn-sdf_repeat_polar), identifying the selected
-sector and locating the point within it.
+The result from [`sdf_repeat_polar`](sdf.md#sdf-operators--fn-sdf_repeat_polar) or
+[`sdf_repeat_polar_candidate`](sdf.md#sdf-operators--fn-sdf_repeat_polar_candidate), identifying the selected sector and locating
+the point within it.
 
 <div class="nibe-variants" data-family="SdfRepeatPolarCell" data-axes="">
 
@@ -793,7 +1211,7 @@ sector and locating the point within it.
 
 #### `nibe_gpu::sdf::operators::SdfRepeatPolarCell`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L899" title="View SdfRepeatPolarCell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1251" title="View SdfRepeatPolarCell on GitHub">Source</a></p>
 
 ```wgsl
 public struct SdfRepeatPolarCell {
@@ -823,7 +1241,7 @@ Fields:
 
 ### sdf_bend
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1081" title="View the first implementation of sdf_bend on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1490" title="View the first implementation of sdf_bend on GitHub">Source</a></p>
 
 Bending stretches space, so the shape's distance at the returned point
 can exceed the true distance to the bent shape. Divide it by the
@@ -839,7 +1257,7 @@ gives a smaller factor and allows longer steps.
 
 #### `nibe_gpu::sdf::operators::sdf_bend_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1081" title="View sdf_bend_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1490" title="View sdf_bend_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -883,7 +1301,7 @@ $`2^{-22} \cdot |k\,x|`$ radians of error.
 
 #### `nibe_gpu::sdf::operators::sdf_bend_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1132" title="View sdf_bend_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1541" title="View sdf_bend_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -933,7 +1351,7 @@ $`2^{-22} \cdot |k\,x|`$ radians of error.
 
 ### sdf_chamfer_intersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L193" title="View the first implementation of sdf_chamfer_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L220" title="View the first implementation of sdf_chamfer_intersection on GitHub">Source</a></p>
 
 Returns the signed distance for the region shared by two shapes, with
 a flat bevel cutting off the outside edge where their surfaces cross.
@@ -958,7 +1376,7 @@ ray-marching step.
 
 #### `nibe_gpu::sdf::operators::sdf_chamfer_intersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L193" title="View sdf_chamfer_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L220" title="View sdf_chamfer_intersection on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -973,7 +1391,7 @@ public fn sdf_chamfer_intersection(a: f32, b: f32, size: f32) -> f32
 
 ### sdf_chamfer_subtraction
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L219" title="View the first implementation of sdf_chamfer_subtraction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L246" title="View the first implementation of sdf_chamfer_subtraction on GitHub">Source</a></p>
 
 Returns the signed distance for a shape with another shape cut out of
 it, with a flat bevel along the cut where their surfaces cross.
@@ -1002,7 +1420,7 @@ ray-marching step.
 
 #### `nibe_gpu::sdf::operators::sdf_chamfer_subtraction`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L219" title="View sdf_chamfer_subtraction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L246" title="View sdf_chamfer_subtraction on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1017,7 +1435,7 @@ public fn sdf_chamfer_subtraction(a: f32, b: f32, size: f32) -> f32
 
 ### sdf_chamfer_union
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L170" title="View the first implementation of sdf_chamfer_union on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L197" title="View the first implementation of sdf_chamfer_union on GitHub">Source</a></p>
 
 Returns the signed distance for two shapes joined by a flat bevel
 filling the inside corner where their surfaces cross.
@@ -1042,7 +1460,7 @@ ray-marching step.
 
 #### `nibe_gpu::sdf::operators::sdf_chamfer_union`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L170" title="View sdf_chamfer_union on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L197" title="View sdf_chamfer_union on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1053,11 +1471,57 @@ public fn sdf_chamfer_union(a: f32, b: f32, size: f32) -> f32
 
 </div>
 
+<div id="sdf-operators--fn-sdf_extrude"></div>
+
+### sdf_extrude
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L403" title="View the first implementation of sdf_extrude on GitHub">Source</a></p>
+
+Returns the signed distance to a solid made by giving a 2D shape
+a uniform thickness. A circle becomes a cylinder, for example.
+
+Use the same length units for all three arguments. For `distance`,
+project the point onto the shape's plane and measure its signed distance
+to the outline there, negative inside. `height` is the point's signed
+distance from the plane.
+
+The solid extends `half_height` on each side of the plane, with flat
+ends. `half_height` must be nonnegative. Zero gives a flat shape, so
+the result is never negative.
+
+This cylinder extends from y = 0 to y = 3. Subtracting 1.5 from
+`point.y` measures height from the middle of the cylinder.
+
+```wesl
+let circle = sdf_circle(point.xz, 1.0);
+let cylinder = sdf_extrude(circle, point.y - 1.5, 1.5);
+```
+
+An exact 2D distance gives an exact 3D distance both inside and
+outside the solid. A 2D distance bound gives a 3D distance bound.
+
+<div class="nibe-variants" data-family="sdf_extrude" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::operators::sdf_extrude">
+
+#### `nibe_gpu::sdf::operators::sdf_extrude`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L403" title="View sdf_extrude on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_extrude(distance: f32, height: f32, half_height: f32) -> f32
+```
+
+</div>
+
+</div>
+
 <div id="sdf-operators--fn-sdf_fillet_intersection"></div>
 
 ### sdf_fillet_intersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L287" title="View the first implementation of sdf_fillet_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L314" title="View the first implementation of sdf_fillet_intersection on GitHub">Source</a></p>
 
 Returns the signed distance for the region shared by two shapes, with
 a rounded fillet replacing the outside edge where their surfaces cross.
@@ -1094,7 +1558,7 @@ curvature: larger fillets are less accurate.
 
 #### `nibe_gpu::sdf::operators::sdf_fillet_intersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L287" title="View sdf_fillet_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L314" title="View sdf_fillet_intersection on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1109,7 +1573,7 @@ public fn sdf_fillet_intersection(a: f32, b: f32, radius: f32) -> f32
 
 ### sdf_fillet_subtraction
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L317" title="View the first implementation of sdf_fillet_subtraction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L344" title="View the first implementation of sdf_fillet_subtraction on GitHub">Source</a></p>
 
 Returns the signed distance for a shape with another shape cut out of
 it, with a rounded fillet replacing the edge where the cut meets the
@@ -1140,7 +1604,7 @@ ray-marching steps.
 
 #### `nibe_gpu::sdf::operators::sdf_fillet_subtraction`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L317" title="View sdf_fillet_subtraction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L344" title="View sdf_fillet_subtraction on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1155,7 +1619,7 @@ public fn sdf_fillet_subtraction(a: f32, b: f32, radius: f32) -> f32
 
 ### sdf_fillet_union
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L251" title="View the first implementation of sdf_fillet_union on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L278" title="View the first implementation of sdf_fillet_union on GitHub">Source</a></p>
 
 Returns the signed distance for two shapes joined by a rounded fillet
 filling the inside corner where their surfaces cross.
@@ -1191,7 +1655,7 @@ curvature: larger fillets are less accurate.
 
 #### `nibe_gpu::sdf::operators::sdf_fillet_union`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L251" title="View sdf_fillet_union on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L278" title="View sdf_fillet_union on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1206,7 +1670,7 @@ public fn sdf_fillet_union(a: f32, b: f32, radius: f32) -> f32
 
 ### sdf_mirror
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L620" title="View the first implementation of sdf_mirror on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L824" title="View the first implementation of sdf_mirror on GitHub">Source</a></p>
 
 <div class="nibe-variants" data-family="sdf_mirror" data-axes="dim">
 
@@ -1214,7 +1678,7 @@ public fn sdf_fillet_union(a: f32, b: f32, radius: f32) -> f32
 
 #### `nibe_gpu::sdf::operators::sdf_mirror_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L620" title="View sdf_mirror_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L824" title="View sdf_mirror_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1250,7 +1714,7 @@ In that case, the distance is a bound.
 
 #### `nibe_gpu::sdf::operators::sdf_mirror_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L892" title="View sdf_mirror_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1243" title="View sdf_mirror_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1288,7 +1752,7 @@ In that case, the distance is a bound.
 
 ### sdf_repeat
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L408" title="View the first implementation of sdf_repeat on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L468" title="View the first implementation of sdf_repeat on GitHub">Source</a></p>
 
 Returns the selected cell in an infinite grid and `point`'s coordinates
 relative to its centre. Evaluate a shape's distance at the returned
@@ -1327,13 +1791,15 @@ copies meet, even when that join is inside the combined shape.
 If these conditions are not met, a neighbouring copy may be closer
 than the selected copy, so distances may be too large.
 
+For a shape without that symmetry, use [`sdf_repeat_candidate`](sdf.md#sdf-operators--fn-family-sdf_repeat_candidate).
+
 <div class="nibe-variants" data-family="sdf_repeat" data-axes="dim">
 
 <div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_2d">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L408" title="View sdf_repeat_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L468" title="View sdf_repeat_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1346,7 +1812,7 @@ public fn sdf_repeat_2d(point: vec2f, cell: vec2f) -> SdfRepeatCell_2d
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L680" title="View sdf_repeat_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L887" title="View sdf_repeat_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1357,11 +1823,92 @@ public fn sdf_repeat_3d(point: vec3f, cell: vec3f) -> SdfRepeatCell_3d
 
 </div>
 
+<div id="sdf-operators--fn-family-sdf_repeat_candidate"></div>
+
+### sdf_repeat_candidate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L714" title="View the first implementation of sdf_repeat_candidate on GitHub">Source</a></p>
+
+Returns one of the cells of an infinite grid that can hold the copy of a
+shape closest to `point`, and `point`'s coordinates relative to that cell's
+centre. Use it to repeat a shape without mirror symmetry, for which the
+single cell from [`sdf_repeat`](sdf.md#sdf-operators--fn-family-sdf_repeat) is not enough.
+
+Call it once for each candidate, which `i` selects. Evaluate the shape at the
+returned `local` coordinates of every candidate and take the smallest
+distance. The `index` of the closest one can give each copy its own colour or
+material.
+
+The candidates are the cells whose centres surround `point`. Their order
+says nothing about which is closest.
+
+`cell` sets the spacing and the numbering, and limits `point`, as for
+`sdf_repeat`. As there, each `local` coordinate has a rounding error of about
+one ULP at the size of the matching `point` component.
+
+With an exact shape distance, the smallest distance is exact when the shape
+fits strictly inside one cell, without touching its boundary. The shape
+needs no symmetry and can be anywhere in the cell.
+
+If the shape touches the cell boundary, neighbouring copies can meet there.
+Distances remain exact outside the combined shape, but are zero where
+copies meet, even when that join is inside the combined shape. If the
+shape crosses the boundary, the closest copy can be in a cell that is not
+among the candidates, so distances may be too large.
+
+For a shape that reaches past its cell, find the cells yourself instead.
+Along each axis, let `h` be the farthest the shape reaches from the centre of
+its cell, and `s` the size of the spacing. Check the `ceil(2 * h / s) + 1`
+cells whose centres are closest to `point` along that axis, in every
+combination across the axes. Where copies overlap, the smallest distance is a
+bound inside the combined shape.
+
+The shape must be the same in every cell. If it varies with `index`, the
+closest copy can also be in another cell. While every copy stays inside its
+own cell, those other cells are at least half a cell away. Take the smaller
+of the result and half the smallest component of `abs(cell)` to get a bound.
+
+<div class="nibe-variants" data-family="sdf_repeat_candidate" data-axes="dim">
+
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_candidate_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_candidate_2d">
+
+#### `nibe_gpu::sdf::operators::sdf_repeat_candidate_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L714" title="View sdf_repeat_candidate_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_repeat_candidate_2d(point: vec2f, cell: vec2f, i: u32) -> SdfRepeatCell_2d
+```
+
+There are 4 candidates, with `i` from 0 to 3. A larger `i` starts again from the
+first, so 4 selects the same cell as 0.
+
+</div>
+
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_candidate_3d" data-dim="3d" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_candidate_3d">
+
+#### `nibe_gpu::sdf::operators::sdf_repeat_candidate_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1133" title="View sdf_repeat_candidate_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_repeat_candidate_3d(point: vec3f, cell: vec3f, i: u32) -> SdfRepeatCell_3d
+```
+
+There are 8 candidates, with `i` from 0 to 7. A larger `i` starts again from the
+first, so 8 selects the same cell as 0.
+
+</div>
+
+</div>
+
 <div id="sdf-operators--fn-family-sdf_repeat_limited"></div>
 
 ### sdf_repeat_limited
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L514" title="View the first implementation of sdf_repeat_limited on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L582" title="View the first implementation of sdf_repeat_limited on GitHub">Source</a></p>
 
 Returns the nearest cell in a finite grid and `point`'s coordinates
 relative to its centre. Evaluate a shape's distance at the returned
@@ -1406,13 +1953,21 @@ copies meet, even when that join is inside the combined shape.
 If these conditions are not met, a neighbouring copy may be closer
 than the selected copy, so distances may be too large.
 
+For a shape without that symmetry, use [`sdf_repeat_limited_candidate`](sdf.md#sdf-operators--fn-family-sdf_repeat_limited_candidate).
+
+Known issue: on NVIDIA GPUs with Vulkan, a point near the grid centre
+can select a neighbouring cell when an axis has close to $`2^{24}`$ cells
+and both `point` and `count` are shader constants. Reading the inputs
+from a buffer avoided the error. See
+[known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
+
 <div class="nibe-variants" data-family="sdf_repeat_limited" data-axes="dim">
 
 <div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_limited_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_2d">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_limited_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L514" title="View sdf_repeat_limited_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L582" title="View sdf_repeat_limited_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1425,7 +1980,7 @@ public fn sdf_repeat_limited_2d(point: vec2f, cell: vec2f, count: vec2u) -> SdfR
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_limited_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L786" title="View sdf_repeat_limited_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1001" title="View sdf_repeat_limited_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1436,11 +1991,101 @@ public fn sdf_repeat_limited_3d(point: vec3f, cell: vec3f, count: vec3u) -> SdfR
 
 </div>
 
+<div id="sdf-operators--fn-family-sdf_repeat_limited_candidate"></div>
+
+### sdf_repeat_limited_candidate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L779" title="View the first implementation of sdf_repeat_limited_candidate on GitHub">Source</a></p>
+
+Returns one of the cells of a finite grid that can hold the copy of a shape
+closest to `point`, and `point`'s coordinates relative to that cell's centre.
+Use it to repeat a shape without mirror symmetry `count` times along each
+axis, for which the single cell from [`sdf_repeat_limited`](sdf.md#sdf-operators--fn-family-sdf_repeat_limited) is not enough.
+
+Call it once for each candidate, which `i` selects. Evaluate the shape at the
+returned `local` coordinates of every candidate and take the smallest
+distance. The `index` of the closest one can give each copy its own colour or
+material.
+
+The candidates are the cells whose centres surround `point`. Beyond the
+outermost centres, the edge cell stands in for the missing one, so the same
+cell can appear more than once. The order of the candidates says nothing
+about which is closest.
+
+`cell` and `count` set the spacing, size and numbering of the grid, as for
+`sdf_repeat_limited`. As there, each `local` coordinate has a rounding error
+of about one ULP at the size of the matching `point` component.
+
+With an exact shape distance, the smallest distance is exact when the shape
+fits strictly inside one cell, without touching its boundary. The shape
+needs no symmetry and can be anywhere in the cell.
+
+If the shape touches the cell boundary, neighbouring copies can meet there.
+Distances remain exact outside the combined shape, but are zero where
+copies meet, even when that join is inside the combined shape. If the
+shape crosses the boundary, the closest copy can be in a cell that is not
+among the candidates, so distances may be too large.
+
+For a shape that reaches past its cell, find the cells yourself instead.
+Along each axis, let `h` be the farthest the shape reaches from the centre of
+its cell, and `s` the size of the spacing. Check the `ceil(2 * h / s) + 1`
+cells whose centres are closest to `point` along that axis, in every
+combination across the axes. Where copies overlap, the smallest distance is a
+bound inside the combined shape.
+
+The shape must be the same in every cell. If it varies with `index`, the
+closest copy can also be in another cell. While every copy stays inside its
+own cell, those other cells are at least half a cell away. Take the smaller
+of the result and half the smallest component of `abs(cell)` to get a bound.
+
+These guarantees also hold for points beyond the grid.
+
+This function has not been tested on NVIDIA GPUs with Vulkan, where
+`sdf_repeat_limited` has a
+[known issue](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan)
+with constant inputs and very large grids.
+
+<div class="nibe-variants" data-family="sdf_repeat_limited_candidate" data-axes="dim">
+
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_limited_candidate_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_candidate_2d">
+
+#### `nibe_gpu::sdf::operators::sdf_repeat_limited_candidate_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L779" title="View sdf_repeat_limited_candidate_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_repeat_limited_candidate_2d(point: vec2f, cell: vec2f, count: vec2u, i: u32) -> SdfRepeatCell_2d
+```
+
+There are 4 candidates, with `i` from 0 to 3. A larger `i` starts again from the
+first, so 4 selects the same cell as 0.
+
+</div>
+
+<div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_limited_candidate_3d" data-dim="3d" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_candidate_3d">
+
+#### `nibe_gpu::sdf::operators::sdf_repeat_limited_candidate_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1198" title="View sdf_repeat_limited_candidate_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_repeat_limited_candidate_3d(point: vec3f, cell: vec3f, count: vec3u, i: u32) -> SdfRepeatCell_3d
+```
+
+There are 8 candidates, with `i` from 0 to 7. A larger `i` starts again from the
+first, so 8 selects the same cell as 0.
+
+</div>
+
+</div>
+
 <div id="sdf-operators--fn-family-sdf_repeat_limited_mirrored"></div>
 
 ### sdf_repeat_limited_mirrored
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L583" title="View the first implementation of sdf_repeat_limited_mirrored on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L658" title="View the first implementation of sdf_repeat_limited_mirrored on GitHub">Source</a></p>
 
 Returns the nearest cell in a finite grid and `point`'s coordinates
 relative to its centre, mirrored in every other cell. Evaluate a shape's
@@ -1493,13 +2138,20 @@ the part inside each cell and its mirror images remain. In that case,
 the distance is a bound. The grid's outer faces do not fold the shape,
 so edge copies keep any part that extends beyond the grid.
 
+Known issue: this function selects cells the same way as
+[`sdf_repeat_limited`](sdf.md#sdf-operators--fn-family-sdf_repeat_limited), which can pick a neighbouring cell near the grid
+centre on NVIDIA GPUs with Vulkan. This can happen with constant `point`
+and `count` and close to $`2^{24}`$ cells along an axis. No incorrect result
+has been observed for the mirrored version. See
+[known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
+
 <div class="nibe-variants" data-family="sdf_repeat_limited_mirrored" data-axes="dim">
 
 <div class="nibe-variant" id="sdf-operators--fn-sdf_repeat_limited_mirrored_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_limited_mirrored_2d">
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_limited_mirrored_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L583" title="View sdf_repeat_limited_mirrored_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L658" title="View sdf_repeat_limited_mirrored_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1512,7 +2164,7 @@ public fn sdf_repeat_limited_mirrored_2d(point: vec2f, cell: vec2f, count: vec2u
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_limited_mirrored_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L855" title="View sdf_repeat_limited_mirrored_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1077" title="View sdf_repeat_limited_mirrored_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1527,7 +2179,7 @@ public fn sdf_repeat_limited_mirrored_3d(point: vec3f, cell: vec3f, count: vec3u
 
 ### sdf_repeat_mirrored
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L462" title="View the first implementation of sdf_repeat_mirrored on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L522" title="View the first implementation of sdf_repeat_mirrored on GitHub">Source</a></p>
 
 Returns the selected cell in an infinite grid and `point`'s coordinates
 relative to its centre, mirrored in every other cell. Evaluate a shape's
@@ -1582,7 +2234,7 @@ mirror images remain. In that case, the distance is a bound.
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_mirrored_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L462" title="View sdf_repeat_mirrored_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L522" title="View sdf_repeat_mirrored_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1595,7 +2247,7 @@ public fn sdf_repeat_mirrored_2d(point: vec2f, cell: vec2f) -> SdfRepeatCell_2d
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_mirrored_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L734" title="View sdf_repeat_mirrored_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L941" title="View sdf_repeat_mirrored_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1610,7 +2262,7 @@ public fn sdf_repeat_mirrored_3d(point: vec3f, cell: vec3f) -> SdfRepeatCell_3d
 
 ### sdf_repeat_polar
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L958" title="View the first implementation of sdf_repeat_polar on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1312" title="View the first implementation of sdf_repeat_polar on GitHub">Source</a></p>
 
 Returns the selected sector when the plane is divided into `count` equal
 angular sectors around the origin, and `point` rotated into sector 0.
@@ -1630,8 +2282,8 @@ as `point.xz` to repeat around the y axis, and rebuild the 3D point from
 The origin selects sector 0 and has `local` coordinates of zero.
 `local` is `point` rotated by $`-2\pi \cdot \text{index} / \text{count}`$
 radians. Rotations by a multiple of a quarter turn are exact. Otherwise,
-each component is within about $`2^{-10}`$ times the length of `point`
-of the exact value, from WGSL's accuracy bound for `sin` and `cos`.
+expect an absolute error of about $`2^{-20}`$ times the length of `point`
+or less in each component of `local`.
 
 The sector is chosen from `point`'s angle as computed by
 [`complex_arg`](math.md#math-complex--fn-complex_arg) from
@@ -1655,6 +2307,8 @@ copies meet, even when that join is inside the combined shape.
 If these conditions are not met, a neighbouring copy may be closer
 than the selected copy, so distances may be too large.
 
+For a shape without that symmetry, use [`sdf_repeat_polar_candidate`](sdf.md#sdf-operators--fn-sdf_repeat_polar_candidate).
+
 Known issue: on Metal through wgpu, shaders are compiled with fast math
 enabled, so the accuracy bound of `complex_arg` is not guaranteed. A point
 near a sector boundary may then get a different `index`, with `local` in
@@ -1667,7 +2321,7 @@ the matching sector. See
 
 #### `nibe_gpu::sdf::operators::sdf_repeat_polar`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L958" title="View sdf_repeat_polar on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1312" title="View sdf_repeat_polar on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1678,11 +2332,67 @@ public fn sdf_repeat_polar(point: vec2f, count: u32) -> SdfRepeatPolarCell
 
 </div>
 
+<div id="sdf-operators--fn-sdf_repeat_polar_candidate"></div>
+
+### sdf_repeat_polar_candidate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1363" title="View the first implementation of sdf_repeat_polar_candidate on GitHub">Source</a></p>
+
+Returns one of the two sectors that can hold the copy of a shape closest to
+`point` when the plane is divided into `count` equal angular sectors around
+the origin, and `point` rotated from that sector into sector 0. Use it to
+repeat a shape without mirror symmetry, for which the single sector from
+[`sdf_repeat_polar`](sdf.md#sdf-operators--fn-sdf_repeat_polar) is not enough.
+
+`i` selects the candidate: 0 for the sector that contains `point`, as
+`sdf_repeat_polar` returns it, and 1 for the sector next to it on the
+side where `point` lies. Evaluate the shape at the returned `local`
+coordinates of both and take the smaller distance. The `index` of the
+closer one can give each copy its own colour or material. Any other even `i`
+gives the same result as 0, and any other odd `i` the same as 1.
+
+Sectors are numbered as for `sdf_repeat_polar`, and each component of `local`
+has the same error as there. `count` must be from 1 to $`2^{24}`$, inclusive. With
+a count of 1, both candidates are sector 0.
+
+With an exact shape distance, the smaller distance is exact when the shape
+fits strictly inside sector 0, without touching its boundary, and `count`
+is at most 8192. The shape needs no symmetry and can be anywhere in the
+sector. With more sectors, the error in `point`'s angle can exceed half a
+sector, so both candidates can miss the closest copy.
+
+If the shape touches the sector boundary, neighbouring copies can meet
+there. Distances remain exact outside the combined shape, but are zero
+where copies meet, even when that join is inside the combined shape. If the
+shape crosses the boundary, or varies with `index`, the closest copy can be
+in another sector, so distances may be too large.
+
+Known issue: on Metal through wgpu, the error of the angle is not
+guaranteed, as for `sdf_repeat_polar`, so neither is the limit of 8192
+sectors. See [known issues](../known_issues.md#fast-math-on-metal).
+
+<div class="nibe-variants" data-family="sdf_repeat_polar_candidate" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::operators::sdf_repeat_polar_candidate">
+
+#### `nibe_gpu::sdf::operators::sdf_repeat_polar_candidate`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1363" title="View sdf_repeat_polar_candidate on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_repeat_polar_candidate(point: vec2f, count: u32, i: u32) -> SdfRepeatPolarCell
+```
+
+</div>
+
+</div>
+
 <div id="sdf-operators--fn-sdf_round"></div>
 
 ### sdf_round
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L334" title="View the first implementation of sdf_round on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L361" title="View the first implementation of sdf_round on GitHub">Source</a></p>
 
 Returns the signed distance for a shape expanded outward by `radius`,
 rounding its edges and corners. `distance` is the signed distance to
@@ -1703,7 +2413,7 @@ shape and a bound inside.
 
 #### `nibe_gpu::sdf::operators::sdf_round`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L334" title="View sdf_round on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L361" title="View sdf_round on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1718,7 +2428,7 @@ public fn sdf_round(distance: f32, radius: f32) -> f32
 
 ### sdf_shell
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L349" title="View the first implementation of sdf_shell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L376" title="View the first implementation of sdf_shell on GitHub">Source</a></p>
 
 Returns the signed distance for a hollow shell around a shape's surface.
 `distance` is the signed distance to the original shape.
@@ -1737,7 +2447,7 @@ and a bound inside its wall.
 
 #### `nibe_gpu::sdf::operators::sdf_shell`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L349" title="View sdf_shell on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L376" title="View sdf_shell on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1752,7 +2462,7 @@ public fn sdf_shell(distance: f32, half_thickness: f32) -> f32
 
 ### sdf_smooth_intersection
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L88" title="View the first implementation of sdf_smooth_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L115" title="View the first implementation of sdf_smooth_intersection on GitHub">Source</a></p>
 
 Returns a distance bound for the region shared by two shapes, with a
 smooth blend along their join. `a` and `b` are their signed distances
@@ -1769,7 +2479,7 @@ from `max(a, b)` by up to `width / 4`, reached when `a` equals `b`.
 
 #### `nibe_gpu::sdf::operators::sdf_smooth_intersection`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L88" title="View sdf_smooth_intersection on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L115" title="View sdf_smooth_intersection on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1784,7 +2494,7 @@ public fn sdf_smooth_intersection(a: f32, b: f32, width: f32) -> f32
 
 ### sdf_smooth_intersection_blend
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L133" title="View the first implementation of sdf_smooth_intersection_blend on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L160" title="View the first implementation of sdf_smooth_intersection_blend on GitHub">Source</a></p>
 
 Returns a material blend factor for [`sdf_smooth_intersection`](sdf.md#sdf-operators--fn-sdf_smooth_intersection):
 0 selects shape `a`, 1 selects shape `b`, and values between them mix
@@ -1802,7 +2512,7 @@ The factor is 0 when `b <= a - width`, 1 when `a <= b - width`, and
 
 #### `nibe_gpu::sdf::operators::sdf_smooth_intersection_blend`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L133" title="View sdf_smooth_intersection_blend on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L160" title="View sdf_smooth_intersection_blend on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1817,7 +2527,7 @@ public fn sdf_smooth_intersection_blend(a: f32, b: f32, width: f32) -> f32
 
 ### sdf_smooth_subtraction
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L104" title="View the first implementation of sdf_smooth_subtraction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L131" title="View the first implementation of sdf_smooth_subtraction on GitHub">Source</a></p>
 
 Returns a distance bound for a shape with another shape cut out of it,
 with a smooth blend along the cut. `a` is the signed distance to the
@@ -1835,7 +2545,7 @@ at least `width`, the result is `max(a, -b)`.
 
 #### `nibe_gpu::sdf::operators::sdf_smooth_subtraction`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L104" title="View sdf_smooth_subtraction on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L131" title="View sdf_smooth_subtraction on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1850,7 +2560,7 @@ public fn sdf_smooth_subtraction(a: f32, b: f32, width: f32) -> f32
 
 ### sdf_smooth_subtraction_blend
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L149" title="View the first implementation of sdf_smooth_subtraction_blend on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L176" title="View the first implementation of sdf_smooth_subtraction_blend on GitHub">Source</a></p>
 
 Returns a material blend factor for [`sdf_smooth_subtraction`](sdf.md#sdf-operators--fn-sdf_smooth_subtraction):
 0 selects the surface of shape `a`, and 1 selects the cut made by
@@ -1869,7 +2579,7 @@ The factor is 0 when `-b <= a - width`, 1 when `a <= -b - width`, and
 
 #### `nibe_gpu::sdf::operators::sdf_smooth_subtraction_blend`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L149" title="View sdf_smooth_subtraction_blend on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L176" title="View sdf_smooth_subtraction_blend on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1884,7 +2594,7 @@ public fn sdf_smooth_subtraction_blend(a: f32, b: f32, width: f32) -> f32
 
 ### sdf_smooth_union
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L73" title="View the first implementation of sdf_smooth_union on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L100" title="View the first implementation of sdf_smooth_union on GitHub">Source</a></p>
 
 Returns a distance bound for two shapes joined with a smooth blend.
 `a` and `b` are their signed distances at the same point.
@@ -1904,7 +2614,7 @@ can change the final shape.
 
 #### `nibe_gpu::sdf::operators::sdf_smooth_union`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L73" title="View sdf_smooth_union on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L100" title="View sdf_smooth_union on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1919,7 +2629,7 @@ public fn sdf_smooth_union(a: f32, b: f32, width: f32) -> f32
 
 ### sdf_smooth_union_blend
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L118" title="View the first implementation of sdf_smooth_union_blend on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L145" title="View the first implementation of sdf_smooth_union_blend on GitHub">Source</a></p>
 
 Returns a material blend factor for [`sdf_smooth_union`](sdf.md#sdf-operators--fn-sdf_smooth_union): 0 selects
 shape `a`, 1 selects shape `b`, and values between them mix the two.
@@ -1937,7 +2647,7 @@ The factor is 0 when `a <= b - width`, 1 when `b <= a - width`, and
 
 #### `nibe_gpu::sdf::operators::sdf_smooth_union_blend`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L118" title="View sdf_smooth_union_blend on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L145" title="View sdf_smooth_union_blend on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1952,7 +2662,7 @@ public fn sdf_smooth_union_blend(a: f32, b: f32, width: f32) -> f32
 
 ### sdf_twist
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1030" title="View the first implementation of sdf_twist on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1439" title="View the first implementation of sdf_twist on GitHub">Source</a></p>
 
 Returns `point` rotated about `axis` by an angle that grows along the
 axis. Evaluate a shape's distance at the returned coordinates to twist
@@ -2008,7 +2718,7 @@ origin may leave a point nearly unrotated.
 
 #### `nibe_gpu::sdf::operators::sdf_twist`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1030" title="View sdf_twist on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/operators.wesl#L1439" title="View sdf_twist on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2028,6 +2738,41 @@ Distances are negative inside, zero on the surface and positive outside.
 Rounding near the surface can change the sign. Very small exterior
 distances can round to zero when offset components smaller than $`2^{-63}`$
 in magnitude have squares that flush to zero.
+
+<div id="sdf-polyhedra--fn-sdf_dodecahedron"></div>
+
+### sdf_dodecahedron
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/polyhedra.wesl#L90" title="View the first implementation of sdf_dodecahedron on GitHub">Source</a></p>
+
+Returns the signed distance from `point` to a regular dodecahedron centred
+on the origin. Its vertices are `(±1, ±1, ±1)`, and `(±1/φ, 0, ±φ)` and
+their cyclic permutations, with independent signs and φ the golden ratio.
+Scale each vertex by `radius / sqrt(3)`.
+
+Each vertex points in the same direction as the centre of a face of
+[`sdf_icosahedron`](sdf.md#sdf-polyhedra--fn-sdf_icosahedron), and each face centre in the same direction as one of
+its vertices.
+
+`radius` is the nonnegative distance to each vertex from the origin.
+Zero gives the distance to the origin.
+
+<div class="nibe-variants" data-family="sdf_dodecahedron" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::polyhedra::sdf_dodecahedron">
+
+#### `nibe_gpu::sdf::polyhedra::sdf_dodecahedron`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/polyhedra.wesl#L90" title="View sdf_dodecahedron on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_dodecahedron(point: vec3f, radius: f32) -> f32
+```
+
+</div>
+
+</div>
 
 <div id="sdf-polyhedra--fn-sdf_icosahedron"></div>
 
@@ -2113,8 +2858,8 @@ explains.
 
 Most shapes are centred on the origin and aligned with the axes.
 
-- Shapes with an axis, such as the torus, capped torus, capped cone, prisms
-  and cylinders without endpoints, run along y.
+- Shapes with an axis, such as the torus, capped torus, capped cone,
+  spheroid, prisms and cylinders without endpoints, run along y.
 - The square pyramid stands on the origin with its apex on the +y axis.
 - The capsule, round cone, oriented box and oriented cylinder take endpoints
   `a` and `b` in the same frame as `point`.
@@ -2153,7 +2898,7 @@ large compared with the small distance being measured.
 
 ### sdf_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L79" title="View the first implementation of sdf_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L80" title="View the first implementation of sdf_box on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an axis-aligned box.
 `half_extents` gives the distance from its centre at the origin to each
@@ -2168,7 +2913,7 @@ makes the box flat, with no interior and no negative distances.
 
 #### `nibe_gpu::sdf::primitives::sdf_box_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L79" title="View sdf_box_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L80" title="View sdf_box_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2181,7 +2926,7 @@ public fn sdf_box_2d(point: vec2f, half_extents: vec2f) -> f32
 
 #### `nibe_gpu::sdf::primitives::sdf_box_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L210" title="View sdf_box_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L211" title="View sdf_box_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2196,7 +2941,7 @@ public fn sdf_box_3d(point: vec3f, half_extents: vec3f) -> f32
 
 ### sdf_box_frame
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L638" title="View the first implementation of sdf_box_frame on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L631" title="View the first implementation of sdf_box_frame on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to the frame of a box: its
 twelve edges, each a solid bar with a square cross-section, and no
@@ -2229,7 +2974,7 @@ The result is exact outside the frame and a bound inside it:
 
 #### `nibe_gpu::sdf::primitives::sdf_box_frame`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L638" title="View sdf_box_frame on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L631" title="View sdf_box_frame on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2244,7 +2989,7 @@ public fn sdf_box_frame(point: vec3f, half_extents: vec3f, half_thickness: f32) 
 
 ### sdf_capped_cone
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L468" title="View the first implementation of sdf_capped_cone on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L461" title="View the first implementation of sdf_capped_cone on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cone with flat ends,
 cut off at both ends. It is centred on the origin with its axis along y.
@@ -2268,7 +3013,7 @@ For rounded ends, use [`sdf_round_cone_3d`](sdf.md#sdf-primitives--fn-sdf_round_
 
 #### `nibe_gpu::sdf::primitives::sdf_capped_cone`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L468" title="View sdf_capped_cone on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L461" title="View sdf_capped_cone on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2283,7 +3028,7 @@ public fn sdf_capped_cone(point: vec3f, bottom_radius: f32, top_radius: f32, hal
 
 ### sdf_capped_cylinder
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L388" title="View the first implementation of sdf_capped_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L381" title="View the first implementation of sdf_capped_cylinder on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cylinder with flat ends.
 The cylinder is centred on the origin with its axis along y.
@@ -2298,7 +3043,7 @@ full height is twice `half_height`. Both parameters must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_capped_cylinder`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L388" title="View sdf_capped_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L381" title="View sdf_capped_cylinder on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2313,7 +3058,7 @@ public fn sdf_capped_cylinder(point: vec3f, radius: f32, half_height: f32) -> f3
 
 ### sdf_capped_torus
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L362" title="View the first implementation of sdf_capped_torus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L355" title="View the first implementation of sdf_capped_torus on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a capped torus: part of a
 torus, cut off with rounded ends. It is centred on the origin with its
@@ -2341,7 +3086,7 @@ otherwise it is a bound.
 
 #### `nibe_gpu::sdf::primitives::sdf_capped_torus`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L362" title="View sdf_capped_torus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L355" title="View sdf_capped_torus on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2356,7 +3101,7 @@ public fn sdf_capped_torus(point: vec3f, major_radius: f32, minor_radius: f32, h
 
 ### sdf_capsule
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L130" title="View the first implementation of sdf_capsule on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L131" title="View the first implementation of sdf_capsule on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a capsule, a segment with
 rounded ends. The capsule contains all points within `radius` of the
@@ -2371,7 +3116,7 @@ segment, with no negative results.
 
 #### `nibe_gpu::sdf::primitives::sdf_capsule_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L130" title="View sdf_capsule_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L131" title="View sdf_capsule_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2387,7 +3132,7 @@ the result is the distance to a circle of `radius` centred on `a`.
 
 #### `nibe_gpu::sdf::primitives::sdf_capsule_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L258" title="View sdf_capsule_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L259" title="View sdf_capsule_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2405,7 +3150,7 @@ the result is the distance to a sphere of `radius` centred on `a`.
 
 ### sdf_circle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L66" title="View the first implementation of sdf_circle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L67" title="View the first implementation of sdf_circle on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a circle with the given
 `radius`, centred on the origin.
@@ -2420,7 +3165,7 @@ is positive everywhere and is not a distance to a shape.
 
 #### `nibe_gpu::sdf::primitives::sdf_circle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L66" title="View sdf_circle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L67" title="View sdf_circle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2431,11 +3176,52 @@ public fn sdf_circle(point: vec2f, radius: f32) -> f32
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_ellipse"></div>
+
+### sdf_ellipse
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L715" title="View the first implementation of sdf_ellipse on GitHub">Source</a></p>
+
+Returns the signed distance from `point` to an ellipse centred on the
+origin and aligned with the axes. `radii` gives the distance from the
+centre to the outline along x and along y.
+
+Both components of `radii` must be nonnegative, and at least one must be
+positive. Either can be the larger one.
+
+- Equal radii give a circle, for which [`sdf_circle`](sdf.md#sdf-primitives--fn-sdf_circle) is much cheaper.
+- One zero radius gives the distance to the segment along the other axis,
+  with no negative results apart from rounding.
+
+On an Apple M1 Max, the error is at most about $`2^{-21}`$ times the largest of
+the two radii and the magnitudes of the two coordinates of `point`, for
+radii up to $`2^{30}`$ times each other. This covers points on the axes, at the
+centre, next to the outline and far away. Other GPUs may round differently.
+
+For the matching 3D shape, use [`sdf_spheroid`](sdf.md#sdf-primitives--fn-sdf_spheroid).
+
+<div class="nibe-variants" data-family="sdf_ellipse" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_ellipse">
+
+#### `nibe_gpu::sdf::primitives::sdf_ellipse`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L715" title="View sdf_ellipse on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_ellipse(point: vec2f, radii: vec2f) -> f32
+```
+
+</div>
+
+</div>
+
 <div id="sdf-primitives--fn-sdf_ellipsoid"></div>
 
 ### sdf_ellipsoid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L684" title="View the first implementation of sdf_ellipsoid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L681" title="View the first implementation of sdf_ellipsoid on GitHub">Source</a></p>
 
 Returns a signed distance bound from `point` to an ellipsoid centred on
 the origin and aligned with the axes. `radii` gives the distance from
@@ -2460,13 +3246,17 @@ The result's gradient keeps its direction and changes length as it crosses
 the surface. For the most consistent normals, estimate them from points
 just outside, as a ray march does.
 
+When the x and z radii are equal, [`sdf_spheroid`](sdf.md#sdf-primitives--fn-sdf_spheroid) gives the exact distance.
+When another two are equal, reorder the coordinates of `point` so that the
+third axis becomes y. For an ellipse in 2D, use [`sdf_ellipse`](sdf.md#sdf-primitives--fn-sdf_ellipse).
+
 <div class="nibe-variants" data-family="sdf_ellipsoid" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_ellipsoid">
 
 #### `nibe_gpu::sdf::primitives::sdf_ellipsoid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L684" title="View sdf_ellipsoid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L681" title="View sdf_ellipsoid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2481,7 +3271,7 @@ public fn sdf_ellipsoid(point: vec3f, radii: vec3f) -> f32
 
 ### sdf_equilateral_triangle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L862" title="View the first implementation of sdf_equilateral_triangle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L976" title="View the first implementation of sdf_equilateral_triangle on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an equilateral triangle whose
 centre is at the origin.
@@ -2501,7 +3291,7 @@ For a prism with this cross-section, use [`sdf_triangular_prism`](sdf.md#sdf-pri
 
 #### `nibe_gpu::sdf::primitives::sdf_equilateral_triangle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L862" title="View sdf_equilateral_triangle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L976" title="View sdf_equilateral_triangle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2516,7 +3306,7 @@ public fn sdf_equilateral_triangle(point: vec2f, apothem: f32) -> f32
 
 ### sdf_gyroid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L736" title="View the first implementation of sdf_gyroid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L850" title="View the first implementation of sdf_gyroid on GitHub">Source</a></p>
 
 Returns a field for a gyroid, a smooth surface that repeats in every
 direction and divides space into two interlocking channels. The
@@ -2560,7 +3350,7 @@ each component of the phase, so keep it small for smooth results.
 
 #### `nibe_gpu::sdf::primitives::sdf_gyroid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L736" title="View sdf_gyroid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L850" title="View sdf_gyroid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2575,7 +3365,7 @@ public fn sdf_gyroid(point: vec3f, scale: f32) -> f32
 
 ### sdf_hexagon
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L833" title="View the first implementation of sdf_hexagon on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L947" title="View the first implementation of sdf_hexagon on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a regular hexagon centred on
 the origin.
@@ -2594,7 +3384,7 @@ For a prism with this cross-section, use [`sdf_hexagonal_prism`](sdf.md#sdf-prim
 
 #### `nibe_gpu::sdf::primitives::sdf_hexagon`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L833" title="View sdf_hexagon on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L947" title="View sdf_hexagon on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2609,7 +3399,7 @@ public fn sdf_hexagon(point: vec2f, apothem: f32) -> f32
 
 ### sdf_hexagonal_prism
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L540" title="View the first implementation of sdf_hexagonal_prism on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L533" title="View the first implementation of sdf_hexagonal_prism on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a prism with a regular
 hexagon as its cross-section, centred on the origin with its axis along y.
@@ -2632,7 +3422,7 @@ Both parameters must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_hexagonal_prism`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L540" title="View sdf_hexagonal_prism on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L533" title="View sdf_hexagonal_prism on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2647,7 +3437,7 @@ public fn sdf_hexagonal_prism(point: vec3f, apothem: f32, half_height: f32) -> f
 
 ### sdf_infinite_cylinder
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L424" title="View the first implementation of sdf_infinite_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L417" title="View the first implementation of sdf_infinite_cylinder on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cylinder of unlimited
 length, with its axis along y through the origin.
@@ -2661,7 +3451,7 @@ nonnegative. Zero radius gives the distance to the y axis.
 
 #### `nibe_gpu::sdf::primitives::sdf_infinite_cylinder`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L424" title="View sdf_infinite_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L417" title="View sdf_infinite_cylinder on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2676,7 +3466,7 @@ public fn sdf_infinite_cylinder(point: vec3f, radius: f32) -> f32
 
 ### sdf_line
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L114" title="View the first implementation of sdf_line on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L115" title="View the first implementation of sdf_line on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an infinite line. The negative
 side is a half-plane: everything on the side opposite `normal`.
@@ -2695,7 +3485,7 @@ positive on the side `normal` points toward, and negative on the other side.
 
 #### `nibe_gpu::sdf::primitives::sdf_line`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L114" title="View sdf_line on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L115" title="View sdf_line on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2710,7 +3500,7 @@ public fn sdf_line(point: vec2f, normal: vec2f, offset: f32) -> f32
 
 ### sdf_octahedron
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L504" title="View the first implementation of sdf_octahedron on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L497" title="View the first implementation of sdf_octahedron on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a regular octahedron centred
 on the origin. Its six corners lie on the coordinate axes, `radius` from
@@ -2726,7 +3516,7 @@ origin.
 
 #### `nibe_gpu::sdf::primitives::sdf_octahedron`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L504" title="View sdf_octahedron on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L497" title="View sdf_octahedron on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2741,7 +3531,7 @@ public fn sdf_octahedron(point: vec3f, radius: f32) -> f32
 
 ### sdf_oriented_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L761" title="View the first implementation of sdf_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L875" title="View the first implementation of sdf_oriented_box on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a rectangle at any angle. One
 pair of opposite sides is centred on `a` and `b`; the other pair is
@@ -2759,7 +3549,7 @@ ends, use [`sdf_capsule_2d`](sdf.md#sdf-primitives--fn-sdf_capsule_2d).
 
 #### `nibe_gpu::sdf::primitives::sdf_oriented_box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L761" title="View sdf_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L875" title="View sdf_oriented_box on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2774,7 +3564,7 @@ public fn sdf_oriented_box(point: vec2f, a: vec2f, b: vec2f, half_width: f32) ->
 
 ### sdf_oriented_cylinder
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L404" title="View the first implementation of sdf_oriented_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L397" title="View the first implementation of sdf_oriented_cylinder on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cylinder with flat
 ends at `a` and `b`. The cylinder's axis is the segment from `a` to `b`,
@@ -2793,7 +3583,7 @@ For a cylinder centred on the origin along y, use
 
 #### `nibe_gpu::sdf::primitives::sdf_oriented_cylinder`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L404" title="View sdf_oriented_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L397" title="View sdf_oriented_cylinder on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2808,7 +3598,7 @@ public fn sdf_oriented_cylinder(point: vec3f, a: vec3f, b: vec3f, radius: f32) -
 
 ### sdf_plane
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L242" title="View the first implementation of sdf_plane on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L243" title="View the first implementation of sdf_plane on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an infinite plane. The negative
 side is a half-space: everything on the side opposite `normal`.
@@ -2824,7 +3614,7 @@ positive on the side `normal` points toward, and negative on the other side.
 
 #### `nibe_gpu::sdf::primitives::sdf_plane`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L242" title="View sdf_plane on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L243" title="View sdf_plane on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2839,7 +3629,7 @@ public fn sdf_plane(point: vec3f, normal: vec3f, offset: f32) -> f32
 
 ### sdf_rhombus
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L809" title="View the first implementation of sdf_rhombus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L923" title="View the first implementation of sdf_rhombus on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a rhombus centred on the
 origin, with its corners on the axes.
@@ -2857,7 +3647,7 @@ the x axis and on the y axis. Both components must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_rhombus`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L809" title="View sdf_rhombus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L923" title="View sdf_rhombus on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2872,7 +3662,7 @@ public fn sdf_rhombus(point: vec2f, half_diagonals: vec2f) -> f32
 
 ### sdf_round_cone
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L153" title="View the first implementation of sdf_round_cone on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L154" title="View the first implementation of sdf_round_cone on GitHub">Source</a></p>
 
 Both radii must be nonnegative.
 
@@ -2882,7 +3672,7 @@ Both radii must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_round_cone_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L153" title="View sdf_round_cone_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L154" title="View sdf_round_cone_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2910,7 +3700,7 @@ This shape is also known as an uneven capsule.
 
 #### `nibe_gpu::sdf::primitives::sdf_round_cone_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L279" title="View sdf_round_cone_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L280" title="View sdf_round_cone_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2938,7 +3728,7 @@ changes steadily from one end to the other.
 
 ### sdf_rounded_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L99" title="View the first implementation of sdf_rounded_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L100" title="View the first implementation of sdf_rounded_box on GitHub">Source</a></p>
 
 `half_extents` sets the outer size: the shape reaches that far from the
 centre along each axis. `radius` controls the inward rounding
@@ -2953,7 +3743,7 @@ of `half_extents`.
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_box_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L99" title="View sdf_rounded_box_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L100" title="View sdf_rounded_box_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2969,7 +3759,7 @@ The box is centred on the origin and aligned with the coordinate axes.
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_box_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L230" title="View sdf_rounded_box_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L231" title="View sdf_rounded_box_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2987,7 +3777,7 @@ The box is centred on the origin and aligned with the coordinate axes.
 
 ### sdf_rounded_box_corners
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L790" title="View the first implementation of sdf_rounded_box_corners on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L904" title="View the first implementation of sdf_rounded_box_corners on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an axis-aligned rectangle whose
 four corners can have different rounding radii. The rectangle is centred
@@ -3012,7 +3802,7 @@ gives the same result.
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_box_corners`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L790" title="View sdf_rounded_box_corners on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L904" title="View sdf_rounded_box_corners on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3027,7 +3817,7 @@ public fn sdf_rounded_box_corners(point: vec2f, half_extents: vec2f, radii: vec4
 
 ### sdf_rounded_cylinder
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L440" title="View the first implementation of sdf_rounded_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L433" title="View the first implementation of sdf_rounded_cylinder on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cylinder whose rims are
 rounded. The cylinder is centred on the origin with its axis along y.
@@ -3047,7 +3837,7 @@ gives `sdf_capped_cylinder`.
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_cylinder`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L440" title="View sdf_rounded_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L433" title="View sdf_rounded_cylinder on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3062,7 +3852,7 @@ public fn sdf_rounded_cylinder(point: vec3f, radius: f32, half_height: f32, edge
 
 ### sdf_sphere
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L197" title="View the first implementation of sdf_sphere on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L198" title="View the first implementation of sdf_sphere on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a sphere with the given
 `radius`, centred on the origin.
@@ -3077,7 +3867,7 @@ is positive everywhere and is not a distance to a shape.
 
 #### `nibe_gpu::sdf::primitives::sdf_sphere`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L197" title="View sdf_sphere on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L198" title="View sdf_sphere on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3088,11 +3878,57 @@ public fn sdf_sphere(point: vec3f, radius: f32) -> f32
 
 </div>
 
+<div id="sdf-primitives--fn-sdf_spheroid"></div>
+
+### sdf_spheroid
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L808" title="View the first implementation of sdf_spheroid on GitHub">Source</a></p>
+
+Returns the signed distance from `point` to a spheroid: an ellipsoid that
+is round about one axis, like a flattened or stretched sphere. It is
+centred on the origin with its axis of symmetry along y.
+
+`radius` is the distance from the centre to the surface in every
+direction of the xz plane, and `half_height` is that distance along y.
+A `half_height` smaller than `radius` gives a flattened shape, and a larger
+one gives an elongated shape.
+
+Both parameters must be nonnegative, and at least one must be positive.
+
+- Equal parameters give a sphere, for which [`sdf_sphere`](sdf.md#sdf-primitives--fn-sdf_sphere) is much cheaper.
+- Zero `half_height` gives a flat disc, with no negative results apart
+  from rounding.
+- Zero `radius` gives the distance to the segment along y between the
+  ends, with no negative results apart from rounding.
+
+On an Apple M1 Max, the error is at most about $`2^{-21}`$ times the largest of
+`radius`, `half_height` and `length(point)`, over the same range as
+[`sdf_ellipse`](sdf.md#sdf-primitives--fn-sdf_ellipse).
+
+For three different radii, [`sdf_ellipsoid`](sdf.md#sdf-primitives--fn-sdf_ellipsoid) gives a bound.
+
+<div class="nibe-variants" data-family="sdf_spheroid" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sdf::primitives::sdf_spheroid">
+
+#### `nibe_gpu::sdf::primitives::sdf_spheroid`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L808" title="View sdf_spheroid on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sdf_spheroid(point: vec3f, radius: f32, half_height: f32) -> f32
+```
+
+</div>
+
+</div>
+
 <div id="sdf-primitives--fn-sdf_square_pyramid"></div>
 
 ### sdf_square_pyramid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L578" title="View the first implementation of sdf_square_pyramid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L571" title="View the first implementation of sdf_square_pyramid on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a pyramid with a square base.
 
@@ -3112,7 +3948,7 @@ Both parameters must be nonnegative, and at least one must be positive.
 
 #### `nibe_gpu::sdf::primitives::sdf_square_pyramid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L578" title="View sdf_square_pyramid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L571" title="View sdf_square_pyramid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3127,7 +3963,7 @@ public fn sdf_square_pyramid(point: vec3f, half_base: f32, height: f32) -> f32
 
 ### sdf_torus
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L336" title="View the first implementation of sdf_torus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L329" title="View the first implementation of sdf_torus on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a torus (a ring-shaped tube)
 centred on the origin, with its axis of symmetry along y.
@@ -3146,7 +3982,7 @@ the y axis; the result is then exact outside but only a bound inside.
 
 #### `nibe_gpu::sdf::primitives::sdf_torus`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L336" title="View sdf_torus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L329" title="View sdf_torus on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3161,7 +3997,7 @@ public fn sdf_torus(point: vec3f, major_radius: f32, minor_radius: f32) -> f32
 
 ### sdf_triangular_prism
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L562" title="View the first implementation of sdf_triangular_prism on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L555" title="View the first implementation of sdf_triangular_prism on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a prism with an equilateral
 triangle as its cross-section, centred on the origin with its axis along y.
@@ -3187,12 +4023,197 @@ Both parameters must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_triangular_prism`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L562" title="View sdf_triangular_prism on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L555" title="View sdf_triangular_prism on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn sdf_triangular_prism(point: vec3f, apothem: f32, half_height: f32) -> f32
 ```
+
+</div>
+
+</div>
+
+## Module `sdf/propagation`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/propagation.wesl" title="View shaders/sdf/propagation.wesl on GitHub">Source</a></p>
+
+Estimate the distance from each cell in a grid to the nearest source,
+such as a shape or an exit. You can also mark cells as blocked to
+measure how far you have to travel around obstacles.
+
+Counting steps along the grid axes overestimates diagonal distances.
+[`distance_from_neighbours`](sdf.md#sdf-propagation--fn-family-distance_from_neighbours) combines distances from several directions
+so the estimate grows more evenly in all directions.
+
+
+<h3 id="sdf-propagation-fill-a-grid">Fill a grid</h3>
+
+
+1. Fill in all known distances. Source cells usually start at zero.
+   Mark all other cells, including obstacles, as unreached with a large
+   value such as `1e18`.
+2. On every pass, copy known distances and obstacles unchanged to the
+   output buffer. This keeps obstacles out of every path.
+3. For each remaining cell, read its distance and its neighbours' distances
+   from the input buffer. Write the smaller of the current distance and
+   the new estimate to the output buffer.
+4. Swap the buffers and repeat until a pass changes nothing.
+
+With one source and no obstacles, a 2D grid of `w` by `h` cells takes at
+most `w + h - 2` passes to fill, plus one pass to confirm. With multiple
+sources or obstacles, keep going until a pass changes nothing.
+
+This example updates a 128 by 128 grid in one pass.
+
+```wesl
+import nibe_gpu::memory::index::flatten_2d;
+import nibe_gpu::sdf::propagation::distance_from_neighbours_2d;
+
+const size = vec2u(128u, 128u);
+const spacing = 0.25;
+const unreached = 1e18;
+
+@group(0) @binding(0) var<storage> old_distances: array<f32>;
+@group(0) @binding(1) var<storage, read_write> new_distances: array<f32>;
+// 1 for sources and obstacles, 0 for cells to fill.
+@group(0) @binding(2) var<storage> is_fixed: array<u32>;
+
+// Cells beyond the edge of the grid count as not reached.
+fn distance_at(cell: vec2i) -> f32 {
+    if any(cell < vec2i(0)) || any(cell >= vec2i(size)) {
+        return unreached;
+    }
+    return old_distances[flatten_2d(vec2u(cell), size)];
+}
+
+@compute @workgroup_size(8, 8)
+fn update_distances(@builtin(global_invocation_id) id: vec3u) {
+    let cell = vec2i(id.xy);
+    let index = flatten_2d(id.xy, size);
+    let current = old_distances[index];
+    if is_fixed[index] != 0u {
+        new_distances[index] = current;
+        return;
+    }
+    let estimate = distance_from_neighbours_2d(
+        distance_at(cell - vec2i(1, 0)),
+        distance_at(cell + vec2i(1, 0)),
+        distance_at(cell - vec2i(0, 1)),
+        distance_at(cell + vec2i(0, 1)),
+        spacing,
+    );
+    new_distances[index] = min(current, estimate);
+}
+```
+
+Dispatch `update_distances` with 16 by 16 workgroups for each pass.
+
+
+<h3 id="sdf-propagation-make-some-cells-cost-more-to-cross">Make some cells cost more to cross</h3>
+
+
+Give each cell a positive cost per unit of distance. For example, use 1
+for a road and 2 for mud if crossing mud takes twice as long. Multiply
+`spacing` by the cost of the cell you're updating and pass the product as
+the last argument. Each cell then stores the estimated cost of the
+cheapest route to a source, which may be longer than the shortest path.
+
+Repeat until a pass changes nothing, even with just one source.
+
+
+<h3 id="sdf-propagation-accuracy">Accuracy</h3>
+
+
+For a straight line or flat plane, exact neighbour distances give the exact
+distance up to rounding when the cell and its neighbours are all on the
+same side. If the surface passes between cell centres, unsigned distances
+can make the estimate much too large. Give each cell next to the surface its own starting
+distance and keep it fixed on every pass.
+
+For a point source, the largest relative error occurs close to the source.
+In 2D, the first diagonal neighbour gets about 1.71 cell widths instead of
+1.41. Setting exact starting distances in nearby cells greatly reduces
+the error across the grid.
+
+At about `2^24` times `spacing`, distances stop growing because `f32`
+rounds away the increase from one more step.
+
+<div id="sdf-propagation--fn-family-distance_from_neighbours"></div>
+
+### distance_from_neighbours
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/propagation.wesl#L148" title="View the first implementation of distance_from_neighbours on GitHub">Source</a></p>
+
+For each axis, pass the distance one cell in the negative direction
+first, then one cell in the positive direction. Use the same positive
+`spacing` on every axis. It measures the distance between adjacent cell
+centres in the same units as the neighbour distances.
+
+For blocked, unreached or out-of-bounds neighbours, pass a large value
+such as `1e18`. Choose a value at least `spacing` above every real distance.
+An axis with two such neighbours has no effect when another axis has a
+known distance. If all neighbours are unreached, the estimate is at least
+the smallest value passed, so the cell stays unreached.
+
+If a surface or source lies between this cell and a neighbour, the
+estimate can be much too large. Give the cells on either side their own
+starting distances.
+
+Leave cells with known distances and obstacles unchanged on every pass.
+This function ignores the cell's current distance. Keeping the smaller
+of that distance and the estimate only sets an upper limit. A later
+estimate can lower the stored distance.
+
+For travel costs, pass the cost to reach each neighbour. Multiply
+`spacing` by this cell's positive cost per unit of distance. The result
+then estimates the cost to reach this cell rather than its distance.
+
+Negative inputs are valid. To extend a signed distance field inward
+where distances become more negative, negate the known neighbour
+distances before calling and negate the result afterwards.
+
+<div class="nibe-variants" data-family="distance_from_neighbours" data-axes="dim">
+
+<div class="nibe-variant" id="sdf-propagation--fn-distance_from_neighbours_2d" data-dim="2d" data-qualified-name="nibe_gpu::sdf::propagation::distance_from_neighbours_2d">
+
+#### `nibe_gpu::sdf::propagation::distance_from_neighbours_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/propagation.wesl#L148" title="View distance_from_neighbours_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn distance_from_neighbours_2d(x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f32, spacing: f32) -> f32
+```
+
+Returns an estimate of a cell's distance to the nearest source using
+the distances of its 4 neighbours along the grid axes.
+
+The estimate is at most `spacing` above the smallest neighbour distance,
+up to rounding. It reaches that limit when only one axis contributes.
+The smallest increase is about `0.707 * spacing`, when both axes
+contribute equally.
+
+</div>
+
+<div class="nibe-variant" id="sdf-propagation--fn-distance_from_neighbours_3d" data-dim="3d" data-qualified-name="nibe_gpu::sdf::propagation::distance_from_neighbours_3d">
+
+#### `nibe_gpu::sdf::propagation::distance_from_neighbours_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/propagation.wesl#L204" title="View distance_from_neighbours_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn distance_from_neighbours_3d(x_minus: f32, x_plus: f32, y_minus: f32, y_plus: f32, z_minus: f32, z_plus: f32, spacing: f32) -> f32
+```
+
+Returns an estimate of a cell's distance to the nearest source using
+the distances of its 6 neighbours along the grid axes.
+
+The estimate is at most `spacing` above the smallest neighbour distance,
+up to rounding. It reaches that limit when only one axis contributes.
+The smallest increase is about `0.577 * spacing`, when all three axes
+contribute equally.
 
 </div>
 

@@ -1,0 +1,355 @@
+//! The point of a Bézier curve closest to a given point.
+//!
+//! A curve can bend toward a point in several places, so the distance to it can
+//! have several local minima. These functions compare all of them, and both ends
+//! of the curve, and return the nearest. Use them to snap to a path, find the
+//! distance to a stroke, or project a point onto a curve.
+//!
+//! To use Hermite, Catmull–Rom and B-spline segments, first convert them to cubic
+//! Bézier curves with the functions in `nibe_gpu::curve::hermite` and
+//! `nibe_gpu::curve::bspline`. For straight lines, `nibe_gpu::geom::segment` is much
+//! cheaper.
+//!
+//! ```wesl
+//! import nibe_gpu::curve::bezier::CubicBezier_vec2f;
+//! import nibe_gpu::curve::closest_point::cubic_bezier_closest_point_vec2f;
+//!
+//! // Whether `p` is on a stroke of the given width along `curve`.
+//! fn on_stroke(curve: CubicBezier_vec2f, width: f32, p: vec2f) -> bool {
+//!     return cubic_bezier_closest_point_vec2f(curve, p).distance <= 0.5 * width;
+//! }
+//! ```
+//!
+//! ### Cost
+//!
+//! On random curves, a call evaluates the curve about 15 times for a quadratic
+//! and 21 times for a cubic, usually together with its velocity. A cubic also needs
+//! about 25 evaluations of a polynomial in one variable. Sharp turns close to the
+//! given point can take twice as many. The most any input can take is 58
+//! evaluations of a quadratic curve, or 87 of a cubic curve and 128 of a
+//! polynomial.
+//!
+//! When you search many curves for the nearest, first skip those that cannot
+//! beat the best distance so far. A curve always lies inside the box around its
+//! control points, so it is never nearer than that box.
+//!
+//! ### Accuracy
+//!
+//! The search has no starting guess or samples that could settle on the wrong
+//! local minimum. Only rounding separates the result from the true closest point,
+//! including for curves with coincident or collinear control points.
+//!
+//! Two errors matter: the error of the returned `distance`, and how much further
+//! the curve is at the returned `t` than at its true closest point. Both scale
+//! with the distance from the given point to the furthest control point:
+//!
+//! - On most curves, both stay below 2^-22 times that distance.
+//! - The worst case is a curve that nearly stops very close to the given point,
+//!   such as at a hairpin turn. There, both stay below 2^-18 times that distance
+//!   for a quadratic curve, and 2^-16 for a cubic one.
+//!
+//! These bounds are measured, not proven. They come from searches over millions
+//! of curves in 2D, 3D and 4D on an Apple M1 Max through Metal.
+//!
+//! When several points of the curve are equally near, to within rounding, the
+//! result can be any of them. For the same reason, `t` can be much less accurate
+//! than the distance, for example at a cusp or when the given point is near the
+//! centre of a circular arc.
+{% from "curve/unit_quadratic.j2" import define_unit_ratio, define_unit_quadratic_roots %}
+
+{% for t in types(kind="float") if t.lanes > 1 %}
+import nibe_gpu::curve::bezier::{
+    QuadraticBezier_{{ t.name }},
+    CubicBezier_{{ t.name }},
+    quadratic_bezier_point_{{ t.name }},
+    cubic_bezier_point_{{ t.name }},
+};
+{% endfor %}
+
+// How the search works. Let `q(t)` be the vector from the given point to the
+// curve. The squared distance is stationary where `g(t) = dot(q, q')` is zero.
+// `g` is a polynomial of degree 3 for a quadratic curve and 5 for a cubic one.
+//
+// Between neighbouring zeros of its derivative, a polynomial is monotone and so
+// has at most one zero. The search starts from the derivative of degree 2,
+// whose zeros have a closed form, and works up one degree at a time to `g`,
+// solving each monotone interval by bracketing.
+//
+// The derivatives of `g` are in Bernstein form on [0, 1], which bounds the
+// rounding error by the size of the coefficients. They omit constant factors, as
+// only their zeros matter. `g` itself is evaluated from `q` and `q'`. Its
+// coefficients would lose accuracy at a sharp turn close to the given point,
+// where both vectors are short.
+//
+// If rounding hides a pair of nearly equal zeros of `g`, then `g` is within
+// rounding of zero between them, so the squared distance is too flat there for
+// the lost minimum to matter.
+
+// The final search stops at intervals of 2^-24, the spacing of `f32` values just
+// below 1. A split point only has to separate zeros, and moving it by `e` changes
+// the next polynomial there by the order of `e^2`, so 2^-16 is enough.
+const root_tolerance = 5.9604644775390625e-8;
+const split_tolerance = 0.0000152587890625;
+
+// The smallest normal `f32`, 2^-126. Curves smaller than this are single points.
+const min_normal = 1.1754943508222875e-38;
+
+{{ define_unit_ratio(named_types.f32) }}
+
+{{ define_unit_quadratic_roots(named_types.f32) }}
+
+// Returns the two results of `unit_quadratic_roots_f32` in ascending order.
+fn sorted_quadratic_roots(c0: f32, c1: f32, c2: f32) -> array<f32, 2> {
+    let roots = unit_quadratic_roots_f32(c0, c1, c2);
+    return array(min(roots[0], roots[1]), max(roots[0], roots[1]));
+}
+
+// Returns the value at `t` of the polynomial of degree 3 with Bernstein
+// coefficients `c`.
+fn bernstein_3(c: array<f32, 4>, t: f32) -> f32 {
+    let u = 1.0 - t;
+    let tt = t * t;
+    return ((c[0] * u + 3.0 * c[1] * t) * u + 3.0 * c[2] * tt) * u + c[3] * (tt * t);
+}
+
+// Returns the value at `t` of the polynomial of degree 4 with Bernstein
+// coefficients `c`.
+fn bernstein_4(c: array<f32, 5>, t: f32) -> f32 {
+    let u = 1.0 - t;
+    let tt = t * t;
+    return (((c[0] * u + 4.0 * c[1] * t) * u + 6.0 * c[2] * tt) * u + 4.0 * c[3] * (tt * t)) * u + c[4] * (tt * tt);
+}
+
+// Returns the next point to test in the bracket from `lo` to `hi`, whose ends
+// have values `f_lo` and `f_hi` of opposite signs.
+//
+// This is a step of the ITP method (interpolate, truncate, project). It tests
+// where a straight line between the ends crosses zero, moved a little toward the
+// middle so that both ends of the bracket keep closing in. The result stays close
+// enough to the middle that the next bracket is at most half of `budget`.
+//
+// The move toward the middle is `pull` times the squared width of the bracket,
+// and at least `min_pull`.
+fn next_test_point(lo: f32, hi: f32, f_lo: f32, f_hi: f32, budget: f32, pull: f32, min_pull: f32) -> f32 {
+    let width = hi - lo;
+    let middle = lo + 0.5 * width;
+    let crossing = lo + width * (f_lo / (f_lo - f_hi));
+
+    let to_middle = middle - crossing;
+    let shift = max(pull * width * width, min_pull);
+    let pulled = select(crossing + sign(to_middle) * shift, middle, abs(to_middle) <= shift);
+
+    let reach = max(0.5 * (budget - width), 0.0);
+    return clamp(pulled, middle - reach, middle + reach);
+}
+{#
+  Adds a function that returns one parameter from each of the `n` intervals into
+  which `splits` divides [0, 1]. `params` declares its leading parameters. The
+  search skips an interval unless `crosses`, a WGSL condition on the values `f_lo`
+  and `f_hi` at its ends, holds; it must imply that their signs are opposite. The
+  call block renders the polynomial's value at the WGSL expression it receives.
+#}
+{% macro define_monotone_zeros(name, params, n, tolerance, crosses) -%}
+fn {{ name }}({{ params }}, splits: array<f32, {{ n - 1 }}>) -> array<f32, {{ n }}> {
+    var ends = array<f32, {{ n }}>({% for i in range(n - 1) %}splits[{{ i }}], {% endfor %}1.0);
+    var zeros: array<f32, {{ n }}>;
+    var start = 0.0;
+    var f_start = {{ caller("0.0") }};
+    for (var i = 0u; i < {{ n }}u; i++) {
+        let end = ends[i];
+        let f_end = {{ caller("end") }};
+        var lo = start;
+        var hi = end;
+        var f_lo = f_start;
+        var f_hi = f_end;
+
+        // Shrink the bracket around a change of sign. `budget` halves every
+        // time and the bracket is never wider, so at most 25 steps are needed.
+        if ({{ crosses }}) {
+            let pull = 0.2 / max(hi - lo, {{ tolerance }});
+            for (var budget = 2.0 * (hi - lo); budget > {{ tolerance }} && hi - lo > {{ tolerance }}; budget *= 0.5) {
+                let x = next_test_point(lo, hi, f_lo, f_hi, budget, pull, 0.5 * {{ tolerance }});
+                let f_x = {{ caller("x") }};
+                if (f_x == 0.0) {
+                    lo = x;
+                    f_lo = 0.0;
+                    break;
+                }
+                if ((f_x < 0.0) == (f_lo < 0.0)) {
+                    lo = x;
+                    f_lo = f_x;
+                } else {
+                    hi = x;
+                    f_hi = f_x;
+                }
+            }
+        }
+        zeros[i] = select(lo, hi, abs(f_hi) < abs(f_lo));
+
+        start = end;
+        f_start = f_end;
+    }
+    return zeros;
+}
+{%- endmacro %}
+{% macro zeros_contract() -%}
+// `splits` must be ascending, with the polynomial monotone between them. The
+// result has one parameter from each interval, in ascending order: the zero
+// there, or, when there is none, the end with the value closer to zero.
+{%- endmacro %}
+{% for n in [3, 4] %}
+
+// Returns where the polynomial of degree {{ n }} with Bernstein coefficients `c` is
+// zero, to within `split_tolerance`.
+//
+{{ zeros_contract() }}
+{% call(x) define_monotone_zeros("bernstein_zeros_" ~ n, "c: array<f32, " ~ (n + 1) ~ ">", n, "split_tolerance", "(f_lo < 0.0 && f_hi > 0.0) || (f_lo > 0.0 && f_hi < 0.0)") -%}
+bernstein_{{ n }}(c, {{ x }})
+{%- endcall %}
+{% endfor %}
+{% for t in types(kind="float") if t.lanes > 1 %}
+
+// Returns the largest component of `v` in magnitude.
+fn largest_component_{{ t.name }}(v: {{ t.wgsl }}) -> f32 {
+    let size = abs(v);
+    return {% if t.lanes == 2 %}max(size.x, size.y){% elif t.lanes == 3 %}max(max(size.x, size.y), size.z){% else %}max(max(size.x, size.y), max(size.z, size.w)){% endif %};
+}
+
+/// The point of a curve closest to a given point.
+{{ variant("BezierClosestPoint", type=t) }}
+public struct BezierClosestPoint_{{ t.name }} {
+    /// Parameter of the closest point, from 0 to 1.
+    t: f32,
+
+    /// The closest point: the curve evaluated at `t`.
+    point: {{ t.wgsl }},
+
+    /// Distance from the given point to the curve. More accurate than measuring
+    /// from `point` when the curve is far from the origin.
+    distance: f32,
+}
+{% for kind in ["quadratic", "cubic"] %}
+{% set n = 2 if kind == "quadratic" else 3 %}
+{% set curve_type = ("QuadraticBezier_" if n == 2 else "CubicBezier_") ~ t.name %}
+{% set legs = "d0, d1" if n == 2 else "d0, d1, d2" %}
+{% set leg_params = "d0: " ~ t.wgsl ~ ", d1: " ~ t.wgsl ~ ("" if n == 2 else ", d2: " ~ t.wgsl) %}
+
+// Returns the vector from the start of a {{ kind }} curve to its point at `t`. The
+// differences between its control points are `{{ legs }}`.
+fn {{ kind }}_travel_{{ t.name }}({{ leg_params }}, t: f32) -> {{ t.wgsl }} {
+    let u = 1.0 - t;
+    {% if n == 2 %}
+    return d0 * (t * (2.0 * u + t)) + d1 * (t * t);
+    {% else %}
+    return d0 * (t * (3.0 * u + t * t)) + d1 * (t * t * (3.0 * u + t)) + d2 * (t * t * t);
+    {% endif %}
+}
+
+// Returns `dot(q, q')` at `t`, apart from a positive constant factor. The vector
+// `q` starts as `a0` and changes by `ratio` times the curve's travel.
+fn {{ kind }}_slope_{{ t.name }}(a0: {{ t.wgsl }}, ratio: f32, {{ leg_params }}, t: f32) -> f32 {
+    let u = 1.0 - t;
+    let q = a0 + ratio * {{ kind }}_travel_{{ t.name }}({{ legs }}, t);
+    {% if n == 2 %}
+    return dot(q, d0 * u + d1 * t);
+    {% else %}
+    return dot(q, d0 * (u * u) + d1 * (2.0 * u * t) + d2 * (t * t));
+    {% endif %}
+}
+
+// Returns where `{{ kind }}_slope_{{ t.name }}` changes from negative to positive, to within
+// `root_tolerance`. These are the local minima of the distance. Changes from
+// positive to negative are its maxima, and count as no zero.
+//
+{{ zeros_contract() }}
+{% call(x) define_monotone_zeros(kind ~ "_slope_zeros_" ~ t.name, "a0: " ~ t.wgsl ~ ", ratio: f32, " ~ leg_params, 2 * n - 1, "root_tolerance", "f_lo < 0.0 && f_hi > 0.0") -%}
+{{ kind }}_slope_{{ t.name }}(a0, ratio, {{ legs }}, {{ x }})
+{%- endcall %}
+
+/// Returns the point of `curve` closest to `p`, with its parameter and its
+/// distance from `p`.
+///
+/// The ends of the curve count, so the result can be `p0` or `p{{ n }}`. When `p` equals
+/// one of them, the result is that end and the distance is exactly 0. The module
+/// introduction describes the accuracy and cost.
+///
+/// When all the control points coincide, the result is `p0`, with `t` = 0.
+///
+{{ variant(kind ~ "_bezier_closest_point", type=t) }}
+@must_use
+public fn {{ kind }}_bezier_closest_point_{{ t.name }}(curve: {{ curve_type }}, p: {{ t.wgsl }}) -> BezierClosestPoint_{{ t.name }} {
+    // Vectors from `p` to the control points and between neighbouring control
+    // points, each set scaled so that its largest component is 1.
+    {% for i in range(n + 1) %}
+    var a{{ i }} = curve.p{{ i }} - p;
+    {% endfor %}
+    {% for i in range(n) %}
+    var d{{ i }} = curve.p{{ i + 1 }} - curve.p{{ i }};
+    {% endfor %}
+    {% if n == 2 %}
+    let size = largest_component_{{ t.name }}(max(max(abs(a0), abs(a1)), abs(a2)));
+    let leg = largest_component_{{ t.name }}(max(abs(d0), abs(d1)));
+    {% else %}
+    let size = largest_component_{{ t.name }}(max(max(abs(a0), abs(a1)), max(abs(a2), abs(a3))));
+    let leg = largest_component_{{ t.name }}(max(max(abs(d0), abs(d1)), abs(d2)));
+    {% endif %}
+    if (leg < min_normal) {
+        return BezierClosestPoint_{{ t.name }}(0.0, curve.p0, length(a0));
+    }
+    {% for i in range(n + 1) %}
+    a{{ i }} *= 1.0 / size;
+    {% endfor %}
+    {% for i in range(n) %}
+    d{{ i }} *= 1.0 / leg;
+    {% endfor %}
+    let ratio = leg / size;
+
+    // Split [0, 1] where the derivative of `dot(q, q')` is zero, working up from
+    // the Bernstein coefficients `c` of `dot(q, q')`.
+    {% if n == 2 %}
+    let c0 = dot(a0, d0);
+    let c1 = (2.0 * dot(a1, d0) + dot(a0, d1)) / 3.0;
+    let c2 = (dot(a2, d0) + 2.0 * dot(a1, d1)) / 3.0;
+    let c3 = dot(a2, d1);
+    let splits = sorted_quadratic_roots(c1 - c0, c2 - c1, c3 - c2);
+    {% else %}
+    let c0 = dot(a0, d0);
+    let c1 = (3.0 * dot(a1, d0) + 2.0 * dot(a0, d1)) / 5.0;
+    let c2 = (3.0 * dot(a2, d0) + 6.0 * dot(a1, d1) + dot(a0, d2)) / 10.0;
+    let c3 = (dot(a3, d0) + 6.0 * dot(a2, d1) + 3.0 * dot(a1, d2)) / 10.0;
+    let c4 = (2.0 * dot(a3, d1) + 3.0 * dot(a2, d2)) / 5.0;
+    let c5 = dot(a3, d2);
+    let first = array(c1 - c0, c2 - c1, c3 - c2, c4 - c3, c5 - c4);
+    let second = array(first[1] - first[0], first[2] - first[1], first[3] - first[2], first[4] - first[3]);
+    let second_splits = sorted_quadratic_roots(second[1] - second[0], second[2] - second[1], second[3] - second[2]);
+    let first_splits = bernstein_zeros_3(second, second_splits);
+    let splits = bernstein_zeros_4(first, first_splits);
+    {% endif %}
+    var candidates = {{ kind }}_slope_zeros_{{ t.name }}(a0, ratio, {{ legs }}, splits);
+
+    // Keep the nearest candidate, starting from both ends. `s` is the travel from
+    // `p0` and `q` the vector from `p`. A difference of squared distances is
+    // `dot(q1 - q0, q1 + q0)`, which stays accurate when `p` is far away. Its
+    // rounding must not replace an end that `p` lies on, where `q` is zero.
+    var t = 0.0;
+    var s = {{ t.zero }};
+    var q = a0;
+    let s_end = (curve.p{{ n }} - curve.p0) * (1.0 / leg);
+    if (dot(s_end, a{{ n }} + a0) < 0.0) {
+        t = 1.0;
+        s = s_end;
+        q = a{{ n }};
+    }
+    for (var i = 0u; i < {{ 2 * n - 1 }}u; i++) {
+        let new_s = {{ kind }}_travel_{{ t.name }}({{ legs }}, candidates[i]);
+        let new_q = a0 + ratio * new_s;
+        if (dot(new_s - s, new_q + q) < 0.0 && any(q != {{ t.zero }})) {
+            t = candidates[i];
+            s = new_s;
+            q = new_q;
+        }
+    }
+    return BezierClosestPoint_{{ t.name }}(t, {{ kind }}_bezier_point_{{ t.name }}(curve, t), size * length(q));
+}
+{% endfor %}
+{% endfor %}

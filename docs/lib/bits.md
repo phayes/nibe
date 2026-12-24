@@ -3210,3 +3210,129 @@ doesn't fit in `u32`.
 
 </div>
 
+## Module `bits/rank`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/rank.wesl" title="View shaders/bits/rank.wesl on GitHub">Source</a></p>
+
+Find a record in a packed array using a 32-bit or 64-bit mask.
+
+Store one record for each set bit, from least to most significant.
+[`mask_rank_u32`](bits.md#bits-rank--fn-mask_rank_u32) and [`mask_rank_u64`](bits.md#bits-rank--fn-mask_rank_u64) return the number of set bits
+below the requested bit (its **exclusive rank**) and whether it is set.
+
+For example, the mask `0xB` has bits `0`, `1` and `3` set. Bit `3` maps
+to record `2`. Bit `2` has the same rank, but `present` is false.
+For a missing bit within the mask's width, `rank` is where you would
+insert its record. This can be the end of the array, so check `present`
+before reading.
+
+```wesl
+import nibe_gpu::bits::rank::mask_rank_u32;
+
+@group(0) @binding(0) var<storage, read> values: array<f32>;
+
+// The packed records start at values[base].
+fn lookup(mask: u32, bit: u32, base: u32, fallback: f32) -> f32 {
+    let item = mask_rank_u32(mask, bit);
+    if !item.present { return fallback; }
+    return values[base + item.rank];
+}
+```
+
+<div id="bits-rank--struct-maskrank"></div>
+
+### MaskRank
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/rank.wesl#L31" title="View the first implementation of MaskRank on GitHub">Source</a></p>
+
+Position of one bit in a packed array.
+
+<div class="nibe-variants" data-family="MaskRank" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::bits::rank::MaskRank">
+
+#### `nibe_gpu::bits::rank::MaskRank`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/rank.wesl#L31" title="View MaskRank on GitHub">Source</a></p>
+
+```wgsl
+public struct MaskRank {
+    rank: u32,
+    present: bool,
+}
+```
+
+Fields:
+
+- `rank: u32`
+
+  Number of set bits strictly below the requested bit.
+
+- `present: bool`
+
+  Whether the requested bit is set.
+
+</div>
+
+</div>
+
+<div id="bits-rank--fn-mask_rank_u32"></div>
+
+### mask_rank_u32
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/rank.wesl#L43" title="View the first implementation of mask_rank_u32 on GitHub">Source</a></p>
+
+Returns the exclusive rank and membership of `bit` in `mask`, counting
+from bit `0` at the least significant end.
+
+For `bit >= 32`, `present` is false and `rank` is the total
+number of set bits in `mask`.
+
+<div class="nibe-variants" data-family="mask_rank_u32" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::bits::rank::mask_rank_u32">
+
+#### `nibe_gpu::bits::rank::mask_rank_u32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/rank.wesl#L43" title="View mask_rank_u32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn mask_rank_u32(mask: u32, bit: u32) -> MaskRank
+```
+
+</div>
+
+</div>
+
+<div id="bits-rank--fn-mask_rank_u64"></div>
+
+### mask_rank_u64
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/rank.wesl#L57" title="View the first implementation of mask_rank_u64 on GitHub">Source</a></p>
+
+Returns the exclusive rank and membership of `bit` in a 64-bit
+[`U64`](math.md#math-integer-wide--struct-u64) mask. Bits `0` through `31`
+are in `mask.words.x` and bits `32` through `63` are in `mask.words.y`.
+Both words count from their least significant bit.
+
+For `bit >= 64`, `present` is false and `rank` is the total
+number of set bits in both words.
+
+<div class="nibe-variants" data-family="mask_rank_u64" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::bits::rank::mask_rank_u64">
+
+#### `nibe_gpu::bits::rank::mask_rank_u64`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/bits/rank.wesl#L57" title="View mask_rank_u64 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn mask_rank_u64(mask: U64, bit: u32) -> MaskRank
+```
+
+</div>
+
+</div>
+

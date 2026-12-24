@@ -1,0 +1,175 @@
+{% set orders = [2, 3, 4, 5, 8, 16] %}
+{# The rules' values for the integral of x^(2n) from 0 to 1: the exact 1 / (2n + 1)
+   less the known error (n!)^4 / ((2n + 1) ((2n)!)^2). #}
+{% set above_degree = {
+    2: "0.19444444444444444",
+    3: "0.1425",
+    4: "0.11108843537414966",
+    5: "0.09090765936004033",
+} %}
+import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_rel_f32};
+import nibe_gpu::numerics::quadrature::{
+    {% for n in orders %}
+    gauss_legendre_{{ n }},
+    {% endfor %}
+};
+
+fn power(x: f32, exponent: u32) -> f32 {
+    var product = 1.0;
+    for (var i = 0u; i < exponent; i++) {
+        product *= x;
+    }
+    return product;
+}
+
+// Returns the Legendre polynomials of degree `n - 1` and `n` at `t`, for `n` of at
+// least 1.
+fn legendre_pair(n: u32, t: f32) -> vec2f {
+    var pair = vec2f(1.0, t);
+    for (var k = 2u; k <= n; k++) {
+        let degree = f32(k);
+        pair = vec2f(pair.y, ((2.0 * degree - 1.0) * t * pair.y - (degree - 1.0) * pair.x) / degree);
+    }
+    return pair;
+}
+{% for n in orders %}
+
+// {{ n }} points.
+
+// The highest exact degree is {{ 2 * n - 1 }}: the integral of x^{{ 2 * n - 1 }} from 0 to 1 is
+// 1/{{ 2 * n }}. The tolerance is about 40 ULP: raising a point to that power
+// multiplies its relative rounding error by {{ 2 * n - 1 }}.
+@expects(true)
+fn test_gauss_legendre_{{ n }}_highest_degree_monomial() -> bool {
+    var sum = 0.0;
+    for (var i = 0u; i < {{ n }}u; i++) {
+        let point = gauss_legendre_{{ n }}(i, 0.0, 1.0);
+        sum += point.weight * power(point.x, {{ 2 * n - 1 }}u);
+    }
+    return approx_eq_rel_f32(sum, 1.0 / {{ 2 * n }}.0, 0.000005);
+}
+
+// On [2, 6], with t = (x - 4) / 2 from -1 to 1 and P the Legendre polynomial of
+// degree {{ n - 1 }}, (1 + t) P(t)^2 has degree {{ 2 * n - 1 }}. Its integral is
+// 2 * 2/{{ 2 * n - 1 }}, since the odd part cancels.
+@expects(true)
+fn test_gauss_legendre_{{ n }}_highest_degree_mapped() -> bool {
+    var sum = 0.0;
+    for (var i = 0u; i < {{ n }}u; i++) {
+        let point = gauss_legendre_{{ n }}(i, 2.0, 6.0);
+        let t = 0.5 * (point.x - 4.0);
+        let p = legendre_pair({{ n }}u, t).x;
+        sum += point.weight * (1.0 + t) * p * p;
+    }
+    return approx_eq_rel_f32(sum, 4.0 / {{ 2 * n - 1 }}.0, 0.00001);
+}
+
+// One degree higher, the square of the Legendre polynomial of degree {{ n }} is zero
+// at every point, so the rule returns 0 where the integral is
+// 2 * 2/{{ 2 * n + 1 }}.
+@expects(true)
+fn test_gauss_legendre_{{ n }}_misses_next_degree() -> bool {
+    var sum = 0.0;
+    for (var i = 0u; i < {{ n }}u; i++) {
+        let point = gauss_legendre_{{ n }}(i, 2.0, 6.0);
+        let p = legendre_pair({{ n }}u, 0.5 * (point.x - 4.0)).y;
+        sum += point.weight * p * p;
+    }
+    return approx_eq_abs_f32(sum, 0.0, 0.000001);
+}
+{% if n in above_degree %}
+
+// The integral of x^{{ 2 * n }} from 0 to 1 is 1/{{ 2 * n + 1 }}. The rule falls short of it by
+// its known error, (n!)^4 / ((2n + 1) ((2n)!)^2), which is at least five times
+// this tolerance.
+@expects(true)
+fn test_gauss_legendre_{{ n }}_known_error() -> bool {
+    var sum = 0.0;
+    for (var i = 0u; i < {{ n }}u; i++) {
+        let point = gauss_legendre_{{ n }}(i, 0.0, 1.0);
+        sum += point.weight * power(point.x, {{ 2 * n }}u);
+    }
+    return approx_eq_abs_f32(sum, {{ above_degree[n] }}, 0.00000025);
+}
+{% endif %}
+
+// From 7 down to 3, the points run downward strictly inside the interval and the
+// integral of x is -20.
+@expects(vec2<bool>(true))
+fn test_gauss_legendre_{{ n }}_reversed() -> vec2<bool> {
+    var sum = 0.0;
+    var previous = 7.0;
+    var ordered = true;
+    for (var i = 0u; i < {{ n }}u; i++) {
+        let point = gauss_legendre_{{ n }}(i, 7.0, 3.0);
+        sum += point.weight * point.x;
+        ordered = ordered && point.x < previous;
+        previous = point.x;
+    }
+    return vec2(ordered && previous > 3.0, approx_eq_rel_f32(sum, -20.0, 0.000002));
+}
+
+@expects(true)
+fn test_gauss_legendre_{{ n }}_empty_interval() -> bool {
+    var clean = true;
+    for (var i = 0u; i < {{ n }}u; i++) {
+        let point = gauss_legendre_{{ n }}(i, 1.5, 1.5);
+        clean = clean && point.x == 1.5 && point.weight == 0.0;
+    }
+    return clean;
+}
+{% endfor %}
+
+// The largest wave count the module introduction gives for each rule. The
+// integral of cos(2 pi m (x - 1/2)) from 0 to 1 is sin(pi m) / (pi m), and by
+// symmetry this phase has the largest error. The tolerance is the documented
+// 0.001 plus 2^-11, which WGSL allows for `cos`.
+{% for n, cycles, exact in [
+    [2, "0.2", "0.93548928378863903"],
+    [3, "0.5", "0.63661977236758134"],
+    [4, "0.9", "0.10929240478705181"],
+    [5, "1.4", "-0.21623620818304484"],
+    [8, "2.9", "0.033918332520119554"],
+    [16, "7.3", "-0.03527645306852623"],
+] %}
+
+@expects(true)
+fn test_gauss_legendre_{{ n }}_documented_cycles() -> bool {
+    var sum = 0.0;
+    for (var i = 0u; i < {{ n }}u; i++) {
+        let point = gauss_legendre_{{ n }}(i, 0.0, 1.0);
+        sum += point.weight * cos(6.283185307179586 * {{ cycles }} * (point.x - 0.5));
+    }
+    return approx_eq_abs_f32(sum, {{ exact }}, 0.0015);
+}
+{% endfor %}
+
+// The example in the module introduction, and the advice on splitting.
+
+fn integrate_bell(a: f32, b: f32) -> f32 {
+    var sum = 0.0;
+    for (var i = 0u; i < 4u; i++) {
+        let point = gauss_legendre_4(i, a, b);
+        sum += point.weight * exp(-point.x * point.x);
+    }
+    return sum;
+}
+
+@expects(true)
+fn test_integrate_bell_example() -> bool {
+    // sqrt(pi)/2 erf(1). The rule's own error is 3.4e-7, and `exp` adds a few ULP.
+    return approx_eq_abs_f32(integrate_bell(0.0, 1.0), 0.74682413281242703, 0.000001);
+}
+
+@expects(true)
+fn test_split_at_corner() -> bool {
+    // The integral of |x - 1/4| from 0 to 1 is (1/16 + 9/16) / 2. Each side of
+    // the corner is linear, so two points per piece are exact.
+    var sum = 0.0;
+    for (var i = 0u; i < 2u; i++) {
+        let low = gauss_legendre_2(i, 0.0, 0.25);
+        let high = gauss_legendre_2(i, 0.25, 1.0);
+        sum += low.weight * abs(low.x - 0.25) + high.weight * abs(high.x - 0.25);
+    }
+    return approx_eq_abs_f32(sum, 0.3125, 0.0000002);
+}

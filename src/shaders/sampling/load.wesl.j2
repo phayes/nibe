@@ -1,11 +1,28 @@
-//! Read a texel at a signed coordinate with an explicit boundary rule.
-//! For a coordinate already inside the mip level, use `textureLoad` directly.
+//! Read one texel or blend neighbouring texels in a 2D or 3D texture without a
+//! sampler. Choose how to handle coordinates beyond the edges.
 //!
-//! - [`load_clamped`] extends the nearest edge.
-//! - [`load_wrapped`] repeats the image or volume.
-//! - [`load_mirrored`] reflects with repeated edge texels.
-//! - [`load_reflected`] reflects without repeating the edges.
-//! - [`load_border`] substitutes a constant outside the grid.
+//! ### Choosing a boundary rule
+//!
+//! Each pair below provides a single-texel read and a linear blend.
+//!
+//! - [`load_clamped`] and [`load_linear_clamped`] reuse the closest edge texel.
+//! - [`load_wrapped`] and [`load_linear_wrapped`] tile the image or volume.
+//! - [`load_mirrored`] and [`load_linear_mirrored`] reverse direction at each
+//!   edge and repeat the edge texel.
+//! - [`load_reflected`] and [`load_linear_reflected`] reverse direction without
+//!   repeating the edge texel.
+//! - [`load_border`] and [`load_linear_border`] use a constant outside the
+//!   grid.
+//!
+//! Compare [how the edge rules
+//! differ](../tutorial/texture_filtering.md#choose-an-edge-rule). For a blur
+//! with clamped edges, see the [direct blur
+//! pass](nibe_gpu::filtering::texture::binomial7_x).
+//!
+//! ### Reading one texel
+//!
+//! Pass signed integer coordinates for a single texel. If you already know the
+//! coordinates lie inside the mip level, use `textureLoad` directly.
 //!
 //! The suffix gives the texture dimension and sampled component type.
 //! For example, [`load_clamped_2d_f32`] takes a `texture_2d<f32>` and
@@ -14,15 +31,45 @@
 //! `load_clamped_2d_f32(velocity, p, 0u).rg`. Level zero selects the
 //! first mip in the bound view.
 //!
-//! See [how the edge rules differ](../tutorial/texture_filtering.md#choose-an-edge-rule)
-//! or use a [direct blur pass](nibe_gpu::filtering::texture::binomial7_x)
-//! for clamped edges.
+//! ### Blending between texels
+//!
+//! Use `load_linear` functions for fractional texel positions. They blend four
+//! neighbours in 2D (bilinear filtering) or eight in 3D (trilinear filtering).
+//!
+//! These functions work with formats a sampler cannot filter, such as
+//! `r32float` without `float32-filterable`. They also offer finer blending than
+//! hardware and the reflected and border rules missing from WebGPU samplers.
+//! Otherwise `textureSampleLevel` with a linear sampler is usually faster.
+//!
+//! The centre of texel `i` is `i + 0.5`, following `nibe_gpu::sampling::texel`.
+//! Convert UVs with [`uv_to_texel`](nibe_gpu::sampling::texel::uv_to_texel)
+//! using the selected mip level's size. Each neighbouring texel follows the
+//! boundary rule separately, so wrapping blends smoothly across seams.
+//!
+//! Each call reads one mip level of an `f32` texture. To blend two levels,
+//! compute the texel position for each level separately and `mix` the results.
+//! See `nibe_gpu::sampling::filter_weights` for smoother filters.
+//!
+//! ```wesl
+//! import nibe_gpu::sampling::load::load_linear_wrapped_2d;
+//! import nibe_gpu::sampling::texel::uv_to_texel_2d;
+//!
+//! @group(0) @binding(0) var heights: texture_2d<f32>;
+//!
+//! // The height at `uv` in mip level `level`, tiled in both directions.
+//! fn tiled_height(uv: vec2f, level: u32) -> f32 {
+//!     let texel = uv_to_texel_2d(uv, textureDimensions(heights, level));
+//!     return load_linear_wrapped_2d(heights, texel, level).r;
+//! }
+//! ```
 
+import nibe_gpu::math::interpolation::{bilinear_vec4f, trilinear_vec4f};
 import nibe_gpu::memory::stride::{
     clamp_index_2d, clamp_index_3d, wrap_index_2d, wrap_index_3d,
     mirror_index_2d, mirror_index_3d, reflect_index_2d, reflect_index_3d,
     border_index_2d, border_index_3d, border_index_outside,
 };
+import nibe_gpu::sampling::filter_weights::{filter_taps_2d, filter_taps_3d};
 {% for mode, index, rule in [
     ("clamped", "clamp", "Clamp each axis to the nearest texel."),
     ("wrapped", "wrap", "Wrap each axis modulo its length."),
@@ -50,6 +97,101 @@ public fn load_{{ mode }}_{{ t.dim }}_{{ t.scalar.name }}(
     if p.x == border_index_outside { return border; }
     {% endif %}
     return textureLoad(tex, p, level);
+}
+{% endfor %}
+{% endfor %}
+{% for mode, index, rule in [
+    ("clamped", "clamp", "Texels outside the grid read the nearest edge texel."),
+    ("wrapped", "wrap", "Texels outside the grid wrap around to the opposite edge, so the blend is continuous across the seam. SciPy calls this rule `grid-wrap`; its `wrap` rule has a different period."),
+    ("mirrored", "mirror", "Texels outside the grid are mirrored back into it, repeating each edge texel."),
+    ("reflected", "reflect", "Texels outside the grid are reflected back into it without repeating the edge texel."),
+    ("border", "border", "Texels outside the grid count as `border`."),
+] %}
+{% for t in sampled_textures if t.scalar.name == "f32" %}
+
+/// Returns the value of `tex` at position `texel` in mip level `level` by
+/// blending the nearest texels linearly along each axis. {{ rule }}
+///
+/// Measure `texel` in units of the selected level, from `0` to
+/// `textureDimensions(tex, level)` across the grid. At `i + 0.5`, the centre of
+/// texel `i`, you get its value.
+{%- if t.dim == "2d" %}
+///
+/// The 2D blend uses four texels.
+{%- else %}
+///
+/// The 3D blend uses eight texels across three spatial axes within a single mip
+/// level.
+{%- endif %}
+{%- if mode == "border" %}
+///
+/// The blend fades to `border` over one texel starting half a texel inside the
+/// edge, even on an axis of length one. This matches SciPy's `grid-constant`
+/// rule. Its `constant` rule has no fade. The view's format conversion and
+/// channel mapping leave `border` untouched.
+///
+/// Keep `border`, all participating texels and their differences finite, even
+/// for zero weights. An infinite `border` or an infinite or NaN neighbour can
+/// give NaN even at a texel centre. Mark empty distance-grid texels with a
+/// large finite value instead of infinity.
+{%- else %}
+///
+/// Keep all participating texels and their differences finite, even for zero
+/// weights. An infinite or NaN neighbour can give NaN even at a texel centre.
+/// Mark empty distance-grid texels with a large finite value instead of
+/// infinity.
+///
+/// Moving along an axis of length one affects only rounding.
+{%- endif %}
+///
+/// Keep each component of `texel` strictly between -2^23 and 2^23. Large
+/// coordinates reduce blending precision. Near 2^22, adjacent `f32` positions
+/// are half a texel apart.
+///
+/// Choose `level` below `textureNumLevels(tex)`. As with `textureLoad`, the
+/// view converts the format and maps channels before blending. Unfilterable
+/// formats work too.
+///
+{{ variant("load_linear_" ~ mode, dim=t.dim) }}
+@must_use
+public fn load_linear_{{ mode }}_{{ t.dim }}(
+    tex: {{ t.wgsl }}, texel: vec{{ t.coord.lanes }}f, level: u32,
+    {% if mode == "border" %}border: {{ t.texel.wgsl }},{% endif %}
+) -> {{ t.texel.wgsl }} {
+    let taps = filter_taps_{{ t.dim }}(texel);
+    {% if mode == "border" %}
+
+    // Check each neighbour separately because any axis can put it outside the
+    // texture.
+    return {{ "bilinear" if t.dim == "2d" else "trilinear" }}_vec4f(
+        {% for z in ([0] if t.dim == "2d" else [0, 1]) %}
+        {% for y in [0, 1] %}
+        {% for x in [0, 1] %}
+        load_border_{{ t.dim }}_f32(tex, taps.base + {{ literal(t.coord, [x, y, z][:t.coord.lanes]) }}, level, border),
+        {% endfor %}
+        {% endfor %}
+        {% endfor %}
+        taps.fraction,
+    );
+    {% else %}
+
+    // Each axis maps independently. Combine indices from two opposite corners
+    // to locate every neighbour.
+    let dims = textureDimensions(tex, level);
+    let low = {{ index }}_index_{{ t.dim }}(taps.base, dims);
+    let high = {{ index }}_index_{{ t.dim }}(taps.base + {{ t.coord.one }}, dims);
+
+    return {{ "bilinear" if t.dim == "2d" else "trilinear" }}_vec4f(
+        {% for z in (["low"] if t.dim == "2d" else ["low", "high"]) %}
+        {% for y in ["low", "high"] %}
+        {% for x in ["low", "high"] %}
+        textureLoad(tex, {{ t.size.wgsl }}({{ x }}.x, {{ y }}.y{% if t.dim == "3d" %}, {{ z }}.z{% endif %}), level),
+        {% endfor %}
+        {% endfor %}
+        {% endfor %}
+        taps.fraction,
+    );
+    {% endif %}
 }
 {% endfor %}
 {% endfor %}

@@ -73,6 +73,25 @@ public fn cubic_hermite_derivative_f32(p0: f32, m0: f32, p1: f32, m1: f32, t: f3
     return (p0 - p1) * d00 + m0 * d10 + m1 * d11;
 }
 
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the Hermite segment from `p0` with velocity `m0` to `p1` with velocity
+/// `m1`.
+///
+/// It changes linearly from `6 * (p1 - p0) - 4 * m0 - 2 * m1` at `t` = 0 to
+/// `6 * (p0 - p1) + 2 * m0 + 4 * m1` at `t` = 1. Segments that share an end point
+/// and its velocity can still differ in acceleration there.
+///
+/// Requires `t` from 0 to 1. Outside [0, 1] the polynomial is extrapolated,
+/// with no accuracy bound.
+///
+/// @family cubic_hermite_second_derivative
+/// @variant type=f32
+@must_use
+public fn cubic_hermite_second_derivative_f32(p0: f32, m0: f32, p1: f32, m1: f32, t: f32) -> f32 {
+    // Second derivatives of the Hermite basis functions.
+    return (p0 - p1) * (12.0 * t - 6.0) + m0 * (6.0 * t - 4.0) + m1 * (6.0 * t - 2.0);
+}
+
 /// Returns the cubic Bézier curve that traces the same segment as the Hermite
 /// segment from `p0` with velocity `m0` to `p1` with velocity `m1`:
 /// control points `p0`, `p0 + m0 / 3`, `p1 - m1 / 3`, and `p1`.
@@ -113,6 +132,23 @@ public fn cubic_hermite_to_bezier_f32(p0: f32, m0: f32, p1: f32, m1: f32) -> Cub
 /// @variant type=f32
 @must_use public fn catmull_rom_derivative_f32(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
     return cubic_hermite_derivative_f32(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
+}
+
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the uniform Catmull–Rom segment from `p1` to `p2`, with neighbours `p0`
+/// before and `p3` after.
+///
+/// It changes linearly from `2 * p0 - 5 * p1 + 4 * p2 - p3` at `t` = 0 to
+/// `-p0 + 4 * p1 - 5 * p2 + 2 * p3` at `t` = 1. It usually jumps where two segments
+/// meet.
+///
+/// Requires `t` from 0 to 1.
+///
+/// @family catmull_rom_second_derivative
+/// @variant type=f32
+@must_use
+public fn catmull_rom_second_derivative_f32(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
+    return cubic_hermite_second_derivative_f32(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
 }
 
 /// Returns the cubic Bézier curve that traces the same segment as the uniform
@@ -174,6 +210,31 @@ public fn cubic_hermite_derivative_vec2f(
     return (p0 - p1) * d00 + m0 * d10 + m1 * d11;
 }
 
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the Hermite segment from `p0` with velocity `m0` to `p1` with velocity
+/// `m1`.
+///
+/// It changes linearly from `6 * (p1 - p0) - 4 * m0 - 2 * m1` at `t` = 0 to
+/// `6 * (p0 - p1) + 2 * m0 + 4 * m1` at `t` = 1. Segments that share an end point
+/// and its velocity can still differ in acceleration there.
+///
+/// Requires `t` from 0 to 1. Outside [0, 1] the polynomial is extrapolated,
+/// with no accuracy bound.
+///
+/// @family cubic_hermite_second_derivative
+/// @variant type=vec2f
+@must_use
+public fn cubic_hermite_second_derivative_vec2f(
+    p0: vec2f,
+    m0: vec2f,
+    p1: vec2f,
+    m1: vec2f,
+    t: f32,
+) -> vec2f {
+    // Second derivatives of the Hermite basis functions.
+    return (p0 - p1) * (12.0 * t - 6.0) + m0 * (6.0 * t - 4.0) + m1 * (6.0 * t - 2.0);
+}
+
 /// Returns the cubic Bézier curve that traces the same segment as the Hermite
 /// segment from `p0` with velocity `m0` to `p1` with velocity `m1`:
 /// control points `p0`, `p0 + m0 / 3`, `p1 - m1 / 3`, and `p1`.
@@ -227,6 +288,29 @@ public fn catmull_rom_derivative_vec2f(
     t: f32,
 ) -> vec2f {
     return cubic_hermite_derivative_vec2f(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
+}
+
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the uniform Catmull–Rom segment from `p1` to `p2`, with neighbours `p0`
+/// before and `p3` after.
+///
+/// It changes linearly from `2 * p0 - 5 * p1 + 4 * p2 - p3` at `t` = 0 to
+/// `-p0 + 4 * p1 - 5 * p2 + 2 * p3` at `t` = 1. It usually jumps where two segments
+/// meet.
+///
+/// Requires `t` from 0 to 1.
+///
+/// @family catmull_rom_second_derivative
+/// @variant type=vec2f
+@must_use
+public fn catmull_rom_second_derivative_vec2f(
+    p0: vec2f,
+    p1: vec2f,
+    p2: vec2f,
+    p3: vec2f,
+    t: f32,
+) -> vec2f {
+    return cubic_hermite_second_derivative_vec2f(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
 }
 
 /// Returns the cubic Bézier curve that traces the same segment as the uniform
@@ -293,6 +377,31 @@ public fn cubic_hermite_derivative_vec3f(
     return (p0 - p1) * d00 + m0 * d10 + m1 * d11;
 }
 
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the Hermite segment from `p0` with velocity `m0` to `p1` with velocity
+/// `m1`.
+///
+/// It changes linearly from `6 * (p1 - p0) - 4 * m0 - 2 * m1` at `t` = 0 to
+/// `6 * (p0 - p1) + 2 * m0 + 4 * m1` at `t` = 1. Segments that share an end point
+/// and its velocity can still differ in acceleration there.
+///
+/// Requires `t` from 0 to 1. Outside [0, 1] the polynomial is extrapolated,
+/// with no accuracy bound.
+///
+/// @family cubic_hermite_second_derivative
+/// @variant type=vec3f
+@must_use
+public fn cubic_hermite_second_derivative_vec3f(
+    p0: vec3f,
+    m0: vec3f,
+    p1: vec3f,
+    m1: vec3f,
+    t: f32,
+) -> vec3f {
+    // Second derivatives of the Hermite basis functions.
+    return (p0 - p1) * (12.0 * t - 6.0) + m0 * (6.0 * t - 4.0) + m1 * (6.0 * t - 2.0);
+}
+
 /// Returns the cubic Bézier curve that traces the same segment as the Hermite
 /// segment from `p0` with velocity `m0` to `p1` with velocity `m1`:
 /// control points `p0`, `p0 + m0 / 3`, `p1 - m1 / 3`, and `p1`.
@@ -346,6 +455,29 @@ public fn catmull_rom_derivative_vec3f(
     t: f32,
 ) -> vec3f {
     return cubic_hermite_derivative_vec3f(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
+}
+
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the uniform Catmull–Rom segment from `p1` to `p2`, with neighbours `p0`
+/// before and `p3` after.
+///
+/// It changes linearly from `2 * p0 - 5 * p1 + 4 * p2 - p3` at `t` = 0 to
+/// `-p0 + 4 * p1 - 5 * p2 + 2 * p3` at `t` = 1. It usually jumps where two segments
+/// meet.
+///
+/// Requires `t` from 0 to 1.
+///
+/// @family catmull_rom_second_derivative
+/// @variant type=vec3f
+@must_use
+public fn catmull_rom_second_derivative_vec3f(
+    p0: vec3f,
+    p1: vec3f,
+    p2: vec3f,
+    p3: vec3f,
+    t: f32,
+) -> vec3f {
+    return cubic_hermite_second_derivative_vec3f(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
 }
 
 /// Returns the cubic Bézier curve that traces the same segment as the uniform
@@ -412,6 +544,31 @@ public fn cubic_hermite_derivative_vec4f(
     return (p0 - p1) * d00 + m0 * d10 + m1 * d11;
 }
 
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the Hermite segment from `p0` with velocity `m0` to `p1` with velocity
+/// `m1`.
+///
+/// It changes linearly from `6 * (p1 - p0) - 4 * m0 - 2 * m1` at `t` = 0 to
+/// `6 * (p0 - p1) + 2 * m0 + 4 * m1` at `t` = 1. Segments that share an end point
+/// and its velocity can still differ in acceleration there.
+///
+/// Requires `t` from 0 to 1. Outside [0, 1] the polynomial is extrapolated,
+/// with no accuracy bound.
+///
+/// @family cubic_hermite_second_derivative
+/// @variant type=vec4f
+@must_use
+public fn cubic_hermite_second_derivative_vec4f(
+    p0: vec4f,
+    m0: vec4f,
+    p1: vec4f,
+    m1: vec4f,
+    t: f32,
+) -> vec4f {
+    // Second derivatives of the Hermite basis functions.
+    return (p0 - p1) * (12.0 * t - 6.0) + m0 * (6.0 * t - 4.0) + m1 * (6.0 * t - 2.0);
+}
+
 /// Returns the cubic Bézier curve that traces the same segment as the Hermite
 /// segment from `p0` with velocity `m0` to `p1` with velocity `m1`:
 /// control points `p0`, `p0 + m0 / 3`, `p1 - m1 / 3`, and `p1`.
@@ -465,6 +622,29 @@ public fn catmull_rom_derivative_vec4f(
     t: f32,
 ) -> vec4f {
     return cubic_hermite_derivative_vec4f(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
+}
+
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the uniform Catmull–Rom segment from `p1` to `p2`, with neighbours `p0`
+/// before and `p3` after.
+///
+/// It changes linearly from `2 * p0 - 5 * p1 + 4 * p2 - p3` at `t` = 0 to
+/// `-p0 + 4 * p1 - 5 * p2 + 2 * p3` at `t` = 1. It usually jumps where two segments
+/// meet.
+///
+/// Requires `t` from 0 to 1.
+///
+/// @family catmull_rom_second_derivative
+/// @variant type=vec4f
+@must_use
+public fn catmull_rom_second_derivative_vec4f(
+    p0: vec4f,
+    p1: vec4f,
+    p2: vec4f,
+    p3: vec4f,
+    t: f32,
+) -> vec4f {
+    return cubic_hermite_second_derivative_vec4f(p1, 0.5 * (p2 - p0), p2, 0.5 * (p3 - p1), t);
 }
 
 /// Returns the cubic Bézier curve that traces the same segment as the uniform

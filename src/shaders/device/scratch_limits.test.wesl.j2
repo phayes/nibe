@@ -1,0 +1,111 @@
+import workgroup::arena::{Allocation, allocation_ok};
+import workgroup::context::{WORKGROUP_SIZE, WorkgroupContext};
+import workgroup::scratch::{SCRATCH_SIZE, scratch, scratch_acquire, scratch_max_missing, scratch_release};
+import nibe_gpu::device::by_key::{ReduceByKeyStep, reduce_by_key_u32};
+import nibe_gpu::device::histogram::{HistogramStep, histogram_u32};
+import nibe_gpu::device::raw::scan::RawScanStep;
+import nibe_gpu::device::reduce::{ReduceStep, reduce_u32};
+import nibe_gpu::device::runs::{RunLengthStep, run_length_encode};
+import nibe_gpu::device::segments::{SegmentStep, segmented_reduce_u32, segmented_scan_u32};
+
+{% from "testing/held_scratch.j2" import define_held_scratch %}
+{{ define_held_scratch() }}
+
+// Each test leaves just enough ordinary scratch for the operation or one
+// 4-byte word less. With enough space, check the result and expect no
+// shortfall. Otherwise, discard the result and expect one missing word.
+// In both cases, check that the caller's scratch is intact and the word
+// immediately after the output still holds `99`.
+
+@group(1) @binding(0) var<storage, read> values: array<u32>;
+@group(1) @binding(1) var<storage, read> rows: array<u32>;
+@group(1) @binding(2) var<storage, read_write> data: array<u32>;
+@group(1) @binding(3) var<storage, read_write> counts: array<atomic<u32>>;
+
+fn scalar_words() -> u32 {
+    return WORKGROUP_SIZE;
+}
+
+// The device reduction APIs specify two words per lane. A sum uses just
+// one. A minimum or maximum uses both because the reduction finds the
+// smallest and largest values together.
+fn pair_words() -> u32 {
+    return 2u * WORKGROUP_SIZE;
+}
+
+// Finding the smallest or largest value and its index uses two words per
+// lane. With subgroups enabled, workgroups above 256 lanes use just one.
+fn index_words() -> u32 {
+    @if(subgroups) {
+        if WORKGROUP_SIZE > 256u {
+            return WORKGROUP_SIZE;
+        }
+    }
+    return 2u * WORKGROUP_SIZE;
+}
+
+{# Set `initial` to the starting contents of `data` and `at` to the first
+output word. Leave a `99` just after the expected `result` to catch an
+extra write. #}
+{% macro scratch_tests(name, words, call, initial, result, at=0) %}
+{% for short in [0, 1] %}
+
+@buffer(values, array(7u, 2u, 9u))
+@buffer(rows, array(0u, 3u, 3u))
+@buffer(data, array({{ initial | join(", ") }}))
+@buffer(counts, 1u, 0u)
+{% set checks = "vec3<bool>" if short else "vec4<bool>" %}
+@expects({{ checks }}(true))
+fn test_{{ name }}_{{ "one_word_short" if short else "exact_scratch" }}(ctx: WorkgroupContext) -> {{ checks }} {
+    let held = hold_scratch_except({{ words }}_words(){{ " - 1u" if short }}, ctx);
+    {{ call }};
+    storageBarrier();
+    let missing = scratch_max_missing(ctx);
+    let kept = release_held_scratch(held, ctx);
+{% if not short %}
+    let correct = {% for word in result %}data[{{ at + loop.index0 }}] == {{ word }}{{ " && " if not loop.last }}{% endfor %};
+{% endif %}
+    return {{ checks }}(missing == {{ short }}u, kept, data[{{ at + result | length }}] == 99u{{ ", correct" if not short }});
+}
+{% endfor %}
+{% endmacro %}
+{% set here = "vec3u(), vec3u(1u), ctx" %}
+{% set unset = ["99u", "99u", "99u", "99u"] %}
+{% for op, name, words, result in [
+    (0, "sum", "scalar", ["18u", "0u"]),
+    (1, "min", "pair", ["2u", "0u"]),
+    (2, "max", "pair", ["9u", "0u"]),
+    (3, "bounds", "pair", ["2u", "9u"]),
+    (4, "argmin", "index", ["2u", "1u"]),
+    (5, "argmax", "index", ["9u", "2u"]),
+] %}
+{{ scratch_tests("reduce_" ~ name, words,
+    "reduce_u32(ReduceStep(3u, 0u, 0u, " ~ op ~ "u), &values, &data, " ~ here ~ ")", unset, result) }}
+{{ scratch_tests("segmented_reduce_" ~ name, words,
+    "segmented_reduce_u32(SegmentStep(3u, 1u, 0u, " ~ op ~ "u), &rows, &values, &data, " ~ here ~ ")", unset, result) }}
+{# Test the final reduction with one run. The offsets at words 5 and 6
+place all three values in that run. #}
+{{ scratch_tests("reduce_by_key_" ~ name, words,
+    "reduce_by_key_u32(ReduceByKeyStep(RunLengthStep(RawScanStep(), 3u, 1u, 0u, 0u, 5u, 9u, 0u, 0u), 12u, " ~ op
+        ~ "u, 1u, 1u), 3u, &rows, &values, &data, " ~ here ~ ")",
+    ["1u", "99u", "99u", "99u", "99u", "0u", "3u"] + ["99u"] * 11, result, 12) }}
+{% endfor %}
+{% for op, name, result in [
+    (0, "sum", ["7u", "9u", "18u"]),
+    (1, "min", ["7u", "2u", "2u"]),
+    (2, "max", ["7u", "7u", "9u"]),
+] %}
+{{ scratch_tests("segmented_scan_" ~ name, "scalar",
+    "segmented_scan_u32(SegmentStep(3u, 1u, 0u, " ~ op ~ "u), &rows, &values, &data, " ~ here ~ ")", unset, result) }}
+{% endfor %}
+{# Each `1` marks the start of a run. The scan counts starts through each
+position, giving `[1, 1, 2]` and a total of two runs. #}
+{{ scratch_tests("run_length_encode", "scalar",
+    "run_length_encode(RunLengthStep(RawScanStep(3u, 1u, 4u, 1u), 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u), 3u, &values, &data, "
+        ~ here ~ ")",
+    ["99u", "1u", "0u", "1u", "99u", "99u"], ["1u", "1u", "2u", "2u"], 1) }}
+{# The scan adds up the counts before each bin to find its starting offset.
+The empty middle bin shares offset 2 with the last bin. The total is 7. #}
+{{ scratch_tests("histogram", "scalar",
+    "histogram_u32(HistogramStep(RawScanStep(3u, 0u, 3u, 1u), 0u, 0u, 0u, 0u), 0u, &values, &counts, &data, " ~ here ~ ")",
+    ["2u", "0u", "5u", "99u", "99u"], ["0u", "2u", "2u", "7u"]) }}

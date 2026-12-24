@@ -1,0 +1,108 @@
+{% from "linalg/decomposition_tests.j2" import define_difficult_matrix, define_matrix_checks, define_known_factors, define_turns %}
+import nibe_gpu::hash::integer::pcg3d;
+import nibe_gpu::linalg::decomposition::{qr_mat2x2f, qr_mat3x3f};
+import nibe_gpu::transforms::quaternion::quat_to_mat3;
+{% set m2 = matrices | selectattr("name", "equalto", "mat2x2f") | first %}
+{% set m3 = matrices | selectattr("name", "equalto", "mat3x3f") | first %}
+{{ define_difficult_matrix() }}
+{{ define_matrix_checks(m2) }}
+{{ define_matrix_checks(m3) }}
+{{ define_known_factors() }}
+{{ define_turns() }}
+
+// 2^-20, the documented bound.
+const tol = 0.00000095367431640625;
+{% for name, source in [("sweep", "difficult_matrix"), ("full_range", "full_range_matrix")] %}
+
+@expects(vec4<bool>(true))
+fn test_qr_{{ name }}_mat3x3f(lane: u32) -> vec4<bool> {
+    let m = {{ source }}(lane);
+    let f = qr_mat3x3f(m);
+    let product = f.q * f.r;
+    let allowed = vec3f(length(m[0]), length(m[1]), length(m[2])) * tol;
+    return vec4(
+        all(abs(product[0] - m[0]) <= vec3f(allowed.x))
+            && all(abs(product[1] - m[1]) <= vec3f(allowed.y))
+            && all(abs(product[2] - m[2]) <= vec3f(allowed.z)),
+        is_rotation_mat3x3f(f.q, tol),
+        f.r[0].y == 0.0 && f.r[0].z == 0.0 && f.r[1].z == 0.0,
+        f.r[0].x >= 0.0 && f.r[1].y >= 0.0,
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_qr_{{ name }}_mat2x2f(lane: u32) -> vec3<bool> {
+    let full = {{ source }}(lane);
+    let m = mat2x2f(full[0].xy, full[1].xy);
+    let f = qr_mat2x2f(m);
+    let product = f.q * f.r;
+    return vec3(
+        all(abs(product[0] - m[0]) <= vec2f(length(m[0]) * tol))
+            && all(abs(product[1] - m[1]) <= vec2f(length(m[1]) * tol)),
+        is_rotation_mat2x2f(f.q, tol),
+        f.r[0].y == 0.0 && f.r[0].x >= 0.0,
+    );
+}
+{% endfor %}
+{% for name, sign in [("rotation", ""), ("reflection", "-")] %}
+
+// The columns are already perpendicular, so `r` is diagonal and holds the scale.
+@expects(vec2<bool>(true))
+fn test_qr_scaled_{{ name }}_mat2x2f(lane: u32) -> vec2<bool> {
+    let d = turn_direction(lane);
+    let scale = turn_scale(lane);
+    let turn = mat2x2f(d, vec2f(-d.y, d.x));
+    let f = qr_mat2x2f(mat2x2f(turn[0], {{ sign }}turn[1]) * scale);
+    return vec2(
+        entries_within_mat2x2f(f.q, turn, tol),
+        entries_within_mat2x2f(f.r, mat2x2f(scale, 0.0, 0.0, {{ sign }}scale), tol * scale),
+    );
+}
+{% endfor %}
+
+{% for name, last in [("rotated", "12.0"), ("mirrored", "-12.0")] %}
+// The last diagonal entry has the sign of the determinant.
+@expects(vec2<bool>(true))
+fn test_qr_known_{{ name }}_mat3x3f() -> vec2<bool> {
+    let r = mat3x3f(vec3f(3.0, 0.0, 0.0), vec3f(-3.0, 6.0, 0.0), vec3f(6.0, 9.0, {{ last }}));
+    let f = qr_mat3x3f(known_u() * r);
+    return vec2(
+        entries_within_mat3x3f(f.q, known_u(), 0.000001),
+        entries_within_mat3x3f(f.r, r, 0.00001),
+    );
+}
+{% endfor %}
+
+// Columns (3, 4) and (1, 2), then the same with the second negated.
+@expects(vec3<bool>(true))
+fn test_qr_known_mat2x2f() -> vec3<bool> {
+    let turned = qr_mat2x2f(mat2x2f(vec2f(3.0, 4.0), vec2f(1.0, 2.0)));
+    let mirrored = qr_mat2x2f(mat2x2f(vec2f(3.0, 4.0), vec2f(-1.0, -2.0)));
+    return vec3(
+        entries_within_mat2x2f(turned.q, mat2x2f(vec2f(0.6, 0.8), vec2f(-0.8, 0.6)), 0.000001),
+        entries_within_mat2x2f(turned.r, mat2x2f(vec2f(5.0, 0.0), vec2f(2.2, 0.4)), 0.000003),
+        entries_within_mat2x2f(mirrored.r, mat2x2f(vec2f(5.0, 0.0), vec2f(-2.2, -0.4)), 0.000003),
+    );
+}
+
+// A zero first column gives a first direction of +x.
+@expects(vec2<bool>(true))
+fn test_qr_zero_first_column_mat3x3f() -> vec2<bool> {
+    let f = qr_mat3x3f(mat3x3f(vec3f(0.0), vec3f(5.0, 0.0, 2.0), vec3f(0.0, 3.0, 0.0)));
+    return vec2(
+        entries_within_mat3x3f(f.q, mat3x3f(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), vec3f(0.0, -1.0, 0.0)), 0.000001),
+        entries_within_mat3x3f(f.r, mat3x3f(vec3f(0.0), vec3f(5.0, 2.0, 0.0), vec3f(0.0, 0.0, -3.0)), 0.000003),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_qr_zero() -> vec4<bool> {
+    let three = qr_mat3x3f(mat3x3f());
+    let two = qr_mat2x2f(mat2x2f());
+    return vec4(
+        entries_within_mat3x3f(three.q, diagonal(vec3f(1.0)), 0.000001),
+        entries_within_mat3x3f(three.r, mat3x3f(), 0.0),
+        entries_within_mat2x2f(two.q, mat2x2f(1.0, 0.0, 0.0, 1.0), 0.0),
+        entries_within_mat2x2f(two.r, mat2x2f(), 0.0),
+    );
+}

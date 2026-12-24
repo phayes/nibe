@@ -1,0 +1,257 @@
+import nibe_gpu::geom::box::Box_2d_f32;
+import nibe_gpu::sampling::depth_pyramid::{
+    depth_pyramid_footprint,
+    depth_pyramid_hidden,
+    depth_pyramid_hidden_reversed,
+    depth_pyramid_source_texels,
+};
+
+// Model a caller's buffer by storing consecutive levels in row order.
+var<private> pyramid: array<f32, 256>;
+
+fn level_size(dims: vec2u, level: u32) -> vec2u {
+    return max(dims >> vec2u(level), vec2u(1u));
+}
+
+fn pyramid_index(dims: vec2u, level: u32, texel: vec2u) -> u32 {
+    var start = 0u;
+    for (var i = 0u; i < level; i++) {
+        let size = level_size(dims, i);
+        start += size.x * size.y;
+    }
+    return start + texel.y * level_size(dims, level).x + texel.x;
+}
+
+// Stop at the level with a single texel.
+fn top_level(dims: vec2u) -> u32 {
+    var level = 0u;
+    while any(level_size(dims, level) > vec2u(1u)) {
+        level++;
+    }
+    return level;
+}
+{% for suffix, farthest in [("", "max"), ("_reversed", "min")] %}
+
+// Build each coarser level from its immediate predecessor.
+fn build{{ suffix }}(dims: vec2u) {
+    for (var level = 1u; level <= top_level(dims); level++) {
+        let size = level_size(dims, level);
+        for (var i = 0u; i < size.x * size.y; i++) {
+            let texel = vec2u(i % size.x, i / size.x);
+            let texels = depth_pyramid_source_texels(texel, level_size(dims, level - 1u));
+            var depth = pyramid[pyramid_index(dims, level - 1u, texels.low)];
+            for (var y = texels.low.y; y <= texels.high.y; y++) {
+                for (var x = texels.low.x; x <= texels.high.x; x++) {
+                    depth = {{ farthest }}(depth, pyramid[pyramid_index(dims, level - 1u, vec2u(x, y))]);
+                }
+            }
+            pyramid[pyramid_index(dims, level, texel)] = depth;
+        }
+    }
+}
+
+fn hidden_in_buffer{{ suffix }}(uv_box: Box_2d_f32, nearest_depth: f32, dims: vec2u) -> bool {
+    let footprint = depth_pyramid_footprint(uv_box, dims);
+    let low = footprint.texels.low;
+    let high = footprint.texels.high;
+    let depths = vec4f(
+        pyramid[pyramid_index(dims, footprint.level, low)],
+        pyramid[pyramid_index(dims, footprint.level, vec2u(high.x, low.y))],
+        pyramid[pyramid_index(dims, footprint.level, vec2u(low.x, high.y))],
+        pyramid[pyramid_index(dims, footprint.level, high)],
+    );
+    return depth_pyramid_hidden{{ suffix }}(footprint, depths, nearest_depth);
+}
+{% endfor %}
+
+// Move a single far texel through every full-resolution position. At each
+// coarser level only the texel covering that position should be far. Count
+// incorrect coarse texels and total texels checked.
+fn check_every_source_texel(dims: vec2u) -> vec2u {
+    let count = dims.x * dims.y;
+    var wrong = 0u;
+    var checked = 0u;
+    for (var far = 0u; far < count; far++) {
+        for (var i = 0u; i < count; i++) {
+            pyramid[i] = select(0.75, 0.25, i == far);
+        }
+        build_reversed(dims);
+        let source = vec2u(far % dims.x, far / dims.x);
+        for (var level = 1u; level <= top_level(dims); level++) {
+            let size = level_size(dims, level);
+            let owner = min(source >> vec2u(level), size - 1u);
+            for (var i = 0u; i < size.x * size.y; i++) {
+                let texel = vec2u(i % size.x, i / size.x);
+                let expected = select(0.75, 0.25, all(texel == owner));
+                wrong += u32(pyramid[pyramid_index(dims, level, texel)] != expected);
+                checked++;
+            }
+        }
+    }
+    return vec2u(wrong, checked);
+}
+{# Multiply the full-resolution texel count by the total texels in coarser levels to get `checked`. #}
+{% for w, h, checked in [(2, 2, 4), (3, 3, 9), (5, 3, 45), (7, 5, 245), (6, 7, 420), (1, 13, 130), (15, 1, 165)] %}
+
+@expects(vec2u(0u, {{ checked }}u))
+fn test_depth_pyramid_every_source_texel_reaches_every_level_{{ w }}x{{ h }}() -> vec2u {
+    return check_every_source_texel(vec2u({{ w }}u, {{ h }}u));
+}
+{% endfor %}
+
+// Give texel `i` a repeatable depth from 0.25 up to but excluding 0.75.
+fn scattered_depth(i: u32, seed: u32) -> f32 {
+    var bits = (i + 1u) * 2654435769u + seed * 1640531527u;
+    bits = (bits ^ (bits >> 15u)) * 2246822519u;
+    return 0.25 + f32(bits >> 23u) / 1024.0;
+}
+{% for suffix, farthest, start, behind in [("", "max", "0.0", "0.875"), ("_reversed", "min", "1.0", "0.125")] %}
+
+// Try every corner pair on a grid spaced 1/16 of the screen apart, including
+// partly off-screen rectangles. These UVs are exact. Count two errors against
+// scattered depths.
+// - Hiding an object tied with the farthest full-resolution texel it touches or
+//   overlaps.
+// - Keeping an object visible behind every depth.
+fn check_against_brute_force{{ suffix }}(dims: vec2u, seed: u32) -> vec2u {
+    for (var i = 0u; i < dims.x * dims.y; i++) {
+        pyramid[i] = scattered_depth(i, seed);
+    }
+    build{{ suffix }}(dims);
+
+    var unsafe_count = 0u;
+    var missed_count = 0u;
+    for (var y0 = -1i; y0 <= 16i; y0++) {
+        for (var y1 = max(y0, 0i); y1 <= 17i; y1++) {
+            for (var x0 = -1i; x0 <= 16i; x0++) {
+                for (var x1 = max(x0, 0i); x1 <= 17i; x1++) {
+                    // Include even boundary contact. In sixteenths of a texel,
+                    // `p` spans `16p` through `16p + 16` inclusive.
+                    let low = vec2i(x0, y0) * vec2i(dims);
+                    let high = vec2i(x1, y1) * vec2i(dims);
+                    var farthest = {{ start }};
+                    for (var y = 0i; y < i32(dims.y); y++) {
+                        for (var x = 0i; x < i32(dims.x); x++) {
+                            let texel = 16i * vec2i(x, y);
+                            if all(texel <= high) && all(texel + 16i >= low) {
+                                farthest = {{ farthest }}(farthest, pyramid[u32(y) * dims.x + u32(x)]);
+                            }
+                        }
+                    }
+
+                    let uv_box = Box_2d_f32(vec2f(vec2i(x0, y0)) * 0.0625, vec2f(vec2i(x1, y1)) * 0.0625);
+                    unsafe_count += u32(hidden_in_buffer{{ suffix }}(uv_box, farthest, dims));
+                    missed_count += u32(!hidden_in_buffer{{ suffix }}(uv_box, {{ behind }}, dims));
+                }
+            }
+        }
+    }
+    return vec2u(unsafe_count, missed_count);
+}
+{% for w, h in [(1, 1), (4, 4), (2, 3), (5, 3), (7, 5), (6, 7), (1, 13), (15, 1)] %}
+
+@expects(vec4u(0u))
+fn test_depth_pyramid_hidden{{ suffix }}_matches_brute_force_{{ w }}x{{ h }}() -> vec4u {
+    let dims = vec2u({{ w }}u, {{ h }}u);
+    return vec4u(check_against_brute_force{{ suffix }}(dims, 1u), check_against_brute_force{{ suffix }}(dims, 2u));
+}
+{% endfor %}
+{% endfor %}
+
+{#
+  Each case gives [name, low, high, touched texel]. On this 4x4 texture,
+  boundaries fall at multiples of 0.25. Each rectangle just touches the
+  selected texel. Reading level 0 rules out inclusion through a coarser mip.
+#}
+{% for name, low, high, touched in [
+    ("low_x_edge", "0.5, 0.3", "0.625, 0.4", 5),
+    ("high_x_edge", "0.375, 0.3", "0.5, 0.4", 6),
+    ("low_y_edge", "0.3, 0.5", "0.4, 0.625", 5),
+    ("high_y_edge", "0.3, 0.375", "0.4, 0.5", 9),
+    ("vertical_line_left", "0.5, 0.3", "0.5, 0.4", 5),
+    ("vertical_line_right", "0.5, 0.3", "0.5, 0.4", 6),
+    ("horizontal_line_above", "0.3, 0.5", "0.4, 0.5", 5),
+    ("horizontal_line_below", "0.3, 0.5", "0.4, 0.5", 9),
+    ("low_corner", "0.5, 0.5", "0.625, 0.625", 5),
+    ("high_corner", "0.375, 0.375", "0.5, 0.5", 10),
+    ("point_on_a_corner", "0.5, 0.5", "0.5, 0.5", 9),
+] %}
+{% for suffix, gap, behind in [("", "1.0", "0.75"), ("_reversed", "0.0", "0.25")] %}
+
+// Expect the wall to hide the object until the touched texel opens a gap.
+@expects(vec2<bool>(true, false))
+fn test_depth_pyramid_hidden{{ suffix }}_touches_{{ name }}() -> vec2<bool> {
+    let dims = vec2u(4u);
+    let uv_box = Box_2d_f32(vec2f({{ low }}), vec2f({{ high }}));
+    for (var i = 0u; i < 16u; i++) {
+        pyramid[i] = 0.5;
+    }
+    build{{ suffix }}(dims);
+    let solid = hidden_in_buffer{{ suffix }}(uv_box, {{ behind }}, dims);
+
+    pyramid[{{ touched }}] = {{ gap }};
+    build{{ suffix }}(dims);
+    return vec2(solid, hidden_in_buffer{{ suffix }}(uv_box, {{ behind }}, dims));
+}
+{% endfor %}
+{% endfor %}
+
+// Leave a gap at (5, 4) in an 8x8 wall at depth 0.5. The rectangle spanning
+// texels 2 to 5 reads level 1. Just behind the wall it stays visible until the
+// gap closes. At the wall's depth it always stays visible.
+{% for suffix, gap, behind, front in [("", "1.0", "0.625", "0.375"), ("_reversed", "0.0", "0.375", "0.625")] %}
+fn wall{{ suffix }}(gap: f32) {
+    for (var i = 0u; i < 64u; i++) {
+        pyramid[i] = select(0.5, gap, i == 37u);
+    }
+    build{{ suffix }}(vec2u(8u));
+}
+
+@expects(array<u32, 7>(1u, 0u, 0u, 0u, 1u, 0u, 0u))
+fn test_depth_pyramid_hidden{{ suffix }}_wall() -> array<u32, 7> {
+    let dims = vec2u(8u);
+    let over_gap = Box_2d_f32(vec2f(0.28125), vec2f(0.71875));
+    let beside_gap = Box_2d_f32(vec2f(0.03125), vec2f(0.46875));
+    let off_screen = Box_2d_f32(vec2f(1.25), vec2f(1.5));
+    let empty = Box_2d_f32(vec2f(0.5), vec2f(0.25));
+
+    wall{{ suffix }}(0.5);
+    let solid = hidden_in_buffer{{ suffix }}(over_gap, {{ behind }}, dims);
+    let equal = hidden_in_buffer{{ suffix }}(over_gap, 0.5, dims);
+    let in_front = hidden_in_buffer{{ suffix }}(over_gap, {{ front }}, dims);
+
+    wall{{ suffix }}({{ gap }});
+    return array<u32, 7>(
+        u32(solid),
+        u32(equal),
+        u32(in_front),
+        u32(hidden_in_buffer{{ suffix }}(over_gap, {{ behind }}, dims)),
+        u32(hidden_in_buffer{{ suffix }}(beside_gap, {{ behind }}, dims)),
+        u32(hidden_in_buffer{{ suffix }}(off_screen, {{ behind }}, dims)),
+        u32(hidden_in_buffer{{ suffix }}(empty, {{ behind }}, dims)),
+    );
+}
+{% endfor %}
+
+// Let each of the four depths be the sole reason to keep the object visible.
+@expects(vec4<bool>(false))
+fn test_depth_pyramid_hidden_reversed_uses_each_depth() -> vec4<bool> {
+    let f = depth_pyramid_footprint(Box_2d_f32(vec2f(0.0), vec2f(1.0)), vec2u(2u));
+    return vec4(
+        depth_pyramid_hidden_reversed(f, vec4f(0.1, 0.9, 0.9, 0.9), 0.5),
+        depth_pyramid_hidden_reversed(f, vec4f(0.9, 0.1, 0.9, 0.9), 0.5),
+        depth_pyramid_hidden_reversed(f, vec4f(0.9, 0.9, 0.1, 0.9), 0.5),
+        depth_pyramid_hidden_reversed(f, vec4f(0.9, 0.9, 0.9, 0.1), 0.5),
+    );
+}
+
+@expects(vec4<bool>(false))
+fn test_depth_pyramid_hidden_uses_each_depth() -> vec4<bool> {
+    let f = depth_pyramid_footprint(Box_2d_f32(vec2f(0.0), vec2f(1.0)), vec2u(2u));
+    return vec4(
+        depth_pyramid_hidden(f, vec4f(0.9, 0.1, 0.1, 0.1), 0.5),
+        depth_pyramid_hidden(f, vec4f(0.1, 0.9, 0.1, 0.1), 0.5),
+        depth_pyramid_hidden(f, vec4f(0.1, 0.1, 0.9, 0.1), 0.5),
+        depth_pyramid_hidden(f, vec4f(0.1, 0.1, 0.1, 0.9), 0.5),
+    );
+}

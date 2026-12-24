@@ -12,6 +12,7 @@ import nibe_gpu::noise::value::{
     value_noise_periodic_grad_1d,
     value_noise_periodic_grad_2d,
     value_noise_periodic_grad_3d,
+    value_noise_periodic_second_derivative,
     value_noise_periodic_split_grad_2d,
     value_noise_periodic_split_grad_3d,
     value_noise_periodic_split_2d,
@@ -199,6 +200,32 @@ fn test_value_noise_periodic_1d() -> vec3<bool> {
         approx_eq_abs_f32(value_noise_periodic_1d(4.3125, 5i, 7u), -0.0970891992, value_tol_1d) && approx_eq_abs_vec2f(wrap, vec2f(-0.0970891992, 0.205045125), grad_tol),
         approx_eq_abs_f32(value_noise_periodic_1d(-3.25, 6i, 1234u), -0.213544125, value_tol_1d) && approx_eq_abs_vec2f(negative, vec2f(-0.213544125, -1.24144946), grad_tol),
         approx_eq_abs_vec2f(value_noise_periodic_grad_1d(5.3125, 8i, 7u), vec2f(0.217740644, -0.368327698), grad_tol),
+    );
+}
+
+// Use the same host reference and the `1e-4` tolerance from `value.test.wesl.j2`.
+// Check a cell that wraps at its far end, a negative cell and the largest
+// period. The last cell lies entirely inside the first period, so its
+// second derivative matches the nonperiodic reference value.
+@expects(vec4<bool>(true))
+fn test_value_noise_periodic_second_derivative() -> vec4<bool> {
+    return vec4(
+        approx_eq_abs_f32(value_noise_periodic_second_derivative(4.3125, 5i, 7u), 0.71579389, 0.0001),
+        approx_eq_abs_f32(value_noise_periodic_second_derivative(-3.25, 6i, 1234u), 6.6210638, 0.0001),
+        approx_eq_abs_f32(value_noise_periodic_second_derivative(-0.25, 2147483647i, 3u), -4.92375456, 0.0001),
+        approx_eq_abs_f32(value_noise_periodic_second_derivative(5.3125, 8i, 7u), -1.28579851, 0.0001),
+    );
+}
+
+// The second derivative approaches zero just before the seam and is zero
+// at the seam. A period of `1` makes the noise constant, so its second
+// derivative is zero even at `5.3125`, where the nonperiodic result is `-1.29`.
+@expects(vec3<bool>(true))
+fn test_value_noise_periodic_second_derivative_zeros() -> vec3<bool> {
+    return vec3(
+        approx_eq_abs_f32(value_noise_periodic_second_derivative(5.0, 5i, 11u), 0.0, 0.0001),
+        approx_eq_abs_f32(value_noise_periodic_second_derivative(4.99999952, 5i, 11u), 0.0, 0.0001),
+        value_noise_periodic_second_derivative(5.3125, 1i, 7u) == 0.0,
     );
 }
 

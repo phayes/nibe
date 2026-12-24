@@ -1,0 +1,69 @@
+import nibe_gpu::bits::float::ordered::encode_ordered_f32;
+{% for t in types(kind="float") %}
+import nibe_gpu::filtering::bilateral::bilateral_range_weight_{{ t.name }};
+{% endfor %}
+
+{% from "testing/f32_bits.j2" import define_within, define_near %}
+{{ define_within() }}
+{{ define_near() }}
+
+// Relative error allowed in a weight. For exponents down to -8, `exp` may be
+// off by 19 ULP and the exponent's own rounding adds up to about 60 ULP more.
+const tol = 1e-5;
+
+// Differences whose components all differ and whose lengths are whole numbers:
+// 6, 5, 3 and 6. Leaving out any component changes the length.
+{% set centres = {1: [1.0], 2: [1.0, -2.0], 3: [1.0, -2.0, 0.5], 4: [1.0, -2.0, 0.5, 3.0]} %}
+{% set values = {1: [7.0], 2: [-2.0, 2.0], 3: [2.0, -4.0, 2.5], 4: [2.0, 1.0, -4.5, 4.0]} %}
+{% set lengths = {1: 6, 2: 5, 3: 3, 4: 6} %}
+{% for t in types(kind="float") %}
+{% set centre = literal(t, centres[t.lanes] if t.lanes > 1 else centres[1][0]) %}
+{% set value = literal(t, values[t.lanes] if t.lanes > 1 else values[1][0]) %}
+{% set length = lengths[t.lanes] %}
+
+// At one, two and four widths apart the weights are exp(-1/2), exp(-2) and
+// exp(-8). Swapping the arguments must not matter.
+@expects(vec4<bool>(true))
+fn test_bilateral_range_weight_{{ t.name }}() -> vec4<bool> {
+    let value = {{ value }};
+    let centre = {{ centre }};
+    return vec4<bool>(
+        near(bilateral_range_weight_{{ t.name }}(value, centre, {{ length }}.0), 0.60653066, 0.60653066 * tol),
+        near(bilateral_range_weight_{{ t.name }}(centre, value, {{ length }}.0), 0.60653066, 0.60653066 * tol),
+        near(bilateral_range_weight_{{ t.name }}(value, centre, {{ length / 2 }}), 0.13533528, 0.13533528 * tol),
+        near(bilateral_range_weight_{{ t.name }}(value, centre, {{ length / 4 }}), 0.00033546263, 0.00033546263 * tol),
+    );
+}
+
+// Equal values keep all their weight at every width.
+@expects(vec4f(1.0))
+fn test_bilateral_range_weight_equal_values_{{ t.name }}() -> vec4f {
+    let centre = {{ centre }};
+    return vec4f(
+        bilateral_range_weight_{{ t.name }}(centre, centre, 0.0),
+        bilateral_range_weight_{{ t.name }}(centre, centre, -3.0),
+        bilateral_range_weight_{{ t.name }}(centre, centre, 0.5),
+        bilateral_range_weight_{{ t.name }}(centre, centre, 1e18),
+    );
+}
+
+// Different values have no weight at a zero or negative width, or from 16
+// widths apart, even when squaring the number of widths would overflow.
+@expects(vec4<bool>(true))
+fn test_bilateral_range_weight_vanishes_{{ t.name }}() -> vec4<bool> {
+    let value = {{ value }};
+    let centre = {{ centre }};
+    return vec4<bool>(
+        bilateral_range_weight_{{ t.name }}(value, centre, 0.0) == 0.0,
+        bilateral_range_weight_{{ t.name }}(value, centre, -3.0) == 0.0,
+        bilateral_range_weight_{{ t.name }}(value, centre, 0.1) == 0.0,
+        bilateral_range_weight_{{ t.name }}(1e18 * value, centre, 1e-18) == 0.0,
+    );
+}
+
+// A width far above the difference leaves the weight at one.
+@expects(1.0)
+fn test_bilateral_range_weight_wide_{{ t.name }}() -> f32 {
+    return bilateral_range_weight_{{ t.name }}({{ value }}, {{ centre }}, 1e18);
+}
+{% endfor %}

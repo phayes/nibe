@@ -153,6 +153,107 @@ fn test_gradient_noise_periodic_split_tiles_vec3f() -> vec2<bool> {
         );
 }
 
+// Each row gives the cell, the period and the expected wrapped cell.
+// Python's integer `%` gives the exact answer on each axis, even at the
+// limits of `i32`. The cases include a period of 1, cells next to multiples
+// of the period and coordinates that `f32` can't represent exactly.
+
+// Returns the matching cell in the first copy of the pattern. On each axis,
+// `cell` can be any `i32` and `period` must be positive. The result runs from
+// 0 through `period - 1`. For example, cell -1 wraps to 3 for a period of 4.
+fn wrap_cell_vec2i(cell: vec2i, period: vec2i) -> vec2i {
+    // Estimate how many whole periods fit using floating-point multiplication.
+    // Use a slightly smaller reciprocal so rounding can't make us subtract
+    // too many periods and overflow the integer product.
+    let per_period = 0.99999905 / vec2f(period);
+
+    // Large cell numbers can lose precision in `f32`. Repeat the estimate
+    // on the smaller remainder to bring it within two periods of zero.
+    // Add one period to negative results to move them toward the target range.
+    var rest = cell;
+    rest -= vec2i(vec2f(rest) * per_period) * period;
+    rest -= vec2i(vec2f(rest) * per_period) * period;
+    rest += select(vec2i(0), period, rest < vec2i(0));
+
+    // At most one more period needs to be added or subtracted. Compare the
+    // three candidates as unsigned integers so negative values sort after
+    // the exact remainder, even if a candidate overflows `i32`.
+    let below = bitcast<vec2u>(rest - period);
+    let above = bitcast<vec2u>(rest + period);
+    return bitcast<vec2i>(min(bitcast<vec2u>(rest), min(below, above)));
+}
+
+// Returns the matching cell in the first copy of the pattern. On each axis,
+// `cell` can be any `i32` and `period` must be positive. The result runs from
+// 0 through `period - 1`. For example, cell -1 wraps to 3 for a period of 4.
+fn wrap_cell_vec3i(cell: vec3i, period: vec3i) -> vec3i {
+    // Estimate how many whole periods fit using floating-point multiplication.
+    // Use a slightly smaller reciprocal so rounding can't make us subtract
+    // too many periods and overflow the integer product.
+    let per_period = 0.99999905 / vec3f(period);
+
+    // Large cell numbers can lose precision in `f32`. Repeat the estimate
+    // on the smaller remainder to bring it within two periods of zero.
+    // Add one period to negative results to move them toward the target range.
+    var rest = cell;
+    rest -= vec3i(vec3f(rest) * per_period) * period;
+    rest -= vec3i(vec3f(rest) * per_period) * period;
+    rest += select(vec3i(0), period, rest < vec3i(0));
+
+    // At most one more period needs to be added or subtracted. Compare the
+    // three candidates as unsigned integers so negative values sort after
+    // the exact remainder, even if a candidate overflows `i32`.
+    let below = bitcast<vec3u>(rest - period);
+    let above = bitcast<vec3u>(rest + period);
+    return bitcast<vec3i>(min(bitcast<vec3u>(rest), min(below, above)));
+}
+
+const wrapped_cells =
+    array<array<vec3i, 3>, 10>(
+        array(vec3i(-2147483647i - 1i), vec3i(3i, 7i, 2147483646i), vec3i(1i, 5i, 2147483644i)),
+        array(vec3i(2147483647i), vec3i(5i, 1000003i, 2147483647i), vec3i(2i, 477206i, 0i)),
+        array(
+            vec3i(-2147483647i, 2147483646i, -2147483641i),
+            vec3i(2147483647i, 2147483000i, 64i),
+            vec3i(0i, 646i, 7i),
+        ),
+        array(
+            vec3i(2000000003i, -1999999997i, 1999999999i),
+            vec3i(7i, 9i, 1000i),
+            vec3i(1i, 1i, 999i),
+        ),
+        array(
+            vec3i(-2147483646i, -2147480000i, 2147483645i),
+            vec3i(2147483647i, 2147483645i, 2147483647i),
+            vec3i(1i, 3645i, 2147483645i),
+        ),
+        array(vec3i(16777217i, -16777217i, 33554435i), vec3i(3i, 5i, 11i), vec3i(2i, 3i, 2i)),
+        array(vec3i(-1i, -2i, -7i), vec3i(4096i, 2147483647i, 8i), vec3i(4095i, 2147483645i, 1i)),
+        array(
+            vec3i(1073741824i, -1073741825i, 1073741823i),
+            vec3i(1073741823i, 536870912i, 46341i),
+            vec3i(1i, 536870911i, 20853i),
+        ),
+        array(vec3i(-2147483647i - 1i, 2147483647i, -1i), vec3i(1i), vec3i(0i)),
+        array(vec3i(0i, 6i, -6i), vec3i(2147483647i, 3i, 2i), vec3i(0i)),
+    );
+
+// Zero means every case passed. A set bit at index `i` marks a failure
+// in row `i`, counting from zero. Check `x` for 2D failures and `y` for 3D.
+@expects(vec2u(0u))
+fn test_wrap_cell_is_exact() -> vec2u {
+    let cases = wrapped_cells;
+    var wrong = vec2u(0u);
+    for(var i = 0u; i < 10u; i++) {
+        let is_right = vec2(
+                all(wrap_cell_vec2i(cases[i][0].xy, cases[i][1].xy) == cases[i][2].xy),
+                all(wrap_cell_vec3i(cases[i][0], cases[i][1]) == cases[i][2]),
+            );
+        wrong |= select(vec2u(1u << i), vec2u(0u), is_right);
+    }
+    return wrong;
+}
+
 // Continuity across the seam: fraction 0 of cell `period` (cell 0 after
 // wrapping) against fraction `1 - 2^-24` of cell `period - 1`, whose far corner
 // wraps to 0. As in the gradient noise tests, the tolerances are 1e-5 and 5e-5.

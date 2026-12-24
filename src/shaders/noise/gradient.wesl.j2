@@ -74,6 +74,7 @@
 // at most `sqrt(N) / 2`.
 
 {% from "noise/lattice_gradient.j2" import define_lattice_gradients %}
+{% from "noise/periodic_cell.j2" import define_wrap_cell %}
 import nibe_gpu::hash::vector::{hash_cell_2d, hash_cell_3d};
 import nibe_gpu::math::consts::frac_1_sqrt_2;
 import nibe_gpu::math::smoothing::{
@@ -83,10 +84,13 @@ import nibe_gpu::math::smoothing::{
     fade_quintic_vec2f,
     fade_quintic_vec3f,
 };
-import nibe_gpu::math::integer::division::{rem_euclid_vec2i, rem_euclid_vec3i};
 import nibe_gpu::noise::split::{Split_2d, Split_3d, split_from_2d, split_from_3d};
 
 {{ define_lattice_gradients() }}
+
+{{ define_wrap_cell(named_types.vec2i) }}
+
+{{ define_wrap_cell(named_types.vec3i) }}
 
 /// Returns one of 16 unit vectors in the plane, up to `f32` rounding.
 ///
@@ -114,7 +118,7 @@ fn corner_gradients_vec2f(cell: vec2i, seed: u32) -> mat4x2f {
 fn corner_gradients_periodic_vec2f(cell: vec2i, period: vec2i, seed: u32) -> mat4x2f {
     // The near corner, wrapped, and the far corner one cell on, wrapped back to 0
     // at the period, so `cell + 1` is never formed.
-    let near = rem_euclid_vec2i(cell, period);
+    let near = wrap_cell_vec2i(cell, period);
     let far = select(near + 1, vec2i(0), near + 1 == period);
     return mat4x2f(
         lattice_gradient_vec2f(near, seed),
@@ -379,7 +383,7 @@ fn corner_gradients_vec3f(cell: vec3i, seed: u32) -> Corners3 {
 fn corner_gradients_periodic_vec3f(cell: vec3i, period: vec3i, seed: u32) -> Corners3 {
     // The near corner, wrapped, and the far corner one cell on, wrapped back to 0
     // at the period, so `cell + 1` is never formed.
-    let n = rem_euclid_vec3i(cell, period);
+    let n = wrap_cell_vec3i(cell, period);
     let f = select(n + 1, vec3i(0), n + 1 == period);
     return Corners3(
         mat4x3f(

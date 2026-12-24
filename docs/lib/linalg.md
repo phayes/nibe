@@ -2,13 +2,528 @@
 
 # linalg
 
+## Module `linalg/decomposition`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl" title="View shaders/linalg/decomposition.wesl on GitHub">Source</a></p>
+
+Factor small matrices into rotations and simpler matrices.
+
+- [`symmetric_eigen_3x3`](linalg.md#linalg-decomposition--fn-symmetric_eigen_3x3) finds the [principal axes](https://en.wikipedia.org/wiki/Eigendecomposition_of_a_matrix) of a symmetric matrix,
+  such as a covariance, inertia or Hessian matrix. For 2 × 2 matrices, use
+  [`symmetric_eigen_2x2`](linalg.md#linalg-matrix--fn-symmetric_eigen_2x2).
+- [`svd`](linalg.md#linalg-decomposition--fn-family-svd) splits any matrix into a rotation, a scale along each axis and
+  another rotation: its [singular value decomposition](https://en.wikipedia.org/wiki/Singular_value_decomposition).
+- [`polar`](linalg.md#linalg-decomposition--fn-family-polar) splits any matrix into [one rotation and a symmetric stretch](https://en.wikipedia.org/wiki/Polar_decomposition).
+  The rotation is the one nearest to the matrix, as shape matching needs.
+- [`qr`](linalg.md#linalg-decomposition--fn-family-qr) splits any matrix into [a rotation and an upper triangular matrix](https://en.wikipedia.org/wiki/QR_decomposition).
+
+
+<h3 id="linalg-decomposition-reflections">Reflections</h3>
+
+
+Every orthogonal matrix returned here is a rotation: its determinant is `1`,
+never `-1`. When the input mirrors space, so that its determinant is
+negative, the sign appears in the other factor: in the last singular value,
+in one eigenvalue of the stretch, or in the last diagonal entry of `r`.
+
+Many other libraries keep singular values nonnegative and return a reflection
+instead. To convert, negate the last singular value and the last column of
+`u` when that value is negative.
+
+
+<h3 id="linalg-decomposition-singular-matrices">Singular matrices</h3>
+
+
+Singular matrices and the zero matrix are valid inputs. Their factors are
+not unique, but the results are still rotations whose product with the other
+factor gives the input. The zero matrix gives identity rotations.
+
+<div id="linalg-decomposition--struct-family-polar"></div>
+
+### Polar
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L506" title="View the first implementation of Polar on GitHub">Source</a></p>
+
+A polar decomposition: the original matrix is `rotation * stretch`.
+
+<div class="nibe-variants" data-family="Polar" data-axes="type">
+
+<div class="nibe-variant" id="linalg-decomposition--struct-polar_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::linalg::decomposition::Polar_mat2x2f">
+
+#### `nibe_gpu::linalg::decomposition::Polar_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L506" title="View Polar_mat2x2f on GitHub">Source</a></p>
+
+```wgsl
+public struct Polar_mat2x2f {
+    rotation: mat2x2f,
+    stretch: mat2x2f,
+}
+```
+
+Fields:
+
+- `rotation: mat2x2f`
+
+  The rotation nearest to the original matrix.
+
+- `stretch: mat2x2f`
+
+  Symmetric matrix that scales along perpendicular axes. One scale is
+  negative when the original matrix mirrors space.
+
+</div>
+
+<div class="nibe-variant" id="linalg-decomposition--struct-polar_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::decomposition::Polar_mat3x3f">
+
+#### `nibe_gpu::linalg::decomposition::Polar_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L518" title="View Polar_mat3x3f on GitHub">Source</a></p>
+
+```wgsl
+public struct Polar_mat3x3f {
+    rotation: mat3x3f,
+    stretch: mat3x3f,
+}
+```
+
+Fields:
+
+- `rotation: mat3x3f`
+
+  The rotation nearest to the original matrix.
+
+- `stretch: mat3x3f`
+
+  Symmetric matrix that scales along perpendicular axes. One scale is
+  negative when the original matrix mirrors space.
+
+</div>
+
+</div>
+
+<div id="linalg-decomposition--struct-family-qr"></div>
+
+### Qr
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L613" title="View the first implementation of Qr on GitHub">Source</a></p>
+
+A QR decomposition: the original matrix is `q * r`.
+
+<div class="nibe-variants" data-family="Qr" data-axes="type">
+
+<div class="nibe-variant" id="linalg-decomposition--struct-qr_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::linalg::decomposition::Qr_mat2x2f">
+
+#### `nibe_gpu::linalg::decomposition::Qr_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L613" title="View Qr_mat2x2f on GitHub">Source</a></p>
+
+```wgsl
+public struct Qr_mat2x2f {
+    q: mat2x2f,
+    r: mat2x2f,
+}
+```
+
+Fields:
+
+- `q: mat2x2f`
+
+  Rotation whose first column points along the first original column.
+
+- `r: mat2x2f`
+
+  Upper triangular matrix: every entry below the diagonal is `0`. Only the
+  last diagonal entry can be negative.
+
+</div>
+
+<div class="nibe-variant" id="linalg-decomposition--struct-qr_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::decomposition::Qr_mat3x3f">
+
+#### `nibe_gpu::linalg::decomposition::Qr_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L625" title="View Qr_mat3x3f on GitHub">Source</a></p>
+
+```wgsl
+public struct Qr_mat3x3f {
+    q: mat3x3f,
+    r: mat3x3f,
+}
+```
+
+Fields:
+
+- `q: mat3x3f`
+
+  Rotation whose first column points along the first original column.
+
+- `r: mat3x3f`
+
+  Upper triangular matrix: every entry below the diagonal is `0`. Only the
+  last diagonal entry can be negative.
+
+</div>
+
+</div>
+
+<div id="linalg-decomposition--struct-family-svd"></div>
+
+### Svd
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L216" title="View the first implementation of Svd on GitHub">Source</a></p>
+
+A singular value decomposition: two rotations and the scale between them.
+
+The original matrix is `u * s * transpose(v)`, where `s` is the diagonal
+matrix of `values`.
+
+<div class="nibe-variants" data-family="Svd" data-axes="type">
+
+<div class="nibe-variant" id="linalg-decomposition--struct-svd_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::linalg::decomposition::Svd_mat2x2f">
+
+#### `nibe_gpu::linalg::decomposition::Svd_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L216" title="View Svd_mat2x2f on GitHub">Source</a></p>
+
+```wgsl
+public struct Svd_mat2x2f {
+    u: mat2x2f,
+    values: vec2f,
+    v: mat2x2f,
+}
+```
+
+Fields:
+
+- `u: mat2x2f`
+
+  Rotation whose columns are the directions that `v`'s columns map to.
+
+- `values: vec2f`
+
+  Singular values in descending order of magnitude. Only the last can be
+  negative, and it is when the original matrix mirrors space. When the last
+  value is close to zero compared with the first, rounding can decide its sign.
+
+- `v: mat2x2f`
+
+  Rotation whose columns are the input directions that stay perpendicular.
+
+</div>
+
+<div class="nibe-variant" id="linalg-decomposition--struct-svd_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::decomposition::Svd_mat3x3f">
+
+#### `nibe_gpu::linalg::decomposition::Svd_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L235" title="View Svd_mat3x3f on GitHub">Source</a></p>
+
+```wgsl
+public struct Svd_mat3x3f {
+    u: mat3x3f,
+    values: vec3f,
+    v: mat3x3f,
+}
+```
+
+Fields:
+
+- `u: mat3x3f`
+
+  Rotation whose columns are the directions that `v`'s columns map to.
+
+- `values: vec3f`
+
+  Singular values in descending order of magnitude. Only the last can be
+  negative, and it is when the original matrix mirrors space. When the last
+  value is close to zero compared with the first, rounding can decide its sign.
+
+- `v: mat3x3f`
+
+  Rotation whose columns are the input directions that stay perpendicular.
+
+</div>
+
+</div>
+
+<div id="linalg-decomposition--struct-symmetriceigen3x3"></div>
+
+### SymmetricEigen3x3
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L83" title="View the first implementation of SymmetricEigen3x3 on GitHub">Source</a></p>
+
+Eigenvalues and orthonormal axes of a real symmetric 3 × 3 matrix.
+
+<div class="nibe-variants" data-family="SymmetricEigen3x3" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::linalg::decomposition::SymmetricEigen3x3">
+
+#### `nibe_gpu::linalg::decomposition::SymmetricEigen3x3`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L83" title="View SymmetricEigen3x3 on GitHub">Source</a></p>
+
+```wgsl
+public struct SymmetricEigen3x3 {
+    values: vec3f,
+    vectors: mat3x3f,
+}
+```
+
+Fields:
+
+- `values: vec3f`
+
+  Eigenvalues in ascending order.
+
+- `vectors: mat3x3f`
+
+  Unit eigenvectors in matching columns. The matrix is a rotation.
+
+</div>
+
+</div>
+
+<div id="linalg-decomposition--fn-family-polar"></div>
+
+### polar
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L550" title="View the first implementation of polar on GitHub">Source</a></p>
+
+Returns the polar decomposition of `m`: a rotation and a symmetric `stretch`
+with `m = rotation * stretch`.
+
+`rotation` is the rotation nearest to `m`, with the smallest sum of squared
+differences between entries. Use it to extract the rotation from a deformed
+or scaled transform, to clean up a rotation matrix that has drifted, or for
+shape matching, where `m` sums the outer products of matching points.
+
+For a mirrored `m`, whose determinant is negative, the smallest scale in
+`stretch` is negative. The result can then jump as `m` changes.
+
+The product of the factors matches every entry of `m` to within about $`2^{-19}`$
+times the largest singular value. `stretch` is exactly symmetric, and
+`rotation` is orthonormal to about $`2^{-19}`$.
+
+<div class="nibe-variants" data-family="polar" data-axes="type">
+
+<div class="nibe-variant" id="linalg-decomposition--fn-polar_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::linalg::decomposition::polar_mat2x2f">
+
+#### `nibe_gpu::linalg::decomposition::polar_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L550" title="View polar_mat2x2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn polar_mat2x2f(m: mat2x2f) -> Polar_mat2x2f
+```
+
+Flattening the plane to a line is safe: the nearest rotation is still unique,
+and it changes smoothly as `m` passes through the flat state.
+
+Several rotations are equally near when `m` is zero or a uniformly scaled
+reflection. The identity is returned in that case.
+
+</div>
+
+<div class="nibe-variant" id="linalg-decomposition--fn-polar_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::decomposition::polar_mat3x3f">
+
+#### `nibe_gpu::linalg::decomposition::polar_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L601" title="View polar_mat3x3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn polar_mat3x3f(m: mat3x3f) -> Polar_mat3x3f
+```
+
+Flattening space to a plane is safe: the nearest rotation is still unique, and
+it changes smoothly as `m` passes through the flat state.
+
+Several rotations are equally near in these cases:
+- When `m` flattens space to a line, `rotation` is the smallest turn that
+  takes the stretched direction to its image. This applies when the second
+  singular value is below about $`2^{-22}`$ of the first.
+- When `m` is zero, `rotation` is the identity.
+- When `m` mirrors space and its two smallest scales are equal in magnitude,
+  `rotation` is one of the nearest.
+
+Near these cases, rounding can turn `rotation` noticeably. With `values` from
+[`svd`](linalg.md#linalg-decomposition--fn-family-svd), the error in radians is about $`2^{-19}`$ times
+`values.x / (values.y + values.z)`.
+
+</div>
+
+</div>
+
+<div id="linalg-decomposition--fn-family-qr"></div>
+
+### qr
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L651" title="View the first implementation of qr on GitHub">Source</a></p>
+
+Returns the QR decomposition of `m`: a rotation `q` and an upper triangular
+`r` with `m = q * r`.
+
+Use it to make the columns of `m` perpendicular while keeping the direction of
+the first, or to split a transform into a rotation, scales and shears. The
+diagonal of `r` holds the scales. Its last entry has the sign of the
+determinant of `m`, and the others are never negative.
+
+Each column of `q * r` matches that column of `m` to within about $`2^{-20}`$ times
+its length, so columns of very different sizes all keep their accuracy. `q` is
+orthonormal to about $`2^{-20}`$.
+
+<div class="nibe-variants" data-family="qr" data-axes="type">
+
+<div class="nibe-variant" id="linalg-decomposition--fn-qr_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::linalg::decomposition::qr_mat2x2f">
+
+#### `nibe_gpu::linalg::decomposition::qr_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L651" title="View qr_mat2x2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn qr_mat2x2f(m: mat2x2f) -> Qr_mat2x2f
+```
+
+The factors are unique when `m` is invertible. Otherwise a zero first column
+gives `q` a first column of +x.
+
+</div>
+
+<div class="nibe-variant" id="linalg-decomposition--fn-qr_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::decomposition::qr_mat3x3f">
+
+#### `nibe_gpu::linalg::decomposition::qr_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L701" title="View qr_mat3x3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn qr_mat3x3f(m: mat3x3f) -> Qr_mat3x3f
+```
+
+The factors are unique when `m` is invertible. Otherwise a zero first column
+gives `q` a first column of +x, and a second column that is parallel to the first
+gives about `0` on the diagonal of `r` and any perpendicular direction in `q`. A
+column counts as parallel when the sine of the angle is below about $`2^{-22}`$.
+
+</div>
+
+</div>
+
+<div id="linalg-decomposition--fn-family-svd"></div>
+
+### svd
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L275" title="View the first implementation of svd on GitHub">Source</a></p>
+
+Returns the singular value decomposition of `m`: rotations `u` and `v` and
+scales `values` with `m = u * s * transpose(v)`, where `s` is the diagonal
+matrix of `values`.
+
+Read it as three steps applied to a vector: turn by `transpose(v)`, scale each
+axis by its singular value, then turn by `u`. The magnitude of the first value
+is the most that `m` stretches any vector, and that of the last is the least.
+
+The product of the factors matches every entry of `m` to within about $`2^{-19}`$
+times the largest singular value, and each singular value has the same error
+bound. A value much smaller than the largest can therefore lose its digits.
+If the last value is within this error of zero, its sign is unreliable, so
+don't use it to tell whether `m` mirrors space.
+
+`u` and `v` are orthonormal to about $`2^{-19}`$.
+
+There are more valid choices when singular values are zero or share a
+magnitude, and one of them is returned. When values are nearly equal,
+tiny changes to `m` can turn `u` and `v` by a large angle, but the product
+`u * transpose(v)` can stay stable. Use [`polar`](linalg.md#linalg-decomposition--fn-family-polar) when that is all you need.
+
+<div class="nibe-variants" data-family="svd" data-axes="type">
+
+<div class="nibe-variant" id="linalg-decomposition--fn-svd_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::linalg::decomposition::svd_mat2x2f">
+
+#### `nibe_gpu::linalg::decomposition::svd_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L275" title="View svd_mat2x2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn svd_mat2x2f(m: mat2x2f) -> Svd_mat2x2f
+```
+
+Negating both columns of `u` and both columns of `v` gives another valid
+result. Negating only one matching pair of columns also keeps the product,
+but turns both rotations into reflections.
+
+</div>
+
+<div class="nibe-variant" id="linalg-decomposition--fn-svd_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::decomposition::svd_mat3x3f">
+
+#### `nibe_gpu::linalg::decomposition::svd_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L368" title="View svd_mat3x3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn svd_mat3x3f(m: mat3x3f) -> Svd_mat3x3f
+```
+
+Negating the same two columns in both `u` and `v` gives another valid result.
+Negating one or all three matching pairs also keeps the product, but turns
+both rotations into reflections.
+
+When the second singular value is below about $`2^{-22}`$ of the first, `u` is `v`
+followed by the smallest turn that takes `v[0]` to `u[0]`.
+
+</div>
+
+</div>
+
+<div id="linalg-decomposition--fn-symmetric_eigen_3x3"></div>
+
+### symmetric_eigen_3x3
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L106" title="View the first implementation of symmetric_eigen_3x3 on GitHub">Source</a></p>
+
+Returns the eigenvalues and eigenvectors of a real symmetric 3 × 3 matrix.
+
+Column zero of `vectors` points along the minimum of the quadratic form
+`dot(v, m * v)` over unit vectors `v`, and column two along its maximum.
+
+Only the diagonal and lower triangle matter. Supply `m[0]`, `m[1].yz` and
+`m[2].z`.
+
+Each eigenvalue is within about $`2^{-19}`$ times the largest eigenvalue magnitude
+of its exact value. An eigenvalue much smaller than the largest can therefore
+lose its digits and its sign. `vectors` is orthonormal to about $`2^{-19}`$.
+
+Treat directions as unoriented axes. When two eigenvalues are equal, any
+perpendicular pair in their plane is valid, and one is returned. When they
+are nearly equal, tiny changes to `m` can turn the pair by a large angle.
+
+<div class="nibe-variants" data-family="symmetric_eigen_3x3" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::linalg::decomposition::symmetric_eigen_3x3">
+
+#### `nibe_gpu::linalg::decomposition::symmetric_eigen_3x3`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L106" title="View symmetric_eigen_3x3 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn symmetric_eigen_3x3(m: mat3x3f) -> SymmetricEigen3x3
+```
+
+</div>
+
+</div>
+
 ## Module `linalg/matrix`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl" title="View shaders/linalg/matrix.wesl on GitHub">Source</a></p>
 
 Matrix operations that WGSL lacks: [inverse](https://en.wikipedia.org/wiki/Invertible_matrix), [cofactor](https://en.wikipedia.org/wiki/Minor_%28linear_algebra%29#Cofactor_expansion_of_the_determinant) and [adjugate](https://en.wikipedia.org/wiki/Adjugate_matrix) matrices,
-[outer products](https://en.wikipedia.org/wiki/Outer_product), [symmetric eigendecomposition](linalg.md#linalg-matrix--fn-symmetric_eigen_2x2), [quadratic forms](linalg.md#linalg-matrix--fn-symmetric_quadratic_form_2x2)
-and the [cross-product matrix](https://en.wikipedia.org/wiki/Cross_product#Conversion_to_matrix_multiplication).
+[outer products](https://en.wikipedia.org/wiki/Outer_product), [symmetric eigendecomposition](linalg.md#linalg-matrix--fn-symmetric_eigen_2x2), [quadratic forms](linalg.md#linalg-matrix--fn-symmetric_quadratic_form_2x2),
+[solving symmetric systems](linalg.md#linalg-matrix--fn-positive_definite_solve_3x3) and the [cross-product matrix](https://en.wikipedia.org/wiki/Cross_product#Conversion_to_matrix_multiplication).
 
 WGSL already provides `determinant` and `transpose`. Matrices are
 [column-major](https://en.wikipedia.org/wiki/Row-_and_column-major_order): `m[j]` is column `j`, and constructors list columns.
@@ -17,7 +532,7 @@ WGSL already provides `determinant` and `transpose`. Matrices are
 
 ### SymmetricEigen2x2
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L358" title="View the first implementation of SymmetricEigen2x2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L361" title="View the first implementation of SymmetricEigen2x2 on GitHub">Source</a></p>
 
 Eigenvalues and orthonormal axes of a real symmetric 2 × 2 matrix.
 
@@ -27,7 +542,7 @@ Eigenvalues and orthonormal axes of a real symmetric 2 × 2 matrix.
 
 #### `nibe_gpu::linalg::matrix::SymmetricEigen2x2`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L358" title="View SymmetricEigen2x2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L361" title="View SymmetricEigen2x2 on GitHub">Source</a></p>
 
 ```wgsl
 public struct SymmetricEigen2x2 {
@@ -176,7 +691,7 @@ every product of 3 entries and its sums stay finite.
 
 ### cross_matrix
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L325" title="View the first implementation of cross_matrix on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L328" title="View the first implementation of cross_matrix on GitHub">Source</a></p>
 
 Returns the cross-product matrix of `v`: the matrix `k` with `k * w` equal
 to `cross(v, w)` for every `w`.
@@ -190,7 +705,7 @@ The matrix is skew-symmetric: `transpose(k)` is `-k`, so `w * k` equals
 
 #### `nibe_gpu::linalg::matrix::cross_matrix`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L325" title="View cross_matrix on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L328" title="View cross_matrix on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -240,7 +755,7 @@ public fn inverse_mat2x2f(m: mat2x2f) -> mat2x2f
 
 #### `nibe_gpu::linalg::matrix::inverse_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L180" title="View inverse_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L183" title="View inverse_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -250,13 +765,16 @@ public fn inverse_mat3x3f(m: mat3x3f) -> mat3x3f
 Requires entries no larger than about $`3.8 \times 10^{12}`$ in magnitude, so that
 every product of 3 entries and its sums stay finite.
 
+For a symmetric positive definite 3 × 3 system, solve directly with
+[`positive_definite_solve_3x3`](linalg.md#linalg-matrix--fn-positive_definite_solve_3x3) for better accuracy.
+
 </div>
 
 <div class="nibe-variant" id="linalg-matrix--fn-inverse_mat4x4f" data-type="mat4x4f" data-qualified-name="nibe_gpu::linalg::matrix::inverse_mat4x4f">
 
 #### `nibe_gpu::linalg::matrix::inverse_mat4x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L204" title="View inverse_mat4x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L207" title="View inverse_mat4x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -274,7 +792,7 @@ every product of 4 entries and its sums stay finite.
 
 ### outer_product
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L216" title="View the first implementation of outer_product on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L219" title="View the first implementation of outer_product on GitHub">Source</a></p>
 
 Multiplying the result by a vector `v` gives `a * dot(b, v)`.
 
@@ -284,7 +802,7 @@ Multiplying the result by a vector `v` gives `a * dot(b, v)`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L216" title="View outer_product_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L219" title="View outer_product_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -300,7 +818,7 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat2x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L230" title="View outer_product_mat2x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L233" title="View outer_product_mat2x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -316,7 +834,7 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat2x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L241" title="View outer_product_mat2x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L244" title="View outer_product_mat2x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -332,7 +850,7 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat3x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L252" title="View outer_product_mat3x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L255" title="View outer_product_mat3x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -348,7 +866,7 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L263" title="View outer_product_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L266" title="View outer_product_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -364,7 +882,7 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat3x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L278" title="View outer_product_mat3x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L281" title="View outer_product_mat3x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -380,7 +898,7 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat4x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L289" title="View outer_product_mat4x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L292" title="View outer_product_mat4x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -396,7 +914,7 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat4x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L300" title="View outer_product_mat4x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L303" title="View outer_product_mat4x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -412,7 +930,7 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 #### `nibe_gpu::linalg::matrix::outer_product_mat4x4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L311" title="View outer_product_mat4x4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L314" title="View outer_product_mat4x4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -426,11 +944,53 @@ matrix whose entry at row `i`, column `j` is `a[i] * b[j]`.
 
 </div>
 
+<div id="linalg-matrix--fn-positive_definite_solve_3x3"></div>
+
+### positive_definite_solve_3x3
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L426" title="View the first implementation of positive_definite_solve_3x3 on GitHub">Source</a></p>
+
+Returns the solution `x` of `m * x = b` for a symmetric [positive
+definite](https://en.wikipedia.org/wiki/Definite_matrix) 3 × 3 matrix `m`.
+
+Use this for a Newton step or a least-squares fit. When `m` stretches some
+directions much more than others, [`inverse`](linalg.md#linalg-matrix--fn-family-inverse) can lose every digit. Solving
+directly improves accuracy.
+
+Only the diagonal and lower triangle matter. Supply `m[0]`, `m[1].yz` and
+`m[2].z`.
+
+Divide the largest eigenvalue of `m` by the smallest to estimate sensitivity
+to rounding. The error length divided by the length of `x` is about $`1 \times 10^{-7}`$
+times this ratio, often much less. This estimate applies for ratios up to
+about $`1 \times 10^{6}`$ when the eigenvalues and the length of `b` lie between $`2^{-30}`$ and
+$`2^{30}`$. A zero `b` returns zero.
+
+Positive definiteness requires every eigenvalue to be positive. Otherwise
+the result is unspecified and can be wrong, extremely large or nonfinite.
+
+<div class="nibe-variants" data-family="positive_definite_solve_3x3" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::linalg::matrix::positive_definite_solve_3x3">
+
+#### `nibe_gpu::linalg::matrix::positive_definite_solve_3x3`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L426" title="View positive_definite_solve_3x3 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn positive_definite_solve_3x3(m: mat3x3f, b: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
 <div id="linalg-matrix--fn-symmetric_eigen_2x2"></div>
 
 ### symmetric_eigen_2x2
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L374" title="View the first implementation of symmetric_eigen_2x2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L377" title="View the first implementation of symmetric_eigen_2x2 on GitHub">Source</a></p>
 
 Returns the eigendecomposition of the symmetric matrix `(xx, xy, yy)`.
 Column zero points along the minimum of the quadratic form on the unit
@@ -446,7 +1006,7 @@ them substantially near a repeated eigenvalue. The rounding limits of
 
 #### `nibe_gpu::linalg::matrix::symmetric_eigen_2x2`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L374" title="View symmetric_eigen_2x2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L377" title="View symmetric_eigen_2x2 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -461,7 +1021,7 @@ public fn symmetric_eigen_2x2(m: vec3f) -> SymmetricEigen2x2
 
 ### symmetric_eigenvalues_2x2
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L351" title="View the first implementation of symmetric_eigenvalues_2x2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L354" title="View the first implementation of symmetric_eigenvalues_2x2 on GitHub">Source</a></p>
 
 Returns the eigenvalues of a real symmetric 2 × 2 matrix in ascending order.
 Pass `(xx, xy, yy)`, with the shared off-diagonal entry in the middle,
@@ -477,7 +1037,7 @@ the sign of the smaller eigenvalue in magnitude.
 
 #### `nibe_gpu::linalg::matrix::symmetric_eigenvalues_2x2`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L351" title="View symmetric_eigenvalues_2x2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L354" title="View symmetric_eigenvalues_2x2 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -492,7 +1052,7 @@ public fn symmetric_eigenvalues_2x2(m: vec3f) -> vec2f
 
 ### symmetric_quadratic_form_2x2
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L401" title="View the first implementation of symmetric_quadratic_form_2x2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L404" title="View the first implementation of symmetric_quadratic_form_2x2 on GitHub">Source</a></p>
 
 Returns `vᵀ M v` for a symmetric matrix `m = (xx, xy, yy)`.
 With a Hessian and a unit vector this gives the second derivative
@@ -505,12 +1065,213 @@ its square. Products and sums must stay finite.
 
 #### `nibe_gpu::linalg::matrix::symmetric_quadratic_form_2x2`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L401" title="View symmetric_quadratic_form_2x2 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/matrix.wesl#L404" title="View symmetric_quadratic_form_2x2 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
 public fn symmetric_quadratic_form_2x2(m: vec3f, v: vec2f) -> f32
 ```
+
+</div>
+
+</div>
+
+## Module `linalg/solve`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/solve.wesl" title="View shaders/linalg/solve.wesl on GitHub">Source</a></p>
+
+Direct solvers for small [systems of linear equations](https://en.wikipedia.org/wiki/System_of_linear_equations):
+given a matrix `m` and a vector `b`, find the `x` for which `m * x = b`.
+
+Use [`solve`](linalg.md#linalg-solve--fn-family-solve) for any invertible matrix. When the matrix is symmetric and
+[positive definite](https://en.wikipedia.org/wiki/Definite_matrix), as in a
+least-squares fit or a Newton step towards a minimum, the
+`positive_definite_solve` functions do less work. The 3 × 3 version is
+[`positive_definite_solve_3x3`](linalg.md#linalg-matrix--fn-positive_definite_solve_3x3).
+
+For 3 × 3 and 4 × 4 systems, solving is more accurate than multiplying `b` by
+the [`inverse`](linalg.md#linalg-matrix--fn-family-inverse) of `m`. If you need to
+solve for many vectors with one matrix, and it doesn't stretch some
+directions much more than others, computing the inverse once can be cheaper.
+
+Matrices are [column-major](https://en.wikipedia.org/wiki/Row-_and_column-major_order):
+`m[j]` is column `j`, which holds the coefficients of `x[j]`.
+
+<div id="linalg-solve--fn-positive_definite_solve_2x2"></div>
+
+### positive_definite_solve_2x2
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/solve.wesl#L241" title="View the first implementation of positive_definite_solve_2x2 on GitHub">Source</a></p>
+
+Returns the solution `x` of `m * x = b` for a symmetric [positive
+definite](https://en.wikipedia.org/wiki/Definite_matrix) 2 × 2 matrix.
+
+Pass the matrix as `(xx, xy, yy)`, with the shared off-diagonal entry in the
+middle, as returned by [`central_hessian_2d`](diff.md#diff-stencil--fn-central_hessian_2d).
+
+Divide the largest eigenvalue of `m` by the smallest to estimate sensitivity
+to rounding. The error length divided by the length of `x` is at most about
+$`3 \times 10^{-7}`$ times this ratio. This applies for ratios up to about $`1 \times 10^{6}`$ when the
+eigenvalues and the length of `b` lie between $`2^{-30}`$ and $`2^{30}`$. A zero `b`
+returns zero.
+
+Positive definiteness requires every eigenvalue to be positive. Otherwise
+the result is unspecified and can be wrong, extremely large or nonfinite.
+[`symmetric_eigenvalues_2x2`](linalg.md#linalg-matrix--fn-symmetric_eigenvalues_2x2)
+returns the eigenvalues. For a matrix that may have negative ones, use
+[`solve_mat2x2f`](linalg.md#linalg-solve--fn-solve_mat2x2f).
+
+<div class="nibe-variants" data-family="positive_definite_solve_2x2" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::linalg::solve::positive_definite_solve_2x2">
+
+#### `nibe_gpu::linalg::solve::positive_definite_solve_2x2`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/solve.wesl#L241" title="View positive_definite_solve_2x2 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn positive_definite_solve_2x2(m: vec3f, b: vec2f) -> vec2f
+```
+
+</div>
+
+</div>
+
+<div id="linalg-solve--fn-positive_definite_solve_4x4"></div>
+
+### positive_definite_solve_4x4
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/solve.wesl#L264" title="View the first implementation of positive_definite_solve_4x4 on GitHub">Source</a></p>
+
+Returns the solution `x` of `m * x = b` for a symmetric [positive
+definite](https://en.wikipedia.org/wiki/Definite_matrix) 4 × 4 matrix `m`.
+
+Only the diagonal and lower triangle matter. Supply `m[0]`, `m[1].yzw`,
+`m[2].zw` and `m[3].w`.
+
+Divide the largest eigenvalue of `m` by the smallest to estimate sensitivity
+to rounding. The error length divided by the length of `x` is at most about
+$`3 \times 10^{-7}`$ times this ratio. This applies for ratios up to about $`1 \times 10^{6}`$ when the
+eigenvalues and the length of `b` lie between $`2^{-30}`$ and $`2^{30}`$. A zero `b`
+returns zero.
+
+Positive definiteness requires every eigenvalue to be positive. Otherwise
+the result is unspecified and can be wrong, extremely large or nonfinite.
+For a symmetric matrix that may have negative eigenvalues, use
+[`solve_mat4x4f`](linalg.md#linalg-solve--fn-solve_mat4x4f), which reads the whole matrix.
+
+<div class="nibe-variants" data-family="positive_definite_solve_4x4" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::linalg::solve::positive_definite_solve_4x4">
+
+#### `nibe_gpu::linalg::solve::positive_definite_solve_4x4`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/solve.wesl#L264" title="View positive_definite_solve_4x4 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn positive_definite_solve_4x4(m: mat4x4f, b: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="linalg-solve--fn-family-solve"></div>
+
+### solve
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/solve.wesl#L102" title="View the first implementation of solve on GitHub">Source</a></p>
+
+Returns the solution `x` of `m * x = b` for an invertible matrix `m`.
+
+Multiplying an equation, meaning a row of `m` and the matching component of
+`b`, by a constant does not reduce accuracy, so equations can use different
+units.
+
+For a singular `m` the result is unspecified and can be wrong, extremely
+large or nonfinite. The same holds for an `m` so close to singular that
+rounding hides the difference. A finite result or a nonzero determinant does
+not show that `m` was invertible.
+
+<div class="nibe-variants" data-family="solve" data-axes="type">
+
+<div class="nibe-variant" id="linalg-solve--fn-solve_mat2x2f" data-type="mat2x2f" data-qualified-name="nibe_gpu::linalg::solve::solve_mat2x2f">
+
+#### `nibe_gpu::linalg::solve::solve_mat2x2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/solve.wesl#L102" title="View solve_mat2x2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn solve_mat2x2f(m: mat2x2f, b: vec2f) -> vec2f
+```
+
+Divide the largest [singular value](https://en.wikipedia.org/wiki/Singular_value)
+of `m` by the smallest to estimate sensitivity to rounding.
+The error length divided by the length of `x` is at most about $`3 \times 10^{-7}`$ times
+this ratio.
+This applies for ratios up to about $`1 \times 10^{6}`$ when the nonzero entries of `m` and
+`b` lie between $`2^{-30}`$ and $`2^{30}`$ in magnitude. A zero `b` returns zero.
+
+The unknowns can use different units too: multiplying a column of `m` by a
+constant does not reduce the accuracy of either component of `x`.
+
+When `m` is nearly singular, `m * x` can differ from `b` by much more than
+rounding, even though `x` meets the bound above.
+
+</div>
+
+<div class="nibe-variant" id="linalg-solve--fn-solve_mat3x3f" data-type="mat3x3f" data-qualified-name="nibe_gpu::linalg::solve::solve_mat3x3f">
+
+#### `nibe_gpu::linalg::solve::solve_mat3x3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/solve.wesl#L135" title="View solve_mat3x3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn solve_mat3x3f(m: mat3x3f, b: vec3f) -> vec3f
+```
+
+Divide the largest [singular value](https://en.wikipedia.org/wiki/Singular_value)
+of `m` by the smallest to estimate sensitivity to rounding.
+The error length divided by the length of `x` is at most about $`1 \times 10^{-7}`$ times
+this ratio for ratios above 100, and $`4 \times 10^{-7}`$ times it for smaller ones.
+This applies for ratios up to about $`1 \times 10^{6}`$ when the nonzero entries of `m` and
+`b` lie between $`2^{-30}`$ and $`2^{30}`$ in magnitude. A zero `b` returns zero.
+
+Very different units between unknowns can cost about two digits. This can
+happen when the columns of `m` differ in size by a factor of thousands or
+more. To avoid it, rescale the unknowns: multiply each column `m[j]` by a
+constant that brings the columns to similar sizes, solve, then multiply
+`x[j]` by the same constant.
+
+</div>
+
+<div class="nibe-variant" id="linalg-solve--fn-solve_mat4x4f" data-type="mat4x4f" data-qualified-name="nibe_gpu::linalg::solve::solve_mat4x4f">
+
+#### `nibe_gpu::linalg::solve::solve_mat4x4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/solve.wesl#L172" title="View solve_mat4x4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn solve_mat4x4f(m: mat4x4f, b: vec4f) -> vec4f
+```
+
+Divide the largest [singular value](https://en.wikipedia.org/wiki/Singular_value)
+of `m` by the smallest to estimate sensitivity to rounding.
+The error length divided by the length of `x` is at most about $`1 \times 10^{-7}`$ times
+this ratio for ratios above 100, and $`4 \times 10^{-7}`$ times it for smaller ones.
+This applies for ratios up to about $`1 \times 10^{6}`$ when the nonzero entries of `m` and
+`b` lie between $`2^{-30}`$ and $`2^{30}`$ in magnitude. A zero `b` returns zero.
+
+Very different units between unknowns can cost about two digits. This can
+happen when the columns of `m` differ in size by a factor of thousands or
+more. To avoid it, rescale the unknowns: multiply each column `m[j]` by a
+constant that brings the columns to similar sizes, solve, then multiply
+`x[j]` by the same constant.
 
 </div>
 

@@ -154,13 +154,16 @@ Start them by hand from the repository's Actions tab, or with
 Naga, which niffer uses, accepts some shaders that
 Tint, the WGSL compiler in Chrome and Dawn, rejects. The main case is a barrier
 that not every invocation reaches. A second workflow,
-[Tint](../../.github/workflows/tint.yml), compiles every
-shader with Tint to catch these. It performs compilation checks only.
+[Tint](../../.github/workflows/tint.yml), compiles the exported shaders with
+Tint to catch these errors. It performs compilation checks only.
 
-- `nibe emit-wgsl <dir>` ([`src/emit.rs`](../../src/emit.rs)) writes linked
-  WGSL for every library module and consumer fixture. It writes each once
-  without the `subgroups` feature, under `plain/`, and once with it, under
-  `subgroups/`.
+- `nibe emit-wgsl <dir>` ([`src/emit.rs`](../../src/emit.rs)) resolves imports
+  for library modules and consumer fixtures. It writes WGSL under `plain/`
+  with the `subgroups` feature off and under `subgroups/` with it on.
+  Tint cannot compile wgpu extensions such as ray queries. The exporter
+  skips shaders that enable them, even through an import. After a successful
+  export, both `nibe emit-wgsl` and `nibe check --tint` print a `SKIP` line
+  for each omitted path. A passing Tint check covers only the exported files.
 - `niffer export-wgsl <dir>` writes every shader test module the same way,
   under `plain/` and `subgroups/`, with workgroup sizes left as `override`
   declarations without values.

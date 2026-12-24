@@ -23,6 +23,7 @@ import nibe_gpu::math::complex::{
     complex_mul_vec2f,
     complex_recip,
     complex_root_of_unity,
+    complex_root_of_unity_pow2,
     complex_scale_mat2x2f,
     complex_scale_mat3x2f,
     complex_scale_mat4x2f,
@@ -45,6 +46,11 @@ const arg_tol = 0.00025;
 
 // WGSL bounds `sin` and `cos` to 2^-11, about 4.9e-4, inside [-π, π].
 const trig_tol = 0.0005;
+
+// Allow about 2^-22 per component for the power-of-two function.
+// Most general cases also fit this tolerance. Near the diagonal we
+// allow the general function's full error of about 2^-21.
+const root_tol = 0.00000025;
 
 // A few ULP of the quotients below, which are at most about 2.3 in magnitude.
 const div_tol = 0.000003;
@@ -350,53 +356,54 @@ fn test_root_of_unity_quarters_4_6() -> vec4f {
 @expects(vec4<bool>(true))
 fn test_root_of_unity_odd_eighths() -> vec4<bool> {
     return vec4(
-        approx_eq_abs_vec2f(complex_root_of_unity(1u, 8u), vec2f(sqrt_half, sqrt_half), trig_tol),
-        approx_eq_abs_vec2f(complex_root_of_unity(3u, 8u), vec2f(-sqrt_half, sqrt_half), trig_tol),
-        approx_eq_abs_vec2f(complex_root_of_unity(5u, 8u), vec2f(-sqrt_half, -sqrt_half), trig_tol),
-        approx_eq_abs_vec2f(complex_root_of_unity(7u, 8u), vec2f(sqrt_half, -sqrt_half), trig_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(1u, 8u), vec2f(sqrt_half, sqrt_half), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(3u, 8u), vec2f(-sqrt_half, sqrt_half), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(5u, 8u), vec2f(-sqrt_half, -sqrt_half), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(7u, 8u), vec2f(sqrt_half, -sqrt_half), root_tol),
     );
 }
 
 @expects(vec4<bool>(true))
 fn test_root_of_unity_twelfths() -> vec4<bool> {
-    // 30, 150, 210 and 330 degrees: one angle in each quadrant, from both even
-    // and odd octants.
+    // Reflect a 30-degree angle into each quadrant to check both signs.
     return vec4(
-        approx_eq_abs_vec2f(complex_root_of_unity(1u, 12u), vec2f(sqrt3_half, 0.5), trig_tol),
-        approx_eq_abs_vec2f(complex_root_of_unity(5u, 12u), vec2f(-sqrt3_half, 0.5), trig_tol),
-        approx_eq_abs_vec2f(complex_root_of_unity(7u, 12u), vec2f(-sqrt3_half, -0.5), trig_tol),
-        approx_eq_abs_vec2f(complex_root_of_unity(11u, 12u), vec2f(sqrt3_half, -0.5), trig_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(1u, 12u), vec2f(sqrt3_half, 0.5), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(5u, 12u), vec2f(-sqrt3_half, 0.5), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(7u, 12u), vec2f(-sqrt3_half, -0.5), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(11u, 12u), vec2f(sqrt3_half, -0.5), root_tol),
     );
 }
 
-@expects(vec3<bool>(true))
-fn test_root_of_unity_large_n() -> vec3<bool> {
-    // n = 2^20 with k just below n / 3, and k = n - 1, one step short of a full
-    // turn, for n = 2^20 and for the largest supported n, 2^29. These check the
-    // octant logic within the documented bound.
+@expects(vec4<bool>(true))
+fn test_root_of_unity_large_n() -> vec4<bool> {
+    // Check a root just below a third of a turn and the last step before
+    // a full turn. At order 2^29, even zero would pass the usual tolerance
+    // for the imaginary part, so check that component more closely.
     let n = 1048576u;
     let largest = 536870912u;
-    return vec3(
-        approx_eq_abs_vec2f(complex_root_of_unity(349525u, n), vec2f(-0.4999982702251336, 0.8660264024681201), trig_tol),
-        approx_eq_abs_vec2f(complex_root_of_unity(n - 1u, n), vec2f(0.9999999999820472, -0.0000059921124526555345), trig_tol),
-        approx_eq_abs_vec2f(complex_root_of_unity(largest - 1u, largest), vec2f(1.0, -0.00000001170334520474187), trig_tol),
+    return vec4(
+        approx_eq_abs_f32(complex_root_of_unity(largest - 1u, largest).y, -0.00000001170334520474187, 1e-14),
+        approx_eq_abs_vec2f(complex_root_of_unity(349525u, n), vec2f(-0.4999982702251336, 0.8660264024681201), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(n - 1u, n), vec2f(0.9999999999820472, -0.0000059921124526555345), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(largest - 1u, largest), vec2f(1.0, -0.00000001170334520474187), root_tol),
     );
 }
 
 @expects(vec2<bool>(true))
 fn test_root_of_unity_wraps() -> vec2<bool> {
-    // k = 11 is 3 modulo 8; any k gives 1 for n = 1.
+    // After one full turn, 11 steps out of 8 leave 3. With one step per
+    // turn, every step lands on the positive real axis.
     return vec2(
-        approx_eq_abs_vec2f(complex_root_of_unity(11u, 8u), vec2f(-sqrt_half, sqrt_half), trig_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(11u, 8u), vec2f(-sqrt_half, sqrt_half), root_tol),
         all(complex_root_of_unity(5u, 1u) == vec2f(1.0, 0.0)),
     );
 }
 
 @expects(true)
 fn test_root_of_unity_constant_k_by_lane(lane: u32) -> bool {
-    // A constant k = 2^32 - 5 with n known only at run time: 8, 16, 32 or 64.
-    // This is the pattern of a u32 division defect on Apple Silicon. k is n - 5
-    // modulo each n.
+    // A large constant dividend and a divisor chosen at runtime can trigger
+    // a division bug on Apple Silicon. For each of these four sizes, the
+    // remainder of 2^32 - 5 is five steps short of a full turn.
     let n = 8u << (lane & 3u);
     let expected = array<vec2f, 4>(
         vec2f(-0.7071067811865475, 0.7071067811865476),
@@ -404,5 +411,70 @@ fn test_root_of_unity_constant_k_by_lane(lane: u32) -> bool {
         vec2f(0.5555702330196018, -0.8314696123025455),
         vec2f(0.8819212643483548, -0.471396736825998),
     );
-    return approx_eq_abs_vec2f(complex_root_of_unity(4294967291u, n), expected[lane & 3u], trig_tol);
+    return approx_eq_abs_vec2f(complex_root_of_unity(4294967291u, n), expected[lane & 3u], root_tol);
+}
+
+@expects(vec4<bool>(true))
+fn test_root_of_unity_odd_orders() -> vec4<bool> {
+    // These odd sizes place every nonzero step within a turn off the axes.
+    return vec4(
+        approx_eq_abs_vec2f(complex_root_of_unity(1u, 3u), vec2f(-0.5, 0.8660254037844386), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(1u, 5u), vec2f(0.30901699437494742, 0.95105651629515357), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(3u, 7u), vec2f(-0.90096886790241913, 0.43388373911755812), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(100u, 257u), vec2f(-0.7669167915195058, 0.64174655034945601), root_tol),
+    );
+}
+
+@expects(array<f32, 8>(1.0, 0.0, 0.0, 1.0, -1.0, 0.0, 0.0, -1.0))
+fn test_root_of_unity_pow2_quarters() -> array<f32, 8> {
+    // Check all four axis directions exactly, including the smallest
+    // and largest supported orders.
+    let a = complex_root_of_unity_pow2(4294967295u, 0u);
+    let b = complex_root_of_unity_pow2(1u, 2u);
+    let c = complex_root_of_unity_pow2(1u, 1u);
+    let d = complex_root_of_unity_pow2(1610612736u, 31u);
+    return array<f32, 8>(a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y);
+}
+
+@expects(vec4<bool>(true))
+fn test_root_of_unity_pow2_even_octants() -> vec4<bool> {
+    return vec4(
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(1u, 4u), vec2f(0.92387953251128676, 0.38268343236508977), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(50u, 6u), vec2f(0.19509032201612825, -0.9807852804032304), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(38u, 6u), vec2f(-0.83146961230254524, -0.55557023301960222), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(349525u, 20u), vec2f(-0.49999827022513384, 0.86602640246811993), root_tol),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_root_of_unity_pow2_odd_octants() -> vec4<bool> {
+    return vec4(
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(7u, 5u), vec2f(0.19509032201612827, 0.98078528040323045), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(27u, 6u), vec2f(-0.88192126434835503, 0.47139673682599765), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(45u, 6u), vec2f(-0.29028467725446237, -0.95694033573220886), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(63u, 6u), vec2f(0.99518472667219689, -0.098017140329560602), root_tol),
+    );
+}
+
+@expects(vec2<bool>(true))
+fn test_root_of_unity_near_the_diagonal() -> vec2<bool> {
+    // Approach the 45-degree diagonal with two different step sizes.
+    // The general function allows twice the component error here.
+    return vec2(
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(131071u, 20u), vec2f(0.7071110182372019, 0.7071025441105041), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity(33554433u, 268435487u), vec2f(0.70710682877074793, 0.70710673360234388), 2.0 * root_tol),
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_root_of_unity_pow2_wraps_and_limits() -> vec3<bool> {
+    // Check that 11 steps wrap to 3 and 2^32 - 5 steps wrap to 59 for
+    // the respective sizes. At order 2^31, check the tiny negative imaginary
+    // part just before a full turn with a tighter tolerance.
+    let last = complex_root_of_unity_pow2(2147483647u, 31u);
+    return vec3(
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(11u, 3u), vec2f(-sqrt_half, sqrt_half), root_tol),
+        approx_eq_abs_vec2f(complex_root_of_unity_pow2(4294967291u, 6u), vec2f(0.8819212643483548, -0.471396736825998), root_tol),
+        last.x == 1.0 && approx_eq_abs_f32(last.y, -2.9258361585343194e-9, 1e-15),
+    );
 }

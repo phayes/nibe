@@ -3,7 +3,8 @@
 //! [`correlate`] to preserve it. They agree for symmetric kernels.
 //! For a seven-tap binomial blur, use the
 //! [separate axis passes](../tutorial/texture_filtering.md) to reduce
-//! the number of texture reads.
+//! the number of texture reads. For a one-dimensional signal in a buffer, see
+//! [`signal::convolution`](signal.md#module-signalconvolution).
 //!
 //! The caller supplies coefficients in x-fastest order. For example,
 //! `vec2u(3, 1)` with weights `[-0.5, 0, 0.5]` gives the centred X

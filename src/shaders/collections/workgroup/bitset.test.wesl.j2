@@ -29,6 +29,8 @@ fn test_bitset_default_create_claim_and_count(ctx: WorkgroupContext) -> vec4<boo
     var result = vec4<bool>(false);
     if bitset_ok(flags) {
         result.x = flags.region.first == 62u && bitset_count(flags) == 0u;
+        // Wait for all lanes to check that the set is empty before claiming bits.
+        workgroupBarrier();
         let claimed = bitset_claim(flags,ctx.index % 40u);
         let winners = reduce_sum_u32(u32(claimed != bitset_none), ctx);
         workgroupBarrier();
@@ -41,6 +43,8 @@ fn test_bitset_default_create_claim_and_count(ctx: WorkgroupContext) -> vec4<boo
         let set_once = reduce_sum_u32(u32(bitset_try_set(flags,33u)), ctx);
         workgroupBarrier();
         let present = bitset_contains(flags,33u) && !bitset_contains(flags,32u);
+        // Keep bit 33 set until every lane has checked it.
+        workgroupBarrier();
         let clear_once = reduce_sum_u32(u32(bitset_try_clear(flags,33u)), ctx);
         // Word 1 holds bits 32 to 39; only bit 2 of the candidates is clear.
         workgroupBarrier();

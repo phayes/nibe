@@ -16,8 +16,8 @@
 //!
 //! Most shapes are centred on the origin and aligned with the axes.
 //!
-//! - Shapes with an axis, such as the torus, capped torus, capped cone, prisms
-//!   and cylinders without endpoints, run along y.
+//! - Shapes with an axis, such as the torus, capped torus, capped cone,
+//!   spheroid, prisms and cylinders without endpoints, run along y.
 //! - The square pyramid stands on the origin with its apex on the +y axis.
 //! - The capsule, round cone, oriented box and oriented cylinder take endpoints
 //!   `a` and `b` in the same frame as `point`.
@@ -56,6 +56,7 @@ import nibe_gpu::geom::segment::{
     segment_distance_squared_2d
 };
 import nibe_gpu::math::consts::{below_pi_f32, sqrt_3, tau};
+import nibe_gpu::sdf::operators::sdf_extrude;
 
 /// Returns the signed distance from `point` to a circle with the given
 /// `radius`, centred on the origin.
@@ -314,14 +315,6 @@ public fn sdf_round_cone_3d(point: vec3f, a: vec3f, b: vec3f, radius_a: f32, rad
     return along * sine + across * cosine - radius_a;
 }
 
-// Returns the signed distance to a prism along y with the given half-height,
-// given the exact signed distance `section` from the point to its
-// cross-section in the xz plane.
-fn extrude_distance(section: f32, y: f32, half_height: f32) -> f32 {
-    let gap = vec2f(section, abs(y) - half_height);
-    return length(max(gap, vec2f(0.0))) + min(max(gap.x, gap.y), 0.0);
-}
-
 /// Returns the signed distance from `point` to a torus (a ring-shaped tube)
 /// centred on the origin, with its axis of symmetry along y.
 ///
@@ -538,7 +531,7 @@ public fn sdf_capped_cone(
 /// - Zero `half_height` gives a flat hexagon, with no negative results.
 ///
 @must_use public fn sdf_hexagonal_prism(point: vec3f, apothem: f32, half_height: f32) -> f32 {
-    return extrude_distance(sdf_hexagon(point.xz, apothem), point.y, half_height);
+    return sdf_extrude(sdf_hexagon(point.xz, apothem), point.y, half_height);
 }
 
 /// Returns the signed distance from `point` to a prism with an equilateral
@@ -560,7 +553,7 @@ public fn sdf_capped_cone(
 /// - Zero `half_height` gives a flat triangle, with no negative results.
 ///
 @must_use public fn sdf_triangular_prism(point: vec3f, apothem: f32, half_height: f32) -> f32 {
-    return extrude_distance(sdf_equilateral_triangle(point.xz, apothem), point.y, half_height);
+    return sdf_extrude(sdf_equilateral_triangle(point.xz, apothem), point.y, half_height);
 }
 
 /// Returns the signed distance from `point` to a pyramid with a square base.
@@ -681,6 +674,10 @@ public fn sdf_capped_cone(
 /// the surface. For the most consistent normals, estimate them from points
 /// just outside, as a ray march does.
 ///
+/// When the x and z radii are equal, [`sdf_spheroid`] gives the exact distance.
+/// When another two are equal, reorder the coordinates of `point` so that the
+/// third axis becomes y. For an ellipse in 2D, use [`sdf_ellipse`].
+///
 @must_use public fn sdf_ellipsoid(point: vec3f, radii: vec3f) -> f32 {
     // `scaled` is 1 on the surface and grows by at most 1 / min(radii) per
     // unit of distance, so scaling its deficit by the smallest radius
@@ -695,6 +692,123 @@ public fn sdf_capped_cone(
     // length is a bound. That gradient length is
     // `length(point / (radii * radii)) / scaled`, which is positive here.
     return scaled * (scaled - 1.0) / length(point / (radii * radii));
+}
+
+/// Returns the signed distance from `point` to an ellipse centred on the
+/// origin and aligned with the axes. `radii` gives the distance from the
+/// centre to the outline along x and along y.
+///
+/// Both components of `radii` must be nonnegative, and at least one must be
+/// positive. Either can be the larger one.
+///
+/// - Equal radii give a circle, for which [`sdf_circle`] is much cheaper.
+/// - One zero radius gives the distance to the segment along the other axis,
+///   with no negative results apart from rounding.
+///
+/// On an Apple M1 Max, the error is at most about 2^-21 times the largest of
+/// the two radii and the magnitudes of the two coordinates of `point`, for
+/// radii up to 2^30 times each other. This covers points on the axes, at the
+/// centre, next to the outline and far away. Other GPUs may round differently.
+///
+/// For the matching 3D shape, use [`sdf_spheroid`].
+///
+@must_use public fn sdf_ellipse(point: vec2f, radii: vec2f) -> f32 {
+    // The line from `p` to its nearest point `q` is normal to the outline, so
+    // `p - q = m * q / r²` for some `m`. Then `q / r = r p / (m + r²)`, which
+    // has length 1. With x as the longer axis and `s = m + r.y²`, that unit
+    // vector is
+    //
+    //     w(s) = (r.x p.x / (s + r.x² - r.y²), r.y p.y / s).
+    //
+    // The nearest point has the only root with `s >= 0`. There,
+    // `1 / length(w(s))` rises with `s` and is concave, so Newton's method for
+    // `1 / length(w(s)) = 1` approaches the root from below without
+    // overshooting. For a circle, one step is exact.
+
+    // Fold into the positive quadrant, turn the longer axis to x, and scale
+    // the largest length to 1. Then raise every length to at least 2^-30. That
+    // changes the scaled distance by at most a few times 2^-30, far less than
+    // the documented error. It keeps the root above zero, and keeps the squares
+    // and products in each step from underflowing, even where fast math
+    // reorders them.
+    let least = vec2f(9.313225746154785e-10);
+    let folded = abs(point);
+    let wide = radii.x >= radii.y;
+    let scale = max(max(folded.x, folded.y), max(radii.x, radii.y));
+    let p = max(select(folded.yx, folded, wide) / scale, least);
+    let r = max(select(radii.yx, radii, wide) / scale, least);
+    let product = r * p;
+    let spread = (r.x - r.y) * (r.x + r.y);
+
+    // Start from the largest of three lower bounds on the root. Each of the
+    // first two makes one component of `w` equal 1. The third is for points
+    // near the centre of curvature of either end of the longer axis, where the
+    // root is far above the other two. It satisfies `s² (s + gap) <= cube³`,
+    // with `gap = max(-excess, 0)` and `cube³ = product.y² spread / 2`, which
+    // implies `length(w(s)) >= 1`. `spread / 2` is raised to at least 2^-30.
+    let excess = product.x - spread;
+    let cube = pow(product.y * product.y * max(0.5 * spread, least.x), 1.0 / 3.0);
+
+    // `cube` is zero if its cube underflows, and `gap` can be zero too. A
+    // nonzero `cube` is at least about 1e-15, so the lower limit of 2^-60 only
+    // affects the division of zero by zero, and makes that bound zero.
+    let least_sum = 8.673617379884035e-19;
+    let third = cube * sqrt(cube / max(cube + max(-excess, 0.0), least_sum));
+    let lowest = max(max(product.y, excess), third);
+
+    // From this start, two steps leave an error near 3e-7 of the largest
+    // length, within the documented limit but close to it once rounding is
+    // added. The third step buys margin: it leaves an error near 2e-12.
+    var s = lowest;
+    for(var i = 0; i < 3; i++) {
+        // `residual` is `dot(w, w) - 1`. Taking `w.x - 1` from `excess` keeps
+        // it accurate when `s` is smaller than the rounding error of `spread`.
+        let w = product / vec2f(s + spread, s);
+        let squares = w * w;
+        let residual = (excess - s) / (s + spread) * (w.x + 1.0) + squares.y;
+        let squared = 1.0 + residual;
+
+        // `slope` is `s` times the sum of `w²` over its denominators. Rounding
+        // must not take `s` below its bound.
+        let slope = squares.x * (s / (s + spread)) + squares.y;
+        s = max(s + s * (residual * squared / ((sqrt(squared) + 1.0) * slope)), lowest);
+    }
+
+    // Measure along the normal at `q` instead of taking the length of
+    // `p - q`. Errors in `q` along the outline then nearly cancel, and the sign
+    // needs no separate test.
+    let q = r * normalize(product / vec2f(s + spread, s));
+    let normal = normalize(p * vec2f(s / (s + spread), 1.0));
+    return scale * dot(p - q, normal);
+}
+
+/// Returns the signed distance from `point` to a spheroid: an ellipsoid that
+/// is round about one axis, like a flattened or stretched sphere. It is
+/// centred on the origin with its axis of symmetry along y.
+///
+/// `radius` is the distance from the centre to the surface in every
+/// direction of the xz plane, and `half_height` is that distance along y.
+/// A `half_height` smaller than `radius` gives a flattened shape, and a larger
+/// one gives an elongated shape.
+///
+/// Both parameters must be nonnegative, and at least one must be positive.
+///
+/// - Equal parameters give a sphere, for which [`sdf_sphere`] is much cheaper.
+/// - Zero `half_height` gives a flat disc, with no negative results apart
+///   from rounding.
+/// - Zero `radius` gives the distance to the segment along y between the
+///   ends, with no negative results apart from rounding.
+///
+/// On an Apple M1 Max, the error is at most about 2^-21 times the largest of
+/// `radius`, `half_height` and `length(point)`, over the same range as
+/// [`sdf_ellipse`].
+///
+/// For three different radii, [`sdf_ellipsoid`] gives a bound.
+///
+@must_use public fn sdf_spheroid(point: vec3f, radius: f32, half_height: f32) -> f32 {
+    // The nearest point lies in the half-plane through the axis and the
+    // point, where the cross-section is half an ellipse.
+    return sdf_ellipse(vec2f(length(point.xz), point.y), vec2f(radius, half_height));
 }
 
 /// Returns a field for a gyroid, a smooth surface that repeats in every

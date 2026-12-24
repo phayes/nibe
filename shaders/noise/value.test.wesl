@@ -28,6 +28,7 @@ import nibe_gpu::noise::value::{
     value_noise_grad_1d,
     value_noise_grad_2d,
     value_noise_grad_3d,
+    value_noise_second_derivative,
     value_noise_split_2d,
     value_noise_split_3d,
     value_noise_split_grad_2d,
@@ -409,6 +410,61 @@ fn test_value_noise_continuous_across_edges_1d() -> vec2<bool> {
                 value_noise_grad_1d(-3.000000238418579, 11u),
                 vec2f(-0.08401799201965332, 0.0),
                 edge_value_tol,
+            ),
+        );
+}
+
+// Use the same points as the first derivative test. For endpoint values
+// `a` and `b` and fraction `t` across the cell, the host reference gives
+// `(b - a) * 60 * t * (t - 1) * (2t - 1)`. Central differences of the
+// reference's first derivative agree to 9 digits.
+//
+// Each term of the expanded polynomial has magnitude below 180 before
+// multiplication by `|b - a| < 2`. A few rounding steps with relative error
+// `2^-24` each keep the absolute error below `1e-4`.
+
+const second_tol_1d = 0.0001;
+
+@expects(vec3<bool>(true))
+fn test_value_noise_second_derivative() -> vec3<bool> {
+    return vec3(
+            approx_eq_abs_f32(
+                value_noise_second_derivative(5.3125, 7u),
+                -1.28579851,
+                second_tol_1d,
+            ),
+            approx_eq_abs_f32(
+                value_noise_second_derivative(-3.25, 1234u),
+                -1.12341776,
+                second_tol_1d,
+            ),
+            approx_eq_abs_f32(
+                value_noise_second_derivative(-2.3125, 42u),
+                -3.11915186,
+                second_tol_1d,
+            ),
+        );
+}
+
+// The second derivative approaches zero from both sides of each lattice
+// point and is zero there. Its magnitude is at most `60 * |b - a|` times
+// the distance to the nearest lattice point. That puts it below `8e-6` at
+// `1 - 2^-24` and below `3e-5` at `-3 - 2^-22`. A cubic fade would approach
+// `6 * |b - a|` in magnitude, about `8.8` and `3.1` here.
+@expects(vec4<bool>(true))
+fn test_value_noise_second_derivative_continuous_at_lattice_points() -> vec4<bool> {
+    return vec4(
+            approx_eq_abs_f32(value_noise_second_derivative(3.0, 7u), 0.0, second_tol_1d),
+            approx_eq_abs_f32(value_noise_second_derivative(-2000000000.0, 1u), 0.0, second_tol_1d),
+            approx_eq_abs_f32(
+                value_noise_second_derivative(just_below_one, 11u),
+                0.0,
+                second_tol_1d,
+            ),
+            approx_eq_abs_f32(
+                value_noise_second_derivative(-3.000000238418579, 11u),
+                0.0,
+                second_tol_1d,
             ),
         );
 }

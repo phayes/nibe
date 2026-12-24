@@ -1,0 +1,5 @@
+repro.hlsl:9:1: error: Semantic must be defined for all parameters of an entry function or patch constant function.
+void main(Context context)
+^
+
+control.hlsl: compiled

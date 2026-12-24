@@ -1,0 +1,235 @@
+// Check three properties that every exact signed distance has, for each shape
+// documented as exact, at points spread over a cube around it:
+//
+// - Where it is smooth, its gradient has length 1.
+// - Moving back along the gradient by the distance lands on the surface. A
+//   bound such as the largest gap to a box's faces has unit gradients and still
+//   fails this near corners.
+// - Between two points it changes by at most the distance between them.
+//
+// Points where the distance is not smooth, up to 20% of those checked for each
+// shape, skip the first two checks. A shape that is wrong only at such points
+// passes them. The third check covers every point.
+//
+// Together with the hand-calculated distances in the other test files, which
+// place the surface, these show that a shape measures distance everywhere.
+import nibe_gpu::rand::sequence::{halton_2d, halton_3d};
+import nibe_gpu::sdf::operators::{sdf_repeat_candidate_2d, sdf_repeat_candidate_3d, sdf_repeat_polar_candidate};
+import nibe_gpu::sdf::polyhedra::{sdf_dodecahedron, sdf_icosahedron, sdf_tetrahedron};
+import nibe_gpu::sdf::primitives::{
+    sdf_box_2d,
+    sdf_box_3d,
+    sdf_box_frame,
+    sdf_capped_cone,
+    sdf_capped_cylinder,
+    sdf_capped_torus,
+    sdf_capsule_2d,
+    sdf_capsule_3d,
+    sdf_circle,
+    sdf_ellipse,
+    sdf_ellipsoid,
+    sdf_equilateral_triangle,
+    sdf_hexagon,
+    sdf_hexagonal_prism,
+    sdf_infinite_cylinder,
+    sdf_line,
+    sdf_octahedron,
+    sdf_oriented_box,
+    sdf_oriented_cylinder,
+    sdf_plane,
+    sdf_rhombus,
+    sdf_round_cone_2d,
+    sdf_round_cone_3d,
+    sdf_rounded_box_2d,
+    sdf_rounded_box_3d,
+    sdf_rounded_box_corners,
+    sdf_rounded_cylinder,
+    sdf_sphere,
+    sdf_spheroid,
+    sdf_square_pyramid,
+    sdf_torus,
+    sdf_triangular_prism,
+};
+
+{% set sample_count = 512 %}
+const sample_count = {{ sample_count }}u;
+
+// Sample coordinates lie within 1.5 of the origin.
+const half_width = 1.5;
+
+// Half the width of the central differences. Rounding errors near 2e-7 in the
+// distances give errors near 2e-4 in the gradient.
+const h = 0.0009765625;
+const gradient_tolerance = 0.005;
+
+// A gradient that turns or jumps inside the stencil shows up as a second
+// difference. Up to this size, it changes each component of the gradient by at
+// most `gradient_tolerance`. Smooth surfaces pass unless their centre of
+// curvature is within about 0.1.
+const smooth_limit = 2.0 * h * gradient_tolerance;
+
+// Moving along a gradient with the error above misses the surface by up to that
+// error times the distance moved, which is below 3.
+const surface_tolerance = 0.015;
+
+// Rounding in the distances and in the length moved.
+const step_tolerance = 0.000003;
+
+// A leaning drop, repeated in cells 1.2 units wide.
+fn repeated_drops_2d(p: vec2f) -> f32 {
+    var best = 1e30;
+    for (var i = 0u; i < 4u; i++) {
+        let local = sdf_repeat_candidate_2d(p, vec2f(1.2), i).local;
+        best = min(best, sdf_round_cone_2d(local, vec2f(-0.2, -0.3), vec2f(0.4, 0.35), 0.2, 0.1));
+    }
+    return best;
+}
+
+fn repeated_drops_3d(p: vec3f) -> f32 {
+    var best = 1e30;
+    for (var i = 0u; i < 8u; i++) {
+        let local = sdf_repeat_candidate_3d(p, vec3f(1.4), i).local;
+        best = min(best, sdf_round_cone_3d(local, vec3f(-0.2, -0.3, 0.1), vec3f(0.4, 0.35, 0.5), 0.3, 0.15));
+    }
+    return best;
+}
+
+fn repeated_drops_polar(p: vec2f) -> f32 {
+    var best = 1e30;
+    for (var i = 0u; i < 2u; i++) {
+        let local = sdf_repeat_polar_candidate(p, 5u, i).local;
+        best = min(best, sdf_round_cone_2d(local, vec2f(0.6, -0.2), vec2f(1.0, 0.45), 0.15, 0.2));
+    }
+    return best;
+}
+
+// Each shape: name, dimensions, distance at `p`, and whether it has an inside
+// where the distance is exact. The first is only a bound, so it must fail.
+{% set shapes = [
+    ("ellipsoid", 3, "sdf_ellipsoid(p, vec3f(1.2, 0.5, 0.8))", true),
+    ("circle", 2, "sdf_circle(p, 0.8)", true),
+    ("sphere", 3, "sdf_sphere(p, 0.9)", true),
+    ("line", 2, "sdf_line(p, vec2f(0.6, -0.8), 0.2)", true),
+    ("plane", 3, "sdf_plane(p, vec3f(2.0, -1.0, 2.0) / 3.0, 0.2)", true),
+    ("box_2d", 2, "sdf_box_2d(p, vec2f(0.9, 0.5))", true),
+    ("box_3d", 3, "sdf_box_3d(p, vec3f(0.9, 0.5, 0.7))", true),
+    ("rounded_box_2d", 2, "sdf_rounded_box_2d(p, vec2f(0.9, 0.5), 0.2)", true),
+    ("rounded_box_3d", 3, "sdf_rounded_box_3d(p, vec3f(0.9, 0.5, 0.7), 0.2)", true),
+    ("rounded_box_corners", 2, "sdf_rounded_box_corners(p, vec2f(0.9, 0.6), vec4f(0.1, 0.5, 0.0, 0.3))", true),
+    ("oriented_box", 2, "sdf_oriented_box(p, vec2f(-0.7, -0.4), vec2f(0.6, 0.8), 0.3)", true),
+    ("capsule_2d", 2, "sdf_capsule_2d(p, vec2f(-0.7, -0.4), vec2f(0.6, 0.8), 0.3)", true),
+    ("capsule_3d", 3, "sdf_capsule_3d(p, vec3f(-0.7, -0.4, 0.3), vec3f(0.6, 0.8, -0.2), 0.4)", true),
+    ("round_cone_2d", 2, "sdf_round_cone_2d(p, vec2f(-0.6, -0.3), vec2f(0.7, 0.6), 0.5, 0.2)", true),
+    ("round_cone_3d", 3, "sdf_round_cone_3d(p, vec3f(-0.6, -0.3, 0.3), vec3f(0.7, 0.6, -0.2), 0.6, 0.2)", true),
+    ("rhombus", 2, "sdf_rhombus(p, vec2f(1.2, 0.7))", true),
+    ("hexagon", 2, "sdf_hexagon(p, 0.8)", true),
+    ("equilateral_triangle", 2, "sdf_equilateral_triangle(p, 0.5)", true),
+    ("ellipse_wide", 2, "sdf_ellipse(p, vec2f(1.2, 0.5))", true),
+    ("ellipse_tall", 2, "sdf_ellipse(p, vec2f(0.7, 1.0))", true),
+    ("spheroid_flattened", 3, "sdf_spheroid(p, 1.2, 0.6)", true),
+    ("spheroid_elongated", 3, "sdf_spheroid(p, 0.7, 1.3)", true),
+    ("torus", 3, "sdf_torus(p, 0.9, 0.4)", true),
+    ("capped_torus", 3, "sdf_capped_torus(p, 0.9, 0.35, vec2f(0.8, -0.6))", true),
+    ("capped_cylinder", 3, "sdf_capped_cylinder(p, 0.8, 0.6)", true),
+    ("oriented_cylinder", 3, "sdf_oriented_cylinder(p, vec3f(-0.6, -0.5, 0.3), vec3f(0.5, 0.7, -0.2), 0.6)", true),
+    ("infinite_cylinder", 3, "sdf_infinite_cylinder(p, 0.7)", true),
+    ("rounded_cylinder", 3, "sdf_rounded_cylinder(p, 0.8, 0.6, 0.2)", true),
+    ("capped_cone", 3, "sdf_capped_cone(p, 1.0, 0.4, 0.7)", true),
+    ("octahedron", 3, "sdf_octahedron(p, 1.3)", true),
+    ("hexagonal_prism", 3, "sdf_hexagonal_prism(p, 0.8, 0.6)", true),
+    ("triangular_prism", 3, "sdf_triangular_prism(p, 0.6, 0.6)", true),
+    ("square_pyramid", 3, "sdf_square_pyramid(p, 1.0, 1.3)", true),
+    ("box_frame", 3, "sdf_box_frame(p, vec3f(1.0, 0.8, 0.9), 0.15)", false),
+    ("tetrahedron", 3, "sdf_tetrahedron(p, 1.6)", true),
+    ("icosahedron", 3, "sdf_icosahedron(p, 1.0)", true),
+    ("dodecahedron", 3, "sdf_dodecahedron(p, 1.0)", true),
+    ("repeat_candidate_2d", 2, "repeated_drops_2d(p)", true),
+    ("repeat_candidate_3d", 3, "repeated_drops_3d(p)", true),
+    ("repeat_polar_candidate", 2, "repeated_drops_polar(p)", true),
+] %}
+{% for name, n, distance, exact_inside in shapes %}
+{% set v = "vec" ~ n ~ "f" %}
+
+fn {{ name }}_distance(p: {{ v }}) -> f32 {
+    return {{ distance }};
+}
+
+// Counts, in order: gradients that do not have unit length, moves along the
+// gradient that miss the surface, and pairs of points between which the
+// distance changes too much. The last component is the number of samples, which
+// shows that the loop ran to the end, or 0 if too few points were smooth or too
+// few were inside.
+fn {{ name }}_failures() -> vec4u {
+    var wrong = vec3u(0u);
+    var samples = 0u;
+    var checked = 0u;
+    var smooth_points = 0u;
+    var inside = 0u;
+    for (var i = 0u; i < sample_count; i++) {
+        // Skip the first sample, which is a corner of the cube.
+        let p = (halton_{{ n }}d(i + 1u) * 2.0 - 1.0) * half_width;
+        let d = {{ name }}_distance(p);
+        samples++;
+
+        // Compare with points in every direction, from 0.001 to 1 away.
+        for (var k = 0u; k < 4u; k++) {
+            {% if n == 2 %}
+            let direction = normalize(halton_2d(4u * i + k + 1u) - 0.5 + vec2f(0.0001));
+            {% else %}
+            let direction = normalize(halton_3d(4u * i + k + 1u) - 0.5 + vec3f(0.0001));
+            {% endif %}
+            let q = p + direction * pow(0.1, f32(k));
+            wrong.z += u32(abs({{ name }}_distance(q) - d) > length(q - p) + step_tolerance);
+        }
+        {% if not exact_inside %}
+        // This shape is only exact outside.
+        if (d <= h) {
+            continue;
+        }
+        {% endif %}
+        checked++;
+        inside += u32(d < 0.0);
+
+        // Take central differences, and look for a jump in the slope.
+        var gradient = {{ v }}(0.0);
+        var bend = 0.0;
+        for (var k = 0u; k < {{ n }}u; k++) {
+            var e = {{ v }}(0.0);
+            e[k] = h;
+            let ahead = {{ name }}_distance(p + e);
+            let behind = {{ name }}_distance(p - e);
+            gradient[k] = (ahead - behind) / (2.0 * h);
+            bend = max(bend, abs(ahead - 2.0 * d + behind));
+        }
+        if (bend > smooth_limit) {
+            continue;
+        }
+        smooth_points++;
+        wrong.x += u32(abs(length(gradient) - 1.0) > gradient_tolerance);
+        wrong.y += u32(abs({{ name }}_distance(p - d * gradient)) > surface_tolerance);
+    }
+
+    // Most points must count, and enough of them must be inside.
+    var covered = smooth_points * 10u >= checked * 8u && checked >= 256u;
+    {% if exact_inside %}
+    covered &= inside >= 16u;
+    {% endif %}
+    return vec4u(wrong, select(0u, samples, covered));
+}
+{% if name != "ellipsoid" %}
+
+@expects(vec4u(0u, 0u, 0u, {{ sample_count }}u))
+fn test_exact_{{ name }}() -> vec4u {
+    return {{ name }}_failures();
+}
+{% endif %}
+{% endfor %}
+
+// Prove that the first two checks can fail. With unequal radii, the result of
+// `sdf_ellipsoid` falls short of the distance over most of the space around it,
+// so at least a quarter of the samples must fail each check.
+@expects(vec3<bool>(true))
+fn test_bound_fails_ellipsoid() -> vec3<bool> {
+    let failures = ellipsoid_failures();
+    return vec3(failures.x >= sample_count / 4u, failures.y >= sample_count / 4u, failures.w == sample_count);
+}

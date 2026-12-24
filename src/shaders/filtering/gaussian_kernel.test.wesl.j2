@@ -1,0 +1,142 @@
+import nibe_gpu::bits::float::ordered::encode_ordered_f32;
+import nibe_gpu::filtering::gaussian::{gaussian_kernel, gaussian_weight};
+
+{% from "testing/f32_bits.j2" import define_within, define_near %}
+{{ define_within() }}
+{{ define_near() }}
+
+// Each test calls `gaussian_kernel` once, because repeated calls to a looping
+// function in one shader can fail on Apple Silicon. See "Repeated calls to a
+// looping function on Apple Silicon" in `docs/known_issues.md`.
+
+// Relative error allowed in a weight. Adding up to 97 terms contributes at most
+// 5.8e-6. `exp` contributes at most 2.3e-6 and rounding of its argument about
+// 2e-6, for the exponents down to -8 used here.
+const tol = 1.2e-5;
+
+// Returns the kernel weights at offsets -4 to 4.
+fn weights_near_centre(sigma: f32) -> array<f32, 9> {
+    let kernel = gaussian_kernel(sigma);
+    var weights: array<f32, 9>;
+    for (var i = 0i; i < 9i; i++) {
+        weights[i] = gaussian_weight(kernel, i - 4i);
+    }
+    return weights;
+}
+
+// At a standard deviation of 1 / sqrt(2 ln 2), the weight halves one step from
+// the centre and is 2^-(d * d) at distance d. The radius is 3, so the weights
+// are 512, 256, 32 and 1 out of 512 + 2 * (256 + 32 + 1) = 1090.
+@expects(array<bool, 9>(true, true, true, true, true, true, true, true, true))
+fn test_gaussian_kernel_powers_of_two() -> array<bool, 9> {
+    var weights = weights_near_centre(0.84932180);
+    var expected = array<f32, 9>(0.0, 1.0, 32.0, 256.0, 512.0, 256.0, 32.0, 1.0, 0.0);
+    var result: array<bool, 9>;
+    for (var i = 0i; i < 9i; i++) {
+        result[i] = near(weights[i], expected[i] / 1090.0, expected[i] / 1090.0 * tol);
+    }
+    return result;
+}
+{% for name, sigma, radius in [
+    ("zero", "0.0", 0),
+    ("negative", "-2.0", 0),
+    ("largest_without_blur", "0.16", 0),
+    ("smallest_blur", "0.17", 1),
+    ("under_one_third", "0.33", 1),
+    ("over_one_third", "0.34", 2),
+    ("one_half", "0.5", 2),
+    ("under_whole_radius", "2.66", 8),
+    ("over_whole_radius", "2.67", 9),
+    ("under_max", "31.5", 95),
+    ("max", "32.0", 96),
+    ("over_max", "33.0", 96),
+    ("far_over_max", "1e18", 96),
+] %}
+
+@expects({{ radius }}i)
+fn test_gaussian_kernel_radius_{{ name }}() -> i32 {
+    return gaussian_kernel({{ sigma }}).radius;
+}
+{% endfor %}
+{% for name, sigma in [("zero", "0.0"), ("negative", "-2.0"), ("tiny", "1e-18")] %}
+
+// Without a blur, the centre has all the weight.
+@expects(vec3f(0.0, 1.0, 0.0))
+fn test_gaussian_weight_without_blur_{{ name }}() -> vec3f {
+    let kernel = gaussian_kernel({{ sigma }});
+    return vec3f(gaussian_weight(kernel, -1i), gaussian_weight(kernel, 0i), gaussian_weight(kernel, 1i));
+}
+{% endfor %}
+
+// The expected weights below come from adding exp(-d * d / (2 sigma^2)) in
+// double precision over offsets up to the radius on both sides.
+{% for name, sigma, weights in [
+    ("0_25", "0.25", [(0, "0.999329525"), (1, "0.000335237708")]),
+    ("0_6", "0.6", [(0, "0.663818329"), (1, "0.165524567"), (2, "0.00256626865")]),
+    ("1", "1.0", [(0, "0.39905028"), (1, "0.242036229"), (2, "0.0540055826"), (3, "0.00443304818")]),
+    ("2_5", "2.5", [(0, "0.159675942"), (1, "0.147399472"), (4, "0.0443958679"), (8, "0.000954227085")]),
+    ("7_3", "7.3", [(0, "0.0547612444"), (5, "0.0433114546"), (13, "0.0112157537"), (22, "0.000583794062")]),
+    ("max", "32.0", [(0, "0.012498987"), (1, "0.0124928854"), (48, "0.00405782696"), (96, "0.000138851203")]),
+    ("over_max", "500.0", [(0, "0.012498987"), (1, "0.0124928854"), (48, "0.00405782696"), (96, "0.000138851203")]),
+] %}
+
+@expects(array<bool, {{ weights | length }}>({% for w in weights %}true, {% endfor %}))
+fn test_gaussian_weight_matches_reference_{{ name }}() -> array<bool, {{ weights | length }}> {
+    let kernel = gaussian_kernel({{ sigma }});
+    return array<bool, {{ weights | length }}>(
+        {% for offset, weight in weights %}
+        near(gaussian_weight(kernel, -{{ offset }}i), {{ weight }}, {{ weight }} * tol),
+        {% endfor %}
+    );
+}
+{% endfor %}
+
+// The actual standard deviation of the weights is below `sigma`, because the
+// kernel samples the curve at whole steps and stops at the radius. The expected
+// values come from a separate double-precision sum over the documented radius.
+{% for name, sigma, deviation in [
+    ("one_half", "0.5", "0.463694366"),
+    ("1", "1.0", "0.9979539"),
+    ("3", "3.0", "2.975493302"),
+] %}
+
+@expects(true)
+fn test_gaussian_kernel_standard_deviation_{{ name }}() -> bool {
+    let kernel = gaussian_kernel({{ sigma }});
+    var variance = 0.0;
+    for (var i = -12i; i <= 12i; i++) {
+        variance += gaussian_weight(kernel, i) * f32(i * i);
+    }
+
+    // The square root halves the relative error of the weights, which leaves
+    // room for the rounding of this sum.
+    return near(sqrt(variance), {{ deviation }}, {{ deviation }} * tol);
+}
+{% endfor %}
+
+// At a standard deviation of 1 the curve is still 1.3e-4 four steps out, so
+// these are zero only because they lie beyond the radius.
+@expects(vec4<bool>(true))
+fn test_gaussian_weight_is_zero_beyond_radius() -> vec4<bool> {
+    let kernel = gaussian_kernel(1.0);
+    return vec4<bool>(
+        gaussian_weight(kernel, 4i) == 0.0,
+        gaussian_weight(kernel, -4i) == 0.0,
+        gaussian_weight(kernel, 2147483647i) == 0.0,
+        gaussian_weight(kernel, -2147483647i - 1i) == 0.0,
+    );
+}
+{% for name, sigma in [("one_half", "0.5"), ("7_3", "7.3"), ("max", "32.0")] %}
+
+// The weights sum to one within 2^-16, and adding up to 193 of them can round
+// by a further 193 * 2^-24, or 1.2e-5.
+@expects(true)
+fn test_gaussian_weights_sum_to_one_{{ name }}() -> bool {
+    let kernel = gaussian_kernel({{ sigma }});
+    var sum = 0.0;
+    for (var i = -100i; i <= 100i; i++) {
+        sum += gaussian_weight(kernel, i);
+    }
+    return near(sum, 1.0, 2.7e-5);
+}
+{% endfor %}

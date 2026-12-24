@@ -2,6 +2,728 @@
 
 # sampling
 
+## Module `sampling/cubic`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/cubic.wesl" title="View shaders/sampling/cubic.wesl on GitHub">Source</a></p>
+
+Sample a 2D or 3D texture with a cubic filter, which gives a smoother or
+sharper enlarged image than linear filtering.
+
+Each function takes the same arguments as `textureSampleLevel` and returns
+the filtered value from one mip level. Cubic filters help when a texel
+covers several pixels. When texels are smaller than pixels, ordinary mipmapped
+sampling usually looks as good and costs less.
+
+
+<h3 id="sampling-cubic-choosing-a-filter">Choosing a filter</h3>
+
+
+- [`sample_cubic_bspline`](sampling.md#sampling-cubic--fn-family-sample_cubic_bspline) blurs. The result changes smoothly and never
+  leaves the range of the texels, but even at a texel's centre it blends in
+  the neighbours. Use it for smooth fields such as fog density or soft light.
+- [`sample_catmull_rom`](sampling.md#sampling-cubic--fn-family-sample_catmull_rom) passes through the texels: at a texel's centre you
+  get that texel's value. It keeps detail, but can overshoot near sharp
+  edges. Use it to enlarge images.
+
+| Function | Samples in 2D | Samples in 3D |
+| --- | --- | --- |
+| `sample_cubic_bspline` | 4 | 8 |
+| `sample_catmull_rom` | 9 | 27 |
+
+Some renderers use a 5-sample Catmull–Rom filter in 2D. It leaves out the
+four corner samples, so it is an approximation and its results differ
+slightly from these.
+
+The B-spline can pass through your texels if you prefilter them: replace
+them beforehand with values chosen so that the blur gives back the originals.
+Prefiltered values can lie outside the original range, so store them in a
+format that can hold them.
+
+
+<h3 id="sampling-cubic-setting-up-the-sampler-and-texture">Setting up the sampler and texture</h3>
+
+
+- Set both `magFilter` and `minFilter` of the sampler to `linear`. A
+  nearest sampler compiles but gives wrong results.
+- Keep the level you ask for between the sampler's `lodMinClamp` and
+  `lodMaxClamp`. Otherwise the sampler reads a different level.
+- Use a filterable format, such as `rgba8unorm` or `rgba16float`.
+  `r32float`, `rg32float` and `rgba32float` need the device feature
+  `float32-filterable`.
+- Keep every texel finite. An infinite or NaN texel can spoil results up to
+  two texels away, even where its weight is zero.
+
+For other formats, load the texels yourself and weigh them with
+[`cubic_bspline_weights`](sampling.md#sampling-filter_weights--fn-cubic_bspline_weights)
+or [`catmull_rom_weights`](sampling.md#sampling-filter_weights--fn-catmull_rom_weights).
+
+
+<h3 id="sampling-cubic-edges">Edges</h3>
+
+
+The sampler's address mode supplies the texels beyond each edge.
+`clamp-to-edge` repeats the edge texel, `repeat` tiles the texture without a
+seam, and `mirror-repeat` reflects it. Each axis can use a different mode.
+
+An atlas packs several images into one texture. The address mode doesn't
+apply between them, and these filters read up to two texels past an image's
+edge. Leave a border of two texels around each image, at every mip level you
+sample, and fill it with the texels that should appear beyond the edge.
+
+
+<h3 id="sampling-cubic-precision">Precision</h3>
+
+
+The GPU's linear filter rounds the position of each sample, often to 1/256
+of a texel. WebGPU sets no limit, and Vulkan allows steps as coarse as 1/16.
+With steps of 1/256, each axis can shift a sample's blend by up to 1/512 of
+the difference between neighbouring texels. Some GPUs also round the blend
+of 8-bit textures.
+
+These errors can show as faint bands when you enlarge a texture greatly or
+take differences of nearby results. Load and weigh the texels yourself, as
+above, when you need full `f32` precision.
+
+
+<h3 id="sampling-cubic-blending-mip-levels">Blending mip levels</h3>
+
+
+To blend between mip levels, filter each level separately and mix the
+results.
+
+```wesl
+import nibe_gpu::sampling::cubic::sample_catmull_rom_2d;
+
+@group(0) @binding(0) var albedo: texture_2d<f32>;
+@group(0) @binding(1) var linear_sampler: sampler;
+
+// The colour at `uv`, where a `lod` of 1.5 is halfway between levels 1 and 2.
+fn sharp_albedo(uv: vec2f, lod: f32) -> vec4f {
+    let last = textureNumLevels(albedo) - 1u;
+    let clamped = clamp(lod, 0.0, f32(last));
+    let fine = u32(clamped);
+    let coarse = min(fine + 1u, last);
+    let colour = mix(
+        sample_catmull_rom_2d(albedo, linear_sampler, uv, fine),
+        sample_catmull_rom_2d(albedo, linear_sampler, uv, coarse),
+        clamped - f32(fine),
+    );
+    // Overshoot can take a channel outside the range of the texels.
+    return saturate(colour);
+}
+```
+
+<div id="sampling-cubic--fn-family-sample_catmull_rom"></div>
+
+### sample_catmull_rom
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/cubic.wesl#L221" title="View the first implementation of sample_catmull_rom on GitHub">Source</a></p>
+
+Returns the value of `tex` at `uv` in mip level `level`, filtered with the
+Catmull–Rom cubic filter.
+
+The filter passes through the texels: at a texel's centre the result is that
+texel's value, within the GPU's filtering precision.
+
+Pass a sampler with linear `magFilter` and `minFilter`, a view with a
+filterable format, and a `level` below `textureNumLevels(tex)`. The
+sampler's address mode applies beyond the edges.
+
+<div class="nibe-variants" data-family="sample_catmull_rom" data-axes="dim">
+
+<div class="nibe-variant" id="sampling-cubic--fn-sample_catmull_rom_2d" data-dim="2d" data-qualified-name="nibe_gpu::sampling::cubic::sample_catmull_rom_2d">
+
+#### `nibe_gpu::sampling::cubic::sample_catmull_rom_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/cubic.wesl#L221" title="View sample_catmull_rom_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sample_catmull_rom_2d(tex: texture_2d<f32>, linear_sampler: sampler, uv: vec2f, level: u32) -> vec4f
+```
+
+The result can overshoot the texels near sharp edges. For texels from `0` to
+`1` it lies between `-9/32` and `41/32`, about `-0.28` and `1.28`. Clamp it
+if that matters.
+
+The filter blends 16 texels using 9 samples.
+
+`uv` runs from `0` to `1` across the texture. It may lie outside that range,
+but each component of `uv * vec2f(textureDimensions(tex, level))` must be
+greater than $`-2^{15}`$ and less than $`2^{15}`$.
+
+</div>
+
+<div class="nibe-variant" id="sampling-cubic--fn-sample_catmull_rom_3d" data-dim="3d" data-qualified-name="nibe_gpu::sampling::cubic::sample_catmull_rom_3d">
+
+#### `nibe_gpu::sampling::cubic::sample_catmull_rom_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/cubic.wesl#L286" title="View sample_catmull_rom_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sample_catmull_rom_3d(tex: texture_3d<f32>, linear_sampler: sampler, uv: vec3f, level: u32) -> vec4f
+```
+
+The result can overshoot the texels near sharp edges. For texels from `0` to
+`1` it lies between `-61/128` and `189/128`, about `-0.48` and `1.48`. Clamp
+it if that matters.
+
+The filter blends 64 texels using 27 samples. Prefer 16-bit or
+floating-point formats, since rounding in 8-bit blends can show in volumes.
+
+`uv` runs from `0` to `1` across the texture. It may lie outside that range,
+but each component of `uv * vec3f(textureDimensions(tex, level))` must be
+greater than $`-2^{15}`$ and less than $`2^{15}`$.
+
+</div>
+
+</div>
+
+<div id="sampling-cubic--fn-family-sample_cubic_bspline"></div>
+
+### sample_cubic_bspline
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/cubic.wesl#L129" title="View the first implementation of sample_cubic_bspline on GitHub">Source</a></p>
+
+Returns the value of `tex` at `uv` in mip level `level`, smoothed with the
+cubic B-spline filter.
+
+The result varies smoothly with `uv` and stays within the range of the
+texels read. It blurs: a texel's centre blends in the neighbouring texels.
+
+Pass a sampler with linear `magFilter` and `minFilter`, a view with a
+filterable format, and a `level` below `textureNumLevels(tex)`. The
+sampler's address mode applies beyond the edges.
+
+<div class="nibe-variants" data-family="sample_cubic_bspline" data-axes="dim">
+
+<div class="nibe-variant" id="sampling-cubic--fn-sample_cubic_bspline_2d" data-dim="2d" data-qualified-name="nibe_gpu::sampling::cubic::sample_cubic_bspline_2d">
+
+#### `nibe_gpu::sampling::cubic::sample_cubic_bspline_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/cubic.wesl#L129" title="View sample_cubic_bspline_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sample_cubic_bspline_2d(tex: texture_2d<f32>, linear_sampler: sampler, uv: vec2f, level: u32) -> vec4f
+```
+
+A texel has a weight of 4/9 in the result at its own centre. The filter
+blends 16 texels using 4 samples.
+
+`uv` runs from `0` to `1` across the texture. It may lie outside that range,
+but each component of `uv * vec2f(textureDimensions(tex, level))` must be
+greater than $`-2^{15}`$ and less than $`2^{15}`$.
+
+</div>
+
+<div class="nibe-variant" id="sampling-cubic--fn-sample_cubic_bspline_3d" data-dim="3d" data-qualified-name="nibe_gpu::sampling::cubic::sample_cubic_bspline_3d">
+
+#### `nibe_gpu::sampling::cubic::sample_cubic_bspline_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/cubic.wesl#L172" title="View sample_cubic_bspline_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sample_cubic_bspline_3d(tex: texture_3d<f32>, linear_sampler: sampler, uv: vec3f, level: u32) -> vec4f
+```
+
+A texel has a weight of 8/27 in the result at its own centre. The filter
+blends 64 texels using 8 samples. Prefer 16-bit or floating-point formats,
+since rounding in 8-bit blends can show in volumes.
+
+`uv` runs from `0` to `1` across the texture. It may lie outside that range,
+but each component of `uv * vec3f(textureDimensions(tex, level))` must be
+greater than $`-2^{15}`$ and less than $`2^{15}`$.
+
+</div>
+
+</div>
+
+## Module `sampling/depth_pyramid`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl" title="View shaders/sampling/depth_pyramid.wesl on GitHub">Source</a></p>
+
+Use a depth pyramid to avoid drawing objects hidden behind other surfaces.
+This is called occlusion culling.
+
+A depth pyramid stores the depth buffer at successively lower resolutions
+called mip levels. Each texel at a coarser level records the farthest depth
+in the area it covers. A few reads can therefore test a large rectangle. If
+the object's closest point is behind even the farthest depth throughout that
+rectangle, you can skip the object.
+
+With the rectangle and depth bounds described below, the test never hides a
+visible object. It may leave a hidden object to be drawn, which only costs
+time.
+
+
+<h3 id="sampling-depth_pyramid-depth-direction">Depth direction</h3>
+
+
+Use the same depth convention to build and query the pyramid. For
+reversed-Z, choose `_reversed` functions. Larger values are nearer and the
+smallest is farthest. For standard depth, use the functions without that
+suffix. Smaller values are nearer.
+
+
+<h3 id="sampling-depth_pyramid-lay-out-the-pyramid">Lay out the pyramid</h3>
+
+
+- Copy the full-resolution depth buffer to level `0`. Starting at half
+  resolution gives incorrect results.
+- For multisampling, store the farthest sample of each pixel at level `0`. A
+  single sample can hide an object visible in another sample.
+- Use [`mip_level_dims_2d`](sampling.md#sampling-texel--fn-mip_level_dims_2d)
+  for the dimensions of level `n`. These match WebGPU mip sizes. Store all
+  levels counted by
+  [`mip_count_2d`](sampling.md#sampling-texel--fn-mip_count_2d), down to one
+  texel.
+- Store `f32` depths, for example in an `r32float` texture. A narrower
+  format may round towards the camera and hide a visible object.
+
+On an axis of `size` full-resolution texels, texel `i` maps to
+`min(i >> n, max(size >> n, 1) - 1)` at level `n`. When an odd size is
+halved, the last texel takes three source texels instead of two. Across
+levels its coverage can grow, but stays below `2^(n + 1)` full-resolution
+texels, twice the usual `2^n`.
+
+Because coarse texels can cover unequal UV intervals, sampling directly at a
+UV can select the wrong one. Use [`depth_pyramid_footprint`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_footprint) to locate the
+required texels.
+
+
+<h3 id="sampling-depth_pyramid-use-one-view-throughout">Use one view throughout</h3>
+
+
+Match the camera and time of the rectangle and nearest depth to the pyramid.
+For a previous frame's pyramid, project the object's previous position with
+the previous camera. This tests only that frame. A hidden object may now be
+visible, so test it again when the current pyramid is ready.
+
+
+<h3 id="sampling-depth_pyramid-use-a-texture">Use a texture</h3>
+
+
+Bind one mip level as `source` and the next as `destination`. Run one
+dispatch per level and finish it before starting the next.
+
+```wesl
+import nibe_gpu::sampling::depth_pyramid::depth_pyramid_reduce_texture_reversed;
+
+@group(0) @binding(0) var source: texture_2d<f32>;
+@group(0) @binding(1) var destination: texture_storage_2d<r32float, write>;
+
+@compute @workgroup_size(8, 8)
+fn reduce(@builtin(global_invocation_id) id: vec3u) {
+    if any(id.xy >= textureDimensions(destination)) { return; }
+    let depth = depth_pyramid_reduce_texture_reversed(source, id.xy, 0u);
+    textureStore(destination, id.xy, vec4f(depth));
+}
+```
+
+Bind the complete chain for the visibility pass. Call
+[`depth_pyramid_hidden_texture_reversed`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_hidden_texture_reversed) once per object.
+
+
+<h3 id="sampling-depth_pyramid-use-a-buffer">Use a buffer</h3>
+
+
+Build each level by iterating over the range from
+[`depth_pyramid_source_texels`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_source_texels). For the visibility test, read the four
+corners of the object's footprint. Here `load_depth` reads one texel at the
+requested level from your buffer.
+
+```wesl
+import nibe_gpu::geom::box::Box_2d_f32;
+import nibe_gpu::sampling::depth_pyramid::{
+    depth_pyramid_footprint,
+    depth_pyramid_hidden_reversed,
+};
+
+fn is_hidden(uv_box: Box_2d_f32, nearest_depth: f32, dims: vec2u) -> bool {
+    let footprint = depth_pyramid_footprint(uv_box, dims);
+    let low = footprint.texels.low;
+    let high = footprint.texels.high;
+    let depths = vec4f(
+        load_depth(low, footprint.level),
+        load_depth(vec2u(high.x, low.y), footprint.level),
+        load_depth(vec2u(low.x, high.y), footprint.level),
+        load_depth(high, footprint.level),
+    );
+    return depth_pyramid_hidden_reversed(footprint, depths, nearest_depth);
+}
+```
+
+<div id="sampling-depth_pyramid--struct-depthpyramidfootprint"></div>
+
+### DepthPyramidFootprint
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L117" title="View the first implementation of DepthPyramidFootprint on GitHub">Source</a></p>
+
+The mip level and texels needed to test a rectangle, as selected by
+[`depth_pyramid_footprint`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_footprint).
+
+<div class="nibe-variants" data-family="DepthPyramidFootprint" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::depth_pyramid::DepthPyramidFootprint">
+
+#### `nibe_gpu::sampling::depth_pyramid::DepthPyramidFootprint`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L117" title="View DepthPyramidFootprint on GitHub">Source</a></p>
+
+```wgsl
+public struct DepthPyramidFootprint {
+    level: u32,
+    texels: Box_2d_u32,
+    on_screen: bool,
+}
+```
+
+Fields:
+
+- `level: u32`
+
+  Read this mip level. Full resolution is `0`. The index is always below
+  [`mip_count_2d`](sampling.md#sampling-texel--fn-mip_count_2d) for the full
+  size.
+
+- `texels: Box_2d_u32`
+
+  Inclusive texel range at `level`. At most two texels lie along each
+  axis, so the four corners cover the entire range.
+
+- `on_screen: bool`
+
+  True if any part of the rectangle is on screen. Otherwise the range
+  points to the first texel of level `0`. Reading it is safe but gives no
+  information about the rectangle.
+
+</div>
+
+</div>
+
+<div id="sampling-depth_pyramid--fn-depth_pyramid_footprint"></div>
+
+### depth_pyramid_footprint
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L197" title="View the first implementation of depth_pyramid_footprint on GitHub">Source</a></p>
+
+Returns the finest mip level and texel range that cover `uv_box` with at
+most two texels per axis. Four reads always suffice.
+
+Pass the full-resolution size as `dims`, with both components from `1` to
+$`2^{24}`$. Measure `uv_box` in screen UVs from (0, 0) at the top left to (1, 1)
+at the bottom right.
+
+Coverage includes every full-resolution texel the rectangle overlaps or even
+touches. An edge exactly between two texels includes both. Rounding may also
+include both within one floating-point step (ULP) of the line in texel
+coordinates. This is usually a tiny fraction of a texel but can reach a
+whole texel beyond texel $`2^{23}`$.
+
+Expand `uv_box` by the maximum rounding error in its corners to avoid
+missing texels at the object's edge.
+
+An exactly aligned screen tile also includes its immediate neighbours. This
+can force a level one or more steps coarser and reject fewer objects. Only
+if you know the area ends exactly on texel boundaries, move each edge
+inwards slightly, for example by a quarter texel.
+
+- Only the on-screen portion of a partly visible rectangle counts.
+- Empty and entirely off-screen rectangles give `on_screen` equal to
+  `false`. Touching the screen boundary counts as on screen.
+- Zero width or height gives a line or a point.
+
+<div class="nibe-variants" data-family="depth_pyramid_footprint" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::depth_pyramid::depth_pyramid_footprint">
+
+#### `nibe_gpu::sampling::depth_pyramid::depth_pyramid_footprint`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L197" title="View depth_pyramid_footprint on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn depth_pyramid_footprint(uv_box: Box_2d_f32, dims: vec2u) -> DepthPyramidFootprint
+```
+
+</div>
+
+</div>
+
+<div id="sampling-depth_pyramid--fn-depth_pyramid_hidden"></div>
+
+### depth_pyramid_hidden
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L250" title="View the first implementation of depth_pyramid_hidden on GitHub">Source</a></p>
+
+Returns `true` only when the supplied depths prove the object is hidden. Use
+this version for standard depth, where smaller depths are nearer.
+
+- Compute `footprint` with [`depth_pyramid_footprint`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_footprint) for a rectangle
+  enclosing the entire projected object, padded for rounding.
+- Supply all four corner depths of `footprint.texels` in `depths`, in any
+  order. Repeat values for corners sharing a texel.
+- Set `nearest_depth` to the smallest depth the object can have. If
+  uncertain, round towards the camera.
+
+Equality with the farthest depth returns `false` so objects cannot hide
+themselves. An off-screen footprint also returns `false` because the pyramid
+has no data there. Use a frustum test to reject off-screen objects.
+
+The result applies only to the on-screen portion. If the object crosses the
+near plane, treat it as visible because no valid rectangle exists.
+
+For a depth buffer that rounds stored depths, such as `depth16unorm`, move
+`nearest_depth` one step of that format towards the camera.
+
+<div class="nibe-variants" data-family="depth_pyramid_hidden" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::depth_pyramid::depth_pyramid_hidden">
+
+#### `nibe_gpu::sampling::depth_pyramid::depth_pyramid_hidden`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L250" title="View depth_pyramid_hidden on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn depth_pyramid_hidden(footprint: DepthPyramidFootprint, depths: vec4f, nearest_depth: f32) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="sampling-depth_pyramid--fn-depth_pyramid_hidden_reversed"></div>
+
+### depth_pyramid_hidden_reversed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L338" title="View the first implementation of depth_pyramid_hidden_reversed on GitHub">Source</a></p>
+
+Returns `true` only when the supplied depths prove the object is hidden. Use
+this version for reversed-Z, where larger depths are nearer.
+
+- Compute `footprint` with [`depth_pyramid_footprint`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_footprint) for a rectangle
+  enclosing the entire projected object, padded for rounding.
+- Supply all four corner depths of `footprint.texels` in `depths`, in any
+  order. Repeat values for corners sharing a texel.
+- Set `nearest_depth` to the largest depth the object can have. If
+  uncertain, round towards the camera.
+
+Equality with the farthest depth returns `false` so objects cannot hide
+themselves. An off-screen footprint also returns `false` because the pyramid
+has no data there. Use a frustum test to reject off-screen objects.
+
+The result applies only to the on-screen portion. If the object crosses the
+near plane, treat it as visible because no valid rectangle exists.
+
+For a depth buffer that rounds stored depths, such as `depth16unorm`, move
+`nearest_depth` one step of that format towards the camera.
+
+<div class="nibe-variants" data-family="depth_pyramid_hidden_reversed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::depth_pyramid::depth_pyramid_hidden_reversed">
+
+#### `nibe_gpu::sampling::depth_pyramid::depth_pyramid_hidden_reversed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L338" title="View depth_pyramid_hidden_reversed on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn depth_pyramid_hidden_reversed(footprint: DepthPyramidFootprint, depths: vec4f, nearest_depth: f32) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="sampling-depth_pyramid--fn-depth_pyramid_hidden_texture"></div>
+
+### depth_pyramid_hidden_texture
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L297" title="View the first implementation of depth_pyramid_hidden_texture on GitHub">Source</a></p>
+
+Returns `true` only when the depth texture proves the object is hidden. Use
+this version for standard depth, where smaller depths are nearer.
+
+- Bind the whole mip chain as `pyramid` with full resolution first and
+  depths in the red channel.
+- Enclose the entire projected object in `uv_box` using screen UVs with y
+  increasing downwards. Pad for rounding.
+- Pass the smallest possible depth of the object as `nearest_depth`.
+
+The test uses four `textureLoad` calls. If the required mip level is
+missing, it returns `false` without reading the texture.
+
+See [`depth_pyramid_footprint`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_footprint) for off-screen rectangles and
+[`depth_pyramid_hidden`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_hidden) for depth ties and rounding allowances
+in `nearest_depth`.
+
+<div class="nibe-variants" data-family="depth_pyramid_hidden_texture" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::depth_pyramid::depth_pyramid_hidden_texture">
+
+#### `nibe_gpu::sampling::depth_pyramid::depth_pyramid_hidden_texture`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L297" title="View depth_pyramid_hidden_texture on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn depth_pyramid_hidden_texture(pyramid: texture_2d<f32>, uv_box: Box_2d_f32, nearest_depth: f32) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="sampling-depth_pyramid--fn-depth_pyramid_hidden_texture_reversed"></div>
+
+### depth_pyramid_hidden_texture_reversed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L389" title="View the first implementation of depth_pyramid_hidden_texture_reversed on GitHub">Source</a></p>
+
+Returns `true` only when the depth texture proves the object is hidden. Use
+this version for reversed-Z, where larger depths are nearer.
+
+- Bind the whole mip chain as `pyramid` with full resolution first and
+  depths in the red channel.
+- Enclose the entire projected object in `uv_box` using screen UVs with y
+  increasing downwards. Pad for rounding.
+- Pass the largest possible depth of the object as `nearest_depth`.
+
+The test uses four `textureLoad` calls. If the required mip level is
+missing, it returns `false` without reading the texture.
+
+See [`depth_pyramid_footprint`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_footprint) for off-screen rectangles and
+[`depth_pyramid_hidden_reversed`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_hidden_reversed) for depth ties and rounding allowances
+in `nearest_depth`.
+
+<div class="nibe-variants" data-family="depth_pyramid_hidden_texture_reversed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::depth_pyramid::depth_pyramid_hidden_texture_reversed">
+
+#### `nibe_gpu::sampling::depth_pyramid::depth_pyramid_hidden_texture_reversed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L389" title="View depth_pyramid_hidden_texture_reversed on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn depth_pyramid_hidden_texture_reversed(pyramid: texture_2d<f32>, uv_box: Box_2d_f32, nearest_depth: f32) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="sampling-depth_pyramid--fn-depth_pyramid_reduce_texture"></div>
+
+### depth_pyramid_reduce_texture
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L270" title="View the first implementation of depth_pyramid_reduce_texture on GitHub">Source</a></p>
+
+Returns the farthest depth in the part of `source` at `level` covered by
+`texel` in the next coarser level. Store this value there. Use this version
+for standard depth, where smaller depths are nearer.
+
+Count `level` from the bound view's first level and keep it below
+`textureNumLevels(source)`. Choose `texel` within the next level. Halve each
+current dimension, round down and keep at least one texel per axis.
+
+Reads the red channel of the range given by [`depth_pyramid_source_texels`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_source_texels)
+with at most nine `textureLoad` calls.
+
+<div class="nibe-variants" data-family="depth_pyramid_reduce_texture" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::depth_pyramid::depth_pyramid_reduce_texture">
+
+#### `nibe_gpu::sampling::depth_pyramid::depth_pyramid_reduce_texture`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L270" title="View depth_pyramid_reduce_texture on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn depth_pyramid_reduce_texture(source: texture_2d<f32>, texel: vec2u, level: u32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="sampling-depth_pyramid--fn-depth_pyramid_reduce_texture_reversed"></div>
+
+### depth_pyramid_reduce_texture_reversed
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L358" title="View the first implementation of depth_pyramid_reduce_texture_reversed on GitHub">Source</a></p>
+
+Returns the farthest depth in the part of `source` at `level` covered by
+`texel` in the next coarser level. Store this value there. Use this version
+for reversed-Z, where larger depths are nearer.
+
+Count `level` from the bound view's first level and keep it below
+`textureNumLevels(source)`. Choose `texel` within the next level. Halve each
+current dimension, round down and keep at least one texel per axis.
+
+Reads the red channel of the range given by [`depth_pyramid_source_texels`](sampling.md#sampling-depth_pyramid--fn-depth_pyramid_source_texels)
+with at most nine `textureLoad` calls.
+
+<div class="nibe-variants" data-family="depth_pyramid_reduce_texture_reversed" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::depth_pyramid::depth_pyramid_reduce_texture_reversed">
+
+#### `nibe_gpu::sampling::depth_pyramid::depth_pyramid_reduce_texture_reversed`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L358" title="View depth_pyramid_reduce_texture_reversed on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn depth_pyramid_reduce_texture_reversed(source: texture_2d<f32>, texel: vec2u, level: u32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="sampling-depth_pyramid--fn-depth_pyramid_source_texels"></div>
+
+### depth_pyramid_source_texels
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L148" title="View the first implementation of depth_pyramid_source_texels on GitHub">Source</a></p>
+
+Returns the source rectangle for one `texel` at the next coarser level.
+Combine its depths by taking the farthest value, the minimum for reversed-Z
+or the maximum for standard depth.
+
+Give the current level's width and height as `source_dims`. Both must be
+positive. Choose `texel` within the next level of size
+`max(source_dims >> 1, 1)`.
+
+Include both corners. Each axis normally contributes two source texels.
+
+- On an odd axis longer than one texel, the last destination texel takes
+  three. This gives at most nine source texels overall.
+- An axis of length one contributes just one.
+
+Each source texel contributes to exactly one destination texel.
+
+<div class="nibe-variants" data-family="depth_pyramid_source_texels" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::sampling::depth_pyramid::depth_pyramid_source_texels">
+
+#### `nibe_gpu::sampling::depth_pyramid::depth_pyramid_source_texels`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/depth_pyramid.wesl#L148" title="View depth_pyramid_source_texels on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn depth_pyramid_source_texels(texel: vec2u, source_dims: vec2u) -> Box_2d_u32
+```
+
+</div>
+
+</div>
+
 ## Module `sampling/filter_weights`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/filter_weights.wesl" title="View shaders/sampling/filter_weights.wesl on GitHub">Source</a></p>
@@ -1467,14 +2189,35 @@ public fn mitchell_netravali_weights(fraction: f32, b: f32, c: f32) -> vec4f
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl" title="View shaders/sampling/load.wesl on GitHub">Source</a></p>
 
-Read a texel at a signed coordinate with an explicit boundary rule.
-For a coordinate already inside the mip level, use `textureLoad` directly.
+Read one texel or blend neighbouring texels in a 2D or 3D texture without a
+sampler. Choose how to handle coordinates beyond the edges.
 
-- [`load_clamped`](sampling.md#sampling-load--fn-family-load_clamped) extends the nearest edge.
-- [`load_wrapped`](sampling.md#sampling-load--fn-family-load_wrapped) repeats the image or volume.
-- [`load_mirrored`](sampling.md#sampling-load--fn-family-load_mirrored) reflects with repeated edge texels.
-- [`load_reflected`](sampling.md#sampling-load--fn-family-load_reflected) reflects without repeating the edges.
-- [`load_border`](sampling.md#sampling-load--fn-family-load_border) substitutes a constant outside the grid.
+
+<h3 id="sampling-load-choosing-a-boundary-rule">Choosing a boundary rule</h3>
+
+
+Each pair below provides a single-texel read and a linear blend.
+
+- [`load_clamped`](sampling.md#sampling-load--fn-family-load_clamped) and [`load_linear_clamped`](sampling.md#sampling-load--fn-family-load_linear_clamped) reuse the closest edge texel.
+- [`load_wrapped`](sampling.md#sampling-load--fn-family-load_wrapped) and [`load_linear_wrapped`](sampling.md#sampling-load--fn-family-load_linear_wrapped) tile the image or volume.
+- [`load_mirrored`](sampling.md#sampling-load--fn-family-load_mirrored) and [`load_linear_mirrored`](sampling.md#sampling-load--fn-family-load_linear_mirrored) reverse direction at each
+  edge and repeat the edge texel.
+- [`load_reflected`](sampling.md#sampling-load--fn-family-load_reflected) and [`load_linear_reflected`](sampling.md#sampling-load--fn-family-load_linear_reflected) reverse direction without
+  repeating the edge texel.
+- [`load_border`](sampling.md#sampling-load--fn-family-load_border) and [`load_linear_border`](sampling.md#sampling-load--fn-family-load_linear_border) use a constant outside the
+  grid.
+
+Compare [how the edge rules
+differ](../tutorial/texture_filtering.md#choose-an-edge-rule). For a blur
+with clamped edges, see the [direct blur
+pass](filtering.md#filtering-texture--fn-family-binomial7_x).
+
+
+<h3 id="sampling-load-reading-one-texel">Reading one texel</h3>
+
+
+Pass signed integer coordinates for a single texel. If you already know the
+coordinates lie inside the mip level, use `textureLoad` directly.
 
 The suffix gives the texture dimension and sampled component type.
 For example, [`load_clamped_2d_f32`](sampling.md#sampling-load--fn-load_clamped_2d_f32) takes a `texture_2d<f32>` and
@@ -1483,15 +2226,45 @@ Use `.r` for a scalar or `.rg` for a velocity field, as in
 `load_clamped_2d_f32(velocity, p, 0u).rg`. Level zero selects the
 first mip in the bound view.
 
-See [how the edge rules differ](../tutorial/texture_filtering.md#choose-an-edge-rule)
-or use a [direct blur pass](filtering.md#filtering-texture--fn-family-binomial7_x)
-for clamped edges.
+
+<h3 id="sampling-load-blending-between-texels">Blending between texels</h3>
+
+
+Use `load_linear` functions for fractional texel positions. They blend four
+neighbours in 2D (bilinear filtering) or eight in 3D (trilinear filtering).
+
+These functions work with formats a sampler cannot filter, such as
+`r32float` without `float32-filterable`. They also offer finer blending than
+hardware and the reflected and border rules missing from WebGPU samplers.
+Otherwise `textureSampleLevel` with a linear sampler is usually faster.
+
+The centre of texel `i` is `i + 0.5`, following `nibe_gpu::sampling::texel`.
+Convert UVs with [`uv_to_texel`](sampling.md#sampling-texel--fn-family-uv_to_texel)
+using the selected mip level's size. Each neighbouring texel follows the
+boundary rule separately, so wrapping blends smoothly across seams.
+
+Each call reads one mip level of an `f32` texture. To blend two levels,
+compute the texel position for each level separately and `mix` the results.
+See `nibe_gpu::sampling::filter_weights` for smoother filters.
+
+```wesl
+import nibe_gpu::sampling::load::load_linear_wrapped_2d;
+import nibe_gpu::sampling::texel::uv_to_texel_2d;
+
+@group(0) @binding(0) var heights: texture_2d<f32>;
+
+// The height at `uv` in mip level `level`, tiled in both directions.
+fn tiled_height(uv: vec2f, level: u32) -> f32 {
+    let texel = uv_to_texel_2d(uv, textureDimensions(heights, level));
+    return load_linear_wrapped_2d(heights, texel, level).r;
+}
+```
 
 <div id="sampling-load--fn-family-load_border"></div>
 
 ### load_border
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L405" title="View the first implementation of load_border on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L452" title="View the first implementation of load_border on GitHub">Source</a></p>
 
 Returns the texel at `coord` from mip level `level` of `tex`.
 Return `border` unchanged if any axis lies outside the grid.
@@ -1502,7 +2275,7 @@ Return `border` unchanged if any axis lies outside the grid.
 
 #### `nibe_gpu::sampling::load::load_border_2d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L405" title="View load_border_2d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L452" title="View load_border_2d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1519,7 +2292,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_border_2d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L430" title="View load_border_2d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L477" title="View load_border_2d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1536,7 +2309,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_border_2d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L455" title="View load_border_2d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L502" title="View load_border_2d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1553,7 +2326,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_border_3d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L480" title="View load_border_3d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L527" title="View load_border_3d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1570,7 +2343,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_border_3d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L505" title="View load_border_3d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L552" title="View load_border_3d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1587,7 +2360,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_border_3d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L530" title="View load_border_3d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L577" title="View load_border_3d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1606,7 +2379,7 @@ No sampler or filtering is involved.
 
 ### load_clamped
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L45" title="View the first implementation of load_clamped on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L92" title="View the first implementation of load_clamped on GitHub">Source</a></p>
 
 Returns the texel at `coord` from mip level `level` of `tex`.
 Clamp each axis to the nearest texel.
@@ -1617,7 +2390,7 @@ Clamp each axis to the nearest texel.
 
 #### `nibe_gpu::sampling::load::load_clamped_2d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L45" title="View load_clamped_2d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L92" title="View load_clamped_2d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1634,7 +2407,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_clamped_2d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L60" title="View load_clamped_2d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L107" title="View load_clamped_2d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1651,7 +2424,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_clamped_2d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L75" title="View load_clamped_2d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L122" title="View load_clamped_2d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1668,7 +2441,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_clamped_3d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L90" title="View load_clamped_3d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L137" title="View load_clamped_3d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1685,7 +2458,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_clamped_3d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L105" title="View load_clamped_3d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L152" title="View load_clamped_3d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1702,7 +2475,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_clamped_3d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L120" title="View load_clamped_3d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L167" title="View load_clamped_3d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1717,11 +2490,329 @@ No sampler or filtering is involved.
 
 </div>
 
+<div id="sampling-load--fn-family-load_linear_border"></div>
+
+### load_linear_border
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L1002" title="View the first implementation of load_linear_border on GitHub">Source</a></p>
+
+Returns the value of `tex` at position `texel` in mip level `level` by
+blending the nearest texels linearly along each axis. Texels outside the grid count as `border`.
+
+Measure `texel` in units of the selected level, from `0` to
+`textureDimensions(tex, level)` across the grid. At `i + 0.5`, the centre of
+texel `i`, you get its value.
+
+The blend fades to `border` over one texel starting half a texel inside the
+edge, even on an axis of length one. This matches SciPy's `grid-constant`
+rule. Its `constant` rule has no fade. The view's format conversion and
+channel mapping leave `border` untouched.
+
+Keep `border`, all participating texels and their differences finite, even
+for zero weights. An infinite `border` or an infinite or NaN neighbour can
+give NaN even at a texel centre. Mark empty distance-grid texels with a
+large finite value instead of infinity.
+
+Keep each component of `texel` strictly between $`-2^{23}`$ and $`2^{23}`$. Large
+coordinates reduce blending precision. Near $`2^{22}`$, adjacent `f32` positions
+are half a texel apart.
+
+Choose `level` below `textureNumLevels(tex)`. As with `textureLoad`, the
+view converts the format and maps channels before blending. Unfilterable
+formats work too.
+
+<div class="nibe-variants" data-family="load_linear_border" data-axes="dim">
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_border_2d" data-dim="2d" data-qualified-name="nibe_gpu::sampling::load::load_linear_border_2d">
+
+#### `nibe_gpu::sampling::load::load_linear_border_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L1002" title="View load_linear_border_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_border_2d(tex: texture_2d<f32>, texel: vec2f, level: u32, border: vec4f) -> vec4f
+```
+
+The 2D blend uses four texels.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_border_3d" data-dim="3d" data-qualified-name="nibe_gpu::sampling::load::load_linear_border_3d">
+
+#### `nibe_gpu::sampling::load::load_linear_border_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L1052" title="View load_linear_border_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_border_3d(tex: texture_3d<f32>, texel: vec3f, level: u32, border: vec4f) -> vec4f
+```
+
+The 3D blend uses eight texels across three spatial axes within a single mip
+level.
+
+</div>
+
+</div>
+
+<div id="sampling-load--fn-family-load_linear_clamped"></div>
+
+### load_linear_clamped
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L619" title="View the first implementation of load_linear_clamped on GitHub">Source</a></p>
+
+Returns the value of `tex` at position `texel` in mip level `level` by
+blending the nearest texels linearly along each axis. Texels outside the grid read the nearest edge texel.
+
+Measure `texel` in units of the selected level, from `0` to
+`textureDimensions(tex, level)` across the grid. At `i + 0.5`, the centre of
+texel `i`, you get its value.
+
+Keep all participating texels and their differences finite, even for zero
+weights. An infinite or NaN neighbour can give NaN even at a texel centre.
+Mark empty distance-grid texels with a large finite value instead of
+infinity.
+
+Moving along an axis of length one affects only rounding.
+
+Keep each component of `texel` strictly between $`-2^{23}`$ and $`2^{23}`$. Large
+coordinates reduce blending precision. Near $`2^{22}`$, adjacent `f32` positions
+are half a texel apart.
+
+Choose `level` below `textureNumLevels(tex)`. As with `textureLoad`, the
+view converts the format and maps channels before blending. Unfilterable
+formats work too.
+
+<div class="nibe-variants" data-family="load_linear_clamped" data-axes="dim">
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_clamped_2d" data-dim="2d" data-qualified-name="nibe_gpu::sampling::load::load_linear_clamped_2d">
+
+#### `nibe_gpu::sampling::load::load_linear_clamped_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L619" title="View load_linear_clamped_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_clamped_2d(tex: texture_2d<f32>, texel: vec2f, level: u32) -> vec4f
+```
+
+The 2D blend uses four texels.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_clamped_3d" data-dim="3d" data-qualified-name="nibe_gpu::sampling::load::load_linear_clamped_3d">
+
+#### `nibe_gpu::sampling::load::load_linear_clamped_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L665" title="View load_linear_clamped_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_clamped_3d(tex: texture_3d<f32>, texel: vec3f, level: u32) -> vec4f
+```
+
+The 3D blend uses eight texels across three spatial axes within a single mip
+level.
+
+</div>
+
+</div>
+
+<div id="sampling-load--fn-family-load_linear_mirrored"></div>
+
+### load_linear_mirrored
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L809" title="View the first implementation of load_linear_mirrored on GitHub">Source</a></p>
+
+Returns the value of `tex` at position `texel` in mip level `level` by
+blending the nearest texels linearly along each axis. Texels outside the grid are mirrored back into it, repeating each edge texel.
+
+Measure `texel` in units of the selected level, from `0` to
+`textureDimensions(tex, level)` across the grid. At `i + 0.5`, the centre of
+texel `i`, you get its value.
+
+Keep all participating texels and their differences finite, even for zero
+weights. An infinite or NaN neighbour can give NaN even at a texel centre.
+Mark empty distance-grid texels with a large finite value instead of
+infinity.
+
+Moving along an axis of length one affects only rounding.
+
+Keep each component of `texel` strictly between $`-2^{23}`$ and $`2^{23}`$. Large
+coordinates reduce blending precision. Near $`2^{22}`$, adjacent `f32` positions
+are half a texel apart.
+
+Choose `level` below `textureNumLevels(tex)`. As with `textureLoad`, the
+view converts the format and maps channels before blending. Unfilterable
+formats work too.
+
+<div class="nibe-variants" data-family="load_linear_mirrored" data-axes="dim">
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_mirrored_2d" data-dim="2d" data-qualified-name="nibe_gpu::sampling::load::load_linear_mirrored_2d">
+
+#### `nibe_gpu::sampling::load::load_linear_mirrored_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L809" title="View load_linear_mirrored_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_mirrored_2d(tex: texture_2d<f32>, texel: vec2f, level: u32) -> vec4f
+```
+
+The 2D blend uses four texels.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_mirrored_3d" data-dim="3d" data-qualified-name="nibe_gpu::sampling::load::load_linear_mirrored_3d">
+
+#### `nibe_gpu::sampling::load::load_linear_mirrored_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L855" title="View load_linear_mirrored_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_mirrored_3d(tex: texture_3d<f32>, texel: vec3f, level: u32) -> vec4f
+```
+
+The 3D blend uses eight texels across three spatial axes within a single mip
+level.
+
+</div>
+
+</div>
+
+<div id="sampling-load--fn-family-load_linear_reflected"></div>
+
+### load_linear_reflected
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L904" title="View the first implementation of load_linear_reflected on GitHub">Source</a></p>
+
+Returns the value of `tex` at position `texel` in mip level `level` by
+blending the nearest texels linearly along each axis. Texels outside the grid are reflected back into it without repeating the edge texel.
+
+Measure `texel` in units of the selected level, from `0` to
+`textureDimensions(tex, level)` across the grid. At `i + 0.5`, the centre of
+texel `i`, you get its value.
+
+Keep all participating texels and their differences finite, even for zero
+weights. An infinite or NaN neighbour can give NaN even at a texel centre.
+Mark empty distance-grid texels with a large finite value instead of
+infinity.
+
+Moving along an axis of length one affects only rounding.
+
+Keep each component of `texel` strictly between $`-2^{23}`$ and $`2^{23}`$. Large
+coordinates reduce blending precision. Near $`2^{22}`$, adjacent `f32` positions
+are half a texel apart.
+
+Choose `level` below `textureNumLevels(tex)`. As with `textureLoad`, the
+view converts the format and maps channels before blending. Unfilterable
+formats work too.
+
+<div class="nibe-variants" data-family="load_linear_reflected" data-axes="dim">
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_reflected_2d" data-dim="2d" data-qualified-name="nibe_gpu::sampling::load::load_linear_reflected_2d">
+
+#### `nibe_gpu::sampling::load::load_linear_reflected_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L904" title="View load_linear_reflected_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_reflected_2d(tex: texture_2d<f32>, texel: vec2f, level: u32) -> vec4f
+```
+
+The 2D blend uses four texels.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_reflected_3d" data-dim="3d" data-qualified-name="nibe_gpu::sampling::load::load_linear_reflected_3d">
+
+#### `nibe_gpu::sampling::load::load_linear_reflected_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L950" title="View load_linear_reflected_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_reflected_3d(tex: texture_3d<f32>, texel: vec3f, level: u32) -> vec4f
+```
+
+The 3D blend uses eight texels across three spatial axes within a single mip
+level.
+
+</div>
+
+</div>
+
+<div id="sampling-load--fn-family-load_linear_wrapped"></div>
+
+### load_linear_wrapped
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L714" title="View the first implementation of load_linear_wrapped on GitHub">Source</a></p>
+
+Returns the value of `tex` at position `texel` in mip level `level` by
+blending the nearest texels linearly along each axis. Texels outside the grid wrap around to the opposite edge, so the blend is continuous across the seam. SciPy calls this rule `grid-wrap`; its `wrap` rule has a different period.
+
+Measure `texel` in units of the selected level, from `0` to
+`textureDimensions(tex, level)` across the grid. At `i + 0.5`, the centre of
+texel `i`, you get its value.
+
+Keep all participating texels and their differences finite, even for zero
+weights. An infinite or NaN neighbour can give NaN even at a texel centre.
+Mark empty distance-grid texels with a large finite value instead of
+infinity.
+
+Moving along an axis of length one affects only rounding.
+
+Keep each component of `texel` strictly between $`-2^{23}`$ and $`2^{23}`$. Large
+coordinates reduce blending precision. Near $`2^{22}`$, adjacent `f32` positions
+are half a texel apart.
+
+Choose `level` below `textureNumLevels(tex)`. As with `textureLoad`, the
+view converts the format and maps channels before blending. Unfilterable
+formats work too.
+
+<div class="nibe-variants" data-family="load_linear_wrapped" data-axes="dim">
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_wrapped_2d" data-dim="2d" data-qualified-name="nibe_gpu::sampling::load::load_linear_wrapped_2d">
+
+#### `nibe_gpu::sampling::load::load_linear_wrapped_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L714" title="View load_linear_wrapped_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_wrapped_2d(tex: texture_2d<f32>, texel: vec2f, level: u32) -> vec4f
+```
+
+The 2D blend uses four texels.
+
+</div>
+
+<div class="nibe-variant" id="sampling-load--fn-load_linear_wrapped_3d" data-dim="3d" data-qualified-name="nibe_gpu::sampling::load::load_linear_wrapped_3d">
+
+#### `nibe_gpu::sampling::load::load_linear_wrapped_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L760" title="View load_linear_wrapped_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn load_linear_wrapped_3d(tex: texture_3d<f32>, texel: vec3f, level: u32) -> vec4f
+```
+
+The 3D blend uses eight texels across three spatial axes within a single mip
+level.
+
+</div>
+
+</div>
+
 <div id="sampling-load--fn-family-load_mirrored"></div>
 
 ### load_mirrored
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L225" title="View the first implementation of load_mirrored on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L272" title="View the first implementation of load_mirrored on GitHub">Source</a></p>
 
 Returns the texel at `coord` from mip level `level` of `tex`.
 Mirror each axis, repeating each edge texel.
@@ -1732,7 +2823,7 @@ Mirror each axis, repeating each edge texel.
 
 #### `nibe_gpu::sampling::load::load_mirrored_2d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L225" title="View load_mirrored_2d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L272" title="View load_mirrored_2d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1749,7 +2840,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_mirrored_2d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L240" title="View load_mirrored_2d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L287" title="View load_mirrored_2d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1766,7 +2857,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_mirrored_2d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L255" title="View load_mirrored_2d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L302" title="View load_mirrored_2d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1783,7 +2874,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_mirrored_3d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L270" title="View load_mirrored_3d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L317" title="View load_mirrored_3d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1800,7 +2891,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_mirrored_3d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L285" title="View load_mirrored_3d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L332" title="View load_mirrored_3d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1817,7 +2908,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_mirrored_3d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L300" title="View load_mirrored_3d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L347" title="View load_mirrored_3d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1836,7 +2927,7 @@ No sampler or filtering is involved.
 
 ### load_reflected
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L315" title="View the first implementation of load_reflected on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L362" title="View the first implementation of load_reflected on GitHub">Source</a></p>
 
 Returns the texel at `coord` from mip level `level` of `tex`.
 Reflect each axis without repeating the edge texel. A singleton axis always reads index zero.
@@ -1847,7 +2938,7 @@ Reflect each axis without repeating the edge texel. A singleton axis always read
 
 #### `nibe_gpu::sampling::load::load_reflected_2d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L315" title="View load_reflected_2d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L362" title="View load_reflected_2d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1864,7 +2955,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_reflected_2d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L330" title="View load_reflected_2d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L377" title="View load_reflected_2d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1881,7 +2972,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_reflected_2d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L345" title="View load_reflected_2d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L392" title="View load_reflected_2d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1898,7 +2989,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_reflected_3d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L360" title="View load_reflected_3d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L407" title="View load_reflected_3d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1915,7 +3006,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_reflected_3d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L375" title="View load_reflected_3d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L422" title="View load_reflected_3d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1932,7 +3023,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_reflected_3d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L390" title="View load_reflected_3d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L437" title="View load_reflected_3d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1951,7 +3042,7 @@ No sampler or filtering is involved.
 
 ### load_wrapped
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L135" title="View the first implementation of load_wrapped on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L182" title="View the first implementation of load_wrapped on GitHub">Source</a></p>
 
 Returns the texel at `coord` from mip level `level` of `tex`.
 Wrap each axis modulo its length.
@@ -1962,7 +3053,7 @@ Wrap each axis modulo its length.
 
 #### `nibe_gpu::sampling::load::load_wrapped_2d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L135" title="View load_wrapped_2d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L182" title="View load_wrapped_2d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1979,7 +3070,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_wrapped_2d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L150" title="View load_wrapped_2d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L197" title="View load_wrapped_2d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1996,7 +3087,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_wrapped_2d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L165" title="View load_wrapped_2d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L212" title="View load_wrapped_2d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2013,7 +3104,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_wrapped_3d_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L180" title="View load_wrapped_3d_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L227" title="View load_wrapped_3d_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2030,7 +3121,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_wrapped_3d_i32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L195" title="View load_wrapped_3d_i32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L242" title="View load_wrapped_3d_i32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2047,7 +3138,7 @@ No sampler or filtering is involved.
 
 #### `nibe_gpu::sampling::load::load_wrapped_3d_u32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L210" title="View load_wrapped_3d_u32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sampling/load.wesl#L257" title="View load_wrapped_3d_u32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

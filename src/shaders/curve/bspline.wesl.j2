@@ -1,0 +1,112 @@
+//! Uniform cubic [B-spline](https://en.wikipedia.org/wiki/B-spline) curve segments: points, derivatives, and their
+//! conversion to cubic Bézier curves.
+//!
+//! A segment is shaped by four consecutive control points `p0` to `p3` of a
+//! sequence, and `t` runs from 0 to 1 along it. The next segment uses the control
+//! points one place further on. Derivatives are with respect to `t`.
+//!
+//! Segments join with matching position, velocity and acceleration, so a B-spline
+//! is smoother than a Catmull–Rom spline (see `nibe_gpu::curve::hermite`). In
+//! return, it only passes near its control points, staying within their
+//! [convex hull](https://en.wikipedia.org/wiki/Convex_hull).
+//!
+//! To make a curve start at the first control point `a` of a sequence, with `b`
+//! next, add one more point before it. The added point is `2 * a - b`, the mirror
+//! image of `b`. The curve then leaves `a` with velocity `b - a`. Extend the end in
+//! the same way. Repeating `a` three times also starts the curve there, but at
+//! rest, so the derivatives at that point give no tangent or curvature.
+//!
+//! ```wesl
+//! import nibe_gpu::curve::bspline::cubic_bspline_point_vec3f;
+//!
+//! // The position at `s` along a path of four segments through seven control
+//! // points, for `s` from 0 to 4.
+//! fn path_point(path: array<vec3f, 7>, s: f32) -> vec3f {
+//!     let i = min(u32(s), 3u);
+//!     return cubic_bspline_point_vec3f(path[i], path[i + 1u], path[i + 2u], path[i + 3u], s - f32(i));
+//! }
+//! ```
+//!
+//! To filter a texture or grid with the same curve, use
+//! `nibe_gpu::sampling::filter_weights`.
+
+import nibe_gpu::curve::bezier::{
+{% for t in types(kind="float") %}
+    CubicBezier_{{ t.name }},
+{% endfor %}
+};
+import nibe_gpu::sampling::filter_weights::cubic_bspline_weights;
+{% macro domain() -%}
+/// Requires `t` from 0 to 1.
+{%- endmacro %}
+{% for t in types(kind="float") %}
+{% set points = "p0: " ~ t.wgsl ~ ", p1: " ~ t.wgsl ~ ", p2: " ~ t.wgsl ~ ", p3: " ~ t.wgsl %}
+
+/// Returns the point at `t` of the uniform cubic B-spline segment with control
+/// points `p0` to `p3`.
+///
+/// It is `(p0 + 4 * p1 + p2) / 6` at `t` = 0 and `(p1 + 4 * p2 + p3) / 6` at
+/// `t` = 1. Consecutive segments meet to within rounding: each component's
+/// error is at most a few ULP of the largest matching control-point component.
+///
+{{ domain() }}
+///
+{{ variant("cubic_bspline_point", type=t) }}
+@must_use
+public fn cubic_bspline_point_{{ t.name }}({{ points }}, t: f32) -> {{ t.wgsl }} {
+    let weights = cubic_bspline_weights(t);
+    return p0 * weights.x + p1 * weights.y + p2 * weights.z + p3 * weights.w;
+}
+
+/// Returns the derivative with respect to `t`, the velocity, at `t` of the
+/// uniform cubic B-spline segment with control points `p0` to `p3`.
+///
+/// It is `(p2 - p0) / 2` at `t` = 0 and `(p3 - p1) / 2` at `t` = 1.
+///
+{{ domain() }}
+///
+{{ variant("cubic_bspline_derivative", type=t) }}
+@must_use
+public fn cubic_bspline_derivative_{{ t.name }}({{ points }}, t: f32) -> {{ t.wgsl }} {
+    // Weigh the legs of the control polygon by the quadratic B-spline weights.
+    // Differences keep the result accurate far from the origin.
+    let u = 1.0 - t;
+    let outer = (p1 - p0) * (u * u) + (p3 - p2) * (t * t);
+    return 0.5 * outer + (p2 - p1) * (0.5 + t * u);
+}
+
+/// Returns the second derivative with respect to `t`, the acceleration, at `t`
+/// of the uniform cubic B-spline segment with control points `p0` to `p3`.
+///
+/// It changes linearly from `p0 - 2 * p1 + p2` at `t` = 0 to
+/// `p1 - 2 * p2 + p3` at `t` = 1.
+///
+{{ domain() }}
+///
+{{ variant("cubic_bspline_second_derivative", type=t) }}
+@must_use
+public fn cubic_bspline_second_derivative_{{ t.name }}({{ points }}, t: f32) -> {{ t.wgsl }} {
+    let a = (p2 - p1) - (p1 - p0);
+    let b = (p3 - p2) - (p2 - p1);
+    return a * (1.0 - t) + b * t;
+}
+
+/// Returns the cubic Bézier curve that traces the same segment as the uniform
+/// cubic B-spline segment with control points `p0` to `p3`. Its control points
+/// are `(p0 + 4 * p1 + p2) / 6`, `(2 * p1 + p2) / 3`, `(p1 + 2 * p2) / 3`, and
+/// `(p1 + 4 * p2 + p3) / 6`.
+///
+/// Use it to apply the Bézier functions, such as arc length, bounds or closest
+/// point, to a B-spline segment.
+///
+{{ variant("cubic_bspline_to_bezier", type=t) }}
+@must_use
+public fn cubic_bspline_to_bezier_{{ t.name }}({{ points }}) -> CubicBezier_{{ t.name }} {
+    return CubicBezier_{{ t.name }}(
+        (p0 + 4.0 * p1 + p2) / 6.0,
+        (2.0 * p1 + p2) / 3.0,
+        (p1 + 2.0 * p2) / 3.0,
+        (p1 + 4.0 * p2 + p3) / 6.0,
+    );
+}
+{% endfor %}

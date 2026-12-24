@@ -1,0 +1,98 @@
+{% set positions = ["0.0", "0.0625", "0.125", "0.25", "0.375", "0.5"] %}
+{% set shapes = [
+    ["0.0", ["1.0", "1.0", "1.0", "1.0", "1.0", "1.0"]],
+    ["0.5", ["0.9403062", "0.9541307", "0.966194", "0.98490226", "0.9962146", "1.0"]],
+    ["3.0", ["0.20488475", "0.32803634", "0.46197733", "0.72692555", "0.9260586", "1.0"]],
+    ["4.5", ["0.057204403", "0.14807323", "0.27393758", "0.5916807", "0.88206774", "1.0"]],
+    ["8.6", ["0.001332514", "0.017351642", "0.06747208", "0.34039363", "0.7738294", "1.0"]],
+    ["20.0", ["2.2957746e-8", "0.000047843027", "0.0014142576", "0.07378886", "0.5386268", "1.0"]],
+    ["60.0", ["1.6966184e-25", "5.199455e-14", "1.8539057e-9", "0.0003469857", "0.15121605", "1.0"]],
+] %}
+{% set windows = [
+    ["hann", 3, "0.5", "1.5", 2], ["hamming", 3, "0.54", "1.3628258", 2], ["blackman", 5, "0.42", "1.7267574", 4],
+    ["blackman_harris", 7, "0.35875", "2.004353", 5], ["nuttall", 7, "0.355768", "2.0212326", 5],
+    ["blackman_nuttall", 7, "0.3635819", "1.9761093", 5], ["flat_top", 9, "0.21557894", "3.7702465", 10],
+] %}
+import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_rel_f32, approx_eq_each_vec2f, approx_eq_each_vec3f, approx_eq_each_vec4f};
+import nibe_gpu::signal::window::window_noise_bandwidth;
+{% for t in types(kind="float") %}
+import nibe_gpu::signal::window::kaiser_window_{{ t.name }};
+{% endfor %}
+{% for w in windows %}
+import nibe_gpu::signal::window::{ {{ w[0] }}_window_f32, {{ w[0] }}_coherent_gain, {{ w[0] }}_noise_bandwidth };
+{% endfor %}
+
+// Expected values are from `misc/tools/references/signal/signal.py`.
+{% for beta, values in shapes %}
+
+// The tolerance is the documented relative error, `(8 + beta) * 2^-22`.
+@expects(array<bool, 6>(true, true, true, true, true, true))
+fn test_kaiser_window_shape_{{ loop.index0 }}() -> array<bool, 6> {
+    let tolerance = (8.0 + {{ beta }}) / 4194304.0;
+    return array(
+        {% for p in positions %}
+        approx_eq_rel_f32(kaiser_window_f32({{ p }}, {{ beta }}), {{ values[loop.index0] }}, tolerance),
+        {% endfor %}
+    );
+}
+{% endfor %}
+{% for t in types(kind="float") if t.lanes > 1 %}
+
+// Each lane has its own position and shape, on both sides of the switch
+// between the two approximations. Several are in the second half. The
+// tolerance is the documented error at the largest shape, 20.
+@expects({{ t.mask }}(true))
+fn test_kaiser_window_{{ t.name }}() -> {{ t.mask }} {
+    let position = {{ literal(t, [0.875, 0.25, 0.625, 0.9375][:t.lanes]) }};
+    let beta = {{ literal(t, [3, 8.6, 20, 4.5][:t.lanes]) }};
+    let expected = {{ literal(t, [0.46197733, 0.34039363, 0.5386268, 0.14807323][:t.lanes]) }};
+    return approx_eq_each_{{ t.name }}(kaiser_window_{{ t.name }}(position, beta), expected, 0.0, 28.0 / 4194304.0);
+}
+{% endfor %}
+
+// The second half mirrors the first. `1 - position` is exact here.
+@expects(array<bool, 4>(true, true, true, true))
+fn test_kaiser_window_second_half() -> array<bool, 4> {
+    let tolerance = 16.6 / 4194304.0;
+    return array(
+        approx_eq_rel_f32(kaiser_window_f32(0.625, 8.6), 0.7738294, tolerance),
+        approx_eq_rel_f32(kaiser_window_f32(0.75, 8.6), 0.34039363, tolerance),
+        approx_eq_rel_f32(kaiser_window_f32(0.9375, 8.6), 0.017351642, tolerance),
+        approx_eq_rel_f32(kaiser_window_f32(1.0, 8.6), 0.001332514, tolerance),
+    );
+}
+
+// Eight periodic Hann weights sum to 4 and their squares to 3. Five symmetric
+// ones, 0, 1/2, 1, 1/2 and 0, sum to 2 and their squares to 3/2.
+@expects(vec3f(1.5, 1.875, 1.0))
+fn test_window_noise_bandwidth() -> vec3f {
+    return vec3f(
+        window_noise_bandwidth(4.0, 3.0, 8u),
+        window_noise_bandwidth(2.0, 1.5, 5u),
+        window_noise_bandwidth(7.0, 7.0, 7u),
+    );
+}
+{% for name, shortest, gain, bandwidth, multiple in windows %}
+
+// The constants match reference sums over whole blocks, to an ULP. The window
+// functions agree from the shortest block documented. Their documented error is
+// {{ multiple }} * 2^-11 per weight, so the mean is off by up to `error`, and the
+// bandwidth by a relative `2 error / gain` from each of its two sums.
+@expects(vec4<bool>(true))
+fn test_{{ name }}_window_constants() -> vec4<bool> {
+    let error = {{ multiple }}.0 / 2048.0;
+    var sum = 0.0;
+    var squares = 0.0;
+    for (var i = 0u; i < {{ shortest }}u; i++) {
+        let weight = {{ name }}_window_f32(f32(i) / {{ shortest }}.0);
+        sum += weight;
+        squares += weight * weight;
+    }
+    return vec4(
+        approx_eq_rel_f32({{ name }}_coherent_gain, {{ gain }}, 1.2e-7),
+        approx_eq_rel_f32({{ name }}_noise_bandwidth, {{ bandwidth }}, 1.2e-7),
+        approx_eq_abs_f32(sum / {{ shortest }}.0, {{ gain }}, error),
+        approx_eq_abs_f32(window_noise_bandwidth(sum, squares, {{ shortest }}u), {{ bandwidth }}, {{ bandwidth }} * 4.0 * error / {{ gain }}),
+    );
+}
+{% endfor %}

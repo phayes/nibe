@@ -24,10 +24,12 @@ Run `niffer test spatial::wide_tree` to check the reduction on your device.
 
 ## Metal BVH endpoint hits
 
-On an Apple M1 Max with Metal, loops using `bvh_ray_step` and
-`bvh_nearest_step` returned an incorrect object ID when accepting a
-constant equal to the initial upper bound. Both released wgpu 31.0.1
-and the Niffer fork at `644baca` exhibited the problem.
+On an Apple M1 Max with Metal, loops using `bvh_nearest_step` return an
+incorrect object ID when accepting a constant equal to the initial upper
+bound. Loops using `bvh_ray_step` did the same until ray queries began
+storing unvisited children in a small stack. The ray case now passes, but
+the cause is unresolved, so the change may only hide it. Both released
+wgpu 31.0.1 and the Niffer fork at `644baca` exhibited the problem.
 Two coincident points at (2, 0, 0) had IDs `0xffffffffu` and 3.
 The ray started at (4, 2, 2) with direction (−2, −2, −2) over [0.5, 1].
 The nearest query started at (2, 1, 0) with a squared radius of 1.
@@ -36,14 +38,14 @@ reported a hit with ID 0, which was absent from the tree.
 
 Run both uninstrumented cases from the repository root with
 `niffer --config docs/dev/issues/metal-bvh-endpoint test -v`.
-The ray case also failed when running Naga's Metal output directly with
-fast math enabled and disabled. Disabling inlining of the acceptance
+The earlier ray case also failed when running Naga's Metal output directly
+with fast math enabled and disabled. Disabling inlining of the acceptance
 function in that Metal source gave the expected result. So did keeping
 the visit trace in the regular `test_bvh_negative_diagonal_ray` test.
 In a separate storage-buffer reproducer, computing the hit parameter
 from the loaded point worked. These observations do not establish a
-general workaround. The cause is unresolved. Test endpoint-sensitive
-queries on the target compiler and device.
+general workaround. Test endpoint-sensitive queries on the target
+compiler and device.
 
 ## Naga Metal workgroup initialization name collision
 
@@ -63,6 +65,96 @@ rename the colliding helper parameter. The
 [standalone reproducer](dev/issues/naga-msl-workgroup-init-name/README.md)
 includes valid WGSL, generated MSL, a working control and a compile-only Metal
 check.
+
+## Naga Metal matrix times packed vector arithmetic
+
+**Platforms:** Naga 31.0.0 and the Naga in niffer's wgpu fork at `ba116ff`
+(MSL backend). Reproduced on Apple M1 Max, macOS 26.7.3 (25G342).
+
+**Status:** open; no matching upstream report found on 2026-12-22.
+
+A shader can fail Metal compilation if it multiplies a matrix by the result of
+arithmetic on a `vec3f` struct member that is followed by an `f32` member.
+Metal reports `cannot convert between vector and non-scalar values`. The WGSL
+is valid. For example, all of these can fail:
+
+```wgsl
+m * (sphere.centre + offset)
+m * (sphere.centre * scale)
+m * (0.5 * sphere.centre)
+m * -sphere.centre
+(sphere.centre * scale) * m
+```
+
+Multiplying the matrix by the member itself, as in `m * sphere.centre`, works.
+
+No Nibe function contains a failing expression, but your own shader might, for
+example with the `normal` of a
+[`Plane`](lib/geom.md#geom-plane--struct-plane) or the `axis` of an
+[`AxisAngle`](lib/transforms.md#transforms-quaternion--struct-axisangle).
+Store the result of the arithmetic in a `let`, then multiply that:
+
+```wgsl
+let scaled = sphere.centre * scale;
+return m * scaled;
+```
+
+The [standalone reproducer](dev/issues/naga-msl-packed-vec3-matrix/README.md)
+lists the forms that fail and includes failing shaders, a working one and the
+generated Metal source.
+
+## Naga DX12 subgroup inputs in a struct
+
+**Platforms:** DX12 through the Naga in niffer's wgpu fork at `ba116ff`
+(Naga 31.0.0, HLSL backend). Reproduced on an NVIDIA RTX 3050 Laptop GPU.
+
+**Status:** open; no matching upstream report found on 2026-12-22.
+
+With the WESL `subgroups` flag on, a compute shader that takes
+`WorkgroupContext` can fail on DX12. Creating the pipeline reports
+`Semantic must be defined for all parameters of an entry function`. This can
+affect any shader that calls Nibe's workgroup collectives. The WGSL is valid,
+but Naga mistranslates subgroup inputs when a struct holds all of them.
+Metal and Vulkan are not affected.
+
+**What callers can do.** Leave the `subgroups` flag off when you build shaders
+for DX12. Collectives then use workgroup memory instead of subgroup
+operations, and Nibe's Fourier transform tests pass this way on that GPU.
+
+To keep subgroups on, give the entry point one subgroup input of its own, even
+if you don't use it:
+
+```wgsl
+fn main(ctx: WorkgroupContext, @builtin(subgroup_invocation_id) lane: u32) {
+```
+
+The shader then compiles, but this has not been tested by running it. The
+[standalone reproducer](dev/issues/naga-hlsl-subgroup-struct/README.md)
+includes the failing shader, a working control and the generated HLSL.
+
+## Naga DX12 workgroup count in a struct
+
+**Platforms:** DX12 with Naga 31.0.0 in niffer's wgpu fork at `ba116ff`.
+Reproduced on an NVIDIA RTX 3050 Laptop GPU. The issue did not occur on
+Vulkan on the same GPU or on Metal.
+
+**Status:** Open. No matching upstream report was found on 2026-12-22.
+
+`@builtin(num_workgroups)` tells a compute shader how many workgroups were
+launched along each axis. On DX12, if the shader's entry point passes its
+whole input struct to a helper function, the helper can silently read the
+current workgroup's coordinates in place of the count. For example, with
+one workgroup, the helper reads `(0, 0, 0)` where it should read `(1, 1, 1)`.
+
+**What callers can do.** Take `@builtin(num_workgroups)` as a separate entry
+point argument. If you use an input struct, read the count in the entry
+point and pass just that field to the helper, as in
+`process(inputs.num_workgroups)`.
+
+Nibe's dispatch functions take the count directly as a `vec3u`. They rely
+on the caller to supply the correct value. The test
+`test_grid_stride_example_sequence` receives the whole struct, so it reads
+a zero count and calculates a step size of zero on DX12.
 
 ## Naga rejects a loop left only by return
 
@@ -147,21 +239,25 @@ arithmetic, and those functions pass their tests on that adapter as written.
 | --- | --- | --- |
 | `hypot` | `math::float::stable` | The scaling that prevents overflow and underflow can be reordered away. The documented error bound is not guaranteed; results for very large or very small inputs can overflow or lose accuracy as the direct formula does. |
 | `log1p`, `expm1` | `math::float::stable` | The small-input path can be recombined with later arithmetic. The documented error bound is not guaranteed for results that feed further arithmetic. |
+| `beer_lambert`, `optical_depth_from_opacity` | `light::medium` | Reordering arithmetic around `expm1` or `log1p` can lose precision in small opacities or optical depths. |
 | `floor_to_multiple`, `ceil_to_multiple`, `round_to_multiple` | `math::float::rounding` | A reciprocal in place of the division can put the step count further off than the correction covers, and a recombined distance can miss an exact tie. A result can be one multiple away from the documented one near a multiple or a halfway point. |
 | `approx_eq`, `approx_eq_abs`, `approx_eq_rel`, `approx_eq_each` | `math::float::comparison` | When an argument is an expression, the compiler can merge it with the subtraction inside the comparison. The comparison can report a match for values that differ when each is rounded on its own. This is the observed case. |
 | `complex_abs`, `complex_arg`, `complex_log`, `complex_sqrt`, `complex_pow` | `math::complex` | The documented error bounds are not guaranteed: their accuracy near the unit circle and for very large or small inputs depends on the order of operations. `complex_abs` inherits the `hypot` entry above. |
 | `triangle_centroid` | `geom::triangle` | The three divisions can be combined into one division of the sum, which can overflow to infinity for corners whose sum exceeds the `f32` range. Its tests pass on an Apple M1 Max. |
 | `is_nan_bits`, `is_inf_bits`, `is_finite_bits` (`f32` and float vector variants) | `bits::float::classify` | The compiler may assume a float is never a NaN or an infinity before the function sees it. The `u32` variants classify stored bits and are not affected. |
 | `octahedral_pack` | `encoding::octahedral` | When two stored codes recover nearly equally accurate directions, the chosen code can change. The documented error bounds of the octahedral functions were observed on an Apple M1 Max through Metal with fast math enabled; their applicability to other inputs and devices requires validation. |
-| `transform_normal` | `transforms::affine` | For a nearly singular matrix, the determinant's sign can flip, reversing the normal. |
+| `transform_normal`, `affine_rows_normal` | `transforms::affine`, `animation::skinning` | For a nearly singular matrix, the determinant's sign can flip, reversing the normal. |
 | `point_in_triangle` | `geom::barycentric` | For points within a few ULP of an edge, the result can change. |
 | `triangle_ray_intersection`, `triangle_segment_intersection`, `triangle_segment_intersection_prepared` | `geom::triangle` | `hit` can change for rays or segments within a few ULP of an edge. The compiler can evaluate a shared edge differently for each triangle, so the watertight guarantee may fail. The tests pass on an Apple M1 Max. |
+| `triangle_ray_t_error`, `triangle_segment_t_error`, `triangle_segment_t_error_prepared` | `geom::triangle` | The bound accounts for rounding in the arithmetic as written. If the compiler reorders it, the error in `t` can exceed the bound. The tests on an Apple M1 Max found no case where it did. |
 | `reduce_enclosing_sphere` | `geom::sphere_reduce` | If the compiler replaces distances from the rounded centre with half the box span, the sphere can miss an endpoint. The adjacent-coordinate tests pass on an Apple M1 Max. |
 | `box_ray_interval_conservative`, `box_ray_interval_conservative_prepared`, `bvh_ray` | `geom::box`, `spatial::bvh` | The widening accounts for rounding in the slab arithmetic as written, including the cached reciprocal in the prepared test. If the compiler reorders the arithmetic or uses a less accurate reciprocal, the error can exceed the widening. A ray that touches an edge or corner can then miss the box, and a BVH query could skip the objects inside. The box tests pass on an Apple M1 Max. |
 | `rgb_to_hsl` | `colour::hsl_hsv` | Saturation divides the chroma by `chroma + 2 * min(lo, 1 - hi)`, a sum without cancellation. Regrouped into `2 - hi - lo`, it cancels near white, so for colours whose components are all within a few ULP of `1` the saturation can be far outside the documented bound. An earlier form of the divisor returned `0.75` for an expected value of `1` on an Apple M1 Max; the current form passes its tests there. |
 | `sdf_repeat_polar` | `sdf::operators` | The sector is chosen from `complex_arg`, whose error bound is not guaranteed. A point near a sector boundary can get a different `index`, with `local` in the matching sector. |
-| `cartesian_to_spherical`, `cartesian_to_cylindrical` | `transforms::coordinates` | The angles come from `complex_arg`, whose error bound is not guaranteed. For points within rounding of the seam at an azimuth of π, the azimuth can come out as π or -π. |
+| `sdf_repeat_polar_candidate` | `sdf::operators` | The sectors are chosen from `complex_arg`, whose error bound is not guaranteed. If its error exceeds half a sector, both candidates can miss the closest copy, and the distance is then too large. Narrow sectors are most at risk. At 8192 sectors, all 16,384 pairs checked on an Apple M1 Max were correct. |
+| `cartesian_to_spherical`, `cartesian_to_cylindrical`, `dual_atan2` | `transforms::coordinates`, `math::dual` | The angles come from `complex_arg`, whose error bound is not guaranteed. For points within rounding of the seam at an azimuth of π, the azimuth can come out as π or -π. |
 | `segment_intersection` | `geom::segment` | `hit` can change for nearly parallel segments and for crossings within a few ULP of an endpoint. `segments_intersect_grid` uses integer arithmetic and is not affected. |
+| `marching_crossing`, `marching_vertex_2d`, `marching_vertex_3d` | `geom::marching` | The crossing on an edge shared by several cells can be evaluated differently for each cell, so copies of one vertex can differ in their last bits and leave hairline cracks. Store each shared vertex once, by its integer id. Case numbers, edges and ids use no float arithmetic and are not affected. The tests pass on an Apple M1 Max. |
 | `cellular_noise`, `cellular_noise_split` | `noise::cellular` | Where two features are within rounding of equally near, the one reported as nearest can change, and so the offset, cell and id. |
 | `grid_cell_2d`, `grid_cell_3d`, `unbounded_grid_cell_2d`, `unbounded_grid_cell_3d`, `grid_cell_range_2d`, `grid_cell_range_3d`, `unbounded_grid_cell_range_2d`, `unbounded_grid_cell_range_3d`, `morton_code_2d`, `morton_code_3d`, `morton_code_3d_64`, `morton_code_shifted_2d`, `morton_code_shifted_3d`, `morton_code_shifted_3d_64` | `spatial::grid`, `spatial::morton` | The division can become a reciprocal multiply and be reordered, so the documented bound of one cell of rounding error near a cell boundary (two cells beyond cell $`2^{20}`$) is not guaranteed, and a cell range may miss a cell next to its edges. The 3x3 and 3x3x3 block search condition in `spatial::neighbourhood` is not guaranteed either. For the bounded grid, points at or beyond `low` and `high`, and flat axes, still get their documented cells. |
 
@@ -174,6 +270,52 @@ not guaranteed on Metal through wgpu. A native host that creates its own Metal
 shader libraries can turn fast math off in its compile options. Where exact
 handling of every bit pattern matters, use the `u32` variants of the bit
 functions.
+
+## Large constant inputs on NVIDIA with Vulkan
+
+**Platforms:** Vulkan through wgpu on an NVIDIA RTX 3050 Laptop GPU with
+drivers 566.07 and 621.47. Other NVIDIA GPUs have not been tested. DX12 on
+the same GPU was unaffected.
+
+**Status:** open in NVIDIA's driver. Version 621.47 fixes some of the cases
+seen with 566.07.
+
+If you write a large number directly into a shader, a colour can be slightly
+off or a grid lookup can return the wrong cell. The driver can change the
+order of calculations when it knows the inputs in advance. WGSL allows this,
+but rounding can then erase small differences that matter to the result.
+
+**What callers can do.** Keep constant hue rotations and palette phases within
+a few turns or cycles of zero. For large inputs, read the values from a buffer
+so the shader gets them at run time. This gave the correct result in every
+case below.
+
+| Function | Module | What can go wrong |
+| --- | --- | --- |
+| `rotate_hue` | `colour::hsl_hsv` | A rotation of thousands of turns can change a colour channel by more than the documented error bound. Rotating `(0.8, 0.6, 0.4)` by `-4096.75` turns gave `0.40039` for blue instead of `0.4`. |
+| `cosine_palette` | `colour::palette` | When the phase (position in the cycle) is thousands of cycles from zero, a channel's error can slightly exceed the documented bound. At `2049.25` cycles, the green channel exceeded it by `1e-7`. |
+| `sdf_repeat_limited`, `sdf_repeat_limited_mirrored` | `sdf::operators` | With close to $`2^{24}`$ cells along an axis, a constant point and cell count can give the wrong cell near the grid centre. With $`2^{24}`$ cells, `sdf_repeat_limited_2d` selected a neighbouring cell at `-0.125`. `sdf_repeat_limited_mirrored` uses the same calculation, but no incorrect result has been observed for it. |
+| `round_half_away` | `math::float::rounding` | Nibe works around this case. On driver 566.07, rounding constants near the largest `f32` gave NaN (not a number). |
+
+## `fract` of negative constants with DXC
+
+**Platforms:** DX12 through wgpu with the DXC shader compiler. Observed on
+an NVIDIA RTX 3050 Laptop GPU with DXC from Windows SDK 10.0.26100.0.
+
+**Status:** open in DXC. Nibe works around the issue in the colour functions
+listed below.
+
+`fract(x)` measures how far `x` lies above the nearest integer at or below it.
+For example, `-0.75` is `0.25` above `-1`. When a function received the constant
+`-0.75` and called `fract` on its parameter, the result was `0.75` instead of
+`0.25`. Writing `fract(-0.75)` directly or reading the input from a buffer gave
+the correct result.
+
+**What callers can do.** In your own shaders, use `x - floor(x)` in place of
+`fract(x)` if `x` can be a negative constant. No changes are needed when
+calling `hue_to_rgb`, `rotate_hue`, `mix_hue` or the HSL and HSV functions
+that use them in `colour::hsl_hsv`. Without the workaround, `hue_to_rgb(-0.75)`
+gave the colour at `0.75` turns instead of `0.25` turns.
 
 ## Unsigned division and remainder on Apple Silicon
 
@@ -309,6 +451,10 @@ passes when rerun:
   dispatched from a Swift program without wgpu, gave a wrong result in 5 to 7
   of 10,000 dispatches with fast math on or off, and in up to 340 of 10,000
   with three copies running at once.
+- On 2026-12-22, the `transforms` test `test_quat_rotation_vector_round_trip_sweep`
+  failed in 2 of 12 runs even when it was the only test running. It called a
+  looping function three times, and has since been split into three tests with
+  [one call each](#repeated-calls-to-a-looping-function-on-apple-silicon).
 
 It is much more frequent when several GPU workloads run at once. Running
 `nibe test noise::` alone gave no failures in 23 runs. Two or three at once
@@ -317,6 +463,74 @@ gave a failure in 10 of 61 runs.
 **What to do.** Rerun a test that fails this way. Treat a failure as a real
 bug only if it reproduces, or if it is in code you have just changed. Run one
 GPU test process at a time when you need a clean result.
+
+## Repeated calls to a looping function on Apple Silicon
+
+**Platforms:** Metal on Apple Silicon. Observed on one Apple M1 Max running macOS
+26.7.3 (25G342), with Nibe's pinned wgpu fork and without wgpu. Not tested on other
+machines.
+
+**Status:** open, cause unknown. Not reported to Apple.
+
+A compute shader that calls the same looping function several times can return
+wrong values, often ones the function can't produce. The result changes from one
+dispatch to the next with the same inputs, and the command buffer completes
+without an error.
+
+This was seen in tests of `geom::screen_bounds`. Each called a helper four times,
+and the helper loops over 4913 points and collects flags in a `u32`:
+
+- Through niffer, 97 to 227 of 240 tests failed, depending on the batch. With one
+  call per test, none did.
+- Dispatching the generated Metal source directly, without wgpu, gave a wrong
+  result in 566 of 1800 dispatches with fast math and 563 of 1800 without it.
+- A version that calls no `geom::screen_bounds` function also failed, in 325 of
+  1800 dispatches, but only without fast math.
+
+This is far more frequent than the
+[intermittent wrong results](#intermittent-wrong-results-on-apple-silicon) above.
+Whether they share a cause is not known. Other programs were using the GPU during
+these runs, and it is not known whether that matters.
+
+No Nibe function is known to be affected. The bounds that `geom::screen_bounds`
+returns were correct in every direct check on this machine.
+
+**What callers can do.** If a shader that calls a looping function several times
+returns values that change between dispatches, try one call per dispatch. That
+avoided the problem in Nibe's tests.
+
+The [investigation](dev/issues/metal-repeated-loop-calls/README.md) has the
+reproducer, the counts and what remains unexplained.
+
+## Early returns in loops on Apple Silicon
+
+**Platforms:** Metal on Apple Silicon, with fast math on, which is wgpu's default.
+Observed on one Apple M1 Max running macOS 26.7.3 (25G342), with and without wgpu.
+Not tested on other machines.
+
+**Status:** open, cause unknown. Not reported to Apple.
+
+A shader can compute wrong results when all of these hold:
+
+- a helper function has an early `return`, even one that is never taken;
+- a loop calls the helper;
+- the loop stores the results in a small function-local or `var<private>` array.
+  Arrays of 16 to 128 bytes failed, and one of 256 bytes did not.
+
+The results are the same on every dispatch, and there is no error. In the
+reproducer, one of them is 15.77 where 26.94 is right.
+
+No Nibe function is known to be affected. Every `sdf` function with an early
+return gave correct results in this kind of loop. Other modules were not checked.
+
+**What callers can do.** Any one of these avoided the problem in the reproducer:
+
+- write each result straight to a storage buffer;
+- remove the early `return`, so that every call runs the whole function;
+- compile the shader without fast math, if your host allows it.
+
+The [investigation](dev/issues/metal-early-return-in-loop/README.md) has the
+reproducer and the variants that were tried.
 
 ## Hexadecimal float literals in WESL
 
@@ -514,3 +728,41 @@ array declaration, so its API is unaffected.
 
 The [investigation](dev/issues/naga-derived-array-size/README.md) includes a
 minimal shader, a standalone Rust reproducer, passing controls, and the cause.
+
+## Padded struct constants in Naga's Metal output
+
+**Platforms:** Metal. Observed on an Apple M1 Max running macOS 26.7.3 (25G342)
+with niffer's wgpu fork at `ba116ff`. Released versions of wgpu have not been
+tested.
+
+**Status:** open. Not reported upstream. No Nibe function is known to be affected.
+
+A module-scope constant can make pipeline creation fail when its struct has a
+`vec3f` followed directly by a scalar, and padding after its last member:
+
+```wgsl
+struct S { a: vec3f, b: f32, c: f32, d: f32 }
+const m = S(vec3f(0.9, 0.6, 0.3), 1.0, 0.5, 0.04);
+@group(0) @binding(0) var<storage, read_write> o: array<S>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id: vec3u) { o[id.x] = m; }
+```
+
+Metal's compiler reports:
+
+```text
+error: cannot have global constructors (llvm.global_ctors) in program_source
+```
+
+Naga stores `a` as a `packed_float3` but initializes it from a `float3`, and
+gives the padding no initial value. In the Metal source generated for one
+failing shader, correcting either one made it compile. Failure also depends on
+how the constant is used. Indexing a constant array of `S` at runtime fails,
+while passing `m` to some small functions works. The reason for that difference
+is not known.
+
+**What callers can do.** Put the `vec3f` last, after the three scalars. The
+struct keeps its size, and every use tried with that order compiled. Building the
+value inside a function also worked where it was tried.
+`light::metallic_roughness::MetallicRoughness` keeps its `vec3f` last for this
+reason.

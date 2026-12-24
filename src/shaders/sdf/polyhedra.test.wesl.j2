@@ -1,11 +1,12 @@
 {% from "testing/central_differences.j2" import define_central_gradient %}
 import nibe_gpu::math::float::comparison::{approx_eq_abs_vec3f, approx_eq_each_vec4f};
-import nibe_gpu::sdf::polyhedra::{sdf_tetrahedron, sdf_icosahedron};
+import nibe_gpu::sdf::polyhedra::{sdf_dodecahedron, sdf_tetrahedron, sdf_icosahedron};
 
 // Choose radii that leave the documented vertices unscaled.
 const phi_test = 1.618033988749895;
 const tetrahedron_radius = 1.7320508075688772;
 const icosahedron_radius = 1.902113032590307;
+const dodecahedron_radius = 1.7320508075688772;
 
 // Allow for rounding in the folds, projections and lengths at unit scale.
 const tolerance = 0.000003;
@@ -85,6 +86,89 @@ fn test_icosahedron_adjacent_faces() -> vec4<bool> {
         sdf_icosahedron(centre.zxy * 2.0, r),
     );
     return approx_eq_each_vec4f(actual, vec4f(0.0, -0.5 * h, h, h), tolerance, 0.0);
+}
+
+@expects(vec4<bool>(true))
+fn test_dodecahedron_features() -> vec4<bool> {
+    // The edge joins (±1/φ, 0, φ). An outward offset from it that is
+    // perpendicular to x and between the normals (0, ±1, φ) leaves the nearest
+    // point in place. At the vertex (1, 1, 1), (1, 2, 2) has a negative dot
+    // product with all three edges leaving it.
+    let edge = vec3f(0.25, 0.0, phi_test);
+    let vertex = vec3f(1.0);
+    let r = dodecahedron_radius;
+    let actual = vec4f(
+        sdf_dodecahedron(edge, r),
+        sdf_dodecahedron(vertex, r),
+        sdf_dodecahedron(edge + vec3f(0.0, -0.5, 1.0), r),
+        sdf_dodecahedron(vertex + vec3f(1.0, 2.0, 2.0), r),
+    );
+    return approx_eq_each_vec4f(actual, vec4f(0.0, 0.0, sqrt(1.25), 3.0), tolerance, 0.0);
+}
+
+@expects(vec4<bool>(true))
+fn test_dodecahedron_other_vertices() -> vec4<bool> {
+    // The 12 vertices off the cube's corners include (1/φ, 0, φ). Offsets
+    // straight out from the centre keep them nearest.
+    let v = vec3f(1.0 / phi_test, 0.0, phi_test);
+    let r = dodecahedron_radius;
+    let actual = vec4f(
+        sdf_dodecahedron(v, r),
+        sdf_dodecahedron(v * 2.0, r),
+        sdf_dodecahedron(-v.yzx * 2.0, r),
+        sdf_dodecahedron(v.zxy * vec3f(-3.0, 3.0, 3.0), r),
+    );
+    return approx_eq_each_vec4f(actual, vec4f(0.0, r, r, 2.0 * r), 2.0 * tolerance, 0.0);
+}
+
+@expects(vec4<bool>(true))
+fn test_dodecahedron_faces() -> vec4<bool> {
+    // The five vertices (±1/φ, 0, φ), (±1, 1, 1) and (0, φ, 1/φ) share the
+    // face along (0, 1, φ). Average them, then move along the normal.
+    let centre = vec3f(0.0, 2.0 + phi_test, 2.0 * phi_test + 2.0 + 1.0 / phi_test) / 5.0;
+    let h = length(centre);
+    let r = dodecahedron_radius;
+    let actual = vec4f(
+        sdf_dodecahedron(centre, r),
+        sdf_dodecahedron(centre.yzx * 0.5, r),
+        sdf_dodecahedron(centre.zxy * 2.0, r),
+        sdf_dodecahedron(centre * vec3f(1.0, -3.0, 3.0), r),
+    );
+    return approx_eq_each_vec4f(actual, vec4f(0.0, -0.5 * h, h, 2.0 * h), 2.0 * tolerance, 0.0);
+}
+
+@expects(vec4<bool>(true))
+fn test_dodecahedron_edges_of_a_face() -> vec4<bool> {
+    // From the middle of an edge, move by a positive mix of the normals of the
+    // two faces that meet there. Edges of the face along (0, 1, φ) join
+    // (1, 1, 1) to (1/φ, 0, φ), and (1, 1, 1) to (0, φ, 1/φ).
+    let face = vec3f(0.0, 1.0, phi_test);
+    let first = vec3f(1.0 + 1.0 / phi_test, 1.0, 1.0 + phi_test) * 0.5;
+    let second = vec3f(1.0, 1.0 + phi_test, 1.0 + 1.0 / phi_test) * 0.5;
+    let first_move = face + 0.5 * vec3f(phi_test, 0.0, 1.0);
+    let second_move = face + 0.5 * vec3f(1.0, phi_test, 0.0);
+    let r = dodecahedron_radius;
+    let actual = vec4f(
+        sdf_dodecahedron(first + first_move, r),
+        sdf_dodecahedron((first + first_move) * vec3f(-1.0, 1.0, 1.0), r),
+        sdf_dodecahedron(second + second_move, r),
+        sdf_dodecahedron((second + second_move).yzx, r),
+    );
+    let expected = vec4f(vec2f(length(first_move)), vec2f(length(second_move)));
+    return approx_eq_each_vec4f(actual, expected, tolerance, 0.0);
+}
+
+@expects(vec4<bool>(true))
+fn test_dodecahedron_zero_and_scale() -> vec4<bool> {
+    // The inradius of this size is φ² / sqrt(1 + φ²).
+    let r = dodecahedron_radius;
+    let actual = vec4f(
+        sdf_dodecahedron(vec3f(0.0), 0.0),
+        sdf_dodecahedron(vec3f(-3.0, 4.0, 0.0), 0.0),
+        sdf_dodecahedron(vec3f(0.0), 0.5 * r),
+        sdf_dodecahedron(vec3f(0.0), 2.0 * r),
+    );
+    return approx_eq_each_vec4f(actual, vec4f(0.0, 5.0, -0.6881910, -2.7527638), tolerance, 0.0);
 }
 
 {% for shape, face_sum in [("tetrahedron", "1.0"), ("icosahedron", "1.0 + phi_test")] %}

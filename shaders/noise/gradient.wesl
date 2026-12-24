@@ -83,7 +83,6 @@ import nibe_gpu::math::smoothing::{
     fade_quintic_vec2f,
     fade_quintic_vec3f
 };
-import nibe_gpu::math::integer::division::{rem_euclid_vec2i, rem_euclid_vec3i};
 import nibe_gpu::noise::split::{Split_2d, Split_3d, split_from_2d, split_from_3d};
 
 // Lattice gradients, shared by `nibe_gpu::noise::gradient` and
@@ -138,6 +137,56 @@ fn lattice_gradient_vec3f(cell: vec3i, seed: u32) -> vec3f {
         );
 }
 
+// Returns the matching cell in the first copy of the pattern. On each axis,
+// `cell` can be any `i32` and `period` must be positive. The result runs from
+// 0 through `period - 1`. For example, cell -1 wraps to 3 for a period of 4.
+fn wrap_cell_vec2i(cell: vec2i, period: vec2i) -> vec2i {
+    // Estimate how many whole periods fit using floating-point multiplication.
+    // Use a slightly smaller reciprocal so rounding can't make us subtract
+    // too many periods and overflow the integer product.
+    let per_period = 0.99999905 / vec2f(period);
+
+    // Large cell numbers can lose precision in `f32`. Repeat the estimate
+    // on the smaller remainder to bring it within two periods of zero.
+    // Add one period to negative results to move them toward the target range.
+    var rest = cell;
+    rest -= vec2i(vec2f(rest) * per_period) * period;
+    rest -= vec2i(vec2f(rest) * per_period) * period;
+    rest += select(vec2i(0), period, rest < vec2i(0));
+
+    // At most one more period needs to be added or subtracted. Compare the
+    // three candidates as unsigned integers so negative values sort after
+    // the exact remainder, even if a candidate overflows `i32`.
+    let below = bitcast<vec2u>(rest - period);
+    let above = bitcast<vec2u>(rest + period);
+    return bitcast<vec2i>(min(bitcast<vec2u>(rest), min(below, above)));
+}
+
+// Returns the matching cell in the first copy of the pattern. On each axis,
+// `cell` can be any `i32` and `period` must be positive. The result runs from
+// 0 through `period - 1`. For example, cell -1 wraps to 3 for a period of 4.
+fn wrap_cell_vec3i(cell: vec3i, period: vec3i) -> vec3i {
+    // Estimate how many whole periods fit using floating-point multiplication.
+    // Use a slightly smaller reciprocal so rounding can't make us subtract
+    // too many periods and overflow the integer product.
+    let per_period = 0.99999905 / vec3f(period);
+
+    // Large cell numbers can lose precision in `f32`. Repeat the estimate
+    // on the smaller remainder to bring it within two periods of zero.
+    // Add one period to negative results to move them toward the target range.
+    var rest = cell;
+    rest -= vec3i(vec3f(rest) * per_period) * period;
+    rest -= vec3i(vec3f(rest) * per_period) * period;
+    rest += select(vec3i(0), period, rest < vec3i(0));
+
+    // At most one more period needs to be added or subtracted. Compare the
+    // three candidates as unsigned integers so negative values sort after
+    // the exact remainder, even if a candidate overflows `i32`.
+    let below = bitcast<vec3u>(rest - period);
+    let above = bitcast<vec3u>(rest + period);
+    return bitcast<vec3i>(min(bitcast<vec3u>(rest), min(below, above)));
+}
+
 /// Returns one of 16 unit vectors in the plane, up to `f32` rounding.
 ///
 /// The low four bits of `index` count anticlockwise from +x in steps of
@@ -163,7 +212,7 @@ fn corner_gradients_vec2f(cell: vec2i, seed: u32) -> mat4x2f {
 fn corner_gradients_periodic_vec2f(cell: vec2i, period: vec2i, seed: u32) -> mat4x2f {
     // The near corner, wrapped, and the far corner one cell on, wrapped back to 0
     // at the period, so `cell + 1` is never formed.
-    let near = rem_euclid_vec2i(cell, period);
+    let near = wrap_cell_vec2i(cell, period);
     let far = select(near + 1, vec2i(0), near + 1 == period);
     return mat4x2f(
             lattice_gradient_vec2f(near, seed),
@@ -430,7 +479,7 @@ fn corner_gradients_vec3f(cell: vec3i, seed: u32) -> Corners3 {
 fn corner_gradients_periodic_vec3f(cell: vec3i, period: vec3i, seed: u32) -> Corners3 {
     // The near corner, wrapped, and the far corner one cell on, wrapped back to 0
     // at the period, so `cell + 1` is never formed.
-    let n = rem_euclid_vec3i(cell, period);
+    let n = wrap_cell_vec3i(cell, period);
     let f = select(n + 1, vec3i(0), n + 1 == period);
     return Corners3(
             mat4x3f(

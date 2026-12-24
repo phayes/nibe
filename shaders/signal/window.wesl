@@ -65,6 +65,8 @@
 //!   together. It dips below zero near its ends.
 //! - [`tukey_window`] keeps the middle flat and tapers only the ends, so it
 //!   changes less of the signal.
+//! - [`kaiser_window`] has a parameter that trades a narrower peak against
+//!   lower side lobes. [`kaiser_beta`](nibe_gpu::signal::fir::kaiser_beta) picks it for a filter.
 //! - [`sine_window`], [`triangular_window`], [`welch_window`],
 //!   [`gaussian_window`] and [`lanczos_window`] are other common shapes.
 //!
@@ -81,6 +83,25 @@
 //!     samples[i] *= hann_window_f32(f32(i) / f32(n));
 //! }
 //! ```
+//!
+//! ### Correcting a spectrum for its window
+//!
+//! A window lowers every value of the spectrum. Two numbers undo this:
+//!
+//! - The coherent gain is the mean of the weights. Divide by it to get the
+//!   amplitude of a sinusoid.
+//! - The noise bandwidth is how many frequencies' worth of noise each value of
+//!   the spectrum collects. Divide a power by it to measure noise.
+//!
+//! [`signal::spectrum`](signal.md#module-signalspectrum) takes both. For
+//! periodic cosine windows they are constants, such as
+//! [`hann_coherent_gain`] and [`hann_noise_bandwidth`]. They hold at any block length above the
+//! minimum given with each constant.
+//!
+//! For any other window, and for symmetric positions, add up the weights and
+//! their squares over the block. The coherent gain is `sum / f32(points)`, and
+//! [`window_noise_bandwidth`] gives the other. Both depend only on the window
+//! and the block length, so compute them once. Without a window, both are `1`.
 
 import nibe_gpu::math::consts::pi;
 
@@ -148,6 +169,152 @@ const flat_top_u3 = (32.0 * 83578947.0 - 256.0 * 6947368.0) / 1000000000.0;
 
 const flat_top_u4 = (128.0 * 6947368.0) / 1000000000.0;
 
+// Over a periodic block longer than twice the highest harmonic, the cosines
+// sum to zero and their squares to half the block length. That leaves
+// `a_0` for the mean and `1 + (a_1² + a_2² + ...) / (2 a_0²)` for the noise bandwidth.
+
+/// The mean weight of a periodic Hann window, 0.5.
+///
+/// Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+/// Exact for blocks of 3 samples or more, positioned at
+/// `i / n`. See [`hann_window`].
+public const hann_coherent_gain = 1.0 / 2.0;
+
+/// The noise bandwidth of a periodic Hann window, 1.5
+/// times the spacing between frequencies.
+///
+/// Divide the power of a windowed spectrum by it to measure noise. Exact
+/// for blocks of 3 samples or more, positioned at `i / n`. See
+/// [`hann_window`].
+public const hann_noise_bandwidth = 1.0 + 0.5 * (1.0 * 1.0) / (1.0 * 1.0);
+
+/// The `exponent` to pass to
+/// [`spectral_peak_amplitude`](nibe_gpu::signal::spectrum::spectral_peak_amplitude) for a spectrum
+/// windowed with a periodic [`hann_window`].
+public const hann_peak_exponent = 0.231;
+
+/// The mean weight of a periodic Hamming window, 0.54.
+///
+/// Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+/// Exact for blocks of 3 samples or more, positioned at
+/// `i / n`. See [`hamming_window`].
+public const hamming_coherent_gain = 54.0 / 100.0;
+
+/// The noise bandwidth of a periodic Hamming window, about 1.3628
+/// times the spacing between frequencies.
+///
+/// Divide the power of a windowed spectrum by it to measure noise. Exact
+/// for blocks of 3 samples or more, positioned at `i / n`. See
+/// [`hamming_window`].
+public const hamming_noise_bandwidth = 1.0 + 0.5 * (46.0 * 46.0) / (54.0 * 54.0);
+
+/// The `exponent` to pass to
+/// [`spectral_peak_amplitude`](nibe_gpu::signal::spectrum::spectral_peak_amplitude) for a spectrum
+/// windowed with a periodic [`hamming_window`].
+public const hamming_peak_exponent = 0.188;
+
+/// The mean weight of a periodic Blackman window, 0.42.
+///
+/// Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+/// Exact for blocks of 5 samples or more, positioned at
+/// `i / n`. See [`blackman_window`].
+public const blackman_coherent_gain = 42.0 / 100.0;
+
+/// The noise bandwidth of a periodic Blackman window, about 1.7268
+/// times the spacing between frequencies.
+///
+/// Divide the power of a windowed spectrum by it to measure noise. Exact
+/// for blocks of 5 samples or more, positioned at `i / n`. See
+/// [`blackman_window`].
+public const blackman_noise_bandwidth = 1.0 + 0.5 * (50.0 * 50.0 + 8.0 * 8.0) / (42.0 * 42.0);
+
+/// The `exponent` to pass to
+/// [`spectral_peak_amplitude`](nibe_gpu::signal::spectrum::spectral_peak_amplitude) for a spectrum
+/// windowed with a periodic [`blackman_window`].
+public const blackman_peak_exponent = 0.131;
+
+/// The mean weight of a periodic Blackman–Harris window, 0.35875.
+///
+/// Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+/// Exact for blocks of 7 samples or more, positioned at
+/// `i / n`. See [`blackman_harris_window`].
+public const blackman_harris_coherent_gain = 35875.0 / 100000.0;
+
+/// The noise bandwidth of a periodic Blackman–Harris window, about 2.0044
+/// times the spacing between frequencies.
+///
+/// Divide the power of a windowed spectrum by it to measure noise. Exact
+/// for blocks of 7 samples or more, positioned at `i / n`. See
+/// [`blackman_harris_window`].
+public const blackman_harris_noise_bandwidth = 1.0
+    + 0.5 * (48829.0 * 48829.0 + 14128.0 * 14128.0 + 1168.0 * 1168.0) / (35875.0 * 35875.0);
+
+/// The `exponent` to pass to
+/// [`spectral_peak_amplitude`](nibe_gpu::signal::spectrum::spectral_peak_amplitude) for a spectrum
+/// windowed with a periodic [`blackman_harris_window`].
+public const blackman_harris_peak_exponent = 0.086;
+
+/// The mean weight of a periodic Nuttall window, 0.355768.
+///
+/// Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+/// Exact for blocks of 7 samples or more, positioned at
+/// `i / n`. See [`nuttall_window`].
+public const nuttall_coherent_gain = 355768.0 / 1000000.0;
+
+/// The noise bandwidth of a periodic Nuttall window, about 2.0212
+/// times the spacing between frequencies.
+///
+/// Divide the power of a windowed spectrum by it to measure noise. Exact
+/// for blocks of 7 samples or more, positioned at `i / n`. See
+/// [`nuttall_window`].
+public const nuttall_noise_bandwidth = 1.0
+    + 0.5 * (487396.0 * 487396.0 + 144232.0 * 144232.0 + 12604.0 * 12604.0) / (355768.0 * 355768.0);
+
+/// The `exponent` to pass to
+/// [`spectral_peak_amplitude`](nibe_gpu::signal::spectrum::spectral_peak_amplitude) for a spectrum
+/// windowed with a periodic [`nuttall_window`].
+public const nuttall_peak_exponent = 0.086;
+
+/// The mean weight of a periodic Blackman–Nuttall window, 0.3635819.
+///
+/// Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+/// Exact for blocks of 7 samples or more, positioned at
+/// `i / n`. See [`blackman_nuttall_window`].
+public const blackman_nuttall_coherent_gain = 3635819.0 / 10000000.0;
+
+/// The noise bandwidth of a periodic Blackman–Nuttall window, about 1.9761
+/// times the spacing between frequencies.
+///
+/// Divide the power of a windowed spectrum by it to measure noise. Exact
+/// for blocks of 7 samples or more, positioned at `i / n`. See
+/// [`blackman_nuttall_window`].
+public const blackman_nuttall_noise_bandwidth = 1.0
+    + 0.5 * (4891775.0 * 4891775.0 + 1365995.0 * 1365995.0 + 106411.0 * 106411.0)
+    / (3635819.0 * 3635819.0);
+
+/// The `exponent` to pass to
+/// [`spectral_peak_amplitude`](nibe_gpu::signal::spectrum::spectral_peak_amplitude) for a spectrum
+/// windowed with a periodic [`blackman_nuttall_window`].
+public const blackman_nuttall_peak_exponent = 0.082;
+
+/// The mean weight of a periodic flat top window, 0.21557895.
+///
+/// Divide the magnitude of a windowed spectrum by it to correct amplitudes.
+/// Exact for blocks of 9 samples or more, positioned at
+/// `i / n`. See [`flat_top_window`].
+public const flat_top_coherent_gain = 215578950.0 / 1000000000.0;
+
+/// The noise bandwidth of a periodic flat top window, about 3.7702
+/// times the spacing between frequencies.
+///
+/// Divide the power of a windowed spectrum by it to measure noise. Exact
+/// for blocks of 9 samples or more, positioned at `i / n`. See
+/// [`flat_top_window`].
+public const flat_top_noise_bandwidth = 1.0
+    + 0.5
+    * (416631580.0 * 416631580.0 + 277263158.0 * 277263158.0 + 83578947.0 * 83578947.0
+        + 6947368.0 * 6947368.0) / (215578950.0 * 215578950.0);
+
 // The Lanczos window is `sinc(x) = sin(πx) / (πx)` with `x = 2p - 1`. It is
 // evaluated as `(1 - x²) P(x²)`, which is exactly zero at the ends. `P` has
 // the coefficients `b_n`, the partial sums of the Maclaurin series of `sinc`,
@@ -174,6 +341,124 @@ const lanczos_b6 = lanczos_b5
 const lanczos_b7 = lanczos_b6
     - pi_squared * pi_squared * pi_squared * pi_squared * pi_squared * pi_squared * pi_squared
     / 1307674368000.0;
+
+// The Kaiser window needs the modified Bessel function `I0`. Scaling it by
+// `exp(-x)` keeps it finite for every `x`.
+//
+// - Up to 4, a degree-6 polynomial in `x² / 16` gives `I0` within a relative
+//   error of 2.7e-8.
+// - From 4, a degree-7 polynomial in `4 / x` gives `sqrt(x) exp(-x) I0(x)`
+//   within 1.3e-7.
+//
+// The coefficients are fitted by `misc/tools/references/signal/signal.py`.
+
+// Returns `exp(-x) I0(x)` for `x` of zero or more.
+fn scaled_bessel_f32(x: f32) -> f32 {
+    let small = min(x, 4.0);
+    let near_t = small * small * 0.0625;
+    let large = max(x, 4.0);
+    let far_t = 4.0 / large;
+
+    var near = f32(0.0102480364056);
+    near = 0.0680878119277 + near_t * near;
+    near = 0.446292635777 + near_t * near;
+    near = 1.77722062455 + near_t * near;
+    near = 4.00007617896 + near_t * near;
+    near = 3.99999634361 + near_t * near;
+    near = 1.00000002608 + near_t * near;
+
+    var far = f32(-0.000759036888883);
+    far = 0.00133495046134 + far_t * far;
+    far = -0.0000596322669169 + far_t * far;
+    far = -0.000406290162509 + far_t * far;
+    far = 0.000795144973093 + far_t * far;
+    far = 0.00168481615382 + far_t * far;
+    far = 0.0124716075451 + far_t * far;
+    far = 0.398942230015 + far_t * far;
+
+    return select(near * exp(-small), far * inverseSqrt(large), x > 4.0);
+}
+
+// Returns `exp(-x) I0(x)` for `x` of zero or more.
+fn scaled_bessel_vec2f(x: vec2f) -> vec2f {
+    let small = min(x, vec2f(4.0));
+    let near_t = small * small * 0.0625;
+    let large = max(x, vec2f(4.0));
+    let far_t = 4.0 / large;
+
+    var near = vec2f(0.0102480364056);
+    near = 0.0680878119277 + near_t * near;
+    near = 0.446292635777 + near_t * near;
+    near = 1.77722062455 + near_t * near;
+    near = 4.00007617896 + near_t * near;
+    near = 3.99999634361 + near_t * near;
+    near = 1.00000002608 + near_t * near;
+
+    var far = vec2f(-0.000759036888883);
+    far = 0.00133495046134 + far_t * far;
+    far = -0.0000596322669169 + far_t * far;
+    far = -0.000406290162509 + far_t * far;
+    far = 0.000795144973093 + far_t * far;
+    far = 0.00168481615382 + far_t * far;
+    far = 0.0124716075451 + far_t * far;
+    far = 0.398942230015 + far_t * far;
+
+    return select(near * exp(-small), far * inverseSqrt(large), x > vec2f(4.0));
+}
+
+// Returns `exp(-x) I0(x)` for `x` of zero or more.
+fn scaled_bessel_vec3f(x: vec3f) -> vec3f {
+    let small = min(x, vec3f(4.0));
+    let near_t = small * small * 0.0625;
+    let large = max(x, vec3f(4.0));
+    let far_t = 4.0 / large;
+
+    var near = vec3f(0.0102480364056);
+    near = 0.0680878119277 + near_t * near;
+    near = 0.446292635777 + near_t * near;
+    near = 1.77722062455 + near_t * near;
+    near = 4.00007617896 + near_t * near;
+    near = 3.99999634361 + near_t * near;
+    near = 1.00000002608 + near_t * near;
+
+    var far = vec3f(-0.000759036888883);
+    far = 0.00133495046134 + far_t * far;
+    far = -0.0000596322669169 + far_t * far;
+    far = -0.000406290162509 + far_t * far;
+    far = 0.000795144973093 + far_t * far;
+    far = 0.00168481615382 + far_t * far;
+    far = 0.0124716075451 + far_t * far;
+    far = 0.398942230015 + far_t * far;
+
+    return select(near * exp(-small), far * inverseSqrt(large), x > vec3f(4.0));
+}
+
+// Returns `exp(-x) I0(x)` for `x` of zero or more.
+fn scaled_bessel_vec4f(x: vec4f) -> vec4f {
+    let small = min(x, vec4f(4.0));
+    let near_t = small * small * 0.0625;
+    let large = max(x, vec4f(4.0));
+    let far_t = 4.0 / large;
+
+    var near = vec4f(0.0102480364056);
+    near = 0.0680878119277 + near_t * near;
+    near = 0.446292635777 + near_t * near;
+    near = 1.77722062455 + near_t * near;
+    near = 4.00007617896 + near_t * near;
+    near = 3.99999634361 + near_t * near;
+    near = 1.00000002608 + near_t * near;
+
+    var far = vec4f(-0.000759036888883);
+    far = 0.00133495046134 + far_t * far;
+    far = -0.0000596322669169 + far_t * far;
+    far = -0.000406290162509 + far_t * far;
+    far = 0.000795144973093 + far_t * far;
+    far = 0.00168481615382 + far_t * far;
+    far = 0.0124716075451 + far_t * far;
+    far = 0.398942230015 + far_t * far;
+
+    return select(near * exp(-small), far * inverseSqrt(large), x > vec4f(4.0));
+}
 
 /// Returns the sine window at `position`: $`\sin(\pi p)`$ for a `position`
 /// of $`p`$. It is `0` at both ends and `1` at the centre.
@@ -488,6 +773,49 @@ const lanczos_b7 = lanczos_b6
 @must_use public fn gaussian_window_f32(position: f32, sigma: f32) -> f32 {
     let d = (position - 0.5) / sigma;
     return exp(-0.5 * d * d);
+}
+
+/// Returns the Kaiser window at `position`, for a `position` of $`p`$, a
+/// shape `beta` of $`\beta`$ and the modified Bessel function $`I_0`$:
+///
+/// ```math
+/// \frac{I_0\left(\beta\sqrt{1 - (2p - 1)^2}\right)}{I_0(\beta)}
+/// ```
+///
+/// It is `1` at the centre and falls evenly towards both ends, where it is
+/// $`1 / I_0(\beta)`$.
+///
+/// Larger values of `beta` suppress leakage further, at the cost of a wider
+/// peak in the spectrum:
+///
+/// - `0` is a rectangle, `1` everywhere.
+/// - `5` is similar to a Hamming window.
+/// - `6` is similar to a Hann window.
+/// - `8.6` is similar to a Blackman window.
+///
+/// To choose `beta` for a filter, use
+/// [`kaiser_beta`](nibe_gpu::signal::fir::kaiser_beta). Some references write
+/// $`\pi\alpha`$ for `beta`.
+///
+/// Requires `position` from `0` to `1`, and `beta` of `0` or more. The
+/// relative error is at most about $`(8 + \beta) \cdot 2^{-22}`$. Results below
+/// 2^-126 may be flushed to zero, which happens near the ends for a `beta`
+/// above about 87.
+///
+/// @family kaiser_window
+/// @variant type=f32
+@must_use public fn kaiser_window_f32(position: f32, beta: f32) -> f32 {
+    // Fold onto the nearer half, so the result is exactly symmetric.
+    let q = min(position, 1.0 - position);
+
+    // `s = sqrt(1 - x²)` for `x = 2q - 1`, without cancellation near the ends.
+    let x = 2.0 * q - 1.0;
+    let s = sqrt(4.0 * q * (1.0 - q));
+
+    // Divide the scaled Bessel functions, then restore the ratio of their
+    // scales, `exp(βs - β)`. `1 - s` is `x² / (1 + s)`, which doesn't cancel.
+    let ratio = scaled_bessel_f32(beta * s) / scaled_bessel_f32(beta);
+    return ratio * exp(-beta * (x * x / (1.0 + s)));
 }
 
 /// Returns the Lanczos window at `position`, the central lobe of the
@@ -871,6 +1199,52 @@ const lanczos_b7 = lanczos_b6
 @must_use public fn gaussian_window_vec2f(position: vec2f, sigma: vec2f) -> vec2f {
     let d = (position - 0.5) / sigma;
     return exp(-0.5 * d * d);
+}
+
+/// Returns the Kaiser window at `position`, for a `position` of $`p`$, a
+/// shape `beta` of $`\beta`$ and the modified Bessel function $`I_0`$:
+///
+/// ```math
+/// \frac{I_0\left(\beta\sqrt{1 - (2p - 1)^2}\right)}{I_0(\beta)}
+/// ```
+///
+/// It is `1` at the centre and falls evenly towards both ends, where it is
+/// $`1 / I_0(\beta)`$.
+///
+/// Works on each component separately, with the matching component of
+/// `beta`.
+///
+/// Larger values of `beta` suppress leakage further, at the cost of a wider
+/// peak in the spectrum:
+///
+/// - `0` is a rectangle, `1` everywhere.
+/// - `5` is similar to a Hamming window.
+/// - `6` is similar to a Hann window.
+/// - `8.6` is similar to a Blackman window.
+///
+/// To choose `beta` for a filter, use
+/// [`kaiser_beta`](nibe_gpu::signal::fir::kaiser_beta). Some references write
+/// $`\pi\alpha`$ for `beta`.
+///
+/// Requires `position` from `0` to `1`, and `beta` of `0` or more. The
+/// relative error is at most about $`(8 + \beta) \cdot 2^{-22}`$. Results below
+/// 2^-126 may be flushed to zero, which happens near the ends for a `beta`
+/// above about 87.
+///
+/// @family kaiser_window
+/// @variant type=vec2f
+@must_use public fn kaiser_window_vec2f(position: vec2f, beta: vec2f) -> vec2f {
+    // Fold onto the nearer half, so the result is exactly symmetric.
+    let q = min(position, 1.0 - position);
+
+    // `s = sqrt(1 - x²)` for `x = 2q - 1`, without cancellation near the ends.
+    let x = 2.0 * q - 1.0;
+    let s = sqrt(4.0 * q * (1.0 - q));
+
+    // Divide the scaled Bessel functions, then restore the ratio of their
+    // scales, `exp(βs - β)`. `1 - s` is `x² / (1 + s)`, which doesn't cancel.
+    let ratio = scaled_bessel_vec2f(beta * s) / scaled_bessel_vec2f(beta);
+    return ratio * exp(-beta * (x * x / (1.0 + s)));
 }
 
 /// Returns the Lanczos window at `position`, the central lobe of the
@@ -1258,6 +1632,52 @@ const lanczos_b7 = lanczos_b6
     return exp(-0.5 * d * d);
 }
 
+/// Returns the Kaiser window at `position`, for a `position` of $`p`$, a
+/// shape `beta` of $`\beta`$ and the modified Bessel function $`I_0`$:
+///
+/// ```math
+/// \frac{I_0\left(\beta\sqrt{1 - (2p - 1)^2}\right)}{I_0(\beta)}
+/// ```
+///
+/// It is `1` at the centre and falls evenly towards both ends, where it is
+/// $`1 / I_0(\beta)`$.
+///
+/// Works on each component separately, with the matching component of
+/// `beta`.
+///
+/// Larger values of `beta` suppress leakage further, at the cost of a wider
+/// peak in the spectrum:
+///
+/// - `0` is a rectangle, `1` everywhere.
+/// - `5` is similar to a Hamming window.
+/// - `6` is similar to a Hann window.
+/// - `8.6` is similar to a Blackman window.
+///
+/// To choose `beta` for a filter, use
+/// [`kaiser_beta`](nibe_gpu::signal::fir::kaiser_beta). Some references write
+/// $`\pi\alpha`$ for `beta`.
+///
+/// Requires `position` from `0` to `1`, and `beta` of `0` or more. The
+/// relative error is at most about $`(8 + \beta) \cdot 2^{-22}`$. Results below
+/// 2^-126 may be flushed to zero, which happens near the ends for a `beta`
+/// above about 87.
+///
+/// @family kaiser_window
+/// @variant type=vec3f
+@must_use public fn kaiser_window_vec3f(position: vec3f, beta: vec3f) -> vec3f {
+    // Fold onto the nearer half, so the result is exactly symmetric.
+    let q = min(position, 1.0 - position);
+
+    // `s = sqrt(1 - x²)` for `x = 2q - 1`, without cancellation near the ends.
+    let x = 2.0 * q - 1.0;
+    let s = sqrt(4.0 * q * (1.0 - q));
+
+    // Divide the scaled Bessel functions, then restore the ratio of their
+    // scales, `exp(βs - β)`. `1 - s` is `x² / (1 + s)`, which doesn't cancel.
+    let ratio = scaled_bessel_vec3f(beta * s) / scaled_bessel_vec3f(beta);
+    return ratio * exp(-beta * (x * x / (1.0 + s)));
+}
+
 /// Returns the Lanczos window at `position`, the central lobe of the
 /// normalized sinc function, for a `position` of $`p`$:
 ///
@@ -1643,6 +2063,52 @@ const lanczos_b7 = lanczos_b6
     return exp(-0.5 * d * d);
 }
 
+/// Returns the Kaiser window at `position`, for a `position` of $`p`$, a
+/// shape `beta` of $`\beta`$ and the modified Bessel function $`I_0`$:
+///
+/// ```math
+/// \frac{I_0\left(\beta\sqrt{1 - (2p - 1)^2}\right)}{I_0(\beta)}
+/// ```
+///
+/// It is `1` at the centre and falls evenly towards both ends, where it is
+/// $`1 / I_0(\beta)`$.
+///
+/// Works on each component separately, with the matching component of
+/// `beta`.
+///
+/// Larger values of `beta` suppress leakage further, at the cost of a wider
+/// peak in the spectrum:
+///
+/// - `0` is a rectangle, `1` everywhere.
+/// - `5` is similar to a Hamming window.
+/// - `6` is similar to a Hann window.
+/// - `8.6` is similar to a Blackman window.
+///
+/// To choose `beta` for a filter, use
+/// [`kaiser_beta`](nibe_gpu::signal::fir::kaiser_beta). Some references write
+/// $`\pi\alpha`$ for `beta`.
+///
+/// Requires `position` from `0` to `1`, and `beta` of `0` or more. The
+/// relative error is at most about $`(8 + \beta) \cdot 2^{-22}`$. Results below
+/// 2^-126 may be flushed to zero, which happens near the ends for a `beta`
+/// above about 87.
+///
+/// @family kaiser_window
+/// @variant type=vec4f
+@must_use public fn kaiser_window_vec4f(position: vec4f, beta: vec4f) -> vec4f {
+    // Fold onto the nearer half, so the result is exactly symmetric.
+    let q = min(position, 1.0 - position);
+
+    // `s = sqrt(1 - x²)` for `x = 2q - 1`, without cancellation near the ends.
+    let x = 2.0 * q - 1.0;
+    let s = sqrt(4.0 * q * (1.0 - q));
+
+    // Divide the scaled Bessel functions, then restore the ratio of their
+    // scales, `exp(βs - β)`. `1 - s` is `x² / (1 + s)`, which doesn't cancel.
+    let ratio = scaled_bessel_vec4f(beta * s) / scaled_bessel_vec4f(beta);
+    return ratio * exp(-beta * (x * x / (1.0 + s)));
+}
+
 /// Returns the Lanczos window at `position`, the central lobe of the
 /// normalized sinc function, for a `position` of $`p`$:
 ///
@@ -1795,4 +2261,22 @@ const lanczos_b7 = lanczos_b6
         return 0.0;
     }
     return hann_window_f32(0.5 * (1.0 - r));
+}
+
+/// Returns the equivalent noise bandwidth of a window, in multiples of the
+/// spacing between frequencies.
+///
+/// Pass the `sum` of the window's weights over a block of `points` samples and
+/// the `sum_of_squares` of those weights. The result is `1` for a rectangular
+/// window and larger for any other.
+///
+/// It is the factor by which the window overstates the power of noise once
+/// amplitudes are corrected. Pass it to
+/// [`spectrum_density`](nibe_gpu::signal::spectrum::spectrum_density). For periodic cosine windows,
+/// constants such as [`hann_noise_bandwidth`] save the sums.
+///
+/// Requires at least one point and a nonzero `sum`. The result is as accurate
+/// as the sums.
+@must_use public fn window_noise_bandwidth(sum: f32, sum_of_squares: f32, points: u32) -> f32 {
+    return (f32(points) * sum_of_squares) / (sum * sum);
 }
