@@ -1,10 +1,14 @@
 //! Signed distances that come with their gradient: the direction in which
 //! the distance grows fastest, and how fast. On and near a surface, the
 //! normalized gradient is the surface normal, so carrying it along avoids
-//! sampling the distance several more times to estimate a normal. For
-//! distances without a gradient function here, estimate one from samples
-//! with [`central_gradient_3d`](nibe_gpu::diff::stencil::central_gradient_3d)
-//! in `nibe_gpu::diff::stencil`.
+//! sampling the distance several more times to estimate a normal.
+//!
+//! For distances without a gradient function here, write the formula with the
+//! dual numbers of `nibe_gpu::math::dual`, starting from
+//! [`dual_point`](nibe_gpu::math::dual::dual_point). If you can only sample
+//! the distance, estimate its gradient with
+//! [`central_gradient_3d`](nibe_gpu::diff::stencil::central_gradient_3d) in
+//! `nibe_gpu::diff::stencil`.
 //!
 //! Every function here returns a packed vector: the signed distance in `x`,
 //! followed by its gradient. A 2D result is `vec3f(distance, d/dx, d/dy)`
@@ -42,10 +46,12 @@ import nibe_gpu::sdf::operators::{
     sdf_smooth_union_blend,
     sdf_smooth_union,
 };
-import nibe_gpu::sdf::primitives::{sdf_circle, sdf_rounded_box_2d, sdf_rounded_box_3d, sdf_sphere};
+import nibe_gpu::sdf::primitives::{sdf_box_2d, sdf_box_3d, sdf_circle, sdf_line, sdf_plane, sdf_sphere};
 {% for t in types(kind="float") if t.lanes in [2, 3] %}
 {% set shape = "circle" if t.lanes == 2 else "sphere" %}
+{% set flat = "line" if t.lanes == 2 else "plane" %}
 {% set packed = "vec3f" if t.lanes == 2 else "vec4f" %}
+{% set g = "yz" if t.lanes == 2 else "yzw" %}
 {% set partials = "d/dx, d/dy" if t.lanes == 2 else "d/dx, d/dy, d/dz" %}
 
 /// Returns the signed distance from `point` to a {{ shape }} with the given
@@ -64,6 +70,68 @@ import nibe_gpu::sdf::primitives::{sdf_circle, sdf_rounded_box_2d, sdf_rounded_b
 @must_use
 public fn sdf_{{ shape }}_grad(point: {{ t.wgsl }}, radius: f32) -> {{ packed }} {
     return {{ packed }}(sdf_{{ shape }}(point, radius), normalize_or_zero_{{ t.name }}(point));
+}
+
+/// Returns the signed distance from `point` to an infinite {{ flat }}, with its
+/// gradient: `({{ "distance, " ~ partials }})`. The negative side is a
+/// half-{{ "plane" if t.lanes == 2 else "space" }}: everything on the side opposite `normal`.
+///
+/// `normal` and `offset` are as in
+/// [`sdf_{{ flat }}`](nibe_gpu::sdf::primitives::sdf_{{ flat }}), and the distance
+/// is the same as it gives. `normal` must have length 1.
+///
+/// The gradient is `normal` everywhere, on both sides.
+@must_use
+public fn sdf_{{ flat }}_grad(point: {{ t.wgsl }}, normal: {{ t.wgsl }}, offset: f32) -> {{ packed }} {
+    return {{ packed }}(sdf_{{ flat }}(point, normal, offset), normal);
+}
+
+/// Returns the signed distance from `point` to a box with sharp {% if t.lanes == 2 %}corners{% else %}edges and corners{% endif %},
+/// with its gradient: `({{ "distance, " ~ partials }})`. The box is centred
+/// on the origin and aligned with the coordinate axes.
+///
+/// `half_extents` is as in [`sdf_box`](nibe_gpu::sdf::primitives::sdf_box),
+/// and the distance is the same as it gives. Every component must be
+/// nonnegative.
+///
+/// The gradient always has unit length, within a few ULP. Outside the box it
+/// points away from the nearest point of the box. Inside, it is the outward
+/// normal of the nearest face.
+///
+/// Where two faces are equally near, such as along the box's {% if t.lanes == 2 %}diagonals{% else %}diagonal planes{% endif %}, the
+/// gradient is undefined. The result then uses the face crossing the x axis
+/// over the one crossing the y axis{% if t.lanes == 3 %}, and either of those over the one crossing the z axis{% endif %}.
+/// A point with a zero coordinate counts as being on the positive side of
+/// that axis.
+///
+/// On the surface, and outside it by less than about 4.4e-16, the threshold
+/// of [`normalize_or`](nibe_gpu::math::vector::normalize_or), the result uses
+/// the normal of the nearest face, as it does inside.
+///
+/// For a box with rounded {% if t.lanes == 2 %}corners{% else %}edges and corners{% endif %}, use [`sdf_rounded_box_grad`].
+///
+{{ variant("sdf_box_grad", dim=t.dim) }}
+@must_use
+public fn sdf_box_grad_{{ t.dim }}(point: {{ t.wgsl }}, half_extents: {{ t.wgsl }}) -> {{ packed }} {
+    // The gaps say how far `point` extends past each face, mirrored into the
+    // positive {{ "quadrant" if t.lanes == 2 else "octant" }}.
+    let side = select({{ t.wgsl }}(-1.0), {{ t.wgsl }}(1.0), point >= {{ t.zero }});
+    let gap = abs(point) - half_extents;
+
+    // Inside, the nearest face is the one with the largest gap.
+    {%- if t.lanes == 2 %}
+    let on_x = gap.x >= gap.y;
+    let face = side * vec2f(f32(on_x), f32(!on_x));
+    {%- else %}
+    let on_x = gap.x >= max(gap.y, gap.z);
+    let on_y = !on_x && gap.y >= gap.z;
+    let face = side * vec3f(f32(on_x), f32(on_y), f32(!on_x && !on_y));
+    {%- endif %}
+
+    // Outside, point away from the nearest point of the box. When no gap is
+    // positive, the vector is zero and the face normal is used.
+    let normal = normalize_or_{{ t.name }}(side * max(gap, {{ t.zero }}), face);
+    return {{ packed }}(sdf_box_{{ t.dim }}(point, half_extents), normal);
 }
 
 /// Returns the signed distance from `point` to a box with rounded {% if t.lanes == 2 %}corners{% else %}edges and corners{% endif %},
@@ -96,25 +164,10 @@ public fn sdf_{{ shape }}_grad(point: {{ t.wgsl }}, radius: f32) -> {{ packed }}
 {{ variant("sdf_rounded_box_grad", dim=t.dim) }}
 @must_use
 public fn sdf_rounded_box_grad_{{ t.dim }}(point: {{ t.wgsl }}, half_extents: {{ t.wgsl }}, radius: f32) -> {{ packed }} {
-    // Measure against the box the rounding shrinks to: its gaps say how far
-    // `point` extends past each face, mirrored into the positive quadrant.
-    let side = select({{ t.wgsl }}(-1.0), {{ t.wgsl }}(1.0), point >= {{ t.zero }});
-    let gap = abs(point) - (half_extents - radius);
-
-    // Inside, the nearest face is the one with the largest gap.
-    {%- if t.lanes == 2 %}
-    let on_x = gap.x >= gap.y;
-    let face = side * vec2f(f32(on_x), f32(!on_x));
-    {%- else %}
-    let on_x = gap.x >= max(gap.y, gap.z);
-    let on_y = !on_x && gap.y >= gap.z;
-    let face = side * vec3f(f32(on_x), f32(on_y), f32(!on_x && !on_y));
-    {%- endif %}
-
-    // Outside the shrunken box, point away from its nearest point; when no
-    // gap is positive, the vector is zero and the face normal is used.
-    let normal = normalize_or_{{ t.name }}(side * max(gap, {{ t.zero }}), face);
-    return {{ packed }}(sdf_rounded_box_{{ t.dim }}(point, half_extents, radius), normal);
+    // Growing the smaller box outward by `radius` lowers the distance and
+    // leaves the gradient unchanged.
+    let inner = sdf_box_grad_{{ t.dim }}(point, half_extents - radius);
+    return {{ packed }}(inner.x - radius, inner.{{ g }});
 }
 
 /// Returns the signed distance to a capsule and its gradient at `point`,
@@ -149,7 +202,6 @@ public fn sdf_capsule_grad_{{ t.dim }}(point: {{ t.wgsl }}, a: {{ t.wgsl }}, b: 
     return {{ packed }}(sqrt(dot(offset, offset)) - radius, normalize_or_zero_{{ t.name }}(offset));
 }
 {% set interpolate = "bilinear_grad" if t.lanes == 2 else "trilinear_grad" %}
-{% set g = "yz" if t.lanes == 2 else "yzw" %}
 
 /// Returns the estimated signed distance to a shape stored in a grid and its
 /// gradient at a point outside the grid, packed as
@@ -219,6 +271,54 @@ public fn sdf_extend_grad_{{ t.dim }}(sample: {{ packed }}, offset: {{ t.wgsl }}
     return select(sample, outside, any(is_clamped));
 }
 {% endfor %}
+
+/// Returns the signed distance from `point` to a torus (a ring-shaped tube),
+/// with its gradient: `(distance, d/dx, d/dy, d/dz)`. The torus is centred on
+/// the origin with its axis of symmetry along y.
+///
+/// `major_radius` and `minor_radius` are as in
+/// [`sdf_torus`](nibe_gpu::sdf::primitives::sdf_torus), and the distance is the
+/// same as it gives. Both must be nonnegative.
+///
+/// The gradient points from the nearest point of the circle at the tube's
+/// centre towards `point`. It has unit length, within a few ULP, except where
+/// that direction is undefined:
+///
+/// - On the y axis, every point of the circle is equally near, and the
+///   sideways parts of the gradient are zero. What remains is
+///   $`y / \sqrt{y^2 + R^2}`$ along y, where $`R`$ is `major_radius`. It is
+///   shorter than 1 unless `major_radius` is zero, and it is zero at the
+///   origin.
+/// - On the circle at the tube's centre, the gradient is zero.
+///
+/// Both exceptions also apply to points closer than about 4.4e-16 to the axis
+/// or the circle, the threshold of
+/// [`normalize_or_zero`](nibe_gpu::math::vector::normalize_or_zero).
+///
+/// Elsewhere, `point - distance * gradient` is the nearest point of the
+/// surface when `minor_radius` is no greater than `major_radius`. Where the
+/// gradient is shorter than 1, that formula does not reach the surface.
+///
+/// When `minor_radius` is greater than `major_radius`, the tube overlaps
+/// itself near the y axis. Inside the shape, the distance is then only a bound,
+/// and the gradient can belong to a part of the tube's surface that is buried
+/// inside the shape. It need not point away from the nearest point of the outer
+/// surface. Outside the shape, both are still exact.
+///
+/// Close to the circle, rounding can change the direction even when the
+/// gradient has unit length. Estimate the error by dividing a few ULP of
+/// `major_radius` by the distance to the circle. In a tube 100,000 times
+/// thinner than the ring, the direction error at the surface can be about 2%.
+@must_use
+public fn sdf_torus_grad(point: vec3f, major_radius: f32, minor_radius: f32) -> vec4f {
+    // Measure radial and vertical separation from the tube's centre circle.
+    let offset = vec2f(length(point.xz) - major_radius, point.y);
+    let direction = normalize_or_zero_vec2f(offset);
+
+    // Turn the radial part back towards `point` around the axis.
+    let sideways = direction.x * normalize_or_zero_vec2f(point.xz);
+    return vec4f(length(offset) - minor_radius, sideways.x, direction.y, sideways.y);
+}
 {% macro operator_inputs(dim, g) -%}
 /// `a` and `b` each hold a {{ dim }} signed distance in `x` and its gradient in
 /// `{{ g }}`, measured at the same point, as the shape functions in this module
