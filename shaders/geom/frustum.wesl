@@ -190,13 +190,7 @@ fn plane_from_vec4(v: vec4f) -> Plane {
 /// which never rejects a sphere.
 @must_use
 public fn frustum_overlaps_sphere(frustum: Frustum, centre: vec3f, radius: f32, mask: u32) -> bool {
-    var planes = frustum.planes;
-    for(var i = 0u; i < 6u; i++) {
-        if (mask & (1u << i)) != 0u && plane_signed_distance(planes[i], centre) < -radius {
-            return false;
-        }
-    }
-    return true;
+    return (planes_below(point_distances(frustum, centre), -radius) & mask) == 0u;
 }
 
 /// Returns whether `box` may overlap the selected part of `frustum`.
@@ -211,20 +205,102 @@ public fn frustum_overlaps_sphere(frustum: Frustum, centre: vec3f, radius: f32, 
 /// no point with the frustum. A box within rounding of touching a plane may be
 /// reported either way. Plane normals need not have unit length.
 @must_use public fn frustum_overlaps_box(frustum: Frustum, box: Box_3d_f32, mask: u32) -> bool {
-    // Reject empty boxes before evaluating corners: the empty-box sentinel
-    // uses extreme `f32` coordinates.
-    if box_is_empty_3d_f32(box) {
-        return false;
-    }
-    var planes = frustum.planes;
-    for(var i = 0u; i < 6u; i++) {
-        // If even the corner farthest inward is outside, the whole box is outside.
-        let farthest = select(box.low, box.high, planes[i].normal > vec3f(0.0));
-        if (mask & (1u << i)) != 0u && plane_signed_distance(planes[i], farthest) < 0.0 {
-            return false;
-        }
-    }
-    return true;
+    // An empty box is rejected whatever its corners give: the empty-box
+    // sentinel uses extreme `f32` coordinates, so its distances can overflow.
+    let outside = planes_below(farthest_distances(frustum, box), 0.0) & mask;
+    return !box_is_empty_3d_f32(box) & (outside == 0u);
+}
+
+// One value for each of a frustum's planes, in order: planes 0 to 3 in
+// `sides` and planes 4 and 5 in `ends`.
+struct PlaneDistances {
+    sides: vec4f,
+    ends: vec2f,
+}
+
+// The helpers below name each plane instead of looping over them. In most
+// scenes, looping over a copy of the planes made these tests take two to four
+// times as long on an Apple M1 Max.
+
+// Returns the signed distance of `point` from each plane.
+fn point_distances(frustum: Frustum, point: vec3f) -> PlaneDistances {
+    return PlaneDistances(
+            vec4f(
+                plane_signed_distance(frustum.planes[0], point),
+                plane_signed_distance(frustum.planes[1], point),
+                plane_signed_distance(frustum.planes[2], point),
+                plane_signed_distance(frustum.planes[3], point),
+            ),
+            vec2f(
+                plane_signed_distance(frustum.planes[4], point),
+                plane_signed_distance(frustum.planes[5], point),
+            ),
+        );
+}
+
+// Returns the signed distance from each plane of the box corner farthest
+// inside it. If that corner is outside, the whole box is outside.
+fn farthest_distances(frustum: Frustum, box: Box_3d_f32) -> PlaneDistances {
+    return PlaneDistances(
+            vec4f(
+                farthest_distance(frustum.planes[0], box),
+                farthest_distance(frustum.planes[1], box),
+                farthest_distance(frustum.planes[2], box),
+                farthest_distance(frustum.planes[3], box),
+            ),
+            vec2f(
+                farthest_distance(frustum.planes[4], box),
+                farthest_distance(frustum.planes[5], box),
+            ),
+        );
+}
+
+fn farthest_distance(plane: Plane, box: Box_3d_f32) -> f32 {
+    return plane_signed_distance(plane, select(box.low, box.high, plane.normal > vec3f(0.0)));
+}
+
+// Returns the signed distance from each plane of the box corner farthest
+// outside it. If that corner is inside, the whole box is inside.
+fn nearest_distances(frustum: Frustum, box: Box_3d_f32) -> PlaneDistances {
+    return PlaneDistances(
+            vec4f(
+                nearest_distance(frustum.planes[0], box),
+                nearest_distance(frustum.planes[1], box),
+                nearest_distance(frustum.planes[2], box),
+                nearest_distance(frustum.planes[3], box),
+            ),
+            vec2f(
+                nearest_distance(frustum.planes[4], box),
+                nearest_distance(frustum.planes[5], box),
+            ),
+        );
+}
+
+fn nearest_distance(plane: Plane, box: Box_3d_f32) -> f32 {
+    return plane_signed_distance(plane, select(box.high, box.low, plane.normal > vec3f(0.0)));
+}
+
+// Returns `frustum` in the coordinates that `linear * p + translation` maps
+// from. An oriented box is axis-aligned there.
+fn frustum_to_local(frustum: Frustum, linear: mat3x3f, translation: vec3f) -> Frustum {
+    return Frustum(
+            array<Plane, 6>(
+                plane_to_local(frustum.planes[0], linear, translation),
+                plane_to_local(frustum.planes[1], linear, translation),
+                plane_to_local(frustum.planes[2], linear, translation),
+                plane_to_local(frustum.planes[3], linear, translation),
+                plane_to_local(frustum.planes[4], linear, translation),
+                plane_to_local(frustum.planes[5], linear, translation),
+            ),
+        );
+}
+
+// Returns a mask with bit `i` set where the distance for plane `i` is less
+// than `limit`.
+fn planes_below(distances: PlaneDistances, limit: f32) -> u32 {
+    let sides = select(vec4u(0u), vec4u(1u, 2u, 4u, 8u), distances.sides < vec4f(limit));
+    let ends = select(vec2u(0u), vec2u(16u, 32u), distances.ends < vec2f(limit));
+    return sides.x | sides.y | sides.z | sides.w | ends.x | ends.y;
 }
 
 /// Returns a mask of planes crossed by the sphere, or [`frustum_outside`]
@@ -253,21 +329,10 @@ public fn frustum_overlaps_sphere(frustum: Frustum, centre: vec3f, radius: f32, 
 /// clear unless `radius` exceeds the offset.
 @must_use
 public fn frustum_classify_sphere(frustum: Frustum, centre: vec3f, radius: f32, mask: u32) -> u32 {
-    var planes = frustum.planes;
-    var crossed = 0u;
-    for(var i = 0u; i < 6u; i++) {
-        let bit = 1u << i;
-        if (mask & bit) != 0u {
-            let centre_distance = plane_signed_distance(planes[i], centre);
-            if centre_distance < -radius {
-                return frustum_outside;
-            }
-            if centre_distance < radius {
-                crossed |= bit;
-            }
-        }
-    }
-    return crossed;
+    let distances = point_distances(frustum, centre);
+    let outside = planes_below(distances, -radius) & mask;
+    let crossed = planes_below(distances, radius) & mask;
+    return select(crossed, frustum_outside, outside != 0u);
 }
 
 /// Returns a mask of planes crossed by `box`, or [`frustum_outside`] if the
@@ -287,30 +352,12 @@ public fn frustum_classify_sphere(frustum: Frustum, centre: vec3f, radius: f32, 
 /// frustum near its edges and corners. A box within rounding of touching a
 /// plane may be classified either way. Plane normals need not have unit length.
 @must_use public fn frustum_classify_box(frustum: Frustum, box: Box_3d_f32, mask: u32) -> u32 {
-    // Reject empty boxes before evaluating corners: the empty-box sentinel
-    // uses extreme `f32` coordinates.
-    if box_is_empty_3d_f32(box) {
-        return frustum_outside;
-    }
-    var planes = frustum.planes;
-    var crossed = 0u;
-    for(var i = 0u; i < 6u; i++) {
-        let bit = 1u << i;
-        if (mask & bit) != 0u {
-            // The farthest inward corner determines rejection; the farthest outward
-            // corner determines whether the box extends across this plane.
-            let positive = planes[i].normal > vec3f(0.0);
-            let farthest = select(box.low, box.high, positive);
-            let nearest = select(box.high, box.low, positive);
-            if plane_signed_distance(planes[i], farthest) < 0.0 {
-                return frustum_outside;
-            }
-            if plane_signed_distance(planes[i], nearest) < 0.0 {
-                crossed |= bit;
-            }
-        }
-    }
-    return crossed;
+    // The farthest inward corner determines rejection; the farthest outward
+    // corner determines whether the box extends across a plane. An empty box is
+    // rejected whatever its corners give, as in `frustum_overlaps_box`.
+    let outside = planes_below(farthest_distances(frustum, box), 0.0) & mask;
+    let crossed = planes_below(nearest_distances(frustum, box), 0.0) & mask;
+    return select(crossed, frustum_outside, box_is_empty_3d_f32(box) | (outside != 0u));
 }
 
 /// Returns the eight corners of `frustum`, where three of its planes meet.
@@ -443,24 +490,7 @@ public fn frustum_overlaps_oriented_box(
     translation: vec3f,
     mask: u32,
 ) -> bool {
-    // Reject empty boxes before evaluating corners: the empty-box sentinel
-    // uses extreme `f32` coordinates.
-    if box_is_empty_3d_f32(box) {
-        return false;
-    }
-    var planes = frustum.planes;
-    for(var i = 0u; i < 6u; i++) {
-        if (mask & (1u << i)) != 0u {
-            // In the box's own coordinates the box is axis-aligned, so the
-            // corner farthest inward decides rejection.
-            let local = plane_to_local(planes[i], linear, translation);
-            let farthest = select(box.low, box.high, local.normal > vec3f(0.0));
-            if plane_signed_distance(local, farthest) < 0.0 {
-                return false;
-            }
-        }
-    }
-    return true;
+    return frustum_overlaps_box(frustum_to_local(frustum, linear, translation), box, mask);
 }
 
 /// Returns a mask of planes crossed by an oriented box, or [`frustum_outside`]
@@ -491,31 +521,7 @@ public fn frustum_classify_oriented_box(
     translation: vec3f,
     mask: u32,
 ) -> u32 {
-    // Reject empty boxes before evaluating corners: the empty-box sentinel
-    // uses extreme `f32` coordinates.
-    if box_is_empty_3d_f32(box) {
-        return frustum_outside;
-    }
-    var planes = frustum.planes;
-    var crossed = 0u;
-    for(var i = 0u; i < 6u; i++) {
-        let bit = 1u << i;
-        if (mask & bit) != 0u {
-            // In the box's own coordinates, the farthest inward corner decides
-            // rejection and the farthest outward corner decides crossing.
-            let local = plane_to_local(planes[i], linear, translation);
-            let positive = local.normal > vec3f(0.0);
-            let farthest = select(box.low, box.high, positive);
-            let nearest = select(box.high, box.low, positive);
-            if plane_signed_distance(local, farthest) < 0.0 {
-                return frustum_outside;
-            }
-            if plane_signed_distance(local, nearest) < 0.0 {
-                crossed |= bit;
-            }
-        }
-    }
-    return crossed;
+    return frustum_classify_box(frustum_to_local(frustum, linear, translation), box, mask);
 }
 
 // Project both shapes relative to the box origin. Pull the axis back to
