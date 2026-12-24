@@ -768,3 +768,434 @@ fn linear_loads_match_hardware_samplers() {
         }
     }
 }
+
+/// Creates linear samplers that clamp, repeat and mirror, in the order of the
+/// first three entries of [`BOUNDARIES`].
+fn boundary_samplers(device: &wgpu::Device) -> [wgpu::Sampler; 3] {
+    [
+        wgpu::AddressMode::ClampToEdge,
+        wgpu::AddressMode::Repeat,
+        wgpu::AddressMode::MirrorRepeat,
+    ]
+    .map(|mode| {
+        device.create_sampler(&wgpu::SamplerDescriptor {
+            address_mode_u: mode,
+            address_mode_v: mode,
+            address_mode_w: mode,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        })
+    })
+}
+
+/// Measures the largest error of this GPU's own linear filter along one axis,
+/// as a fraction of the difference between two neighbouring texels. It includes
+/// the rounding of sample positions and of the blend.
+///
+/// Panics if the error exceeds what Vulkan allows: positions rounded to 1/16 of
+/// a texel, up to 1/32 away, and an 8-bit blend.
+fn linear_filter_error(device: &wgpu::Device, queue: &wgpu::Queue, volume: bool) -> f64 {
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_load_linear", false).into()),
+    });
+    let samplers = boundary_samplers(device);
+    let (target, axes) = if volume {
+        (("sample_3d", 1), 3)
+    } else {
+        (("sample_2d", 0), 2)
+    };
+
+    let mut largest = 0.0f64;
+    for axis in 0..axes {
+        // Put a black texel beside a white one along `axis`.
+        let mut dims = [1; 3];
+        dims[axis] = 2;
+        let texels = vec![[0.0; 4], [255.0; 4]].concat();
+        let format = TextureFormat::Rgba8Unorm;
+        let view = sampled_texture(device, queue, volume, dims, format, &[texels]);
+
+        // Between their centres an exact filter returns the distance from the
+        // black one. Take steps much finer than the hardware's.
+        let distances: Vec<_> = (0..4096).map(|i| (i as f32 + 0.5) / 4096.0).collect();
+        let probes: Vec<_> = distances
+            .iter()
+            .map(|distance| {
+                let mut probe = [0.5, 0.5, 0.5, 0.0];
+                probe[axis] += distance;
+                probe
+            })
+            .collect();
+        let sampled = linear_loads(device, queue, &shader, target, &view, &samplers, &probes);
+        for (distance, sampled) in distances.into_iter().zip(sampled) {
+            largest = largest.max(f64::from((sampled[0][0] - distance).abs()));
+        }
+    }
+    assert!(
+        largest <= 1.0 / 32.0 + 1.0 / 255.0,
+        "linear filter error {largest}"
+    );
+    largest
+}
+
+/// Returns the cubic B-spline weight of a texel whose centre is `distance`
+/// texels away.
+fn cubic_bspline_kernel(distance: f64) -> f64 {
+    match distance {
+        d if d < 1.0 => 2.0 / 3.0 - d * d + d * d * d / 2.0,
+        d if d < 2.0 => (2.0 - d).powi(3) / 6.0,
+        _ => 0.0,
+    }
+}
+
+/// Returns the Catmull–Rom weight of a texel whose centre is `distance` texels
+/// away.
+fn catmull_rom_kernel(distance: f64) -> f64 {
+    match distance {
+        d if d < 1.0 => 1.5 * d * d * d - 2.5 * d * d + 1.0,
+        d if d < 2.0 => -0.5 * d * d * d + 2.5 * d * d - 4.0 * d + 2.0,
+        _ => 0.0,
+    }
+}
+
+/// Filters the `texels` of a level of size `dims` at `texel` by weighing every
+/// texel within reach of `kernel` along each of the first `axes` axes. Supply
+/// the values the shader sees, such as 0 to 1 for an 8-bit format.
+fn cubic_reference(
+    texels: &[f32],
+    dims: [u32; 3],
+    axes: usize,
+    texel: [f32; 3],
+    boundary: Boundary,
+    kernel: fn(f64) -> f64,
+) -> [f64; 4] {
+    // Group texel indices and weights by axis.
+    let taps: [Vec<(i64, f64)>; 3] = std::array::from_fn(|axis| {
+        if axis >= axes {
+            return vec![(0, 1.0)];
+        }
+        let position = f64::from(texel[axis]);
+        let near = position.floor() as i64;
+        (near - 2..=near + 2)
+            .map(|k| {
+                let index = boundary_index(boundary, k, dims[axis].into()).unwrap();
+                (index, kernel((position - (k as f64 + 0.5)).abs()))
+            })
+            .collect()
+    });
+
+    let [width, height, _] = dims.map(i64::from);
+    let mut sum = [0.0; 4];
+    for &(z, wz) in &taps[2] {
+        for &(y, wy) in &taps[1] {
+            for &(x, wx) in &taps[0] {
+                let first = 4 * (x + width * (y + height * z)) as usize;
+                for (total, value) in sum.iter_mut().zip(&texels[first..first + 4]) {
+                    *total += wx * wy * wz * f64::from(*value);
+                }
+            }
+        }
+    }
+    sum
+}
+
+/// Entry point prefix, reference kernel and the largest sum of the magnitudes
+/// of the weights on one axis, for each cubic filter.
+type CubicFilter = (&'static str, fn(f64) -> f64, f64);
+
+const CUBIC_FILTERS: [CubicFilter; 2] = [
+    ("bspline", cubic_bspline_kernel, 1.0),
+    ("catmull_rom", catmull_rom_kernel, 1.25),
+];
+
+/// Compares both cubic filters with [`cubic_reference`] at positions inside and
+/// beyond every edge of each level of `view`. `levels` holds the values the
+/// shader sees, `dims` is the size of the first level, and `range` is the
+/// difference between the largest and smallest value. `filter_error` comes from
+/// [`linear_filter_error`].
+#[allow(clippy::too_many_arguments)]
+fn check_cubic_samples(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    volume: bool,
+    view: &wgpu::TextureView,
+    dims: [u32; 3],
+    levels: &[Vec<f32>],
+    range: f64,
+    filter_error: f64,
+) {
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_cubic", false).into()),
+    });
+    let samplers = boundary_samplers(device);
+    let axes = if volume { 3 } else { 2 };
+    let probes: Vec<_> = (0..levels.len() as u32)
+        .flat_map(|level| uneven_probes(mip_size(dims, level), volume, level))
+        .collect();
+
+    for (name, kernel, magnitude) in CUBIC_FILTERS {
+        // Each axis adds at most the measured error, scaled by the range of the
+        // texels, to each linear sample. The weights then scale it. Allow a
+        // little more for `f32` rounding of positions.
+        let tolerance =
+            range * magnitude.powi(axes as i32) * (axes as f64 * filter_error + 1.0 / 1024.0);
+        let entry = format!("{name}_{axes}d");
+        let target = (entry.as_str(), u32::from(volume));
+        let results = linear_loads(device, queue, &shader, target, view, &samplers, &probes);
+        assert_eq!(results.len(), probes.len());
+        for ([x, y, z, level], actual) in probes.iter().copied().zip(results) {
+            let level = level as u32;
+            let size = mip_size(dims, level);
+            let texels = &levels[level as usize];
+            for (boundary, actual) in BOUNDARIES.into_iter().zip(&actual[..3]) {
+                let expected = cubic_reference(texels, size, axes, [x, y, z], boundary, kernel);
+                for (a, e) in actual.iter().zip(expected) {
+                    assert!(
+                        (f64::from(*a) - e).abs() <= tolerance,
+                        "{boundary:?} {entry} {dims:?} level {level} at ({x}, {y}, {z}): \
+                         {actual:?}, expected {expected:?} within {tolerance}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Returns the bits of the half-precision float equal to `value`.
+///
+/// Panics if `value` is neither zero nor a normal half-precision float.
+fn half_bits(value: f32) -> u16 {
+    let bits = value.to_bits();
+    let sign = (bits >> 16) as u16 & 0x8000;
+    if value == 0.0 {
+        return sign;
+    }
+    let exponent = (bits >> 23 & 0xff) as i32 - 127 + 15;
+    let mantissa = bits & 0x7f_ffff;
+    assert!(
+        (1..31).contains(&exponent) && mantissa.trailing_zeros() >= 13,
+        "{value} is not a normal half-precision float"
+    );
+    sign | (exponent as u16) << 10 | (mantissa >> 13) as u16
+}
+
+/// Creates an `rgba16float` texture of size `dims` with one mip level holding
+/// `texels`, which must satisfy [`half_bits`]. Set `volume` for a 3D texture.
+fn half_float_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    volume: bool,
+    dims: [u32; 3],
+    texels: &[f32],
+) -> wgpu::TextureView {
+    let size = Extent3d {
+        width: dims[0],
+        height: dims[1],
+        depth_or_array_layers: dims[2],
+    };
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: if volume {
+            TextureDimension::D3
+        } else {
+            TextureDimension::D2
+        },
+        format: TextureFormat::Rgba16Float,
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let bytes: Vec<_> = texels
+        .iter()
+        .flat_map(|value| half_bits(*value).to_le_bytes())
+        .collect();
+    queue.write_texture(
+        texture.as_image_copy(),
+        &bytes,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(8 * dims[0]),
+            rows_per_image: Some(dims[1]),
+        },
+        size,
+    );
+    texture.create_view(&Default::default())
+}
+
+#[test]
+fn cubic_samples_match_reference_across_every_edge() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let info = device.adapter_info();
+    eprintln!("adapter: {} ({:?})", info.name, info.backend);
+
+    // Exercise sizes that are not powers of two, a second mip with its own size
+    // and data, and each axis reduced in turn to one texel.
+    let cases = [
+        (2, [10, 6, 1], 2),
+        (2, [1, 5, 1], 1),
+        (2, [5, 1, 1], 1),
+        (3, [6, 10, 7], 2),
+        (3, [1, 3, 4], 1),
+        (3, [3, 1, 4], 1),
+        (3, [3, 4, 1], 1),
+    ];
+
+    for volume in [false, true] {
+        let axes = if volume { 3 } else { 2 };
+        let filter_error = linear_filter_error(&device, &queue, volume);
+        eprintln!("{axes}D linear filter error: {filter_error}");
+
+        for (_, dims, level_count) in cases.into_iter().filter(|case| case.0 == axes) {
+            let levels: Vec<Vec<f32>> = test_levels(dims, level_count)
+                .into_iter()
+                .map(|texels| texels.into_iter().map(|v| v % 256.0).collect())
+                .collect();
+            let format = TextureFormat::Rgba8Unorm;
+            let view = sampled_texture(&device, &queue, volume, dims, format, &levels);
+            let values: Vec<Vec<f32>> = levels
+                .iter()
+                .map(|texels| texels.iter().map(|v| v / 255.0).collect())
+                .collect();
+            check_cubic_samples(
+                &device,
+                &queue,
+                volume,
+                &view,
+                dims,
+                &values,
+                1.0,
+                filter_error,
+            );
+        }
+    }
+}
+
+#[test]
+fn cubic_samples_keep_negative_and_large_half_floats() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    for (volume, dims) in [(false, [10, 6, 1]), (true, [6, 10, 7])] {
+        // Spread texels from -8 to just below 8 in steps a half float holds
+        // exactly.
+        let levels: Vec<Vec<f32>> = test_levels(dims, 1)
+            .into_iter()
+            .map(|texels| texels.into_iter().map(|v| (v - 512.0) / 64.0).collect())
+            .collect();
+        assert!(levels[0].iter().any(|v| *v < -1.0) && levels[0].iter().any(|v| *v > 1.0));
+        let view = half_float_texture(&device, &queue, volume, dims, &levels[0]);
+        let filter_error = linear_filter_error(&device, &queue, volume);
+        check_cubic_samples(
+            &device,
+            &queue,
+            volume,
+            &view,
+            dims,
+            &levels,
+            16.0,
+            filter_error,
+        );
+    }
+}
+
+/// Filtering equal texels must return their value wherever the samples fall.
+/// This needs no allowance for the hardware's rounding of positions, so it
+/// catches a small error in the sum of the weights.
+#[test]
+fn cubic_samples_leave_a_flat_texture_unchanged() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_cubic", false).into()),
+    });
+    let samplers = boundary_samplers(&device);
+    let colour = [3.0, -0.5, 1.0, 0.25];
+    for (volume, dims) in [(false, [5, 3, 1]), (true, [5, 3, 4])] {
+        let axes = if volume { 3 } else { 2 };
+        let texels = colour.repeat(dims.iter().product::<u32>() as usize);
+        let view = half_float_texture(&device, &queue, volume, dims, &texels);
+        let probes = uneven_probes(dims, volume, 0);
+        for (name, ..) in CUBIC_FILTERS {
+            let entry = format!("{name}_{axes}d");
+            let target = (entry.as_str(), u32::from(volume));
+            let results = linear_loads(&device, &queue, &shader, target, &view, &samplers, &probes);
+            assert_eq!(results.len(), probes.len());
+            for (probe, actual) in probes.iter().zip(results) {
+                for (boundary, actual) in BOUNDARIES.into_iter().zip(&actual[..3]) {
+                    for (a, e) in actual.iter().zip(colour) {
+                        assert!(
+                            (a - e).abs() <= 1.0 / 1024.0,
+                            "{boundary:?} {entry} at {probe:?}: {actual:?}, expected {colour:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Checks the weight of one white texel in the middle of a black texture. Every
+/// probe reads only texels inside the texture, so all samplers must agree.
+#[test]
+fn cubic_samples_weigh_one_texel_as_computed_by_hand() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_cubic", false).into()),
+    });
+    let samplers = boundary_samplers(&device);
+
+    // These probes place every sample that reads the white texel at a texel
+    // centre or halfway between two, where sample positions need no rounding.
+    // The smallest nonzero weight is over three times this tolerance.
+    let exact = 1.0 / 128.0;
+    for (volume, dims) in [(false, [8, 8, 1]), (true, [8, 8, 8])] {
+        let [width, height, depth] = dims;
+        let mut texels = vec![0.0; (4 * width * height * depth) as usize];
+        let white = 4 + width * (4 + height * if volume { 4 } else { 0 });
+        texels[4 * white as usize..][..4].fill(255.0);
+        let format = TextureFormat::Rgba8Unorm;
+        let view = sampled_texture(&device, &queue, volume, dims, format, &[texels]);
+
+        // At the white texel's own centre the B-spline samples lie 1/5 of a
+        // texel away from it, so allow for the hardware's rounding there.
+        let axes = if volume { 3.0 } else { 2.0 };
+        let rounded = axes * linear_filter_error(&device, &queue, volume) + 1.0 / 1024.0;
+        let mut cases = vec![
+            // Catmull–Rom weighs a texel 1 at its centre and 0 at the others.
+            ("catmull_rom", [4.5, 4.5], 1.0, exact),
+            ("catmull_rom", [3.5, 4.5], 0.0, exact),
+            ("catmull_rom", [4.5, 5.5], 0.0, exact),
+            ("catmull_rom", [5.5, 3.5], 0.0, exact),
+            // One and a half texels away on one axis weighs -1/16, and half a
+            // texel away on the other weighs 9/16.
+            ("catmull_rom", [3.0, 4.0], -9.0 / 256.0, exact),
+            ("catmull_rom", [5.0, 6.0], -9.0 / 256.0, exact),
+        ];
+        if volume {
+            cases.push(("bspline", [4.5, 4.5], 8.0 / 27.0, rounded));
+        } else {
+            cases.push(("bspline", [4.5, 4.5], 4.0 / 9.0, rounded));
+            cases.push(("bspline", [3.5, 3.5], 1.0 / 36.0, exact));
+        }
+
+        for (name, [x, y], expected, tolerance) in cases {
+            assert!(expected == 0.0 || tolerance < 0.5 * f64::abs(expected));
+            let entry = format!("{name}_{axes}d");
+            let target = (entry.as_str(), u32::from(volume));
+            let probes = [[x, y, 4.5, 0.0]];
+            let results = linear_loads(&device, &queue, &shader, target, &view, &samplers, &probes);
+            for (boundary, actual) in BOUNDARIES.into_iter().zip(&results[0][..3]) {
+                for value in actual {
+                    assert!(
+                        (f64::from(*value) - expected).abs() <= tolerance,
+                        "{boundary:?} {entry} at ({x}, {y}): {actual:?}, expected {expected}"
+                    );
+                }
+            }
+        }
+    }
+}
