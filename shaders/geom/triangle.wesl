@@ -41,6 +41,9 @@
 //! }
 //! ```
 //!
+//! [`triangle_ray_t_error`] bounds the rounding error in a hit's `t`. Use it to
+//! place a new ray's origin safely on one side of the surface.
+//!
 //! Sum [`triangle_area_vector`] over the faces around a vertex for
 //! an area-weighted vertex normal. Sum [`triangle_signed_area`] over a fan of
 //! triangles for the signed [area of a polygon](https://en.wikipedia.org/wiki/Shoelace_formula). [`triangle_corner_cotangent`] gives
@@ -504,7 +507,9 @@ public struct TriangleRayHit {
 /// - Rounding acts as if the corners moved slightly, so a hit point can lie
 ///   slightly outside the box around `a`, `b` and `c`. A BVH must enlarge its
 ///   boxes, or test them conservatively, to find every hit.
-/// - Errors in `t` and `weights` grow as the triangle turns edge-on.
+/// - When the ray is nearly parallel to the triangle's plane, small rounding
+///   errors can cause large changes in `t` and `weights`.
+///   [`triangle_ray_t_error`] bounds the error in `t` only.
 ///
 /// A ray that starts on the triangle, such as a shadow ray leaving a hit point,
 /// can hit that triangle again near `t = 0` when `t_min` is 0. Start such a ray
@@ -675,6 +680,222 @@ public fn triangle_segment_intersection_prepared(
         return TriangleRayHit(false, 0.0, vec3f(0.0), false);
     }
     return intersect_sheared_ray(a, b, c, segment, 0.0, 1.0);
+}
+
+/// Returns an upper bound on the absolute difference between `hit.t` and the
+/// exact `t` where the ray meets the triangle's plane.
+///
+/// Pass the `hit` from [`triangle_ray_intersection`] with the same corners,
+/// `origin` and `direction`. The same input limits apply. The bound treats
+/// these inputs as exact.
+///
+/// If the result is `error`, the plane crossing lies between `hit.t - error`
+/// and `hit.t + error`. Like `t`, the bound measures distance only when
+/// `direction` has unit length. It covers only `t`. The corner `weights` have
+/// their own errors, and computing `origin + t * direction` rounds again.
+///
+/// Use the bound to:
+///
+/// - **Start a new ray off the surface.** The ray has not yet crossed the plane
+///   at `hit.t - error`. Move back a little farther to cover the rounding of the
+///   new origin.
+/// - **Search for closer hits.** Pass `hit.t + error` as `t_max` to
+///   [`box_ray_interval_conservative_3d`](nibe_gpu::geom::box::box_ray_interval_conservative_3d),
+///   so rounding in `hit.t` does not rule out a box that holds a closer triangle.
+///   Pad each bounding box too. Rounding can shift the triangle slightly,
+///   placing a hit just outside the box. The error bound for `t` does not
+///   cover this shift.
+/// - **Ignore hits too close to the start.** Reject a hit when
+///   `hit.t - error <= t_min`. The true crossing could be at or before `t_min`.
+///
+/// The bound is often tens of times larger than the actual error. It grows for
+/// thin triangles and as the ray becomes parallel to the triangle's plane.
+///
+/// A miss returns zero. If the triangle is too close to edge-on to give a
+/// reliable bound, the result is the largest finite `f32` (about 3.4e38).
+/// Check for this value before adding the bound to `hit.t`.
+///
+/// Known issue: on Metal through wgpu, fast math may change the order of
+/// operations, so the error bound is not guaranteed. Tests have found no
+/// case where the bound was too small.
+/// See [known issues](../known_issues.md#fast-math-on-metal).
+@must_use
+public fn triangle_ray_t_error(
+    a: vec3f,
+    b: vec3f,
+    c: vec3f,
+    origin: vec3f,
+    direction: vec3f,
+    hit: TriangleRayHit,
+) -> f32 {
+    return sheared_t_error(a, b, c, ray_shear(origin, direction), hit);
+}
+
+/// Returns an upper bound on the absolute error in `hit.t` as a fraction of
+/// the segment's length. The exact `t` is where the line through `p0` and
+/// `p1` meets the triangle's plane, with 0 at `p0` and 1 at `p1`.
+///
+/// Pass the `hit` from [`triangle_segment_intersection`] with the same corners
+/// and endpoints in the same order. The same input limits apply. The bound
+/// includes rounding in `p1 - p0` and covers only `t`.
+///
+/// A miss returns zero. A hit too close to edge-on for a reliable bound
+/// returns the largest finite `f32`. See [`triangle_ray_t_error`] for the
+/// limits of the bound.
+///
+/// Known issue: on Metal through wgpu, fast math may change the order of
+/// operations, so the error bound is not guaranteed. Tests have found no
+/// case where the bound was too small.
+/// See [known issues](../known_issues.md#fast-math-on-metal).
+@must_use
+public fn triangle_segment_t_error(
+    a: vec3f,
+    b: vec3f,
+    c: vec3f,
+    p0: vec3f,
+    p1: vec3f,
+    hit: TriangleRayHit,
+) -> f32 {
+    return triangle_segment_t_error_prepared(a, b, c, prepare_triangle_segment(p0, p1), hit);
+}
+
+/// Returns the same absolute error bound on `hit.t` as [`triangle_segment_t_error`],
+/// including rounding in `p1 - p0`.
+///
+/// Pass the `hit` from [`triangle_segment_intersection_prepared`] with the
+/// same corners and the same prepared `segment`. The same input limits apply.
+/// A miss returns zero. A hit too close to edge-on for a reliable bound
+/// returns the largest finite `f32`.
+///
+/// Known issue: on Metal through wgpu, fast math may change the order of
+/// operations, so the error bound is not guaranteed. Tests have found no
+/// case where the bound was too small.
+/// See [known issues](../known_issues.md#fast-math-on-metal).
+@must_use
+public fn triangle_segment_t_error_prepared(
+    a: vec3f,
+    b: vec3f,
+    c: vec3f,
+    segment: PreparedTriangleSegment,
+    hit: TriangleRayHit,
+) -> f32 {
+    return sheared_t_error(a, b, c, segment, hit);
+}
+
+// Separate the error in `t` into a sideways displacement and depth rounding.
+// Divide the three rounded edge values by their sum in exact arithmetic.
+// These weights sum to one, so the weighted average of the original corners
+// is a point P on the exact plane. In local axes, P has the same depth as
+// the ray at some T but differs from it by (rx, ry, 0).
+//
+// Let n be the exact plane normal and use the exact direction
+// along * (shear.x, shear.y, 1). Since P and the ray at the exact crossing t
+// lie in the same plane, their difference is perpendicular to n. Thus
+//
+//     T - t = -(n.x * rx + n.y * ry) / (along * dot(n, (shear, 1)))
+//
+// First-order error counts use u = 2^-24. Each add, subtract or multiply
+// costs at most 1u and division costs 5u (2.5 ULP). Count each product
+// separately before summing magnitudes so cancellation cannot hide error.
+//
+// - Shear ratio, 7u. Forming a segment direction costs 1u in each of the
+//   numerator and denominator, then division costs 5u.
+// - Sheared x, 2u * |offset.x| + 10u * |shear.x * offset.z|. Both terms
+//   include an offset subtraction and the final subtraction. The second
+//   also includes the shear and a multiply. The same holds for y.
+// - Edge value, 2u per product for multiplication and subtraction. Add
+//   3 * min_normal for possible underflow in both products and their difference.
+// - Normal component, 4u per product for two coordinate differences, a
+//   multiply and a subtraction.
+// - Facing, at most 14u per term for the normal (4u), shear (7u) and
+//   three-term dot product (3u). Use 15u to bound the denominator safely.
+// - Depth converted to t, 17u per term. Summing the edges costs 2u,
+//   dividing to get each weight 5u, subtracting the origin 1u, the dot
+//   product 3u, forming a segment's `along` 1u and the final division 5u.
+//
+// The factor 1.01 allows for higher-order terms and rounding in the bound.
+// Relative counts assume normal results. Each operation that underflows can
+// add up to `min_normal`, so allow 16 of these in the displacement and in the
+// depth, and one more in the final division.
+fn sheared_t_error(
+    a: vec3f,
+    b: vec3f,
+    c: vec3f,
+    ray: PreparedTriangleSegment,
+    hit: TriangleRayHit,
+) -> f32 {
+    const u = 5.9604644775390625e-8;
+    const largest = 3.4028234663852886e38;
+    if !hit.hit {
+        return 0.0;
+    }
+
+    // Keep the magnitudes of both products in each normal component.
+    // Their difference can be small even when both products are large.
+    let ab = b - a;
+    let ac = c - a;
+    let normal = local_axes(cross(ab, ac), ray);
+    let products = local_axes(abs(ab.yzx * ac.zxy) + abs(ab.zxy * ac.yzx), ray);
+
+    // Near parallel, rounding can obscure the angle between ray and plane.
+    // Otherwise use a lower bound on the denominator to convert a sideways
+    // displacement into a change in depth.
+    let slope = vec3f(ray.shear, 1.0);
+    let facing = abs(dot(normal, slope));
+    let facing_error = 15.0 * u * dot(products, abs(slope));
+    if !(facing > 2.0 * facing_error) {
+        return largest;
+    }
+    let steepness = (abs(normal.xy) + 4.0 * u * products.xy) / (facing - facing_error);
+
+    // Recompute the projected area and bound each edge's rounding error.
+    let sa = sheared_corner(a, ray);
+    let sb = sheared_corner(b, ray);
+    let sc = sheared_corner(c, ray);
+    let determinant = abs(
+            edge_function(sb.xy, sc.xy) + edge_function(sc.xy, sa.xy) + edge_function(sa.xy, sb.xy),
+        );
+    let edge_errors = 2.0 * u * vec3f(
+            dot(abs(sb.xy), abs(sc.yx)),
+            dot(abs(sc.xy), abs(sa.yx)),
+            dot(abs(sa.xy), abs(sb.yx)),
+        ) + 3.0 * min_normal;
+    let total_edge_error = edge_errors.x + edge_errors.y + edge_errors.z;
+
+    // Nonnegative weights bound the displacement by the weighted distances
+    // to the corners. When the area is reliable, try a tighter bound too.
+    // Exact edge values would place the weighted projected point at zero,
+    // so only the edge errors contribute to its displacement.
+    let xs = abs(vec3f(sa.x, sb.x, sc.x));
+    let ys = abs(vec3f(sa.y, sb.y, sc.y));
+    var miss = vec2f(dot(hit.weights, xs), dot(hit.weights, ys));
+    if determinant > 4.0 * total_edge_error {
+        let weight_errors = edge_errors / (determinant - 2.0 * total_edge_error);
+        miss = min(miss, vec2f(dot(weight_errors, xs), dot(weight_errors, ys)));
+    }
+
+    // Include the displacement from translating and shearing each corner.
+    let depths = abs(vec3f(sa.z, sb.z, sc.z));
+    let offsets =
+        hit.weights.x * abs(local_axes(a - ray.origin, ray).xy)
+        + hit.weights.y * abs(local_axes(b - ray.origin, ray).xy)
+        + hit.weights.z * abs(local_axes(c - ray.origin, ray).xy);
+    let depth = dot(hit.weights, depths);
+    miss += u * (2.0 * offsets + 10.0 * abs(ray.shear) * depth) + 16.0 * min_normal;
+
+    // Add depth rounding before converting from local z to ray units.
+    // Return the largest finite value if the division would overflow.
+    let depth_error = 1.01 * (17.0 * u * depth + dot(steepness, miss)) + 16.0 * min_normal;
+    let along = abs(ray.along);
+    if depth_error >= min(along, 1.0) * largest {
+        return largest;
+    }
+    return depth_error / along + min_normal;
+}
+
+// Reorder `v` so local z follows the ray's largest direction component.
+fn local_axes(v: vec3f, ray: PreparedTriangleSegment) -> vec3f {
+    return vec3f(v[ray.axes.x], v[ray.axes.y], v[ray.axes.z]);
 }
 
 // Returns `v` without the coordinate on `axis`, keeping the other two in

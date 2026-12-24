@@ -449,3 +449,79 @@ fn test_triangle_ray_corner_order_agrees() -> u32 {
     }
     return disagreements;
 }
+
+// Shift each corner slightly to make the surface uneven. The shift depends
+// only on the corner's position so neighbouring triangles still meet exactly.
+fn closed_mesh_corner(octant: u32, steps: vec3i) -> vec3f {
+    let signs = vec3i(vec3u(octant, octant >> 1u, octant >> 2u) & vec3u(1u)) * 2i - 1i;
+    let p = steps * signs;
+    let h = u32((p.x + 3i) * 49i + (p.y + 3i) * 7i + p.z + 3i) * 2654435769u;
+    let shift = vec3i((vec3u(h, h >> 8u, h >> 16u) >> vec3u(8u)) % vec3u(25u)) - 12i;
+    return vec3f(p * 40i + shift);
+}
+
+// Split each of the eight faces of an octahedron into nine triangles.
+// Return the three corners of triangle `index` (0 to 71).
+fn closed_mesh_triangle(index: u32) -> array<vec3f, 3> {
+    var upright = array<vec3i, 6>(
+        vec3i(2, 0, 0), vec3i(0, 2, 0), vec3i(0, 0, 2), vec3i(1, 1, 0), vec3i(1, 0, 1), vec3i(0, 1, 1),
+    );
+    var reversed = array<vec3i, 3>(vec3i(1, 0, 0), vec3i(0, 1, 0), vec3i(0, 0, 1));
+    let octant = index / 9u;
+    let k = index % 9u;
+    var base = vec3i(0i);
+    var step = 1i;
+    if (k < 6u) {
+        base = upright[k];
+    } else {
+        // The three upside-down triangles fill the gaps between the other six.
+        base = reversed[k - 6u] + 1i;
+        step = -1i;
+    }
+    return array<vec3f, 3>(
+        closed_mesh_corner(octant, base + vec3i(step, 0i, 0i)),
+        closed_mesh_corner(octant, base + vec3i(0i, step, 0i)),
+        closed_mesh_corner(octant, base + vec3i(0i, 0i, step)),
+    );
+}
+
+// Move the mesh and the ray origin together by `offset`. From inside a
+// closed mesh, every ray must hit at least one triangle, even when rounding
+// changes which side of a shared edge it hits.
+// Returns whether all 864 rays hit.
+fn closed_mesh_is_watertight(offset: vec3f) -> bool {
+    let origin = offset + vec3f(3.3125, -2.1875, 1.6875);
+    var escaped = 0u;
+    for (var i = 0u; i < 72u; i++) {
+        var aim = closed_mesh_triangle(i);
+        for (var j = 0u; j < 12u; j++) {
+            // Test each edge at its first corner and at three points along it.
+            let from_corner = aim[j / 4u] + offset;
+            let to_corner = aim[(j / 4u + 1u) % 3u] + offset;
+            let target_point = mix(from_corner, to_corner, f32(j % 4u) * 0.29);
+            let direction = target_point - origin;
+            var any_hit = false;
+            for (var k = 0u; k < 72u; k++) {
+                let corners = closed_mesh_triangle(k);
+                let hit = triangle_ray_intersection(
+                    corners[0] + offset, corners[1] + offset, corners[2] + offset, origin, direction, 0.0, 1000.0,
+                );
+                any_hit = any_hit || hit.hit;
+            }
+            escaped += select(1u, 0u, any_hit);
+        }
+    }
+    return escaped == 0u;
+}
+
+@expects(true)
+fn test_triangle_ray_closed_mesh_watertight() -> bool {
+    return closed_mesh_is_watertight(vec3f(0.0));
+}
+
+// Repeat far from the world origin, where rounding can move the target
+// off a shared edge. Near one million, adjacent `f32` values are 1/16 apart.
+@expects(true)
+fn test_triangle_ray_closed_mesh_watertight_far() -> bool {
+    return closed_mesh_is_watertight(vec3f(1000003.0, -700001.0, 500009.0));
+}
