@@ -451,7 +451,9 @@ passes when rerun:
   of 10,000 dispatches with fast math on or off, and in up to 340 of 10,000
   with three copies running at once.
 - On 2026-12-22, the `transforms` test `test_quat_rotation_vector_round_trip_sweep`
-  failed in 2 of 12 runs even when it was the only test running.
+  failed in 2 of 12 runs even when it was the only test running. It called a
+  looping function three times, and has since been split into three tests with
+  [one call each](#repeated-calls-to-a-looping-function-on-apple-silicon).
 
 It is much more frequent when several GPU workloads run at once. Running
 `nibe test noise::` alone gave no failures in 23 runs. Two or three at once

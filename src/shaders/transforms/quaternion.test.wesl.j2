@@ -552,21 +552,30 @@ fn round_trips(lengths: vec3f, tolerance: f32) -> bool {
     return ok;
 }
 
-@expects(vec3<bool>(true))
-fn test_quat_rotation_vector_round_trip_sweep() -> vec3<bool> {
-    // Check that each axis and angle survives both conversions.
-    // - Up to 0.48 radians, allow `series_tol` twice, a few ULP for each
-    //   small-angle approximation.
-    // - From 0.5 to 0.99 radians, allow `angle_tol` for the error in doubling
-    //   the half-angle from `atan` on the way back.
-    // - From 1.01 radians, `long_round_trip_tol` also covers `sin` and `cos`
-    //   in the first conversion. Stop at 3 radians to avoid the region near
-    //   π where the returned axis can reverse.
-    return vec3(
-        round_trips(vec3f(0.01, 0.3, 0.48), 2.0 * series_tol),
-        round_trips(vec3f(0.5, 0.75, 0.99), angle_tol),
-        round_trips(vec3f(1.01, 2.0, 3.0), long_round_trip_tol),
-    );
+// The next three tests check that each axis and angle survives both conversions.
+// Each calls `round_trips` once, because repeated calls to a looping function in
+// one shader can fail on Apple Silicon. See "Repeated calls to a looping function
+// on Apple Silicon" in `docs/known_issues.md`.
+
+@expects(true)
+fn test_quat_rotation_vector_round_trip_up_to_half_radian() -> bool {
+    // Allow `series_tol` twice, a few ULP for each small-angle approximation.
+    return round_trips(vec3f(0.01, 0.3, 0.48), 2.0 * series_tol);
+}
+
+@expects(true)
+fn test_quat_rotation_vector_round_trip_up_to_one_radian() -> bool {
+    // Allow `angle_tol` for the error in doubling the half-angle from `atan` on
+    // the way back.
+    return round_trips(vec3f(0.5, 0.75, 0.99), angle_tol);
+}
+
+@expects(true)
+fn test_quat_rotation_vector_round_trip_above_one_radian() -> bool {
+    // `long_round_trip_tol` also covers `sin` and `cos` in the first conversion.
+    // Stop at 3 radians to avoid the region near π where the returned axis can
+    // reverse.
+    return round_trips(vec3f(1.01, 2.0, 3.0), long_round_trip_tol);
 }
 
 // `quat_apply_rotation_vector`.

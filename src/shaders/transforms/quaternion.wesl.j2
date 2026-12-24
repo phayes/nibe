@@ -182,18 +182,19 @@ public fn quat_to_rotation_vector(q: vec4f) -> vec3f {
     let sine = length(vector);
     let cosine = abs(q.w);
     if sine <= 0.25 * cosine {
-        // Here `t` is the tangent of half the angle and is at most 1/4.
-        // Approximate `atan(t) / t` with a polynomial that gives 1 at zero.
-        // This avoids dividing by the length of a tiny or zero vector.
-        // The result is `vector * (angle / sine)`, and
-        // angle / sine = 2 * (atan(t) / t) / cosine. With y = t^2, which is
-        // at most 1/16, the Taylor series is:
+        // The length `t` of `tangent` is the tangent of half the angle and is at
+        // most 1/4. Approximate `atan(t) / t` with a polynomial that gives 1 at
+        // zero. This avoids dividing by the length of a tiny or zero vector.
+        // With y = t^2, which is at most 1/16, the Taylor series is:
         //   atan(t) / t = 1 - y/3 + y^2/5 - y^3/7 + y^4/9 - y^5/11
         // The first omitted term, y^6/13, is below 2^-27, less than one ULP.
-        let t = sine / cosine;
-        let y = t * t;
+        //
+        // Keep `y` as a dot product. With `sine / cosine` squared, Metal's fast
+        // math gives wrong results when this function is called in a loop.
+        let tangent = vector / cosine;
+        let y = dot(tangent, tangent);
         let atan_over_t = 1.0 + y * (-0.3333333333333333 + y * (0.2 + y * (-0.14285714285714285 + y * (0.1111111111111111 - y * 0.09090909090909091))));
-        return vector * (2.0 * atan_over_t / cosine);
+        return tangent * (2.0 * atan_over_t);
     }
 
     // The vector now has a well-defined direction. Scale it to the full angle.
