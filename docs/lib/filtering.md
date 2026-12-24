@@ -2,6 +2,310 @@
 
 # filtering
 
+## Module `filtering/bilateral`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/bilateral.wesl" title="View shaders/filtering/bilateral.wesl on GitHub">Source</a></p>
+
+Bilateral filter: smooth an image or volume while keeping its edges sharp.
+
+Like a [Gaussian blur](filtering.md#filtering-gaussian--fn-family-gaussian_blur_x), the
+filter averages the neighbours of each texel and gives nearer ones more
+weight. It also gives less weight to neighbours whose value differs from the
+centre's, so texels across an edge hardly mix. Use it to remove noise.
+
+This pass smooths `src` into a texture of the same size:
+
+```wesl
+import nibe_gpu::filtering::bilateral::bilateral_filter_2d;
+
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var dst: texture_storage_2d<rgba16float, write>;
+
+@compute @workgroup_size(8, 8)
+fn denoise(@builtin(global_invocation_id) id: vec3u) {
+    if any(id.xy >= textureDimensions(src)) { return; }
+    textureStore(dst, id.xy, bilateral_filter_2d(src, vec2i(id.xy), 0u, 1.5, 0.1));
+}
+```
+
+
+<h3 id="filtering-bilateral-choosing-the-two-widths">Choosing the two widths</h3>
+
+
+- `sigma` is the reach of the filter in texels, as for the Gaussian blur.
+- `range_sigma` is how far apart two values can be and still mix, in the
+  units of the texture. A neighbour that differs by `range_sigma` keeps 61%
+  of its weight, one that differs by three times as much keeps 1.1%, and one
+  that differs by 16 times as much has none.
+
+Set `range_sigma` above the noise and well below the edges to keep. A very
+large value gives a plain Gaussian blur, and zero leaves the image as it is.
+
+The difference between two texels covers all their channels together. A grey
+step of `d` in red, green and blue counts as `1.73 * d`, so an RGB image
+needs a larger `range_sigma` than a single channel with the same steps.
+
+
+<h3 id="filtering-bilateral-limits">Limits</h3>
+
+
+A single texel far brighter or darker than its surroundings stays, because
+nothing nearby is similar to it. If you sharpen an image by amplifying what
+the filter removed, edges can gain thin bands of reversed contrast.
+
+
+<h3 id="filtering-bilateral-cost">Cost</h3>
+
+
+The filter can't be split into one pass per axis, because the weights
+depend on the centre's value. Each call reads a whole square or cube, so its
+cost grows quickly with `sigma`:
+
+| `sigma` | Loads in 2D | Loads in 3D |
+| --- | --- | --- |
+| `1` | 49 | 343 |
+| `2` | 169 | 2197 |
+| `5` | 961 | 2197, capped at `2` |
+
+
+<h3 id="filtering-bilateral-finding-edges-in-another-texture">Finding edges in another texture</h3>
+
+
+To smooth one image along the edges of another, write the loop yourself.
+Multiply the distance weights by a [`bilateral_range_weight`](filtering.md#filtering-bilateral--fn-family-bilateral_range_weight) for each guide,
+and divide by the total.
+
+This smooths noisy lighting over each surface of a scene. It measures how far
+a neighbour lies from the flat plane through the centre, so a sloped surface
+is smoothed as well as one that faces the camera. Comparing depths alone
+would treat a steep slope as a row of edges.
+
+```wesl
+import nibe_gpu::filtering::bilateral::{
+    bilateral_range_weight_f32,
+    bilateral_range_weight_vec3f,
+};
+import nibe_gpu::filtering::gaussian::{gaussian_kernel, gaussian_weight};
+import nibe_gpu::sampling::load::load_clamped_2d_f32;
+
+// Smooths `lighting` at texel `p`. `normals` holds unit normals and
+// `positions` holds points in the same space.
+fn smooth_lighting(
+    lighting: texture_2d<f32>, normals: texture_2d<f32>, positions: texture_2d<f32>, p: vec2i,
+) -> vec4f {
+    let kernel = gaussian_kernel(1.0);
+    let normal = load_clamped_2d_f32(normals, p, 0u).xyz;
+    let position = load_clamped_2d_f32(positions, p, 0u).xyz;
+    var sum = vec4f(0.0);
+    var total = 0.0;
+    for (var y = -kernel.radius; y <= kernel.radius; y++) {
+        for (var x = -kernel.radius; x <= kernel.radius; x++) {
+            let q = p + vec2i(x, y);
+            let offset = load_clamped_2d_f32(positions, q, 0u).xyz - position;
+            let weight = gaussian_weight(kernel, x) * gaussian_weight(kernel, y)
+                * bilateral_range_weight_vec3f(load_clamped_2d_f32(normals, q, 0u).xyz, normal, 0.2)
+                * bilateral_range_weight_f32(dot(normal, offset), 0.0, 0.05);
+            sum += weight * load_clamped_2d_f32(lighting, q, 0u);
+            total += weight;
+        }
+    }
+    return sum / total;
+}
+```
+
+The total is never zero, because the centre always matches itself.
+
+The width for the plane, `0.05` here, is in the units of `positions`. Keep it
+above their rounding error. If you have depths but no positions, pass the
+neighbour's depth as `value` and the depth you expect there from the slope
+at the centre as `centre`.
+
+Some renderers weigh unit normals by `pow(dot(a, b), k)`. For small angles, a
+`range_sigma` of `1 / sqrt(k)` does the same, such as `0.09` for a power of
+`128`.
+
+### Constants
+
+Module: `nibe_gpu::filtering::bilateral`
+
+<div id="filtering-bilateral--const-bilateral_max_sigma_2d"></div>
+
+#### `bilateral_max_sigma_2d`
+
+```wgsl
+public const bilateral_max_sigma_2d: f32 = 5.0;
+```
+
+The largest `sigma` that [`bilateral_filter_2d`](filtering.md#filtering-bilateral--fn-bilateral_filter_2d) uses. A larger one gives
+the same result as this one, with a radius of 15.
+
+<div id="filtering-bilateral--const-bilateral_max_sigma_3d"></div>
+
+#### `bilateral_max_sigma_3d`
+
+```wgsl
+public const bilateral_max_sigma_3d: f32 = 2.0;
+```
+
+The largest `sigma` that [`bilateral_filter_3d`](filtering.md#filtering-bilateral--fn-bilateral_filter_3d) uses. A larger one gives
+the same result as this one, with a radius of 6.
+
+<div id="filtering-bilateral--fn-family-bilateral_filter"></div>
+
+### bilateral_filter
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/bilateral.wesl#L257" title="View the first implementation of bilateral_filter on GitHub">Source</a></p>
+
+Returns the bilateral filter of `tex` at texel `coord`: a Gaussian blur in
+which neighbours count less the more their value differs from the centre's.
+
+`sigma` is the standard deviation over distance, in texels of mip level
+`level`. `range_sigma` is the standard deviation over difference in value,
+in the units of the loaded texels. The difference is the length of the
+`vec4f` between two texels, so all four channels share one weight and keep
+their edges in the same place.
+
+Special widths:
+
+- A `sigma` of `0.16` or less gives the texel itself.
+- A `range_sigma` of zero or less mixes only texels equal to the centre, so
+  it also gives the texel itself.
+- A `range_sigma` far above every difference gives the plain Gaussian blur.
+
+Rounding error is at most $`2^{-14}`$ times the largest loaded magnitude in any
+channel, after format conversion.
+
+<div class="nibe-variants" data-family="bilateral_filter" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-bilateral--fn-bilateral_filter_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::bilateral::bilateral_filter_2d">
+
+#### `nibe_gpu::filtering::bilateral::bilateral_filter_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/bilateral.wesl#L257" title="View bilateral_filter_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilateral_filter_2d(tex: texture_2d<f32>, coord: vec2i, level: u32, sigma: f32, range_sigma: f32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler. Samples
+beyond an edge repeat the nearest edge texel.
+
+A call loads `(2 * radius + 1)^2` texels, with a radius of `ceil(3 * sigma)`
+as in [`gaussian_kernel`](filtering.md#filtering-gaussian--fn-gaussian_kernel). A
+`sigma` above [`bilateral_max_sigma_2d`](filtering.md#filtering-bilateral--const-bilateral_max_sigma_2d) counts as that maximum, which loads
+961 texels.
+
+</div>
+
+<div class="nibe-variant" id="filtering-bilateral--fn-bilateral_filter_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::bilateral::bilateral_filter_3d">
+
+#### `nibe_gpu::filtering::bilateral::bilateral_filter_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/bilateral.wesl#L326" title="View bilateral_filter_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilateral_filter_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, sigma: f32, range_sigma: f32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler. Samples
+beyond an edge repeat the nearest edge texel.
+
+A call loads `(2 * radius + 1)^3` texels, with a radius of `ceil(3 * sigma)`
+as in [`gaussian_kernel`](filtering.md#filtering-gaussian--fn-gaussian_kernel). A
+`sigma` above [`bilateral_max_sigma_3d`](filtering.md#filtering-bilateral--const-bilateral_max_sigma_3d) counts as that maximum, which loads
+2197 texels.
+
+</div>
+
+</div>
+
+<div id="filtering-bilateral--fn-family-bilateral_range_weight"></div>
+
+### bilateral_range_weight
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/bilateral.wesl#L147" title="View the first implementation of bilateral_range_weight on GitHub">Source</a></p>
+
+Returns how much a sample counts towards a bilateral filter, judged only by
+how far its `value` lies from the `centre` value. For a distance of $`d`$ and
+a `range_sigma` of $`\sigma`$:
+
+```math
+\exp\left(-\frac{d^2}{2 \sigma^2}\right)
+```
+
+It is `1` for equal values, about `0.61` at a distance of `range_sigma`, and
+`0` from 16 times `range_sigma`. The weights of several samples don't sum to
+one, so divide by their total.
+
+A `range_sigma` of zero or less gives `1` for equal values and `0` for
+others.
+
+<div class="nibe-variants" data-family="bilateral_range_weight" data-axes="type">
+
+<div class="nibe-variant" id="filtering-bilateral--fn-bilateral_range_weight_f32" data-type="f32" data-qualified-name="nibe_gpu::filtering::bilateral::bilateral_range_weight_f32">
+
+#### `nibe_gpu::filtering::bilateral::bilateral_range_weight_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/bilateral.wesl#L147" title="View bilateral_range_weight_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilateral_range_weight_f32(value: f32, centre: f32, range_sigma: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-bilateral--fn-bilateral_range_weight_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::bilateral::bilateral_range_weight_vec2f">
+
+#### `nibe_gpu::filtering::bilateral::bilateral_range_weight_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/bilateral.wesl#L171" title="View bilateral_range_weight_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilateral_range_weight_vec2f(value: vec2f, centre: vec2f, range_sigma: f32) -> f32
+```
+
+The distance is the length of the difference between the two vectors.
+
+</div>
+
+<div class="nibe-variant" id="filtering-bilateral--fn-bilateral_range_weight_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::bilateral::bilateral_range_weight_vec3f">
+
+#### `nibe_gpu::filtering::bilateral::bilateral_range_weight_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/bilateral.wesl#L196" title="View bilateral_range_weight_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilateral_range_weight_vec3f(value: vec3f, centre: vec3f, range_sigma: f32) -> f32
+```
+
+The distance is the length of the difference between the two vectors.
+
+</div>
+
+<div class="nibe-variant" id="filtering-bilateral--fn-bilateral_range_weight_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::bilateral::bilateral_range_weight_vec4f">
+
+#### `nibe_gpu::filtering::bilateral::bilateral_range_weight_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/bilateral.wesl#L221" title="View bilateral_range_weight_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn bilateral_range_weight_vec4f(value: vec4f, centre: vec4f, range_sigma: f32) -> f32
+```
+
+The distance is the length of the difference between the two vectors.
+
+</div>
+
+</div>
+
 ## Module `filtering/binomial`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/binomial.wesl" title="View shaders/filtering/binomial.wesl on GitHub">Source</a></p>
@@ -671,8 +975,9 @@ threshold into a vector.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl" title="View shaders/filtering/edge.wesl on GitHub">Source</a></p>
 
 Edge-detection kernels: gradient estimates of a 2D or 3D scalar field, such
-as an image's brightness or a volume's density, from the 3×3 or 3×3×3
-block of samples around a point that you have already loaded.
+as an image's brightness or a volume's density, from the block of samples
+around a point that you have already loaded. Most kernels take a 3×3 or
+3×3×3 block.
 
 - [`sobel_gradient_2d`](filtering.md#filtering-edge--fn-sobel_gradient_2d) and [`sobel_gradient_3d`](filtering.md#filtering-edge--fn-sobel_gradient_3d) use the Sobel kernel.
 - [`scharr_gradient_2d`](filtering.md#filtering-edge--fn-scharr_gradient_2d) uses the Scharr kernel, which usually estimates
@@ -680,8 +985,18 @@ block of samples around a point that you have already loaded.
   with the grid axes.
 - [`scharr_gradient_3d`](filtering.md#filtering-edge--fn-scharr_gradient_3d) uses the separable 3D extension of the 3×3 Scharr
   kernel.
+- [`scharr_gradient_optimised_3d`](filtering.md#filtering-edge--fn-scharr_gradient_optimised_3d) uses weights chosen for 3D, which
+  estimate the direction more accurately for all but the finest detail.
 - [`prewitt_gradient_2d`](filtering.md#filtering-edge--fn-prewitt_gradient_2d) uses the Prewitt kernel, which weights the
   neighbouring rows the same as the centre row.
+- [`scharr_5x5_gradient_2d`](filtering.md#filtering-edge--fn-scharr_5x5_gradient_2d) uses Scharr's 5×5 kernel, which gives the most
+  accurate direction here. It needs 25 samples and blurs fine detail more.
+- [`farid_simoncelli_gradient_2d`](filtering.md#filtering-edge--fn-farid_simoncelli_gradient_2d) uses the 5×5 Farid–Simoncelli kernel,
+  for matching results from other tools that use it.
+- [`sobel_jacobian`](filtering.md#filtering-edge--fn-family-sobel_jacobian), [`scharr_jacobian`](filtering.md#filtering-edge--fn-family-scharr_jacobian), [`prewitt_jacobian`](filtering.md#filtering-edge--fn-family-prewitt_jacobian),
+  [`scharr_5x5_jacobian`](filtering.md#filtering-edge--fn-family-scharr_5x5_jacobian) and [`farid_simoncelli_jacobian`](filtering.md#filtering-edge--fn-family-farid_simoncelli_jacobian) apply the 2D
+  kernels to each channel of an image with several channels, such as a
+  colour image.
 
 Each kernel differences the samples on either side of the centre along one
 axis and smooths those differences across the other axes, so they respond
@@ -693,12 +1008,22 @@ edge strength and it points across the edge, from low values to high ones.
 <h3 id="filtering-edge-samples-and-spacing">Samples and spacing</h3>
 
 
-The 2D functions take the 3×3 block around a point `p` as three rows.
+Most 2D functions take the 3×3 block around a point `p` as three rows.
 `row_minus` holds the samples at `p` minus `spacing.y` along y,
 `row_centre` those level with `p`, and `row_plus` those at `p` plus
 `spacing.y`. Within each row, component `x` is the sample at `p` minus
 `spacing.x` along x, `y` the sample level with `p`, and `z` the sample at
 `p` plus `spacing.x`. The sample at `p` itself, `row_centre.y`, doesn't
+affect the result.
+
+The functions for images with several channels take the same three rows,
+each as an array of three vectors. Elements `0`, `1` and `2` stand for
+components `x`, `y` and `z` above, and each vector holds one sample's
+channels.
+
+The 5×5 functions take their block as one array of rows.
+`rows[j][i]` is the sample at `p` plus `(i - 2) * spacing.x` along x and
+`(j - 2) * spacing.y` along y. The sample at `p`, `rows[2][2]`, doesn't
 affect the result.
 
 The 3D functions take the 3×3×3 block as three slices, each a 3×3 block of
@@ -722,8 +1047,8 @@ texel. Every component must be positive.
 
 
 At the edge of a grid, choose the samples to pass yourself, for example
-with the index modes in `memory::stride`. They give different results at
-the border:
+with the index modes in `memory::stride`. For 3×3 and 3×3×3 blocks, they
+give different results at the border:
 
 - [`clamp_index`](memory.md#memory-stride--fn-family-clamp_index) repeats the edge
   sample. A missing column then takes the centre column's values, so each
@@ -742,6 +1067,10 @@ sample as [`clamp_index`](memory.md#memory-stride--fn-family-clamp_index). So
 `mirror_index`, which matches SciPy's default `reflect` border, gives the
 `clamp_index` results above.
 
+A 5×5 block reaches two samples past the edge, so all three modes can give
+different results. At the border itself, `reflect_index` still makes the
+component across that border zero.
+
 
 <h3 id="filtering-edge-accuracy">Accuracy</h3>
 
@@ -750,6 +1079,9 @@ Every kernel is scaled so that it returns the true gradient, up to `f32`
 rounding, for fields that are quadratic in the position. For other fields
 the kernels differ from each other and from the central difference, and
 the error shrinks with the square of `spacing`.
+
+Other libraries scale their kernels differently. A threshold chosen for
+scikit-image's edge filters, for example, doesn't carry over unchanged.
 
 Each difference subtracts nearby samples, so its rounding error is relative
 to the samples. When the samples are large and nearly
@@ -792,11 +1124,149 @@ For a volume, load the three rows at each of `z - 1`, `z` and `z + 1` the
 same way, and pass each group as a slice such as
 `array(row_minus, row_centre, row_plus)` to [`sobel_gradient_3d`](filtering.md#filtering-edge--fn-sobel_gradient_3d).
 
+
+<h3 id="filtering-edge-colour-edges">Colour edges</h3>
+
+
+Two colours can be equally bright, so an edge between them can vanish from
+a brightness image. The per-channel functions keep it. They return a matrix
+whose first column is the x derivative of every channel and whose second
+column is the y derivative.
+
+This returns a single edge strength from that matrix: the fastest rate at
+which the colour changes in any direction.
+
+```wesl
+import nibe_gpu::linalg::matrix::symmetric_eigenvalues_2x2;
+
+fn colour_edge_strength(jacobian: mat2x3f) -> f32 {
+    let xx = dot(jacobian[0], jacobian[0]);
+    let xy = dot(jacobian[0], jacobian[1]);
+    let yy = dot(jacobian[1], jacobian[1]);
+    return sqrt(max(symmetric_eigenvalues_2x2(vec3f(xx, xy, yy)).y, 0.0));
+}
+```
+
+Other ways of combining the channels give different numbers, so choose
+thresholds for the one you use.
+
+<div id="filtering-edge--fn-farid_simoncelli_gradient_2d"></div>
+
+### farid_simoncelli_gradient_2d
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L723" title="View the first implementation of farid_simoncelli_gradient_2d on GitHub">Source</a></p>
+
+Returns the Farid–Simoncelli estimate of the gradient of a 2D scalar field
+at the centre of a 5×5 block of samples.
+
+Prefer [`scharr_5x5_gradient_2d`](filtering.md#filtering-edge--fn-scharr_5x5_gradient_2d), which takes the same samples and gives a
+more accurate direction, unless you need to match this kernel. For sine
+waves with equal spacing on both axes and at least 4 samples per
+wavelength, this one's direction is within 0.2° of the true one.
+
+The wide block blurs fine detail, which shortens the gradient. For a sine
+wave along an axis with 8 samples per wavelength, the result is 0.78 times
+the true length.
+
+`rows[j][i]` is the sample at `p` plus `(i - 2) * spacing.x` along x and
+`(j - 2) * spacing.y` along y. `rows[2][2]` doesn't affect the result.
+
+Each component differences the samples 1 and 2 steps either side of `p`
+along its axis with weights 0.27898 and 0.11051. It then smooths those
+differences along the other axis with weights 0.037659, 0.249153, 0.426376,
+0.249153 and 0.037659, and divides by that component of `spacing`.
+
+Farid and Simoncelli published two 5-sample sets. This is the one designed
+for first derivatives alone, not the one designed together with a second
+derivative. Its published derivative weights are slightly smaller, so the
+published kernel's response is about `0.9918 * spacing` times this result.
+Divide a threshold for that response by `0.9918 * spacing` to use it here.
+
+Both components of `spacing` must be positive.
+
+<div class="nibe-variants" data-family="farid_simoncelli_gradient_2d" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::edge::farid_simoncelli_gradient_2d">
+
+#### `nibe_gpu::filtering::edge::farid_simoncelli_gradient_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L723" title="View farid_simoncelli_gradient_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn farid_simoncelli_gradient_2d(rows: array<array<f32, 5>, 5>, spacing: vec2f) -> vec2f
+```
+
+</div>
+
+</div>
+
+<div id="filtering-edge--fn-family-farid_simoncelli_jacobian"></div>
+
+### farid_simoncelli_jacobian
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L1099" title="View the first implementation of farid_simoncelli_jacobian on GitHub">Source</a></p>
+
+Returns the Farid–Simoncelli estimate of the gradient of every channel of a
+2D image at the centre of a 5×5 block of samples.
+
+Column `0` of the result is the derivative of every channel along x, and
+column `1` the derivative along y. Each channel gets the gradient that
+[`farid_simoncelli_gradient_2d`](filtering.md#filtering-edge--fn-farid_simoncelli_gradient_2d) gives for it alone, up to rounding.
+
+`rows[j][i]` is the sample at `p` plus `(i - 2) * spacing.x` along x and
+`(j - 2) * spacing.y` along y. `rows[2][2]` doesn't affect the result.
+
+Both components of `spacing` must be positive.
+
+<div class="nibe-variants" data-family="farid_simoncelli_jacobian" data-axes="type">
+
+<div class="nibe-variant" id="filtering-edge--fn-farid_simoncelli_jacobian_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::farid_simoncelli_jacobian_vec2f">
+
+#### `nibe_gpu::filtering::edge::farid_simoncelli_jacobian_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L1099" title="View farid_simoncelli_jacobian_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn farid_simoncelli_jacobian_vec2f(rows: array<array<vec2f, 5>, 5>, spacing: vec2f) -> mat2x2f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-farid_simoncelli_jacobian_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::farid_simoncelli_jacobian_vec3f">
+
+#### `nibe_gpu::filtering::edge::farid_simoncelli_jacobian_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L1126" title="View farid_simoncelli_jacobian_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn farid_simoncelli_jacobian_vec3f(rows: array<array<vec3f, 5>, 5>, spacing: vec2f) -> mat2x3f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-farid_simoncelli_jacobian_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::edge::farid_simoncelli_jacobian_vec4f">
+
+#### `nibe_gpu::filtering::edge::farid_simoncelli_jacobian_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L1153" title="View farid_simoncelli_jacobian_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn farid_simoncelli_jacobian_vec4f(rows: array<array<vec4f, 5>, 5>, spacing: vec2f) -> mat2x4f
+```
+
+</div>
+
+</div>
+
 <div id="filtering-edge--fn-prewitt_gradient_2d"></div>
 
 ### prewitt_gradient_2d
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L214" title="View the first implementation of prewitt_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L277" title="View the first implementation of prewitt_gradient_2d on GitHub">Source</a></p>
 
 Returns the Prewitt estimate of the gradient of a 2D scalar field at the
 centre of a 3×3 block of samples.
@@ -823,7 +1293,7 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::filtering::edge::prewitt_gradient_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L214" title="View prewitt_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L277" title="View prewitt_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -834,11 +1304,182 @@ public fn prewitt_gradient_2d(row_minus: vec3f, row_centre: vec3f, row_plus: vec
 
 </div>
 
+<div id="filtering-edge--fn-family-prewitt_jacobian"></div>
+
+### prewitt_jacobian
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L939" title="View the first implementation of prewitt_jacobian on GitHub">Source</a></p>
+
+Returns the Prewitt estimate of the gradient of every channel of a 2D image
+at the centre of a 3×3 block of samples.
+
+Column `0` of the result is the derivative of every channel along x, and
+column `1` the derivative along y. Each channel gets the gradient that
+[`prewitt_gradient_2d`](filtering.md#filtering-edge--fn-prewitt_gradient_2d) gives for it alone.
+
+`row_minus`, `row_centre` and `row_plus` are the rows at `p - spacing.y`,
+`p` and `p + spacing.y`. Their elements `0`, `1` and `2` are the samples at
+`p - spacing.x`, `p` and `p + spacing.x` along x. `row_centre[1]` doesn't
+affect the result.
+
+Both components of `spacing` must be positive.
+
+<div class="nibe-variants" data-family="prewitt_jacobian" data-axes="type">
+
+<div class="nibe-variant" id="filtering-edge--fn-prewitt_jacobian_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::prewitt_jacobian_vec2f">
+
+#### `nibe_gpu::filtering::edge::prewitt_jacobian_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L939" title="View prewitt_jacobian_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn prewitt_jacobian_vec2f(row_minus: array<vec2f, 3>, row_centre: array<vec2f, 3>, row_plus: array<vec2f, 3>, spacing: vec2f) -> mat2x2f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-prewitt_jacobian_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::prewitt_jacobian_vec3f">
+
+#### `nibe_gpu::filtering::edge::prewitt_jacobian_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L973" title="View prewitt_jacobian_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn prewitt_jacobian_vec3f(row_minus: array<vec3f, 3>, row_centre: array<vec3f, 3>, row_plus: array<vec3f, 3>, spacing: vec2f) -> mat2x3f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-prewitt_jacobian_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::edge::prewitt_jacobian_vec4f">
+
+#### `nibe_gpu::filtering::edge::prewitt_jacobian_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L1004" title="View prewitt_jacobian_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn prewitt_jacobian_vec4f(row_minus: array<vec4f, 3>, row_centre: array<vec4f, 3>, row_plus: array<vec4f, 3>, spacing: vec2f) -> mat2x4f
+```
+
+</div>
+
+</div>
+
+<div id="filtering-edge--fn-scharr_5x5_gradient_2d"></div>
+
+### scharr_5x5_gradient_2d
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L689" title="View the first implementation of scharr_5x5_gradient_2d on GitHub">Source</a></p>
+
+Returns an estimate of the gradient of a 2D scalar field at the centre of a
+5×5 block of samples, from Scharr's 5×5 kernel.
+
+Use it when the gradient's direction matters more than its cost, such as
+for orientation histograms or optical flow. For sine waves with equal
+spacing on both axes and at least 4 samples per wavelength, the direction
+is within 0.02° of the true one, against 0.2° for
+[`farid_simoncelli_gradient_2d`](filtering.md#filtering-edge--fn-farid_simoncelli_gradient_2d), 0.4° for [`scharr_gradient_2d`](filtering.md#filtering-edge--fn-scharr_gradient_2d) and 3.3°
+for [`sobel_gradient_2d`](filtering.md#filtering-edge--fn-sobel_gradient_2d).
+
+The wider block blurs fine detail more, which shortens the gradient. For a
+sine wave along an axis with 8 samples per wavelength, the result is 0.81
+times the true length, against 0.90 for the 3×3 kernels.
+
+`rows[j][i]` is the sample at `p` plus `(i - 2) * spacing.x` along x and
+`(j - 2) * spacing.y` along y. `rows[2][2]` doesn't affect the result.
+
+Each component differences the samples 1 and 2 steps either side of `p`
+along its axis with weights 0.33276 and 0.08362. It then smooths those
+differences along the other axis with weights 0.0233, 0.2415, 0.4704,
+0.2415 and 0.0233, and divides by that component of `spacing`.
+
+Both components of `spacing` must be positive.
+
+<div class="nibe-variants" data-family="scharr_5x5_gradient_2d" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::edge::scharr_5x5_gradient_2d">
+
+#### `nibe_gpu::filtering::edge::scharr_5x5_gradient_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L689" title="View scharr_5x5_gradient_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn scharr_5x5_gradient_2d(rows: array<array<f32, 5>, 5>, spacing: vec2f) -> vec2f
+```
+
+</div>
+
+</div>
+
+<div id="filtering-edge--fn-family-scharr_5x5_jacobian"></div>
+
+### scharr_5x5_jacobian
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L1033" title="View the first implementation of scharr_5x5_jacobian on GitHub">Source</a></p>
+
+Returns the Scharr 5×5 estimate of the gradient of every channel of a
+2D image at the centre of a 5×5 block of samples.
+
+Column `0` of the result is the derivative of every channel along x, and
+column `1` the derivative along y. Each channel gets the gradient that
+[`scharr_5x5_gradient_2d`](filtering.md#filtering-edge--fn-scharr_5x5_gradient_2d) gives for it alone, up to rounding.
+
+`rows[j][i]` is the sample at `p` plus `(i - 2) * spacing.x` along x and
+`(j - 2) * spacing.y` along y. `rows[2][2]` doesn't affect the result.
+
+Both components of `spacing` must be positive.
+
+<div class="nibe-variants" data-family="scharr_5x5_jacobian" data-axes="type">
+
+<div class="nibe-variant" id="filtering-edge--fn-scharr_5x5_jacobian_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::scharr_5x5_jacobian_vec2f">
+
+#### `nibe_gpu::filtering::edge::scharr_5x5_jacobian_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L1033" title="View scharr_5x5_jacobian_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn scharr_5x5_jacobian_vec2f(rows: array<array<vec2f, 5>, 5>, spacing: vec2f) -> mat2x2f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-scharr_5x5_jacobian_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::scharr_5x5_jacobian_vec3f">
+
+#### `nibe_gpu::filtering::edge::scharr_5x5_jacobian_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L1055" title="View scharr_5x5_jacobian_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn scharr_5x5_jacobian_vec3f(rows: array<array<vec3f, 5>, 5>, spacing: vec2f) -> mat2x3f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-scharr_5x5_jacobian_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::edge::scharr_5x5_jacobian_vec4f">
+
+#### `nibe_gpu::filtering::edge::scharr_5x5_jacobian_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L1077" title="View scharr_5x5_jacobian_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn scharr_5x5_jacobian_vec4f(rows: array<array<vec4f, 5>, 5>, spacing: vec2f) -> mat2x4f
+```
+
+</div>
+
+</div>
+
 <div id="filtering-edge--fn-family-scharr_gradient"></div>
 
 ### scharr_gradient
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L178" title="View the first implementation of scharr_gradient on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L241" title="View the first implementation of scharr_gradient on GitHub">Source</a></p>
 
 Every component of `spacing` must be positive.
 
@@ -848,7 +1489,7 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L178" title="View scharr_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L241" title="View scharr_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -878,7 +1519,7 @@ Divide a threshold for that response by `32 * spacing` to use it here.
 
 #### `nibe_gpu::filtering::edge::scharr_gradient_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L341" title="View scharr_gradient_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L404" title="View scharr_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -910,11 +1551,123 @@ Divide a threshold for that response by `512 * spacing` to use it here.
 
 </div>
 
+<div id="filtering-edge--fn-scharr_gradient_optimised_3d"></div>
+
+### scharr_gradient_optimised_3d
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L440" title="View the first implementation of scharr_gradient_optimised_3d on GitHub">Source</a></p>
+
+Returns an estimate of the gradient of a 3D scalar field at the centre of
+a 3×3×3 block of samples, from a Scharr kernel whose weights are chosen to
+keep the gradient's direction accurate in 3D.
+
+The integer weights match Scharr's optimised 3×3×3 filter to about $`1 \times 10^{-4}`$.
+
+Prefer this to [`scharr_gradient_3d`](filtering.md#filtering-edge--fn-scharr_gradient_3d) when the direction matters most, such
+as for the shading normals of a volume. For sine waves with equal spacing
+on every axis and at least 4 samples per wavelength, the direction is
+within 0.3° of the true one, against 0.4° for [`scharr_gradient_3d`](filtering.md#filtering-edge--fn-scharr_gradient_3d) and
+3.7° for [`sobel_gradient_3d`](filtering.md#filtering-edge--fn-sobel_gradient_3d). For waves with fewer than about 3.3 samples
+per wavelength, [`scharr_gradient_3d`](filtering.md#filtering-edge--fn-scharr_gradient_3d) is usually closer.
+
+`slice_minus`, `slice_centre` and `slice_plus` are the slices at
+`p - spacing.z`, `p` and `p + spacing.z`. Elements `0`, `1` and `2` of each
+slice are the rows at `p - spacing.y`, `p` and `p + spacing.y`, and their
+components `x`, `y` and `z` are the samples at `p - spacing.x`, `p` and
+`p + spacing.x` along x. `slice_centre[1].y` doesn't affect the result.
+
+Each component differences the samples on either side of `p` along its
+axis, weights those differences by the products of 9, 31 and 9 along each
+of the other two axes, and divides the sum by 4802 times that component of
+`spacing`.
+
+Every component of `spacing` must be positive.
+
+<div class="nibe-variants" data-family="scharr_gradient_optimised_3d" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::edge::scharr_gradient_optimised_3d">
+
+#### `nibe_gpu::filtering::edge::scharr_gradient_optimised_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L440" title="View scharr_gradient_optimised_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn scharr_gradient_optimised_3d(slice_minus: array<vec3f, 3>, slice_centre: array<vec3f, 3>, slice_plus: array<vec3f, 3>, spacing: vec3f) -> vec3f
+```
+
+</div>
+
+</div>
+
+<div id="filtering-edge--fn-family-scharr_jacobian"></div>
+
+### scharr_jacobian
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L843" title="View the first implementation of scharr_jacobian on GitHub">Source</a></p>
+
+Returns the Scharr estimate of the gradient of every channel of a 2D image
+at the centre of a 3×3 block of samples.
+
+Column `0` of the result is the derivative of every channel along x, and
+column `1` the derivative along y. Each channel gets the gradient that
+[`scharr_gradient_2d`](filtering.md#filtering-edge--fn-scharr_gradient_2d) gives for it alone.
+
+`row_minus`, `row_centre` and `row_plus` are the rows at `p - spacing.y`,
+`p` and `p + spacing.y`. Their elements `0`, `1` and `2` are the samples at
+`p - spacing.x`, `p` and `p + spacing.x` along x. `row_centre[1]` doesn't
+affect the result.
+
+Both components of `spacing` must be positive.
+
+<div class="nibe-variants" data-family="scharr_jacobian" data-axes="type">
+
+<div class="nibe-variant" id="filtering-edge--fn-scharr_jacobian_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::scharr_jacobian_vec2f">
+
+#### `nibe_gpu::filtering::edge::scharr_jacobian_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L843" title="View scharr_jacobian_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn scharr_jacobian_vec2f(row_minus: array<vec2f, 3>, row_centre: array<vec2f, 3>, row_plus: array<vec2f, 3>, spacing: vec2f) -> mat2x2f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-scharr_jacobian_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::scharr_jacobian_vec3f">
+
+#### `nibe_gpu::filtering::edge::scharr_jacobian_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L877" title="View scharr_jacobian_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn scharr_jacobian_vec3f(row_minus: array<vec3f, 3>, row_centre: array<vec3f, 3>, row_plus: array<vec3f, 3>, spacing: vec2f) -> mat2x3f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-scharr_jacobian_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::edge::scharr_jacobian_vec4f">
+
+#### `nibe_gpu::filtering::edge::scharr_jacobian_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L908" title="View scharr_jacobian_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn scharr_jacobian_vec4f(row_minus: array<vec4f, 3>, row_centre: array<vec4f, 3>, row_plus: array<vec4f, 3>, spacing: vec2f) -> mat2x4f
+```
+
+</div>
+
+</div>
+
 <div id="filtering-edge--fn-family-sobel_gradient"></div>
 
 ### sobel_gradient
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L139" title="View the first implementation of sobel_gradient on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L202" title="View the first implementation of sobel_gradient on GitHub">Source</a></p>
 
 Every component of `spacing` must be positive.
 
@@ -924,7 +1677,7 @@ Every component of `spacing` must be positive.
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L139" title="View sobel_gradient_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L202" title="View sobel_gradient_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -954,7 +1707,7 @@ Divide a threshold for that response by `8 * spacing` to use it here.
 
 #### `nibe_gpu::filtering::edge::sobel_gradient_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L305" title="View sobel_gradient_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L368" title="View sobel_gradient_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -983,6 +1736,836 @@ one-dimensional filters: it weights each 3×3 face of differences 1 at the
 corners, 3 at the edges and 6 at the centre, where this one uses 1, 2 and
 4. ITK uses it up to version 5.4, and later with its legacy coefficients.
 Thresholds carried over from those libraries won't match this result.
+
+</div>
+
+</div>
+
+<div id="filtering-edge--fn-family-sobel_jacobian"></div>
+
+### sobel_jacobian
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L747" title="View the first implementation of sobel_jacobian on GitHub">Source</a></p>
+
+Returns the Sobel estimate of the gradient of every channel of a 2D image
+at the centre of a 3×3 block of samples.
+
+Column `0` of the result is the derivative of every channel along x, and
+column `1` the derivative along y. Each channel gets the gradient that
+[`sobel_gradient_2d`](filtering.md#filtering-edge--fn-sobel_gradient_2d) gives for it alone.
+
+`row_minus`, `row_centre` and `row_plus` are the rows at `p - spacing.y`,
+`p` and `p + spacing.y`. Their elements `0`, `1` and `2` are the samples at
+`p - spacing.x`, `p` and `p + spacing.x` along x. `row_centre[1]` doesn't
+affect the result.
+
+Both components of `spacing` must be positive.
+
+<div class="nibe-variants" data-family="sobel_jacobian" data-axes="type">
+
+<div class="nibe-variant" id="filtering-edge--fn-sobel_jacobian_vec2f" data-type="vec2f" data-qualified-name="nibe_gpu::filtering::edge::sobel_jacobian_vec2f">
+
+#### `nibe_gpu::filtering::edge::sobel_jacobian_vec2f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L747" title="View sobel_jacobian_vec2f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sobel_jacobian_vec2f(row_minus: array<vec2f, 3>, row_centre: array<vec2f, 3>, row_plus: array<vec2f, 3>, spacing: vec2f) -> mat2x2f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-sobel_jacobian_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::filtering::edge::sobel_jacobian_vec3f">
+
+#### `nibe_gpu::filtering::edge::sobel_jacobian_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L781" title="View sobel_jacobian_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sobel_jacobian_vec3f(row_minus: array<vec3f, 3>, row_centre: array<vec3f, 3>, row_plus: array<vec3f, 3>, spacing: vec2f) -> mat2x3f
+```
+
+</div>
+
+<div class="nibe-variant" id="filtering-edge--fn-sobel_jacobian_vec4f" data-type="vec4f" data-qualified-name="nibe_gpu::filtering::edge::sobel_jacobian_vec4f">
+
+#### `nibe_gpu::filtering::edge::sobel_jacobian_vec4f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/edge.wesl#L812" title="View sobel_jacobian_vec4f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn sobel_jacobian_vec4f(row_minus: array<vec4f, 3>, row_centre: array<vec4f, 3>, row_plus: array<vec4f, 3>, spacing: vec2f) -> mat2x4f
+```
+
+</div>
+
+</div>
+
+## Module `filtering/gaussian`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl" title="View shaders/filtering/gaussian.wesl on GitHub">Source</a></p>
+
+Gaussian blur of any width for images, volumes and samples you load
+yourself.
+
+For a small fixed blur, the
+[seven-tap binomial passes](filtering.md#filtering-texture--fn-family-binomial7_x) are
+close to a Gaussian with a standard deviation of 1.22 and cost seven loads.
+
+
+<h3 id="filtering-gaussian-blurring-a-texture">Blurring a texture</h3>
+
+
+Run one pass per axis, each reading the previous pass's output and writing
+to a separate texture. The bindings, dispatch sizes and formats are the same
+as for the [binomial passes](../tutorial/texture_filtering.md). For colour
+images use linear values and premultiply by alpha before blurring.
+
+This horizontal pass writes a temporary image the same size as `src`. For
+the vertical pass bind the temporary image as `src` and use
+[`gaussian_blur_y_2d`](filtering.md#filtering-gaussian--fn-gaussian_blur_y_2d). For volumes add a third pass along Z.
+
+```wesl
+import nibe_gpu::filtering::gaussian::gaussian_blur_x_2d;
+
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var dst: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(2) var<uniform> sigma: f32;
+
+@compute @workgroup_size(8, 8)
+fn horizontal(@builtin(global_invocation_id) id: vec3u) {
+    if any(id.xy >= textureDimensions(src)) { return; }
+    textureStore(dst, id.xy, gaussian_blur_x_2d(src, vec2i(id.xy), 0u, sigma));
+}
+```
+
+
+<h3 id="filtering-gaussian-choosing-a-width">Choosing a width</h3>
+
+
+`sigma` is the standard deviation of the blur, in texels or samples. Each
+pass uses the samples up to `ceil(3 * sigma)` steps away on either side,
+called the radius, and scales their weights to sum to one.
+
+- From `0.6` up to the maximum, the actual standard deviation of the weights
+  is at most 1.3% below `sigma`.
+- Under `0.6` the grid is too coarse to follow the curve, and the blur is
+  weaker than `sigma` suggests. The actual standard deviation is about 7%
+  low at `0.5`, 29% low at `0.4` and 71% low at `0.3`.
+- At `0.16` and below, including zero and negative values, there is no blur.
+  The neighbours' weights would be too small to affect an `f32`.
+- Above [`gaussian_max_sigma`](filtering.md#filtering-gaussian--const-gaussian_max_sigma), the blur stays at that width.
+
+You can animate `sigma`. Each time the radius grows by one, the result moves
+by at most about 0.1% of the difference between the largest and smallest
+sample in reach.
+
+For speed, blur a smaller mip level well before `sigma` reaches the maximum,
+where each pass loads 193 texels per result. Each level halves the `sigma`
+needed.
+
+Repeated blurs also add up. Away from the edges, blurs whose actual standard
+deviations are $`s_1`$ and $`s_2`$ combine to $`\sqrt{s_1^2 + s_2^2}`$.
+
+
+<h3 id="filtering-gaussian-weighing-your-own-samples">Weighing your own samples</h3>
+
+
+Use [`gaussian_kernel`](filtering.md#filtering-gaussian--fn-gaussian_kernel) and [`gaussian_weight`](filtering.md#filtering-gaussian--fn-gaussian_weight) to blur a buffer, or a
+texture with another edge rule. This blurs a row of an image whose left and
+right edges join:
+
+```wesl
+import nibe_gpu::filtering::gaussian::{gaussian_kernel, gaussian_weight};
+import nibe_gpu::sampling::load::load_wrapped_2d_f32;
+
+fn blur_wrapped_x(src: texture_2d<f32>, p: vec2i, level: u32, sigma: f32) -> vec4f {
+    let kernel = gaussian_kernel(sigma);
+    var sum = vec4f(0.0);
+    for (var i = -kernel.radius; i <= kernel.radius; i++) {
+        let texel = load_wrapped_2d_f32(src, p + vec2i(i, 0), level);
+        sum += gaussian_weight(kernel, i) * texel;
+    }
+    return sum;
+}
+```
+
+To leave out missing samples, also add up the weights you use and divide by
+that total.
+
+### Constants
+
+Module: `nibe_gpu::filtering::gaussian`
+
+<div id="filtering-gaussian--const-gaussian_max_sigma"></div>
+
+#### `gaussian_max_sigma`
+
+```wgsl
+public const gaussian_max_sigma: f32 = 32.0;
+```
+
+The largest standard deviation the functions in this module use. A larger
+`sigma` gives the same result as this one, with a radius of 96.
+
+<div id="filtering-gaussian--struct-gaussiankernel"></div>
+
+### GaussianKernel
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L99" title="View the first implementation of GaussianKernel on GitHub">Source</a></p>
+
+The weights of a Gaussian blur. Create it with [`gaussian_kernel`](filtering.md#filtering-gaussian--fn-gaussian_kernel) and read
+the weights with [`gaussian_weight`](filtering.md#filtering-gaussian--fn-gaussian_weight).
+
+<div class="nibe-variants" data-family="GaussianKernel" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::gaussian::GaussianKernel">
+
+#### `nibe_gpu::filtering::gaussian::GaussianKernel`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L99" title="View GaussianKernel on GitHub">Source</a></p>
+
+```wgsl
+public struct GaussianKernel {
+    radius: i32,
+    falloff: f32,
+    scale: f32,
+}
+```
+
+Fields:
+
+- `radius: i32`
+
+  How many samples to use on each side of the centre, from 0 to 96. The
+  kernel covers the offsets from `-radius` to `radius`.
+
+- `falloff: f32`
+
+  The rate at which the weights fall with the square of the offset:
+  $`1 / (2 \sigma^2)`$.
+
+- `scale: f32`
+
+  The weight of the centre sample.
+
+</div>
+
+</div>
+
+<div id="filtering-gaussian--fn-family-gaussian_blur_x"></div>
+
+### gaussian_blur_x
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L177" title="View the first implementation of gaussian_blur_x on GitHub">Source</a></p>
+
+Returns the Gaussian blur along the x axis at texel `coord`, with
+standard deviation `sigma` in texels of mip level `level`.
+
+Each channel is filtered independently. Samples beyond either edge repeat
+the nearest edge texel, even on an axis shorter than the kernel.
+
+A call loads `2 * radius + 1` texels, with the radius that
+[`gaussian_kernel`](filtering.md#filtering-gaussian--fn-gaussian_kernel) describes: `ceil(3 * sigma)`, up to 96. A `sigma` of
+`0.16` or less gives the texel itself, and a `sigma` above
+[`gaussian_max_sigma`](filtering.md#filtering-gaussian--const-gaussian_max_sigma) counts as that maximum.
+
+Rounding error is at most $`2^{-15}`$ times the largest loaded magnitude in each
+channel, after format conversion.
+
+<div class="nibe-variants" data-family="gaussian_blur_x" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-gaussian--fn-gaussian_blur_x_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::gaussian::gaussian_blur_x_2d">
+
+#### `nibe_gpu::filtering::gaussian::gaussian_blur_x_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L177" title="View gaussian_blur_x_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn gaussian_blur_x_2d(tex: texture_2d<f32>, coord: vec2i, level: u32, sigma: f32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+</div>
+
+<div class="nibe-variant" id="filtering-gaussian--fn-gaussian_blur_x_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::gaussian::gaussian_blur_x_3d">
+
+#### `nibe_gpu::filtering::gaussian::gaussian_blur_x_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L259" title="View gaussian_blur_x_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn gaussian_blur_x_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, sigma: f32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+</div>
+
+</div>
+
+<div id="filtering-gaussian--fn-family-gaussian_blur_y"></div>
+
+### gaussian_blur_y
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L218" title="View the first implementation of gaussian_blur_y on GitHub">Source</a></p>
+
+Returns the Gaussian blur along the y axis at texel `coord`, with
+standard deviation `sigma` in texels of mip level `level`.
+
+Each channel is filtered independently. Samples beyond either edge repeat
+the nearest edge texel, even on an axis shorter than the kernel.
+
+A call loads `2 * radius + 1` texels, with the radius that
+[`gaussian_kernel`](filtering.md#filtering-gaussian--fn-gaussian_kernel) describes: `ceil(3 * sigma)`, up to 96. A `sigma` of
+`0.16` or less gives the texel itself, and a `sigma` above
+[`gaussian_max_sigma`](filtering.md#filtering-gaussian--const-gaussian_max_sigma) counts as that maximum.
+
+Rounding error is at most $`2^{-15}`$ times the largest loaded magnitude in each
+channel, after format conversion.
+
+<div class="nibe-variants" data-family="gaussian_blur_y" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-gaussian--fn-gaussian_blur_y_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::gaussian::gaussian_blur_y_2d">
+
+#### `nibe_gpu::filtering::gaussian::gaussian_blur_y_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L218" title="View gaussian_blur_y_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn gaussian_blur_y_2d(tex: texture_2d<f32>, coord: vec2i, level: u32, sigma: f32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+</div>
+
+<div class="nibe-variant" id="filtering-gaussian--fn-gaussian_blur_y_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::gaussian::gaussian_blur_y_3d">
+
+#### `nibe_gpu::filtering::gaussian::gaussian_blur_y_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L300" title="View gaussian_blur_y_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn gaussian_blur_y_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, sigma: f32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+</div>
+
+</div>
+
+<div id="filtering-gaussian--fn-gaussian_blur_z_3d"></div>
+
+### gaussian_blur_z_3d
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L338" title="View the first implementation of gaussian_blur_z_3d on GitHub">Source</a></p>
+
+Returns the Gaussian blur along the z axis at texel `coord`, with
+standard deviation `sigma` in texels of mip level `level`.
+
+Each channel is filtered independently. Samples beyond either edge repeat
+the nearest edge texel, even on an axis shorter than the kernel.
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler.
+
+A call loads `2 * radius + 1` texels, with the radius that
+[`gaussian_kernel`](filtering.md#filtering-gaussian--fn-gaussian_kernel) describes: `ceil(3 * sigma)`, up to 96. A `sigma` of
+`0.16` or less gives the texel itself, and a `sigma` above
+[`gaussian_max_sigma`](filtering.md#filtering-gaussian--const-gaussian_max_sigma) counts as that maximum.
+
+Rounding error is at most $`2^{-15}`$ times the largest loaded magnitude in each
+channel, after format conversion.
+
+<div class="nibe-variants" data-family="gaussian_blur_z_3d" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::gaussian::gaussian_blur_z_3d">
+
+#### `nibe_gpu::filtering::gaussian::gaussian_blur_z_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L338" title="View gaussian_blur_z_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn gaussian_blur_z_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, sigma: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="filtering-gaussian--fn-gaussian_kernel"></div>
+
+### gaussian_kernel
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L134" title="View the first implementation of gaussian_kernel on GitHub">Source</a></p>
+
+Returns the kernel of a Gaussian blur with standard deviation `sigma`,
+measured in samples.
+
+The radius is `ceil(3 * sigma)`, and may be one larger when `3 * sigma` is
+within rounding of a whole number. A `sigma` of `0.16` or less, including
+zero and negative values, gives a radius of zero and a single weight of one.
+A `sigma` above [`gaussian_max_sigma`](filtering.md#filtering-gaussian--const-gaussian_max_sigma) counts as that maximum.
+
+This adds up all the weights, so call it once and reuse the result for every
+sample.
+
+<div class="nibe-variants" data-family="gaussian_kernel" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::gaussian::gaussian_kernel">
+
+#### `nibe_gpu::filtering::gaussian::gaussian_kernel`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L134" title="View gaussian_kernel on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn gaussian_kernel(sigma: f32) -> GaussianKernel
+```
+
+</div>
+
+</div>
+
+<div id="filtering-gaussian--fn-gaussian_weight"></div>
+
+### gaussian_weight
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L152" title="View the first implementation of gaussian_weight on GitHub">Source</a></p>
+
+Returns the weight of the sample `offset` steps from the centre of `kernel`.
+
+Opposite offsets have the same weight. Offsets beyond `kernel.radius` on
+either side have a weight of zero. The weights from `-kernel.radius` to
+`kernel.radius` sum to one, within $`2^{-16}`$ plus the rounding of your own sum.
+
+<div class="nibe-variants" data-family="gaussian_weight" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::gaussian::gaussian_weight">
+
+#### `nibe_gpu::filtering::gaussian::gaussian_weight`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/gaussian.wesl#L152" title="View gaussian_weight on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn gaussian_weight(kernel: GaussianKernel, offset: i32) -> f32
+```
+
+</div>
+
+</div>
+
+## Module `filtering/morphology`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl" title="View shaders/filtering/morphology.wesl on GitHub">Source</a></p>
+
+Grow or shrink the bright areas of an image or volume.
+
+Dilation replaces each texel with the largest value in a window around it,
+so bright areas grow. Erosion takes the smallest value, so they shrink. Use
+them to widen or trim a mask, or combine them to remove specks and fill
+holes.
+
+
+<h3 id="filtering-morphology-running-the-passes">Running the passes</h3>
+
+
+The window is a square or cube reaching `radius` texels to each side. Run one
+pass per axis, in any order, each reading the previous pass's output and
+writing to a separate texture. The result is exactly that of the whole
+window. The bindings and dispatch sizes are the same as for the
+[blur passes](../tutorial/texture_filtering.md).
+
+This is the horizontal pass of an erosion with a 5 × 5 window. For the
+vertical pass bind its output as `src` and use [`erode_y_2d`](filtering.md#filtering-morphology--fn-erode_y_2d). For volumes
+add a third pass along Z.
+
+```wesl
+import nibe_gpu::filtering::morphology::erode_x_2d;
+
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var dst: texture_storage_2d<rgba16float, write>;
+
+@compute @workgroup_size(8, 8)
+fn erode_horizontal(@builtin(global_invocation_id) id: vec3u) {
+    if any(id.xy >= textureDimensions(src)) { return; }
+    textureStore(dst, id.xy, erode_x_2d(src, vec2i(id.xy), 0u, 2u));
+}
+```
+
+Repeated passes add up: two erosions with radii 3 and 5 equal one with a
+radius of 8. Use this to go beyond [`morphology_max_radius`](filtering.md#filtering-morphology--const-morphology_max_radius).
+
+
+<h3 id="filtering-morphology-large-windows-with-fewer-loads">Large windows with fewer loads</h3>
+
+
+A pass loads `2 * radius + 1` texels per result. Once you have a result, two
+loads are enough to widen it along the same axis. From a radius of `a`,
+combine the texels `shift` steps to either side, with `max` for a dilation or
+`min` for an erosion. The radius becomes exactly `a + shift`, up to the edges
+too:
+
+```wesl
+import nibe_gpu::sampling::load::load_clamped_2d_f32;
+
+// Widens `dilated`, the output of `dilate_x_2d`, by `shift` texels.
+fn widen_dilation_x(dilated: texture_2d<f32>, p: vec2i, shift: i32) -> vec4f {
+    let before = load_clamped_2d_f32(dilated, p - vec2i(shift, 0), 0u);
+    let after = load_clamped_2d_f32(dilated, p + vec2i(shift, 0), 0u);
+    return max(before, after);
+}
+```
+
+Keep `shift` from `1` to `a`. At `a + 1` the two windows no longer meet, and
+the result misses the texel at `p`.
+
+For a radius of 64, start with a pass of radius 8 and widen it by 8, 16 and
+32. The radius grows from 8 to 16, 32 and 64, with 23 loads per texel in all
+instead of 129. In return, each axis takes four passes instead of one, and
+each pass writes an intermediate texture that the next one reads. Measure
+both on your hardware before choosing.
+
+
+<h3 id="filtering-morphology-removing-specks-and-filling-holes">Removing specks and filling holes</h3>
+
+
+Run an erosion and a dilation with the same radius, finishing every axis of
+the first before starting the second:
+
+| Operation | First | Then | Effect |
+| --- | --- | --- | --- |
+| Opening | erode | dilate | Removes bright areas too small to hold the window. |
+| Closing | dilate | erode | Fills dark areas too small to hold the window. |
+
+In 2D, an opening is four passes: erode X, erode Y, dilate X, dilate Y. Larger
+areas keep their size, but lose any part too narrow for the square window,
+so round and slanted outlines become blocky.
+
+A dilation minus an erosion gives the outlines of the bright areas.
+
+
+<h3 id="filtering-morphology-colour">Colour</h3>
+
+
+Each channel is handled separately, so the result can combine channels from
+different texels into a colour that is not in the image. These functions
+suit masks, heights and distances best.
+
+### Constants
+
+Module: `nibe_gpu::filtering::morphology`
+
+<div id="filtering-morphology--const-morphology_max_radius"></div>
+
+#### `morphology_max_radius`
+
+```wgsl
+public const morphology_max_radius: u32 = 64u;
+```
+
+The largest `radius` the functions in this module use, in texels. A larger
+one gives the same result as this one.
+
+<div id="filtering-morphology--fn-family-dilate_x"></div>
+
+### dilate_x
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L285" title="View the first implementation of dilate_x on GitHub">Source</a></p>
+
+Returns the largest value along the x axis within `radius`
+texels of `coord`, separately for each channel. The window includes `coord`
+and both ends, `2 * radius + 1` texels in all.
+
+Texels beyond either edge are ignored. A `radius` of zero gives the texel
+itself, and a `radius` above [`morphology_max_radius`](filtering.md#filtering-morphology--const-morphology_max_radius) counts as that
+maximum.
+
+<div class="nibe-variants" data-family="dilate_x" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-morphology--fn-dilate_x_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::morphology::dilate_x_2d">
+
+#### `nibe_gpu::filtering::morphology::dilate_x_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L285" title="View dilate_x_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dilate_x_2d(tex: texture_2d<f32>, coord: vec2i, level: u32, radius: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+</div>
+
+<div class="nibe-variant" id="filtering-morphology--fn-dilate_x_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::morphology::dilate_x_3d">
+
+#### `nibe_gpu::filtering::morphology::dilate_x_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L357" title="View dilate_x_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dilate_x_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, radius: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+</div>
+
+</div>
+
+<div id="filtering-morphology--fn-family-dilate_y"></div>
+
+### dilate_y
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L321" title="View the first implementation of dilate_y on GitHub">Source</a></p>
+
+Returns the largest value along the y axis within `radius`
+texels of `coord`, separately for each channel. The window includes `coord`
+and both ends, `2 * radius + 1` texels in all.
+
+Texels beyond either edge are ignored. A `radius` of zero gives the texel
+itself, and a `radius` above [`morphology_max_radius`](filtering.md#filtering-morphology--const-morphology_max_radius) counts as that
+maximum.
+
+<div class="nibe-variants" data-family="dilate_y" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-morphology--fn-dilate_y_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::morphology::dilate_y_2d">
+
+#### `nibe_gpu::filtering::morphology::dilate_y_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L321" title="View dilate_y_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dilate_y_2d(tex: texture_2d<f32>, coord: vec2i, level: u32, radius: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+</div>
+
+<div class="nibe-variant" id="filtering-morphology--fn-dilate_y_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::morphology::dilate_y_3d">
+
+#### `nibe_gpu::filtering::morphology::dilate_y_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L393" title="View dilate_y_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dilate_y_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, radius: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+</div>
+
+</div>
+
+<div id="filtering-morphology--fn-dilate_z_3d"></div>
+
+### dilate_z_3d
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L426" title="View the first implementation of dilate_z_3d on GitHub">Source</a></p>
+
+Returns the largest value along the z axis within `radius`
+texels of `coord`, separately for each channel. The window includes `coord`
+and both ends, `2 * radius + 1` texels in all.
+
+Texels beyond either edge are ignored. A `radius` of zero gives the texel
+itself, and a `radius` above [`morphology_max_radius`](filtering.md#filtering-morphology--const-morphology_max_radius) counts as that
+maximum.
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+<div class="nibe-variants" data-family="dilate_z_3d" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::morphology::dilate_z_3d">
+
+#### `nibe_gpu::filtering::morphology::dilate_z_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L426" title="View dilate_z_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dilate_z_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, radius: u32) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="filtering-morphology--fn-family-erode_x"></div>
+
+### erode_x
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L108" title="View the first implementation of erode_x on GitHub">Source</a></p>
+
+Returns the smallest value along the x axis within `radius`
+texels of `coord`, separately for each channel. The window includes `coord`
+and both ends, `2 * radius + 1` texels in all.
+
+Texels beyond either edge are ignored. A `radius` of zero gives the texel
+itself, and a `radius` above [`morphology_max_radius`](filtering.md#filtering-morphology--const-morphology_max_radius) counts as that
+maximum.
+
+<div class="nibe-variants" data-family="erode_x" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-morphology--fn-erode_x_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::morphology::erode_x_2d">
+
+#### `nibe_gpu::filtering::morphology::erode_x_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L108" title="View erode_x_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn erode_x_2d(tex: texture_2d<f32>, coord: vec2i, level: u32, radius: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+</div>
+
+<div class="nibe-variant" id="filtering-morphology--fn-erode_x_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::morphology::erode_x_3d">
+
+#### `nibe_gpu::filtering::morphology::erode_x_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L180" title="View erode_x_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn erode_x_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, radius: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+</div>
+
+</div>
+
+<div id="filtering-morphology--fn-family-erode_y"></div>
+
+### erode_y
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L144" title="View the first implementation of erode_y on GitHub">Source</a></p>
+
+Returns the smallest value along the y axis within `radius`
+texels of `coord`, separately for each channel. The window includes `coord`
+and both ends, `2 * radius + 1` texels in all.
+
+Texels beyond either edge are ignored. A `radius` of zero gives the texel
+itself, and a `radius` above [`morphology_max_radius`](filtering.md#filtering-morphology--const-morphology_max_radius) counts as that
+maximum.
+
+<div class="nibe-variants" data-family="erode_y" data-axes="dim">
+
+<div class="nibe-variant" id="filtering-morphology--fn-erode_y_2d" data-dim="2d" data-qualified-name="nibe_gpu::filtering::morphology::erode_y_2d">
+
+#### `nibe_gpu::filtering::morphology::erode_y_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L144" title="View erode_y_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn erode_y_2d(tex: texture_2d<f32>, coord: vec2i, level: u32, radius: u32) -> vec4f
+```
+
+Supply a sampled `texture_2d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+</div>
+
+<div class="nibe-variant" id="filtering-morphology--fn-erode_y_3d" data-dim="3d" data-qualified-name="nibe_gpu::filtering::morphology::erode_y_3d">
+
+#### `nibe_gpu::filtering::morphology::erode_y_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L216" title="View erode_y_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn erode_y_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, radius: u32) -> vec4f
+```
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+</div>
+
+</div>
+
+<div id="filtering-morphology--fn-erode_z_3d"></div>
+
+### erode_z_3d
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L249" title="View the first implementation of erode_z_3d on GitHub">Source</a></p>
+
+Returns the smallest value along the z axis within `radius`
+texels of `coord`, separately for each channel. The window includes `coord`
+and both ends, `2 * radius + 1` texels in all.
+
+Texels beyond either edge are ignored. A `radius` of zero gives the texel
+itself, and a `radius` above [`morphology_max_radius`](filtering.md#filtering-morphology--const-morphology_max_radius) counts as that
+maximum.
+
+Supply a sampled `texture_3d<f32>` and an in-bounds coordinate at mip level
+`level` of the bound view. Uses `textureLoad` without a sampler, once for
+each texel in the window. Each channel of the result is exactly one of the
+loaded values.
+
+<div class="nibe-variants" data-family="erode_z_3d" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::filtering::morphology::erode_z_3d">
+
+#### `nibe_gpu::filtering::morphology::erode_z_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/filtering/morphology.wesl#L249" title="View erode_z_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn erode_z_3d(tex: texture_3d<f32>, coord: vec3i, level: u32, radius: u32) -> vec4f
+```
 
 </div>
 

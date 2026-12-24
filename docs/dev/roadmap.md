@@ -103,8 +103,10 @@ can later move to a package of their own.
 - [x] Prepare a [segment](../lib/geom.md#geom-triangle--fn-prepare_triangle_segment)
   once for repeated triangle tests and a [ray](../lib/geom.md#geom-box--fn-family-prepare_box_ray)
   once for repeated box tests. Preserve the conservative ray interval.
-- [ ] Handle ray–triangle edge values that round to zero and bound the
-  error in the hit distance.
+- [x] Test that rays through shared edges and corners of a closed mesh always
+  hit, and [bound the error in the hit distance](../lib/geom.md#geom-triangle--fn-triangle_ray_t_error).
+- [ ] Bound the error in a ray's hit point, for starting a new ray off the
+  surface, and return the box padding a watertight BVH query needs.
 - [x] Test oriented boxes against [frustum corners](../lib/geom.md#geom-frustum--fn-frustum_corners_overlap_oriented_box)
   and add the full [separating-axis test](../lib/geom.md#geom-frustum--fn-frustum_overlaps_oriented_box_sat).
 - [ ] Fit oriented bounding boxes to point sets, minimizing volume or
@@ -120,8 +122,9 @@ can later move to a package of their own.
 - [x] Add conservative [screen bounds for boxes and spheres](../lib/geom.md#module-geomscreen_bounds)
   and [perspective-correct barycentric weights](../lib/geom.md#module-geomscreen_barycentric)
   with screen gradients.
-- [ ] Compare frustum corner accuracy from plane intersections and the
-  inverse clip matrix at narrow fields of view.
+- [x] Compare [frustum corner](../lib/geom.md#geom-frustum--fn-frustum_corners)
+  accuracy from plane intersections and the inverse clip matrix. Plane
+  intersections stay; see the [negative results](negative_results.md#geometry).
 
 ## Textures and grids
 
@@ -141,22 +144,28 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
   with the same boundary modes.
 - [x] Add [depth pyramids](../lib/sampling.md#module-samplingdepth_pyramid) for
   occlusion culling.
-- [ ] Add bicubic filtering with a sampler.
+- [x] Add [bicubic and tricubic filtering](../lib/sampling.md#module-samplingcubic)
+  with a sampler.
 - [ ] Document B-spline prefiltering and evaluate Csébfalvi’s Catmull–Rom
   filter for checkerboard-modulated textures.
-- [ ] Add Farid–Simoncelli filters, optimized 3D Scharr kernels and
-  per-channel gradients.
+- [x] Add [Farid–Simoncelli filters, 5×5 and 3D Scharr kernels and
+  per-channel gradients](../lib/filtering.md#module-filteringedge).
 - [x] [Compare direct and tiled blur passes](ideas/grid-windows-and-convolution.md#measurements)
   on images and volumes. Use direct texture loads for the seven-tap filter.
-- [ ] Add Gaussian and bilateral filters and morphological operations.
+- [x] Add [Gaussian](../lib/filtering.md#module-filteringgaussian) and
+  [bilateral](../lib/filtering.md#module-filteringbilateral) filters and
+  [erosion and dilation](../lib/filtering.md#module-filteringmorphology).
 
 ## Mathematics and signal processing
 
 - [x] Solve [3×3 symmetric positive definite systems](../lib/linalg.md#linalg-matrix--fn-positive_definite_solve_3x3).
-- [ ] Add matrix decompositions, solvers for other small systems and
-  eigenvalue routines.
+- [x] Add [small matrix decompositions and eigenvalue routines](../lib/linalg.md#module-linalgdecomposition)
+  and [solvers for other small systems](../lib/linalg.md#module-linalgsolve).
 - [x] Add [Jacobians, higher-order differences and one-sided differences](../lib/diff.md#module-diffstencil).
-- [ ] Add root finding and numerical integration.
+- [x] Add [polynomial roots](../lib/math.md#module-mathpolynomial),
+  [bracketed root finding](../lib/numerics.md#module-numericsroot_finding),
+  [Gauss–Legendre integration](../lib/numerics.md#module-numericsquadrature) and
+  [time integration steps](../lib/numerics.md#module-numericstime_integration).
 - [x] Add [dense convolution and correlation](../lib/filtering.md#module-filteringconvolution) on sampled images and volumes.
 - [x] Add [Fourier transforms within one workgroup](../tutorial/fft.md), with a
   [packed transform for real samples](../lib/collectives.md#collectives-fft--fn-real_fft).
@@ -186,15 +195,19 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
   and [hemisphere and cone direction sampling](../lib/rand.md#module-randsample)
   with densities.
 - [x] Add [GGX importance sampling](../lib/light.md#module-lightggx_sampling).
-- [ ] Add complete physically based shading models.
+- [x] Add a complete [metallic-roughness material](../lib/light.md#module-lightmetallic_roughness)
+  with evaluation, sampling and densities.
+- [ ] Return the light that rough surfaces lose to multiple scattering, and
+  evaluate bounded sampling of visible normals.
 - [x] Add [Oklab and OKLCh conversions](../lib/colour.md#module-colouroklab)
   and [blend modes and compositing operators](../lib/colour.md#module-colourblend),
   including blends of translucent layers.
 - [x] Add [Hill’s ACES fit and AgX](../lib/colour.md#module-colourtone_map).
 - [x] Add [cosine palettes averaged over an interval](../lib/colour.md#colour-palette--fn-cosine_palette_filtered)
   to reduce aliasing. Past one cycle, a small residual can remain.
-- [ ] Evaluate a cosine palette that fades fully to its centre colour past
-  one cycle per sample.
+- [x] Evaluate a cosine palette that fades fully to its centre colour past
+  one cycle per sample. It was not added; see the
+  [negative results](negative_results.md#colour).
 - [ ] Benchmark faster sRGB conversions.
 - [x] Add exact signed distances for [ellipses](../lib/sdf.md#sdf-primitives--fn-sdf_ellipse),
   [spheroids](../lib/sdf.md#sdf-primitives--fn-sdf_spheroid) and a regular
@@ -210,9 +223,13 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [x] Add [B-splines](../lib/curve.md#module-curvebspline),
   [curvature](../lib/curve.md#module-curvecurvature), [bounding boxes](../lib/curve.md#module-curvebounds)
   and [closest points](../lib/curve.md#module-curveclosest_point) for curves.
+- [x] Add [Gaussian](../lib/curve.md#curve-bezier_patch--fn-bicubic_bezier_patch_gaussian_curvature)
+  and [mean](../lib/curve.md#curve-bezier_patch--fn-bicubic_bezier_patch_mean_curvature)
+  curvature for Bézier patches.
 - [x] Add an [analytic damped spring solver](../lib/animation.md#module-animationspring)
   that stays accurate near critical damping.
-- [ ] Add spline interpolation and skinning.
+- [x] Add [smooth rotation keyframes](../lib/transforms.md#transforms-quaternion--fn-quat_hermite)
+  and [linear and dual quaternion skinning](../lib/animation.md#module-animationskinning).
 - [x] Add [Penner’s elastic easing, back overshoot constants and out-in curves](../lib/animation.md#module-animationpenner).
 
 ## Tooling and tests
@@ -243,8 +260,7 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [ ] Add graph contraction and multilevel coarsening if capped label
   propagation leaves cuts well short of a multilevel partitioner. Decide
   then whether graphs become a package of their own.
-- [ ] Add Gaussian and mean curvature for Bézier patches.
-- [ ] Add second derivatives for 1D value noise and ping-pong and weighted
-  fractal sums.
+- [x] Add [second derivatives for 1D value noise](../lib/noise.md#noise-value--fn-value_noise_second_derivative)
+  and [ping-pong and weighted fractal sums](../lib/noise.md#module-noisefractal).
 
 [Library reference](../lib/README.md) · [Negative results](negative_results.md)

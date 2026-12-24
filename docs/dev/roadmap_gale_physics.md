@@ -90,14 +90,14 @@ Gale should drive additions to Nibe only where they are useful independently of 
 
 | Candidate Nibe module / capability | Proposed additions or extensions | How Gale would use them | Priority |
 |---|---|---|---|
-| `numerics::integration` | Value-level Euler, semi-implicit Euler and midpoint update helpers; reusable integration of sampled derivatives | Particle trajectories, velocity updates and advection without a prescribed particle layout | Early |
+| `numerics::time_integration` | Available: [semi-implicit Euler, Verlet and Runge–Kutta steps](../lib/numerics.md#module-numericstime_integration), with the midpoint method as a one-line recipe. Still to evaluate: reusable integration of sampled derivatives | Particle trajectories, velocity updates and advection without a prescribed particle layout | Early |
 | `animation::spring` / `numerics::ode` | Closed-form damped oscillator updates for underdamped, critically damped and overdamped regimes; constant-target updates with arbitrary initial velocity; stable small-timestep and near-critical evaluation | Grass recovery, secondary motion, frame-rate-independent spring updates and analytical sleeping | Early |
 | `math::float`, `math::vector` | Audit and extend stable exponential increments, safe normalization with explicit fallback, magnitude limiting and robust orthogonal-vector construction where absent | Stable damping, degenerate collision normals and bounded visual motion | Early |
 | `geom::segment`, `geom::triangle`, `geom::sphere`, `geom::box` | Fill gaps in closest-point and distance queries, segment-segment distance, swept AABBs and parametric segment/ray intersections | Capsule interactions, terrain contacts, moving colliders and inexpensive tunnelling mitigation | Early |
 | `sdf::primitives`, `sdf::gradient` | Extend distance-plus-gradient queries with analytical normals for common shapes and explicit handling of singularities; generic rigid-transform evaluation helpers | Fewer repeated SDF evaluations in contact-heavy kernels; consistent normals for particles and vegetation | Early |
 | `spatial::grid`, `spatial::neighbourhood` | Conservative range enumeration, grid traversal and generic bounded-neighbour iteration; caller-managed cell ranges | Bin character colliders by vegetation tile and query nearby particles efficiently | Early / scaling |
 | `noise`, `diff` | Analytical noise derivatives or combined value-gradient evaluation; periodic derivative noise and curl-field helpers where missing | Spatially coherent wind and approximately divergence-free turbulence without repeated finite-difference noise samples | Early / fields |
-| `transforms::quaternion`, `linalg` | Available: [rotation-vector conversions and small-angle-safe updates](../lib/transforms.md#transforms-quaternion--fn-quat_from_rotation_vector) and [shortest-arc rotations](../lib/transforms.md#transforms-quaternion--fn-quat_from_to). Still to evaluate: the rotation vector between two orientations | Orientation updates for debris, branches and strand frames; angular integration policy stays in Gale | Constraints |
+| `transforms::quaternion`, `linalg` | Available: [rotation-vector conversions and small-angle-safe updates](../lib/transforms.md#transforms-quaternion--fn-quat_from_rotation_vector), [shortest-arc rotations](../lib/transforms.md#transforms-quaternion--fn-quat_from_to), and [the rotation vector between two orientations](../lib/transforms.md#transforms-quaternion--fn-quat_rotation_vector_between) | Orientation updates for debris, branches and strand frames; angular integration policy stays in Gale | Constraints |
 | `curve` | Arc-length resampling and robust parallel-transport frame updates, building on existing curve and frame functions | Render ropes, hair and vegetation from sparse simulated control points | Constraints |
 | `collections::csr`, `collectives::segmented` | Generic adjacency construction and traversal helpers, segmented gather/reduction and bounded graph-colouring building blocks where justified | Race-free constraint accumulation and grouping of independent constraints; XPBD scheduling remains Gale-specific | Constraints / scaling |
 | `workgroup` / scratch utilities | Cooperative indexed gathers, reusable tile loading and shared-memory staging patterns where not already available | Workgroup-local constraint islands and repeated local solver iterations | Constraints / fields |
@@ -499,7 +499,7 @@ Two tests decide placement:
 
 | Candidate | Contents | Notes |
 |---|---|---|
-| Integrators | Semi-implicit Euler, Verlet and RK4 steps as pure functions of state and time step | Overlaps with the proposed `numerics::integration` in section 2; decide which domain owns them |
+| Integrators | Semi-implicit Euler, Verlet and RK4 steps as pure functions of state and time step | Now in [`numerics::time_integration`](../lib/numerics.md#module-numericstime_integration); decide whether they stay there |
 | Rigid-body mathematics | Inertia tensors for common shapes, world-space inertia, quaternion integration of angular velocity | Builds on `transforms::quaternion` and `linalg` |
 | Contact representation | A shared contact struct: point, normal, depth and optional feature IDs | Lets any detector feed any solver; feature IDs matter for persistent manifolds, not for SDF contacts |
 | Narrow-phase helpers | Closest points, GJK and EPA, SAT, SDF-versus-point and SDF-versus-sphere queries | Pure-geometry parts may fit better in `geom` or `sdf` under test 1 |
@@ -620,7 +620,7 @@ When matrix hardware becomes available, it should be a speed-up behind the same 
 
 - Should Nibe gain a `physics` domain, or should these building blocks be spread across `numerics`, `geom`, `sdf` and `transforms`?
 - If it does, should its placement rule be the two tests in A.3 (shared algorithms), or interoperability only (shared formats, query interfaces and coupling conventions)?
-- Which domain owns integrators: `numerics::integration` or `physics`?
+- Which domain owns integrators: `numerics`, where they are now, or `physics`?
 - Is a shared contact struct worth standardising before a second solver exists to test it?
 - What narrow-band width and out-of-band policy should the sampled SDF contract specify?
 - Should Gale's solve-step interface be defined now, before a learned stepper exists?

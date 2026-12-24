@@ -1065,6 +1065,1168 @@ public const ln_10 = 2.30258509299404568401799145468436421;
 
 ln(10)
 
+## Module `math/dual`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl" title="View shaders/math/dual.wesl on GitHub">Source</a></p>
+
+Exact derivatives of your own formulas, up to rounding, with
+[dual numbers](https://en.wikipedia.org/wiki/Dual_number). A dual number
+holds a value together with its derivatives. Write a formula with the
+functions here, and its result carries its own gradient. There is no step
+size to choose and nothing to differentiate by hand.
+
+When you can only sample a function and not rewrite it, estimate its
+gradient with
+[`central_gradient_3d`](diff.md#diff-stencil--fn-central_gradient_3d) in
+`nibe_gpu::diff::stencil` instead.
+
+
+<h3 id="math-dual-layout">Layout</h3>
+
+
+A 2D dual number is `vec3f(value, d/dx, d/dy)`, and a 3D one is
+`vec4f(value, d/dx, d/dy, d/dz)`. The `_grad` functions of
+`sdf::gradient`, `noise::gradient` and `noise::value` return the same
+layout, so you can use their results here directly, and pass results from
+here to functions that take that layout.
+
+[`dual_point`](math.md#math-dual--fn-family-dual_point) turns a point into one dual number per coordinate. Use
+[`dual_constant`](math.md#math-dual--fn-family-dual_constant) for a number that does not depend on the point.
+
+This example returns the signed distance to a torus around the y axis,
+with its gradient:
+
+```wesl
+import nibe_gpu::math::dual::{dual_constant_3d, dual_hypot_3d, dual_point_3d};
+
+fn torus(point: vec3f, ring_radius: f32, tube_radius: f32) -> vec4f {
+    let p = dual_point_3d(point);
+    let from_ring = dual_hypot_3d(p[0], p[2]) - dual_constant_3d(ring_radius);
+    return dual_hypot_3d(from_ring, p[1]) - dual_constant_3d(tube_radius);
+}
+```
+
+
+<h3 id="math-dual-moved-and-warped-points">Moved and warped points</h3>
+
+
+To use an existing `_grad` function at a point that you have rotated or
+warped, work out the moved point with dual numbers. Pass its plain
+coordinates, from [`dual_values`](math.md#math-dual--fn-family-dual_values), to the function. Then use
+[`dual_chain_grad`](math.md#math-dual--fn-family-dual_chain_grad) to get derivatives with respect to the original point:
+
+```wesl
+import nibe_gpu::math::dual::{dual_chain_grad_2d, dual_mul_2d, dual_point_2d, dual_values_2d};
+import nibe_gpu::sdf::gradient::sdf_circle_grad;
+
+// A circle bent sideways by the square of its height.
+fn bent_circle(point: vec2f, radius: f32) -> vec3f {
+    let p = dual_point_2d(point);
+    let q = mat2x3f(p[0] + dual_mul_2d(p[1], p[1]), p[1]);
+    return dual_chain_grad_2d(q, sdf_circle_grad(dual_values_2d(q), radius));
+}
+```
+
+
+<h3 id="math-dual-plain-operators">Plain operators</h3>
+
+
+For dual numbers `a` and `b` and an `f32` `s`, these WGSL expressions are
+already correct:
+
+- `a + b`, `a - b` and `-a`.
+- `s * a` and `a / s`.
+- `mix(a, b, s)`. For a weight that depends on the point, use [`dual_mix`](math.md#math-dual--fn-family-dual_mix).
+- `p * transpose(m)`, which applies the matrix `m` to a point `p` from
+  [`dual_point`](math.md#math-dual--fn-family-dual_point), for example to rotate it.
+
+These compile but give wrong derivatives:
+
+- `a + s` also adds `s` to every derivative. Use `a + dual_constant_2d(s)`
+  or its 3D version.
+- `a * b` and `a / b` work component by component. Use [`dual_mul`](math.md#math-dual--fn-family-dual_mul) and
+  [`dual_div`](math.md#math-dual--fn-family-dual_div).
+- WGSL functions such as `sin(a)`, `min(a, b)` and `length(a)` treat the
+  derivatives as more values. Use the versions here, or [`dual_chain`](math.md#math-dual--fn-family-dual_chain) for
+  a function that has none.
+
+
+<h3 id="math-dual-branches-and-rounding">Branches and rounding</h3>
+
+
+You can compare values, as in `if (a.x < b.x)`, and branch on the result.
+The derivatives are those of the branch taken. They do not account for the
+condition changing, so they miss any jump between the branches.
+
+`floor`, `ceil` and `round` have zero slope between their jumps, so treat
+their results as constants. For example,
+`a - dual_constant_2d(floor(a.x))` repeats `a` over each unit interval and
+keeps its derivatives.
+
+
+<h3 id="math-dual-points-with-no-derivative">Points with no derivative</h3>
+
+
+Some functions have points where the value exists but the derivative does
+not. The result there is always finite:
+
+- Where the slope is infinite, the derivatives are zero. This happens in
+  [`dual_sqrt`](math.md#math-dual--fn-family-dual_sqrt) at zero, [`dual_pow`](math.md#math-dual--fn-family-dual_pow) at zero with an exponent between 0
+  and 1, and [`dual_asin`](math.md#math-dual--fn-family-dual_asin) and [`dual_acos`](math.md#math-dual--fn-family-dual_acos) at -1 and 1.
+- Where every direction is equally valid, the derivatives are zero. This
+  happens in [`dual_length`](math.md#math-dual--fn-family-dual_length) and [`dual_hypot`](math.md#math-dual--fn-family-dual_hypot) at zero length, and in
+  [`dual_atan2`](math.md#math-dual--fn-family-dual_atan2) at the origin.
+- Where two smooth pieces meet, the result uses the derivatives of one
+  piece. [`dual_min`](math.md#math-dual--fn-family-dual_min) and [`dual_max`](math.md#math-dual--fn-family-dual_max) use their first argument on a tie,
+  and [`dual_abs`](math.md#math-dual--fn-family-dual_abs) uses the positive side at zero.
+
+[`dual_div`](math.md#math-dual--fn-family-dual_div) by zero and [`dual_log`](math.md#math-dual--fn-family-dual_log) of zero have no value either, so
+those inputs are not allowed.
+
+<div id="math-dual--fn-family-dual_abs"></div>
+
+### dual_abs
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L376" title="View the first implementation of dual_abs on GitHub">Source</a></p>
+
+Returns the absolute value of `a`.
+
+At zero, where the slope changes sign, the result is `a` with its
+derivatives unchanged.
+
+<div class="nibe-variants" data-family="dual_abs" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_abs_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_abs_2d">
+
+#### `nibe_gpu::math::dual::dual_abs_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L376" title="View dual_abs_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_abs_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_abs_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_abs_3d">
+
+#### `nibe_gpu::math::dual::dual_abs_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L724" title="View dual_abs_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_abs_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_acos"></div>
+
+### dual_acos
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L335" title="View the first implementation of dual_acos on GitHub">Source</a></p>
+
+Returns the arccosine of `a` in radians, from 0 to π.
+
+At -1 and 1 the slope is infinite, and the derivatives are zero. An `a.x`
+beyond either end gives the same result as that end.
+
+<div class="nibe-variants" data-family="dual_acos" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_acos_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_acos_2d">
+
+#### `nibe_gpu::math::dual::dual_acos_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L335" title="View dual_acos_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_acos_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_acos_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_acos_3d">
+
+#### `nibe_gpu::math::dual::dual_acos_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L683" title="View dual_acos_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_acos_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_asin"></div>
+
+### dual_asin
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L322" title="View the first implementation of dual_asin on GitHub">Source</a></p>
+
+Returns the arcsine of `a` in radians, from -π/2 to π/2.
+
+At -1 and 1 the slope is infinite, and the derivatives are zero. An `a.x`
+beyond either end gives the same result as that end.
+
+<div class="nibe-variants" data-family="dual_asin" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_asin_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_asin_2d">
+
+#### `nibe_gpu::math::dual::dual_asin_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L322" title="View dual_asin_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_asin_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_asin_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_asin_3d">
+
+#### `nibe_gpu::math::dual::dual_asin_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L670" title="View dual_asin_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_asin_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_atan"></div>
+
+### dual_atan
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L347" title="View the first implementation of dual_atan on GitHub">Source</a></p>
+
+Returns the arctangent of `a` in radians, from -π/2 to π/2.
+
+For the angle of a point, use [`dual_atan2`](math.md#math-dual--fn-family-dual_atan2).
+
+<div class="nibe-variants" data-family="dual_atan" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_atan_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_atan_2d">
+
+#### `nibe_gpu::math::dual::dual_atan_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L347" title="View dual_atan_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_atan_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_atan_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_atan_3d">
+
+#### `nibe_gpu::math::dual::dual_atan_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L695" title="View dual_atan_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_atan_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_atan2"></div>
+
+### dual_atan2
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L363" title="View the first implementation of dual_atan2 on GitHub">Source</a></p>
+
+Returns the angle of the point `(x, y)` from the positive x axis, in
+radians from -π to π. The arguments are in the same order as in WGSL's
+`atan2`, with `y` first.
+
+The angle jumps between π and -π across the negative x axis, where either
+value may be returned. The derivatives do not jump there.
+
+When both values are zero, the angle and the derivatives are zero. The
+derivatives are also zero when `x.x² + y.x²` is below $`2^{-126}`$.
+
+<div class="nibe-variants" data-family="dual_atan2" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_atan2_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_atan2_2d">
+
+#### `nibe_gpu::math::dual::dual_atan2_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L363" title="View dual_atan2_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_atan2_2d(y: vec3f, x: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_atan2_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_atan2_3d">
+
+#### `nibe_gpu::math::dual::dual_atan2_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L711" title="View dual_atan2_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_atan2_3d(y: vec4f, x: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_chain"></div>
+
+### dual_chain
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L175" title="View the first implementation of dual_chain on GitHub">Source</a></p>
+
+Returns `f(a)` for a function `f` of your own, using the chain rule.
+
+<div class="nibe-variants" data-family="dual_chain" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_chain_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_chain_2d">
+
+#### `nibe_gpu::math::dual::dual_chain_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L175" title="View dual_chain_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_chain_2d(a: vec3f, value: f32, derivative: f32) -> vec3f
+```
+
+Pass `f(a.x)` as `value` and the slope of `f` at `a.x` as `derivative`.
+For example, `dual_chain_2d(a, sinh(a.x), cosh(a.x))` is the hyperbolic
+sine of `a`.
+
+For a function of two dual numbers, add one call per argument. Give the
+value to only one of them:
+`dual_chain_2d(a, value, slope_in_a) + dual_chain_2d(b, 0.0, slope_in_b)`.
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_chain_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_chain_3d">
+
+#### `nibe_gpu::math::dual::dual_chain_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L523" title="View dual_chain_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_chain_3d(a: vec4f, value: f32, derivative: f32) -> vec4f
+```
+
+Pass `f(a.x)` as `value` and the slope of `f` at `a.x` as `derivative`.
+For example, `dual_chain_3d(a, sinh(a.x), cosh(a.x))` is the hyperbolic
+sine of `a`.
+
+For a function of two dual numbers, add one call per argument. Give the
+value to only one of them:
+`dual_chain_3d(a, value, slope_in_a) + dual_chain_3d(b, 0.0, slope_in_b)`.
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_chain_grad"></div>
+
+### dual_chain_grad
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L156" title="View the first implementation of dual_chain_grad on GitHub">Source</a></p>
+
+Returns the result of a `_grad` function at the computed point `q`, with
+its derivatives taken with respect to the original point.
+
+`q` holds one dual number per column: coordinates worked out from
+[`dual_point`](math.md#math-dual--fn-family-dual_point), such as a rotated or warped point. `sample` is the
+function's value and gradient at
+[`dual_values(q)`](math.md#math-dual--fn-family-dual_values).
+
+For a function of a single dual number, use [`dual_chain`](math.md#math-dual--fn-family-dual_chain).
+
+<div class="nibe-variants" data-family="dual_chain_grad" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_chain_grad_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_chain_grad_2d">
+
+#### `nibe_gpu::math::dual::dual_chain_grad_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L156" title="View dual_chain_grad_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_chain_grad_2d(q: mat2x3f, sample: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_chain_grad_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_chain_grad_3d">
+
+#### `nibe_gpu::math::dual::dual_chain_grad_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L504" title="View dual_chain_grad_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_chain_grad_3d(q: mat3x4f, sample: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_constant"></div>
+
+### dual_constant
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L115" title="View the first implementation of dual_constant on GitHub">Source</a></p>
+
+Returns `value` as a dual number whose derivatives are all zero: a number
+that does not change as the point moves.
+
+<div class="nibe-variants" data-family="dual_constant" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_constant_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_constant_2d">
+
+#### `nibe_gpu::math::dual::dual_constant_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L115" title="View dual_constant_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_constant_2d(value: f32) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_constant_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_constant_3d">
+
+#### `nibe_gpu::math::dual::dual_constant_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L458" title="View dual_constant_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_constant_3d(value: f32) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_cos"></div>
+
+### dual_cos
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L299" title="View the first implementation of dual_cos on GitHub">Source</a></p>
+
+Returns the cosine of `a`, an angle in radians.
+
+WGSL bounds the error of `sin` and `cos` to $`2^{-11}`$ for angles from -π to π,
+and gives no bound outside that range. The derivatives have that error
+times the derivatives of `a`.
+
+<div class="nibe-variants" data-family="dual_cos" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_cos_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_cos_2d">
+
+#### `nibe_gpu::math::dual::dual_cos_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L299" title="View dual_cos_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_cos_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_cos_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_cos_3d">
+
+#### `nibe_gpu::math::dual::dual_cos_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L647" title="View dual_cos_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_cos_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_div"></div>
+
+### dual_div
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L198" title="View the first implementation of dual_div on GitHub">Source</a></p>
+
+Returns the quotient `a / b`.
+
+`b.x` must be nonzero. The result must stay finite, which a divisor very
+close to zero can prevent: the derivatives grow with `1 / b.x²`.
+
+To divide by a plain `f32`, use `a / s`.
+
+<div class="nibe-variants" data-family="dual_div" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_div_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_div_2d">
+
+#### `nibe_gpu::math::dual::dual_div_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L198" title="View dual_div_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_div_2d(a: vec3f, b: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_div_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_div_3d">
+
+#### `nibe_gpu::math::dual::dual_div_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L546" title="View dual_div_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_div_3d(a: vec4f, b: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_exp"></div>
+
+### dual_exp
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L264" title="View the first implementation of dual_exp on GitHub">Source</a></p>
+
+Returns [`e`](math.md#math-consts--const-e) raised to the power `a`.
+
+`a.x` must be no larger than 88, so that the result stays finite.
+
+<div class="nibe-variants" data-family="dual_exp" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_exp_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_exp_2d">
+
+#### `nibe_gpu::math::dual::dual_exp_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L264" title="View dual_exp_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_exp_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_exp_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_exp_3d">
+
+#### `nibe_gpu::math::dual::dual_exp_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L612" title="View dual_exp_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_exp_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_hypot"></div>
+
+### dual_hypot
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L428" title="View the first implementation of dual_hypot on GitHub">Source</a></p>
+
+Returns `sqrt(a² + b²)`, the length of a vector with components `a` and
+`b`.
+
+At zero length the derivatives are zero. This also happens for lengths
+below about $`4.4 \times 10^{-16}`$, the threshold of
+[`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero).
+
+For a vector with one component per axis, such as a point, use
+[`dual_length`](math.md#math-dual--fn-family-dual_length).
+
+<div class="nibe-variants" data-family="dual_hypot" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_hypot_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_hypot_2d">
+
+#### `nibe_gpu::math::dual::dual_hypot_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L428" title="View dual_hypot_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_hypot_2d(a: vec3f, b: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_hypot_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_hypot_3d">
+
+#### `nibe_gpu::math::dual::dual_hypot_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L776" title="View dual_hypot_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_hypot_3d(a: vec4f, b: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_length"></div>
+
+### dual_length
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L445" title="View the first implementation of dual_length on GitHub">Source</a></p>
+
+Returns the length of the vector `v`, which holds one dual number per
+column, as [`dual_point`](math.md#math-dual--fn-family-dual_point) returns.
+
+At zero length the derivatives are zero. This also happens for lengths
+below about $`4.4 \times 10^{-16}`$, the threshold of
+[`normalize_or_zero`](math.md#math-vector--fn-family-normalize_or_zero).
+
+For the length of just two components, use [`dual_hypot`](math.md#math-dual--fn-family-dual_hypot).
+
+<div class="nibe-variants" data-family="dual_length" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_length_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_length_2d">
+
+#### `nibe_gpu::math::dual::dual_length_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L445" title="View dual_length_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_length_2d(v: mat2x3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_length_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_length_3d">
+
+#### `nibe_gpu::math::dual::dual_length_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L793" title="View dual_length_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_length_3d(v: mat3x4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_log"></div>
+
+### dual_log
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L275" title="View the first implementation of dual_log on GitHub">Source</a></p>
+
+Returns the natural logarithm of `a`.
+
+`a.x` must be positive.
+
+<div class="nibe-variants" data-family="dual_log" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_log_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_log_2d">
+
+#### `nibe_gpu::math::dual::dual_log_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L275" title="View dual_log_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_log_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_log_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_log_3d">
+
+#### `nibe_gpu::math::dual::dual_log_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L623" title="View dual_log_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_log_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_max"></div>
+
+### dual_max
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L398" title="View the first implementation of dual_max on GitHub">Source</a></p>
+
+Returns whichever of `a` and `b` has the larger value, with its
+derivatives.
+
+When the values are equal, the result is `a`.
+
+<div class="nibe-variants" data-family="dual_max" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_max_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_max_2d">
+
+#### `nibe_gpu::math::dual::dual_max_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L398" title="View dual_max_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_max_2d(a: vec3f, b: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_max_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_max_3d">
+
+#### `nibe_gpu::math::dual::dual_max_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L746" title="View dual_max_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_max_3d(a: vec4f, b: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_min"></div>
+
+### dual_min
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L387" title="View the first implementation of dual_min on GitHub">Source</a></p>
+
+Returns whichever of `a` and `b` has the smaller value, with its
+derivatives.
+
+When the values are equal, the result is `a`.
+
+<div class="nibe-variants" data-family="dual_min" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_min_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_min_2d">
+
+#### `nibe_gpu::math::dual::dual_min_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L387" title="View dual_min_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_min_2d(a: vec3f, b: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_min_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_min_3d">
+
+#### `nibe_gpu::math::dual::dual_min_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L735" title="View dual_min_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_min_3d(a: vec4f, b: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_mix"></div>
+
+### dual_mix
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L411" title="View the first implementation of dual_mix on GitHub">Source</a></p>
+
+Returns the blend `a * (1 - t) + b * t`, where the weight `t` is itself a
+dual number.
+
+The derivatives include the change in the weight. `t.x` may lie outside 0
+to 1, which extrapolates. For a constant weight, use WGSL's `mix(a, b, s)`
+with an `f32` `s`.
+
+<div class="nibe-variants" data-family="dual_mix" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_mix_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_mix_2d">
+
+#### `nibe_gpu::math::dual::dual_mix_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L411" title="View dual_mix_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_mix_2d(a: vec3f, b: vec3f, t: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_mix_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_mix_3d">
+
+#### `nibe_gpu::math::dual::dual_mix_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L759" title="View dual_mix_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_mix_3d(a: vec4f, b: vec4f, t: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_mul"></div>
+
+### dual_mul
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L185" title="View the first implementation of dual_mul on GitHub">Source</a></p>
+
+Returns the product `a * b`.
+
+To multiply by a plain `f32`, use `s * a`.
+
+<div class="nibe-variants" data-family="dual_mul" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_mul_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_mul_2d">
+
+#### `nibe_gpu::math::dual::dual_mul_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L185" title="View dual_mul_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_mul_2d(a: vec3f, b: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_mul_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_mul_3d">
+
+#### `nibe_gpu::math::dual::dual_mul_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L533" title="View dual_mul_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_mul_3d(a: vec4f, b: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_point"></div>
+
+### dual_point
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L128" title="View the first implementation of dual_point on GitHub">Source</a></p>
+
+Returns the coordinates of `point` as dual numbers, one per column, to use
+as the inputs of a formula.
+
+The formula's derivatives are then taken with respect to those coordinates.
+
+<div class="nibe-variants" data-family="dual_point" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_point_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_point_2d">
+
+#### `nibe_gpu::math::dual::dual_point_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L128" title="View dual_point_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_point_2d(point: vec2f) -> mat2x3f
+```
+
+With `let p = dual_point_2d(point)`, `p[0]` is x and `p[1]` is y.
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_point_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_point_3d">
+
+#### `nibe_gpu::math::dual::dual_point_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L472" title="View dual_point_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_point_3d(point: vec3f) -> mat3x4f
+```
+
+With `let p = dual_point_3d(point)`, `p[0]` is x, `p[1]` is y and `p[2]`
+is z.
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_pow"></div>
+
+### dual_pow
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L241" title="View the first implementation of dual_pow on GitHub">Source</a></p>
+
+Returns `a` raised to a constant `exponent`.
+
+`a.x` must not be negative. For a small whole exponent, repeated
+[`dual_mul`](math.md#math-dual--fn-family-dual_mul) is more accurate and accepts negative values.
+
+When `a.x` is zero, `exponent` must not be negative. The result there
+depends on the exponent:
+
+- Above 1, the value and the derivatives are zero.
+- Exactly 1, the result is `a`.
+- Between 0 and 1, the slope is infinite, and the value and the
+  derivatives are zero.
+- Exactly 0, the value is 1 and the derivatives are zero.
+
+The result must stay finite. A positive `a.x` close to zero with a negative
+exponent can prevent that: the derivatives can overflow even when the value
+does not.
+
+<div class="nibe-variants" data-family="dual_pow" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_pow_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_pow_2d">
+
+#### `nibe_gpu::math::dual::dual_pow_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L241" title="View dual_pow_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_pow_2d(a: vec3f, exponent: f32) -> vec3f
+```
+
+For an exponent `b` that is itself a dual number, use
+`dual_exp_2d(dual_mul_2d(b, dual_log_2d(a)))`, which needs a positive `a.x`.
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_pow_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_pow_3d">
+
+#### `nibe_gpu::math::dual::dual_pow_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L589" title="View dual_pow_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_pow_3d(a: vec4f, exponent: f32) -> vec4f
+```
+
+For an exponent `b` that is itself a dual number, use
+`dual_exp_3d(dual_mul_3d(b, dual_log_3d(a)))`, which needs a positive `a.x`.
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_sin"></div>
+
+### dual_sin
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L287" title="View the first implementation of dual_sin on GitHub">Source</a></p>
+
+Returns the sine of `a`, an angle in radians.
+
+WGSL bounds the error of `sin` and `cos` to $`2^{-11}`$ for angles from -π to π,
+and gives no bound outside that range. The derivatives have that error
+times the derivatives of `a`.
+
+<div class="nibe-variants" data-family="dual_sin" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_sin_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_sin_2d">
+
+#### `nibe_gpu::math::dual::dual_sin_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L287" title="View dual_sin_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_sin_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_sin_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_sin_3d">
+
+#### `nibe_gpu::math::dual::dual_sin_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L635" title="View dual_sin_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_sin_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_sqrt"></div>
+
+### dual_sqrt
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L213" title="View the first implementation of dual_sqrt on GitHub">Source</a></p>
+
+Returns the square root of `a`.
+
+At zero the slope is infinite, and the result is zero with zero
+derivatives. A negative `a.x`, such as rounding can leave in `1 - x²`,
+gives the same result.
+
+For the root of a sum of squares, use [`dual_hypot`](math.md#math-dual--fn-family-dual_hypot) or [`dual_length`](math.md#math-dual--fn-family-dual_length).
+
+<div class="nibe-variants" data-family="dual_sqrt" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_sqrt_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_sqrt_2d">
+
+#### `nibe_gpu::math::dual::dual_sqrt_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L213" title="View dual_sqrt_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_sqrt_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_sqrt_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_sqrt_3d">
+
+#### `nibe_gpu::math::dual::dual_sqrt_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L561" title="View dual_sqrt_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_sqrt_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_tan"></div>
+
+### dual_tan
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L310" title="View the first implementation of dual_tan on GitHub">Source</a></p>
+
+Returns the tangent of `a`, an angle in radians.
+
+Near odd multiples of π/2 the value and the derivatives grow without bound
+and lose accuracy.
+
+<div class="nibe-variants" data-family="dual_tan" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_tan_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_tan_2d">
+
+#### `nibe_gpu::math::dual::dual_tan_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L310" title="View dual_tan_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_tan_2d(a: vec3f) -> vec3f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_tan_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_tan_3d">
+
+#### `nibe_gpu::math::dual::dual_tan_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L658" title="View dual_tan_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_tan_3d(a: vec4f) -> vec4f
+```
+
+</div>
+
+</div>
+
+<div id="math-dual--fn-family-dual_values"></div>
+
+### dual_values
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L140" title="View the first implementation of dual_values on GitHub">Source</a></p>
+
+Returns the values of the dual coordinates `q`, without their derivatives.
+`q` holds one dual number per column, as [`dual_point`](math.md#math-dual--fn-family-dual_point) returns.
+
+Use it to pass a computed point to a function that takes a plain one. See
+[`dual_chain_grad`](math.md#math-dual--fn-family-dual_chain_grad) for restoring the derivatives afterwards.
+
+<div class="nibe-variants" data-family="dual_values" data-axes="dim">
+
+<div class="nibe-variant" id="math-dual--fn-dual_values_2d" data-dim="2d" data-qualified-name="nibe_gpu::math::dual::dual_values_2d">
+
+#### `nibe_gpu::math::dual::dual_values_2d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L140" title="View dual_values_2d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_values_2d(q: mat2x3f) -> vec2f
+```
+
+</div>
+
+<div class="nibe-variant" id="math-dual--fn-dual_values_3d" data-dim="3d" data-qualified-name="nibe_gpu::math::dual::dual_values_3d">
+
+#### `nibe_gpu::math::dual::dual_values_3d`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/dual.wesl#L488" title="View dual_values_3d on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn dual_values_3d(q: mat3x4f) -> vec3f
+```
+
+</div>
+
+</div>
+
 ## Module `math/fixed`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/fixed.wesl" title="View shaders/math/fixed.wesl on GitHub">Source</a></p>
@@ -7133,6 +8295,218 @@ large offset.
 ```wgsl
 @must_use
 public fn trilinear_grad(c000: f32, c100: f32, c010: f32, c110: f32, c001: f32, c101: f32, c011: f32, c111: f32, t: vec3f, spacing: vec3f) -> vec4f
+```
+
+</div>
+
+</div>
+
+## Module `math/polynomial`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl" title="View shaders/math/polynomial.wesl on GitHub">Source</a></p>
+
+Real roots of quadratic and cubic polynomials.
+
+[`quadratic_roots`](math.md#math-polynomial--fn-quadratic_roots) and [`cubic_roots`](math.md#math-polynomial--fn-cubic_roots) return how many real roots there are,
+and the roots in ascending order. The leading coefficient can be zero, so the
+same call also solves polynomials of lower degree.
+
+```wesl
+import nibe_gpu::math::polynomial::quadratic_roots;
+
+// The first time at or after zero when an object thrown upwards from
+// `height` at `speed` hits the ground, or -1 if it never does.
+fn landing_time(height: f32, speed: f32, gravity: f32) -> f32 {
+    let hits = quadratic_roots(-0.5 * gravity, speed, height);
+    for (var i = 0u; i < hits.count; i++) {
+        if (hits.roots[i] >= 0.0) {
+            return hits.roots[i];
+        }
+    }
+    return -1.0;
+}
+```
+
+
+<h3 id="math-polynomial-repeated-roots">Repeated roots</h3>
+
+
+A root that occurs twice is counted and returned twice, and a triple root
+three times. A quadratic whose curve just touches zero therefore has a
+`count` of `2`.
+
+Rounding a coefficient can split a repeated root into nearby roots, or remove
+it. The functions favour keeping it: when a change of a few ULP to the
+coefficients would give a repeated root, they may return one, even if the
+exact polynomial has no real root there. In the same way, roots that are
+distinct but very close can come back as equal ones.
+
+
+<h3 id="math-polynomial-accuracy">Accuracy</h3>
+
+
+Each returned root is an exact root of a polynomial whose coefficients differ
+from yours by a few ULP: at most about 3 ULP for a quadratic, and 12 for a
+cubic with nearly equal roots. These figures are measured with a CPU model of
+the `f32` arithmetic, not proven.
+
+For well-separated roots, that is an error near the last few bits. Such small
+changes move close roots much further: by up to about $`2^{-8}`$ of their size when
+two nearly coincide, and $`2^{-6}`$ when three do.
+
+<div id="math-polynomial--struct-cubicroots"></div>
+
+### CubicRoots
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L76" title="View the first implementation of CubicRoots on GitHub">Source</a></p>
+
+The real roots of a polynomial of degree three or less.
+
+<div class="nibe-variants" data-family="CubicRoots" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::polynomial::CubicRoots">
+
+#### `nibe_gpu::math::polynomial::CubicRoots`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L76" title="View CubicRoots on GitHub">Source</a></p>
+
+```wgsl
+public struct CubicRoots {
+    count: u32,
+    roots: vec3f,
+}
+```
+
+Fields:
+
+- `count: u32`
+
+  Number of real roots, from `0` to `3`. A double root counts twice, and
+  a triple root three times.
+
+- `roots: vec3f`
+
+  The roots in ascending order. Only the first `count` components are
+  roots; the others are zero.
+
+</div>
+
+</div>
+
+<div id="math-polynomial--struct-quadraticroots"></div>
+
+### QuadraticRoots
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L66" title="View the first implementation of QuadraticRoots on GitHub">Source</a></p>
+
+The real roots of a polynomial of degree two or less.
+
+<div class="nibe-variants" data-family="QuadraticRoots" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::polynomial::QuadraticRoots">
+
+#### `nibe_gpu::math::polynomial::QuadraticRoots`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L66" title="View QuadraticRoots on GitHub">Source</a></p>
+
+```wgsl
+public struct QuadraticRoots {
+    count: u32,
+    roots: vec2f,
+}
+```
+
+Fields:
+
+- `count: u32`
+
+  Number of real roots, from `0` to `2`. A double root counts twice.
+
+- `roots: vec2f`
+
+  The roots in ascending order. Only the first `count` components are
+  roots; the others are zero.
+
+</div>
+
+</div>
+
+<div id="math-polynomial--fn-cubic_roots"></div>
+
+### cubic_roots
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L199" title="View the first implementation of cubic_roots on GitHub">Source</a></p>
+
+Returns the real roots of `a x³ + b x² + c x + d`.
+
+- When `a` is zero, returns the roots of `b x² + c x + d`, as
+  [`quadratic_roots`](math.md#math-polynomial--fn-quadratic_roots) does. `count` is `0` when all four coefficients are
+  zero, although every `x` is then a root.
+- When `a` is not zero, `count` is `1` or `3`. A double root is returned twice
+  and a triple root three times.
+
+A nonzero `a` in the supported range, down to $`2^{-60}`$, is never treated as
+zero. When it is tiny compared with the other coefficients, at least one of
+the roots is very large, and the smaller ones stay accurate. Smaller values
+can make every root invalid, so pass zero instead when `a` is only rounding
+error.
+
+When roots are equal to within rounding, `count` can be `3` even if the exact
+polynomial has only one real root, and distinct roots can come back as equal
+ones. See the module introduction.
+
+This costs several times as much as [`quadratic_roots`](math.md#math-polynomial--fn-quadratic_roots). When you know `a` is
+zero, call that instead.
+
+<div class="nibe-variants" data-family="cubic_roots" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::polynomial::cubic_roots">
+
+#### `nibe_gpu::math::polynomial::cubic_roots`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L199" title="View cubic_roots on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn cubic_roots(a: f32, b: f32, c: f32, d: f32) -> CubicRoots
+```
+
+</div>
+
+</div>
+
+<div id="math-polynomial--fn-quadratic_roots"></div>
+
+### quadratic_roots
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L100" title="View the first implementation of quadratic_roots on GitHub">Source</a></p>
+
+Returns the real roots of `a x² + b x + c`.
+
+- When `a` is zero, solves `b x + c` instead and returns at most one root.
+- When `a` and `b` are both zero, `count` is `0`. This includes the case
+  where `c` is zero too and every `x` is a root.
+- When `a` is not zero, `count` is `0` or `2`. A double root is returned twice.
+
+A nonzero `a` in the supported range, down to $`2^{-60}`$, is never treated as
+zero. When it is tiny compared with `b`, one of the roots is very large, and
+the other stays accurate. Smaller values can make a root overflow, so pass
+zero instead when `a` is only rounding error.
+
+The discriminant `b² - 4ac` counts as zero when it is negative by at most
+$`2^{-22}`$ times `b²`. The two roots are then equal.
+
+<div class="nibe-variants" data-family="quadratic_roots" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::math::polynomial::quadratic_roots">
+
+#### `nibe_gpu::math::polynomial::quadratic_roots`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L100" title="View quadratic_roots on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn quadratic_roots(a: f32, b: f32, c: f32) -> QuadraticRoots
 ```
 
 </div>

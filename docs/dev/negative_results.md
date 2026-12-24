@@ -35,6 +35,25 @@ at 64 points in batches. Each run did one or 16 forward and inverse pairs.
   multiplying up from the first, cut the root-mean-square error on random
   input by about 30% but took 17–26% longer. Evaluating only the second took 2–16% longer.
 
+## Colour
+
+- Fading a cosine palette fully to its centre colour past one cycle per
+  sample gained too little to add. The rule, set before measuring, was that
+  the ripple left by
+  [`cosine_palette_filtered`](../lib/colour.md#colour-palette--fn-cosine_palette_filtered)
+  should be noticeable (an Oklab distance above 0.02, at 60 pixels per degree)
+  in at least 5% of the pixels past one cycle. For six palettes in linear RGB
+  it was noticeable in at most 3.6%. For palettes in sRGB-encoded RGB a sharp
+  cut to the centre colour did pass for four of the six.
+
+## Geometry
+
+- Frustum corners from the inverse clip matrix were no more accurate than from
+  plane intersections, in simulated `f32` arithmetic. Across 4,032 settings with
+  fields of view from 90° to 0.1°, the inverse never halved the error. For far
+  corners with standard depth it was thousands of times worse. It was better
+  only for reversed depth in very wide views, measured at 150° and 170°.
+
 ## GPU tests in CI
 
 - Running the full `niffer test` suite on lavapipe took too long for CI.

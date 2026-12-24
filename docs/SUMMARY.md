@@ -27,6 +27,7 @@
   - [Math](lib/math.md)
   - [Memory](lib/memory.md)
   - [Noise](lib/noise.md)
+  - [Numerics](lib/numerics.md)
   - [Rand](lib/rand.md)
   - [Sampling](lib/sampling.md)
   - [SDF](lib/sdf.md)
