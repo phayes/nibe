@@ -44,15 +44,17 @@ fn test_cosine_palette_at_half_vec3f() -> bool {
     return within_vec3f(cosine_palette(0.5, a, b, c, d), at_half_low, at_half_high);
 }
 
-@expects(vec2<bool>(true))
-fn test_cosine_palette_periodic_vec3f() -> vec2<bool> {
-    // Both inputs shift every channel by whole cycles from `t = 0.5`,
-    // so both must match its reference colour. The negative input checks
-    // cycling backwards; the large input checks that wrapping keeps the
-    // cosine within its guaranteed accuracy range of [-π, π].
-    return vec2(
+@expects(vec3<bool>(true))
+fn test_cosine_palette_periodic_vec3f() -> vec3<bool> {
+    // Each input shifts every channel by whole cycles from `t = 0.5`,
+    // so each must match its reference colour. The negative input checks
+    // cycling backwards; the large inputs check that wrapping keeps the
+    // cosine within its guaranteed accuracy range of [-π, π]. Every phase
+    // is exactly representable.
+    return vec3(
         within_vec3f(cosine_palette(-1.5, a, b, c, d), at_half_low, at_half_high),
         within_vec3f(cosine_palette(1024.5, a, b, c, d), at_half_low, at_half_high),
+        within_vec3f(cosine_palette(262144.5, a, b, c, d), at_half_low, at_half_high),
     );
 }
 

@@ -225,8 +225,11 @@ fn signed_cbrt(value: vec3f) -> vec3f {
 @must_use public fn oklch_to_oklab_vec3f(lch: vec3f) -> vec3f {
     // Subtract the nearest whole turn exactly before converting to radians.
     // This keeps the angle in [-π, π], where WGSL bounds the error of `sin`
-    // and `cos`.
-    let turns = lch.z - round(lch.z);
+    // and `cos`. The difference is already within half a turn, so `clamp`
+    // leaves it unchanged. It stops NVIDIA's Vulkan driver from merging the
+    // subtraction with the multiplication, which loses the fraction when a
+    // large hue is a constant.
+    let turns = clamp(lch.z - round(lch.z), -0.5, 0.5);
     let angle = (2.0 * below_pi_f32) * turns;
     return vec3f(lch.x, lch.y * cos(angle), lch.y * sin(angle));
 }

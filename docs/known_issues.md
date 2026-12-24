@@ -303,24 +303,29 @@ drivers 566.07 and 621.47. Other NVIDIA GPUs have not been tested. DX12 on
 the same GPU was unaffected.
 
 **Status:** open in NVIDIA's driver. Version 621.47 fixes some of the cases
-seen with 566.07.
+seen with 566.07. Nibe works around the issue in the functions listed below.
 
-If you write a large number directly into a shader, a colour can be slightly
-off or a grid lookup can return the wrong cell. The driver can change the
-order of calculations when it knows the inputs in advance. WGSL allows this,
-but rounding can then erase small differences that matter to the result.
+If you write a large number directly into a shader, code that keeps only its
+fraction, such as `x - floor(x)`, `x - round(x)` or `fract(x)`, can lose that
+fraction. The driver can change the order of calculations when it knows the
+inputs in advance. WGSL allows this, but rounding can then erase small
+differences that matter to the result.
 
-**What callers can do.** Keep constant hue rotations and palette phases within
-a few turns or cycles of zero. For large inputs, read the values from a buffer
-so the shader gets them at run time. This gave the correct result in every
-case below.
+**What callers can do.** No changes are needed when calling the functions
+below. In your own shaders, read large inputs from a buffer so the shader gets
+them at run time. If they must be constants, apply `min`, `clamp` or `abs` to
+the fraction before using it in other arithmetic, for example
+`min(x - floor(x), 1.0)`. In our tests, this kept the fraction.
 
-| Function | Module | What can go wrong |
+| Function | Module | Without the workaround |
 | --- | --- | --- |
-| `rotate_hue` | `colour::hsl_hsv` | A rotation of thousands of turns can change a colour channel by more than the documented error bound. Rotating `(0.8, 0.6, 0.4)` by `-4096.75` turns gave `0.40039` for blue instead of `0.4`. |
-| `cosine_palette` | `colour::palette` | When the phase (position in the cycle) is thousands of cycles from zero, a channel's error can slightly exceed the documented bound. At `2049.25` cycles, the green channel exceeded it by `1e-7`. |
-| `sdf_repeat_limited`, `sdf_repeat_limited_mirrored` | `sdf::operators` | With close to $`2^{24}`$ cells along an axis, a constant point and cell count can give the wrong cell near the grid centre. With $`2^{24}`$ cells, `sdf_repeat_limited_2d` selected a neighbouring cell at `-0.125`. `sdf_repeat_limited_mirrored` uses the same calculation, but no incorrect result has been observed for it. |
-| `round_half_away` | `math::float::rounding` | Nibe works around this case. On driver 566.07, rounding constants near the largest `f32` gave NaN (not a number). |
+| `rotate_hue` | `colour::hsl_hsv` | A rotation of hundreds of turns could change a colour channel by more than the documented error bound. Rotating `(0.8, 0.6, 0.4)` by `-4096.75` turns gave `0.40039` for blue instead of `0.4`. |
+| `cosine_palette` | `colour::palette` | When the phase (position in the cycle) was thousands of cycles from zero, a channel's error could exceed the documented bound. |
+| `oklch_to_oklab` | `colour::oklab` | A hue thousands of turns from zero could put `a` and `b` outside the documented error bound. |
+| `sdf_repeat_limited`, `sdf_repeat_limited_mirrored`, `sdf_repeat_limited_candidate` | `sdf::operators` | With close to $`2^{24}`$ cells along an axis, a constant point and cell count could give the wrong cell near the grid centre. With $`2^{24}`$ cells, `sdf_repeat_limited_2d` selected a neighbouring cell at `-0.125`. No incorrect result was observed for `sdf_repeat_limited_mirrored`, which uses the same calculation. |
+| `sdf_gyroid` | `sdf::primitives` | A point thousands of periods from the origin could give a distance outside the documented error bound. |
+| `sdf_twist`, `sdf_bend` | `sdf::operators` | Large angles lost some accuracy. No result outside the documented error bound was observed. |
+| `round_half_away` | `math::float::rounding` | On driver 566.07, rounding constants near the largest `f32` gave NaN (not a number). |
 
 ## `fract` of negative constants with DXC
 

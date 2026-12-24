@@ -49,8 +49,11 @@ const min_divisor = 1e-30;
 // `1`, which marks the same colour as `0`.
 // On DX12, DXC can make `fract(hue)` return `0.75` instead of `0.25` when
 // the caller passes the constant `-0.75`. Subtracting `floor(hue)` avoids this.
+// The difference is never above `1`, so `min` leaves it unchanged. It stops
+// NVIDIA's Vulkan driver from merging the subtraction with the caller's next
+// addition, which loses the fraction when a large hue is a constant.
 fn one_turn(hue: f32) -> f32 {
-    return hue - floor(hue);
+    return min(hue - floor(hue), 1.0);
 }
 
 /// Returns the pure colour of `hue`: the fully saturated RGB colour of that
@@ -222,11 +225,6 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// about $`23 - \log_2 |t|`$ for `turns` $`t`$, so keep it small when you
 /// need smooth changes.
 ///
-/// Known issue: on NVIDIA GPUs with Vulkan, the colour error can exceed
-/// the bound above when `turns` is a shader constant thousands of turns
-/// from zero. Leave out whole turns or read `turns` from a buffer. See
-/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
-///
 /// @family rotate_hue
 /// @variant type=vec3f
 @must_use public fn rotate_hue_vec3f(rgb: vec3f, turns: f32) -> vec3f {
@@ -377,11 +375,6 @@ fn rgb_hue(rgb: vec3f, hi: f32, chroma: f32) -> f32 {
 /// A `turns` of large magnitude holds fewer bits of its fraction of a turn,
 /// about $`23 - \log_2 |t|`$ for `turns` $`t`$, so keep it small when you
 /// need smooth changes.
-///
-/// Known issue: on NVIDIA GPUs with Vulkan, the colour error can exceed
-/// the bound above when `turns` is a shader constant thousands of turns
-/// from zero. Leave out whole turns or read `turns` from a buffer. See
-/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 ///
 /// @family rotate_hue
 /// @variant type=vec4f

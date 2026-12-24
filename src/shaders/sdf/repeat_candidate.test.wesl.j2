@@ -259,6 +259,40 @@ fn test_limited_candidate_2d_cells() -> vec4<bool> {
     );
 }
 
+// The largest even and odd counts, with cells 1 unit wide. Near the origin,
+// the even axis has centres at -0.5 and 0.5 in cells 8388607 and 8388608,
+// and the odd axis has centres at 0 and 1 in cells 8388607 and 8388608. In
+// 3D, the two cells along z have centres at -0.5 and 0.5.
+@expects(vec4<bool>(true))
+fn test_limited_candidate_2d_largest_counts() -> vec4<bool> {
+    let p = vec2f(0.25, 0.3);
+    let cell = vec2f(1.0);
+    let count = vec2u(16777216u, 16777215u);
+    let first = sdf_repeat_limited_candidate_2d(p, cell, count, 0u);
+    let last = sdf_repeat_limited_candidate_2d(p, cell, count, 3u);
+    return vec4(
+        all(approx_eq_each_vec2f(first.local, vec2f(0.75, 0.3), tolerance, 0.0)),
+        all(first.index == vec2i(8388607, 8388607)),
+        all(approx_eq_each_vec2f(last.local, vec2f(-0.25, -0.7), tolerance, 0.0)),
+        all(last.index == vec2i(8388608, 8388608)),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_limited_candidate_3d_largest_counts() -> vec4<bool> {
+    let p = vec3f(0.25, 0.3, 0.3);
+    let cell = vec3f(1.0);
+    let count = vec3u(16777216u, 16777215u, 2u);
+    let first = sdf_repeat_limited_candidate_3d(p, cell, count, 0u);
+    let last = sdf_repeat_limited_candidate_3d(p, cell, count, 7u);
+    return vec4(
+        all(approx_eq_each_vec3f(first.local, vec3f(0.75, 0.3, 0.8), tolerance, 0.0)),
+        all(first.index == vec3i(8388607, 8388607, 0)),
+        all(approx_eq_each_vec3f(last.local, vec3f(-0.25, -0.7, -0.2), tolerance, 0.0)),
+        all(last.index == vec3i(8388608, 8388608, 1)),
+    );
+}
+
 // Copies that differ from cell to cell. Only cells with x index -1 hold a
 // disk, of radius 0.05 at (1.9, 0). From (0.1, 0), the candidates along x are 0 and
 // 1, so they miss the copy 2.15 away. Half a cell, 2, is still a bound.

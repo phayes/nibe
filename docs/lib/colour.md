@@ -1507,7 +1507,7 @@ for whole colours: these go the shorter way around the colour wheel.
 
 ### hsl_to_rgb
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L149" title="View the first implementation of hsl_to_rgb on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L152" title="View the first implementation of hsl_to_rgb on GitHub">Source</a></p>
 
 Returns the RGB colour of `hsl`, a hue, saturation, and lightness.
 
@@ -1532,7 +1532,7 @@ turns and gives red.
 
 #### `nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L149" title="View hsl_to_rgb_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L152" title="View hsl_to_rgb_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1545,7 +1545,7 @@ public fn hsl_to_rgb_vec3f(hsl: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::hsl_to_rgb_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L298" title="View hsl_to_rgb_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L296" title="View hsl_to_rgb_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1565,7 +1565,7 @@ The red, green, and blue of the result are not premultiplied by alpha.
 
 ### hsv_to_rgb
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L198" title="View the first implementation of hsv_to_rgb on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L201" title="View the first implementation of hsv_to_rgb on GitHub">Source</a></p>
 
 Returns the RGB colour of `hsv`, a hue, saturation, and value.
 
@@ -1588,7 +1588,7 @@ number of turns and gives red.
 
 #### `nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L198" title="View hsv_to_rgb_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L201" title="View hsv_to_rgb_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1601,7 +1601,7 @@ public fn hsv_to_rgb_vec3f(hsv: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::hsv_to_rgb_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L349" title="View hsv_to_rgb_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L347" title="View hsv_to_rgb_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1621,7 +1621,7 @@ The red, green, and blue of the result are not premultiplied by alpha.
 
 ### hue_to_rgb
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L69" title="View the first implementation of hue_to_rgb on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L72" title="View the first implementation of hue_to_rgb on GitHub">Source</a></p>
 
 Returns the pure colour of `hue`: the fully saturated RGB colour of that
 hue, with its largest component `1` and its smallest `0`.
@@ -1643,7 +1643,7 @@ a whole number of turns and gives red.
 
 #### `nibe_gpu::colour::hsl_hsv::hue_to_rgb`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L69" title="View hue_to_rgb on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L72" title="View hue_to_rgb on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1658,7 +1658,7 @@ public fn hue_to_rgb(hue: f32) -> vec3f
 
 ### mix_hsl
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L467" title="View the first implementation of mix_hsl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L460" title="View the first implementation of mix_hsl on GitHub">Source</a></p>
 
 Returns the HSL colour a fraction `t` of the way from `a` to `b`, blending
 hue the shorter way around the colour wheel.
@@ -1689,7 +1689,7 @@ and lightness that of the WGSL `mix` builtin.
 
 #### `nibe_gpu::colour::hsl_hsv::mix_hsl`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L467" title="View mix_hsl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L460" title="View mix_hsl on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1704,7 +1704,7 @@ public fn mix_hsl(a: vec3f, b: vec3f, t: f32) -> vec3f
 
 ### mix_hsv
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L495" title="View the first implementation of mix_hsv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L488" title="View the first implementation of mix_hsv on GitHub">Source</a></p>
 
 Returns the HSV colour a fraction `t` of the way from `a` to `b`, blending
 hue the shorter way around the colour wheel.
@@ -1735,7 +1735,7 @@ and value that of the WGSL `mix` builtin.
 
 #### `nibe_gpu::colour::hsl_hsv::mix_hsv`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L495" title="View mix_hsv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L488" title="View mix_hsv on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1750,7 +1750,7 @@ public fn mix_hsv(a: vec3f, b: vec3f, t: f32) -> vec3f
 
 ### mix_hue
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L409" title="View the first implementation of mix_hue on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L402" title="View the first implementation of mix_hue on GitHub">Source</a></p>
 
 Returns the hue a fraction `t` of the way from hue `a` to hue `b`, going
 the shorter way around the colour wheel.
@@ -1776,7 +1776,7 @@ fraction of a turn, about $`23 - \log_2 |h|`$ for hue $`h`$.
 
 #### `nibe_gpu::colour::hsl_hsv::mix_hue`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L409" title="View mix_hue on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L402" title="View mix_hue on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1791,7 +1791,7 @@ public fn mix_hue(a: f32, b: f32, t: f32) -> f32
 
 ### rgb_to_hsl
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L115" title="View the first implementation of rgb_to_hsl on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L118" title="View the first implementation of rgb_to_hsl on GitHub">Source</a></p>
 
 Returns the HSL colour of `rgb` as hue, saturation, and lightness.
 
@@ -1818,7 +1818,7 @@ See [known issues](../known_issues.md#fast-math-on-metal).
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L115" title="View rgb_to_hsl_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L118" title="View rgb_to_hsl_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1831,7 +1831,7 @@ public fn rgb_to_hsl_vec3f(rgb: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsl_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L270" title="View rgb_to_hsl_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L268" title="View rgb_to_hsl_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1852,7 +1852,7 @@ premultiplied colour has the wrong saturation and lightness.
 
 ### rgb_to_hsv
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L174" title="View the first implementation of rgb_to_hsv on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L177" title="View the first implementation of rgb_to_hsv on GitHub">Source</a></p>
 
 Returns the HSV colour of `rgb` as hue, saturation, and value.
 
@@ -1873,7 +1873,7 @@ come back as `0`.
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L174" title="View rgb_to_hsv_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L177" title="View rgb_to_hsv_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1886,7 +1886,7 @@ public fn rgb_to_hsv_vec3f(rgb: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::rgb_to_hsv_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L323" title="View rgb_to_hsv_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L321" title="View rgb_to_hsv_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1907,7 +1907,7 @@ premultiplied colour has the wrong value.
 
 ### rotate_hue
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L232" title="View the first implementation of rotate_hue on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L230" title="View the first implementation of rotate_hue on GitHub">Source</a></p>
 
 Returns `rgb` with its hue turned by `turns` around the colour wheel,
 keeping its largest and smallest components.
@@ -1931,18 +1931,13 @@ A `turns` of large magnitude holds fewer bits of its fraction of a turn,
 about $`23 - \log_2 |t|`$ for `turns` $`t`$, so keep it small when you
 need smooth changes.
 
-Known issue: on NVIDIA GPUs with Vulkan, the colour error can exceed
-the bound above when `turns` is a shader constant thousands of turns
-from zero. Leave out whole turns or read `turns` from a buffer. See
-[known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
-
 <div class="nibe-variants" data-family="rotate_hue" data-axes="type">
 
 <div class="nibe-variant" id="colour-hsl_hsv--fn-rotate_hue_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::colour::hsl_hsv::rotate_hue_vec3f">
 
 #### `nibe_gpu::colour::hsl_hsv::rotate_hue_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L232" title="View rotate_hue_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L230" title="View rotate_hue_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1955,7 +1950,7 @@ public fn rotate_hue_vec3f(rgb: vec3f, turns: f32) -> vec3f
 
 #### `nibe_gpu::colour::hsl_hsv::rotate_hue_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L388" title="View rotate_hue_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/hsl_hsv.wesl#L381" title="View rotate_hue_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2128,7 +2123,7 @@ public fn linear_srgb_to_oklab_vec3f(rgb: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::oklab::linear_srgb_to_oklab_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L269" title="View linear_srgb_to_oklab_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L272" title="View linear_srgb_to_oklab_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2190,7 +2185,7 @@ public fn oklab_to_linear_srgb_vec3f(lab: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::oklab::oklab_to_linear_srgb_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L300" title="View oklab_to_linear_srgb_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L303" title="View oklab_to_linear_srgb_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2249,7 +2244,7 @@ public fn oklab_to_oklch_vec3f(lab: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::oklab::oklab_to_oklch_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L325" title="View oklab_to_oklch_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L328" title="View oklab_to_oklch_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2306,7 +2301,7 @@ public fn oklch_to_oklab_vec3f(lch: vec3f) -> vec3f
 
 #### `nibe_gpu::colour::oklab::oklch_to_oklab_vec4f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L352" title="View oklch_to_oklab_vec4f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/oklab.wesl#L355" title="View oklch_to_oklab_vec4f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2329,7 +2324,7 @@ Generate smoothly cycling RGB colours from a position or time value.
 
 ### cosine_palette
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L46" title="View the first implementation of cosine_palette on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L41" title="View the first implementation of cosine_palette on GitHub">Source</a></p>
 
 Returns an RGB colour at position `t` in Inigo Quilez's cosine palette,
 which smoothly varies each colour channel using:
@@ -2366,18 +2361,13 @@ only whole cycles, so the result is `a + b` within the error bound above.
 Keep the phase small for smooth changes: for example, pass `fract(t)`
 when each component of `c` is a whole number.
 
-Known issue: on NVIDIA GPUs with Vulkan, a channel's error can slightly
-exceed the bound above when its phase is a shader constant thousands of
-cycles from zero. Keep the phase small or read inputs from a buffer. See
-[known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
-
 <div class="nibe-variants" data-family="cosine_palette" data-axes="">
 
 <div class="nibe-variant" data-qualified-name="nibe_gpu::colour::palette::cosine_palette">
 
 #### `nibe_gpu::colour::palette::cosine_palette`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L46" title="View cosine_palette on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L41" title="View cosine_palette on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2392,7 +2382,7 @@ public fn cosine_palette(t: f32, a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> vec3
 
 ### cosine_palette_filtered
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L99" title="View the first implementation of cosine_palette_filtered on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L97" title="View the first implementation of cosine_palette_filtered on GitHub">Source</a></p>
 
 Returns the average RGB colour of [`cosine_palette`](colour.md#colour-palette--fn-cosine_palette) over an interval
 centred on `t`. Averaging helps reduce noise and moiré patterns when `t`
@@ -2446,7 +2436,7 @@ limits on large phases apply as in [`cosine_palette`](colour.md#colour-palette--
 
 #### `nibe_gpu::colour::palette::cosine_palette_filtered`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L99" title="View cosine_palette_filtered on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/colour/palette.wesl#L97" title="View cosine_palette_filtered on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

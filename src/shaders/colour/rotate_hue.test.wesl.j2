@@ -35,8 +35,8 @@ fn test_rotate_hue_between_primaries_vec3f() -> vec3<bool> {
     );
 }
 
-@expects(array<bool, 4>(true, true, true, true))
-fn test_rotate_hue_wraps_any_turns_vec3f() -> array<bool, 4> {
+@expects(array<bool, 5>(true, true, true, true, true))
+fn test_rotate_hue_wraps_any_turns_vec3f() -> array<bool, 5> {
     // Orange at hue 1/12 turned by a quarter turn plus whole turns is green
     // (0.4, 0.8, 0.4). The turns are exactly representable.
     let rgb = vec3f(0.8, 0.6, 0.4);
@@ -45,6 +45,7 @@ fn test_rotate_hue_wraps_any_turns_vec3f() -> array<bool, 4> {
         approx_eq_vec3f(rotate_hue_vec3f(rgb, 0.25), expected, 4.4e-6, 0.0),
         approx_eq_vec3f(rotate_hue_vec3f(rgb, 1.25), expected, 4.4e-6, 0.0),
         approx_eq_vec3f(rotate_hue_vec3f(rgb, -0.75), expected, 4.4e-6, 0.0),
+        approx_eq_vec3f(rotate_hue_vec3f(rgb, -512.75), expected, 4.4e-6, 0.0),
         approx_eq_vec3f(rotate_hue_vec3f(rgb, -4096.75), expected, 4.4e-6, 0.0),
     );
 }

@@ -827,6 +827,27 @@ fn test_sdf_gyroid_large_phase() -> vec4<bool> {
     return approx_eq_each_vec4f(result, expected, gyroid_tolerance, 0.0);
 }
 
+// Large phases that still hold a fraction. As above, each unit of a
+// coordinate is one period, and every coordinate is exactly representable:
+// - x = 2^20 + 0.25: only sin(x) cos(y) is nonzero (1 / 2π).
+// - y = -2^20 - 0.25: only sin(y) cos(z) is nonzero (-1 / 2π).
+// - z = 2^20 + 3.25, x = -2^20: only sin(z) cos(x) is nonzero (1 / 2π).
+// - x = y = 2^20 + 0.125, z = 0: 1/2 + 1/√2, divided by 2π.
+// Multiplying by 2π before removing whole periods rounds each angle by up
+// to a quarter of a radian.
+@expects(vec4<bool>(true))
+fn test_sdf_gyroid_large_fractional_phase() -> vec4<bool> {
+    let scale = f32(tau);
+    let result = vec4f(
+            sdf_gyroid(vec3f(1048576.25, 0.0, 0.0), scale),
+            sdf_gyroid(vec3f(0.0, -1048576.25, 0.0), scale),
+            sdf_gyroid(vec3f(-1048576.0, 0.0, 1048579.25), scale),
+            sdf_gyroid(vec3f(1048576.125, 1048576.125, 0.0), scale),
+        );
+    let expected = vec4f(1.0, -1.0, 1.0, 1.2071068) / tau;
+    return approx_eq_each_vec4f(result, expected, gyroid_tolerance, 0.0);
+}
+
 // The field's gradient is at most √3 long, so dividing by √3 gives a
 // bound. Estimate the gradient by central differences over a 7 × 7 × 7
 // grid covering one period at scale 2, and check that the longest is at

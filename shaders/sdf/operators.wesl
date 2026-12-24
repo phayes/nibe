@@ -571,12 +571,6 @@ public struct SdfRepeatCell_2d {
 ///
 /// For a shape without that symmetry, use [`sdf_repeat_limited_candidate`].
 ///
-/// Known issue: on NVIDIA GPUs with Vulkan, a point near the grid centre
-/// can select a neighbouring cell when an axis has close to 2^24 cells
-/// and both `point` and `count` are shader constants. Reading the inputs
-/// from a buffer avoided the error. See
-/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
-///
 /// @family sdf_repeat_limited
 /// @variant dim=2d
 @must_use
@@ -585,8 +579,10 @@ public fn sdf_repeat_limited_2d(point: vec2f, cell: vec2f, count: vec2u) -> SdfR
     // are whole numbers for odd counts and halfway between whole numbers
     // for even counts. Round here to preserve precision near the origin
     // even in large grids, then clamp to select the nearest edge cell.
+    // Take the half-cell shift of even counts from the integer: with constant
+    // inputs, NVIDIA's Vulkan driver can lose the fraction of `middle`.
     let middle = (vec2f(count) - 1.0) * 0.5;
-    let shift = middle - floor(middle);
+    let shift = 0.5 * vec2f(~count & vec2u(1u));
     let centre = clamp(round(point / cell - shift) + shift, -middle, middle);
 
     // Shift to indices starting at zero. Both terms are integers or
@@ -645,13 +641,6 @@ public fn sdf_repeat_limited_2d(point: vec2f, cell: vec2f, count: vec2u) -> SdfR
 /// the part inside each cell and its mirror images remain. In that case,
 /// the distance is a bound. The grid's outer faces do not fold the shape,
 /// so edge copies keep any part that extends beyond the grid.
-///
-/// Known issue: this function selects cells the same way as
-/// [`sdf_repeat_limited`], which can pick a neighbouring cell near the grid
-/// centre on NVIDIA GPUs with Vulkan. This can happen with constant `point`
-/// and `count` and close to 2^24 cells along an axis. No incorrect result
-/// has been observed for the mirrored version. See
-/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 ///
 /// @family sdf_repeat_limited_mirrored
 /// @variant dim=2d
@@ -769,11 +758,6 @@ public fn sdf_repeat_limited_mirrored_2d(
 ///
 /// These guarantees also hold for points beyond the grid.
 ///
-/// This function has not been tested on NVIDIA GPUs with Vulkan, where
-/// `sdf_repeat_limited` has a
-/// [known issue](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan)
-/// with constant inputs and very large grids.
-///
 /// @family sdf_repeat_limited_candidate
 /// @variant dim=2d
 @must_use
@@ -787,7 +771,7 @@ public fn sdf_repeat_limited_candidate_2d(
     // `sdf_repeat_limited` does: whole numbers for odd counts, and halfway
     // between whole numbers for even counts.
     let middle = (vec2f(count) - 1.0) * 0.5;
-    let shift = middle - floor(middle);
+    let shift = 0.5 * vec2f(~count & vec2u(1u));
 
     // Take the centres on either side of the point, as `sdf_repeat_candidate`
     // does. Past an outermost centre, the edge cell alone is enough.
@@ -990,12 +974,6 @@ public struct SdfRepeatCell_3d {
 ///
 /// For a shape without that symmetry, use [`sdf_repeat_limited_candidate`].
 ///
-/// Known issue: on NVIDIA GPUs with Vulkan, a point near the grid centre
-/// can select a neighbouring cell when an axis has close to 2^24 cells
-/// and both `point` and `count` are shader constants. Reading the inputs
-/// from a buffer avoided the error. See
-/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
-///
 /// @family sdf_repeat_limited
 /// @variant dim=3d
 @must_use
@@ -1004,8 +982,10 @@ public fn sdf_repeat_limited_3d(point: vec3f, cell: vec3f, count: vec3u) -> SdfR
     // are whole numbers for odd counts and halfway between whole numbers
     // for even counts. Round here to preserve precision near the origin
     // even in large grids, then clamp to select the nearest edge cell.
+    // Take the half-cell shift of even counts from the integer: with constant
+    // inputs, NVIDIA's Vulkan driver can lose the fraction of `middle`.
     let middle = (vec3f(count) - 1.0) * 0.5;
-    let shift = middle - floor(middle);
+    let shift = 0.5 * vec3f(~count & vec3u(1u));
     let centre = clamp(round(point / cell - shift) + shift, -middle, middle);
 
     // Shift to indices starting at zero. Both terms are integers or
@@ -1064,13 +1044,6 @@ public fn sdf_repeat_limited_3d(point: vec3f, cell: vec3f, count: vec3u) -> SdfR
 /// the part inside each cell and its mirror images remain. In that case,
 /// the distance is a bound. The grid's outer faces do not fold the shape,
 /// so edge copies keep any part that extends beyond the grid.
-///
-/// Known issue: this function selects cells the same way as
-/// [`sdf_repeat_limited`], which can pick a neighbouring cell near the grid
-/// centre on NVIDIA GPUs with Vulkan. This can happen with constant `point`
-/// and `count` and close to 2^24 cells along an axis. No incorrect result
-/// has been observed for the mirrored version. See
-/// [known issues](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan).
 ///
 /// @family sdf_repeat_limited_mirrored
 /// @variant dim=3d
@@ -1188,11 +1161,6 @@ public fn sdf_repeat_limited_mirrored_3d(
 ///
 /// These guarantees also hold for points beyond the grid.
 ///
-/// This function has not been tested on NVIDIA GPUs with Vulkan, where
-/// `sdf_repeat_limited` has a
-/// [known issue](../known_issues.md#large-constant-inputs-on-nvidia-with-vulkan)
-/// with constant inputs and very large grids.
-///
 /// @family sdf_repeat_limited_candidate
 /// @variant dim=3d
 @must_use
@@ -1206,7 +1174,7 @@ public fn sdf_repeat_limited_candidate_3d(
     // `sdf_repeat_limited` does: whole numbers for odd counts, and halfway
     // between whole numbers for even counts.
     let middle = (vec3f(count) - 1.0) * 0.5;
-    let shift = middle - floor(middle);
+    let shift = 0.5 * vec3f(~count & vec3u(1u));
 
     // Take the centres on either side of the point, as `sdf_repeat_candidate`
     // does. Past an outermost centre, the edge cell alone is enough.
@@ -1383,10 +1351,12 @@ public fn sdf_repeat_polar_candidate(point: vec2f, count: u32, i: u32) -> SdfRep
 // rounded turn count is exact, and scaling the half-turn range by
 // `2 * below_pi_f32` keeps the rounded result within [-π, π]. The new error is
 // the rounding of `angle / tau`, plus about one ULP of
-// the result.
+// the result. `clamp` leaves the difference unchanged. It stops NVIDIA's Vulkan
+// driver from merging the subtraction with the multiplication, which loses
+// accuracy when a large angle is a constant.
 fn sdf_reduce_angle(angle: f32) -> f32 {
     let turns = angle / tau;
-    return (2.0 * below_pi_f32) * (turns - round(turns));
+    return (2.0 * below_pi_f32) * clamp(turns - round(turns), -0.5, 0.5);
 }
 
 /// Returns `point` rotated about `axis` by an angle that grows along the

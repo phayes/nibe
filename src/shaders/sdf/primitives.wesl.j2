@@ -726,9 +726,12 @@ public fn sdf_spheroid(point: vec3f, radius: f32, half_height: f32) -> f32 {
 public fn sdf_gyroid(point: vec3f, scale: f32) -> f32 {
     // Remove whole periods from each coordinate's phase. The subtraction is
     // exact and leaves at most half a period, so the arguments to `sin` and
-    // `cos` stay within [-π, π], where WGSL bounds their error.
+    // `cos` stay within [-π, π], where WGSL bounds their error. `clamp`
+    // leaves the difference unchanged. It stops NVIDIA's Vulkan driver from
+    // merging the subtraction with the multiplication, which loses accuracy
+    // when a large phase is a constant.
     let phase = point * (scale / tau);
-    let angle = (2.0 * below_pi_f32) * (phase - round(phase));
+    let angle = (2.0 * below_pi_f32) * clamp(phase - round(phase), vec3f(-0.5), vec3f(0.5));
 
     // The √3 factor in the documentation: the x component of the field's
     // gradient, `cos(x) cos(y) - sin(x) sin(z)`, is at most

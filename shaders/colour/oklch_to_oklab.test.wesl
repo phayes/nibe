@@ -128,6 +128,31 @@ fn test_oklch_to_oklab_hue_extremes_vec3f() -> vec4<bool> {
         );
 }
 
+@expects(vec4<bool>(true))
+fn test_oklch_to_oklab_large_fractional_hues_vec3f() -> vec4<bool> {
+    // These hues are exactly representable and end in 1/4, 1/8, 3/4 and 7/8
+    // of a turn from the whole turn below. Converting them to radians before
+    // wrapping rounds the angle by up to a quarter of a radian.
+    return vec4(
+            lab_near(oklch_to_oklab_vec3f(vec3f(0.5, 0.2, 1048576.25)), 0.5, 0.0, 0.2, 0.2),
+            lab_near(
+                oklch_to_oklab_vec3f(vec3f(0.5, 0.2, 1048579.125)),
+                0.5,
+                0.14142135834465194,
+                0.14142135834465192,
+                0.2,
+            ),
+            lab_near(oklch_to_oklab_vec3f(vec3f(0.5, 0.2, -1048577.25)), 0.5, 0.0, -0.2, 0.2),
+            lab_near(
+                oklch_to_oklab_vec3f(vec3f(0.5, 0.2, -65537.125)),
+                0.5,
+                0.14142135834465194,
+                -0.14142135834465192,
+                0.2,
+            ),
+        );
+}
+
 @expects(vec3f(0.6, 0.0, 0.0))
 fn test_oklch_to_oklab_zero_chroma_is_grey_vec3f() -> vec3f {
     // With zero chroma, even a nonzero hue must give exactly zero for
