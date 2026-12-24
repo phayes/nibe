@@ -54,6 +54,15 @@ at 64 points in batches. Each run did one or 16 forward and inverse pairs.
   corners with standard depth it was thousands of times worse. It was better
   only for reversed depth in very wide views, measured at 150° and 170°.
 
+## Noise
+
+- Building 3D curl noise from one hash per lattice point, instead of three
+  separate gradient noises, was faster on one GPU and slower on another. In
+  Gale's wind over one million grass blades, it saved about 8% on the RTX 3050
+  but took 19% longer on the M1 Max. Its speed, balance around the lattice and
+  zero divergence matched the current version. The code is on the local
+  `faster-curl-noise` branch.
+
 ## GPU tests in CI
 
 - Running the full `niffer test` suite on lavapipe took too long for CI.
