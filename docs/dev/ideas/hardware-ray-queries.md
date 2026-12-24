@@ -136,8 +136,11 @@ boxes and with a double-precision search of every shape on the CPU. It also
 covers instances with transforms, several groups, scenes with triangles,
 hand-computed hits at the ends of the range, and ties in both orders.
 
-These tests pass on an Apple M1 Max through Metal. The shader translates to
-SPIR-V and HLSL with Naga, but no box query has run on Vulkan or DX12.
+These tests pass on an Apple M1 Max through Metal, and on an NVIDIA RTX 3050
+Laptop GPU (driver 621.47) through Vulkan and DX12.
+
+The tests still pass on the RTX 3050 without the slightly wider search range, so
+only the M1 Max is known to need it.
 
 ## Backends and versions
 

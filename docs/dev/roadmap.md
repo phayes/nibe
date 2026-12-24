@@ -142,7 +142,8 @@ See the [plan for hardware ray queries](ideas/hardware-ray-queries.md).
 - [x] Build the acceleration structure from the same leaf boxes as a
   `BvhNode` tree. Test that both queries agree on the closest hit, allowing
   for the documented differences.
-- [ ] Run the box query on Vulkan and DX12, and compare its speed with `bvh_ray`.
+- [x] [Run the box query on Vulkan and DX12](ideas/hardware-ray-queries.md#testing).
+- [ ] Compare the box query's speed with `bvh_ray`.
 
 ## Textures and grids
 
