@@ -45,6 +45,7 @@ Nibe is part of a larger effort to enable general purpose GPU programming using 
 
  - [niffer](https://github.com/phayes/niffer) - WESL GPU testing framework
  - [workgroup](https://github.com/phayes/workgroup) - Small foundational WESL package that helps downstream shader libraries and applications coordinate shared workgroup configuration and memory
+ - [pecania](https://github.com/phayes/pecania) - A WESL GPU-resident mesh toolkit
 
 ## AI Use
 
