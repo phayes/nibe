@@ -126,6 +126,20 @@ can later move to a package of their own.
   accuracy from plane intersections and the inverse clip matrix. Plane
   intersections stay; see the [negative results](negative_results.md#geometry).
 
+## Hardware ray queries
+
+See the [plan for hardware ray queries](ideas/hardware-ray-queries.md).
+
+- [x] Add [closest-hit and any-hit queries for triangles](../lib/spatial.md#module-spatialray_query)
+  that run on ray tracing hardware through wgpu's experimental ray queries.
+- [ ] When a workload needs it, add a query over procedural boxes to the
+  same module, so callers can trace their own shapes. Keep
+  [`bvh_ray`](../lib/spatial.md#spatial-bvh--fn-bvh_ray) as the exact query,
+  and document what the hardware query gives up.
+- [ ] Build the acceleration structure from the same leaf boxes as a
+  `BvhNode` tree. Test that both queries agree on the closest hit, allowing
+  for the documented differences.
+
 ## Textures and grids
 
 See the [implementation plan for grid windows and convolution](ideas/grid-windows-and-convolution.md).
