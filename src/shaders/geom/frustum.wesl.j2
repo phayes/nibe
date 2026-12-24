@@ -188,7 +188,7 @@ fn plane_from_vec4(v: vec4f) -> Plane {
 /// which never rejects a sphere.
 @must_use
 public fn frustum_overlaps_sphere(frustum: Frustum, centre: vec3f, radius: f32, mask: u32) -> bool {
-    return (planes_below(point_distances(frustum, centre), -radius) & mask) == 0u;
+    return !any_plane_below(point_distances(frustum, centre), -radius, mask);
 }
 
 /// Returns whether `box` may overlap the selected part of `frustum`.
@@ -298,6 +298,15 @@ fn planes_below(distances: PlaneDistances, limit: f32) -> u32 {
     let sides = select(vec4u(0u), vec4u(1u, 2u, 4u, 8u), distances.sides < vec4f(limit));
     let ends = select(vec2u(0u), vec2u(16u, 32u), distances.ends < vec2f(limit));
     return sides.x | sides.y | sides.z | sides.w | ends.x | ends.y;
+}
+
+// Returns whether the distance for any plane selected by `mask` is less than
+// `limit`. Same answer as `(planes_below(distances, limit) & mask) != 0u`. In
+// a culling pass on an Apple M1 Max, the sphere test was faster with this form.
+fn any_plane_below(distances: PlaneDistances, limit: f32, mask: u32) -> bool {
+    let sides = (vec4u(mask) & vec4u(1u, 2u, 4u, 8u)) != vec4u(0u);
+    let ends = (vec2u(mask) & vec2u(16u, 32u)) != vec2u(0u);
+    return any((distances.sides < vec4f(limit)) & sides) | any((distances.ends < vec2f(limit)) & ends);
 }
 
 /// Returns a mask of planes crossed by the sphere, or [`frustum_outside`]
