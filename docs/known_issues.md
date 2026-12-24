@@ -727,3 +727,41 @@ array declaration, so its API is unaffected.
 
 The [investigation](dev/issues/naga-derived-array-size/README.md) includes a
 minimal shader, a standalone Rust reproducer, passing controls, and the cause.
+
+## Padded struct constants in Naga's Metal output
+
+**Platforms:** Metal. Observed on an Apple M1 Max running macOS 26.7.3 (25G342)
+with niffer's wgpu fork at `ba116ff`. Released versions of wgpu have not been
+tested.
+
+**Status:** open. Not reported upstream. No Nibe function is known to be affected.
+
+A module-scope constant can make pipeline creation fail when its struct has a
+`vec3f` followed directly by a scalar, and padding after its last member:
+
+```wgsl
+struct S { a: vec3f, b: f32, c: f32, d: f32 }
+const m = S(vec3f(0.9, 0.6, 0.3), 1.0, 0.5, 0.04);
+@group(0) @binding(0) var<storage, read_write> o: array<S>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id: vec3u) { o[id.x] = m; }
+```
+
+Metal's compiler reports:
+
+```text
+error: cannot have global constructors (llvm.global_ctors) in program_source
+```
+
+Naga stores `a` as a `packed_float3` but initializes it from a `float3`, and
+gives the padding no initial value. In the Metal source generated for one
+failing shader, correcting either one made it compile. Failure also depends on
+how the constant is used. Indexing a constant array of `S` at runtime fails,
+while passing `m` to some small functions works. The reason for that difference
+is not known.
+
+**What callers can do.** Put the `vec3f` last, after the three scalars. The
+struct keeps its size, and every use tried with that order compiled. Building the
+value inside a function also worked where it was tried.
+`light::metallic_roughness::MetallicRoughness` keeps its `vec3f` last for this
+reason.
