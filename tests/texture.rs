@@ -1199,3 +1199,365 @@ fn cubic_samples_weigh_one_texel_as_computed_by_hand() {
         }
     }
 }
+
+/// Creates a uniform buffer holding `values`, padded with zeros to a multiple
+/// of 16 bytes.
+fn uniform(device: &wgpu::Device, queue: &wgpu::Queue, values: &[f32]) -> wgpu::Buffer {
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("settings"),
+        size: (4 * values.len() as u64).next_multiple_of(16),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let bytes: Vec<_> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+    queue.write_buffer(&buffer, 0, &bytes);
+    buffer
+}
+
+/// Runs a fixture entry point that filters one texel per probe, and returns the
+/// results in the same order. Each probe holds integer texel coordinates
+/// followed by a mip level.
+///
+/// Binds `view` at `binding`, `settings` as a uniform buffer at 2, the probes
+/// at 4 and the results at 5, as in `texture_gaussian.wesl`. The entry point
+/// needs a workgroup size of 64.
+fn filter_texels(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    shader: &wgpu::ShaderModule,
+    (entry, binding): (&str, u32),
+    view: &wgpu::TextureView,
+    settings: &[f32],
+    probes: &[[i32; 4]],
+) -> Vec<[f32; 4]> {
+    let input = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("probes"),
+        size: 16 * probes.len() as u64,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let bytes: Vec<_> = probes
+        .iter()
+        .flatten()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+    queue.write_buffer(&input, 0, &bytes);
+
+    let settings = uniform(device, queue, settings);
+    let results = output(device, 4 * probes.len() as u64);
+    let bindings = [
+        (binding, BindingResource::TextureView(view)),
+        (2, settings.as_entire_binding()),
+        (4, input.as_entire_binding()),
+        (5, results.as_entire_binding()),
+    ];
+    let groups = [(probes.len() as u32).div_ceil(64), 1];
+    dispatch(device, queue, shader, entry, &bindings, groups);
+    read_words(device, queue, &results)
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|words| words.map(f32::from_bits))
+        .collect()
+}
+
+/// Returns a probe for [`filter_texels`] at every texel of mip level `level`,
+/// which has size `size`. X varies fastest, then Y.
+fn every_texel(size: [u32; 3], level: u32) -> Vec<[i32; 4]> {
+    let [width, height, depth] = size.map(|n| n as i32);
+    let mut probes = Vec::new();
+    for z in 0..depth {
+        for y in 0..height {
+            for x in 0..width {
+                probes.push([x, y, z, level as i32]);
+            }
+        }
+    }
+    probes
+}
+
+/// Returns the normalized weights of a Gaussian at offsets from `-radius` to
+/// `radius`, with a radius of three standard deviations rounded up. Follows the
+/// documented limits of `gaussian_blur`: no blur up to 0.16, and a width of at
+/// most 32.
+fn gaussian_reference_taps(sigma: f32) -> Vec<(i64, f64)> {
+    if sigma <= 0.16 {
+        return vec![(0, 1.0)];
+    }
+    let sigma = f64::from(sigma).min(32.0);
+    let radius = (3.0 * sigma).ceil() as i64;
+    let taps: Vec<_> = (-radius..=radius)
+        .map(|i| (i, (-0.5 * (i as f64 / sigma).powi(2)).exp()))
+        .collect();
+    let total: f64 = taps.iter().map(|(_, weight)| weight).sum();
+    taps.into_iter()
+        .map(|(i, weight)| (i, weight / total))
+        .collect()
+}
+
+/// Sums the `texels` of a level of size `dims` around `coord`, weighted by
+/// `taps` along each axis listed in `axes`.
+fn separable_reference(
+    texels: &[f32],
+    dims: [u32; 3],
+    axes: &[usize],
+    coord: [i64; 3],
+    boundary: Boundary,
+    taps: &[(i64, f64)],
+) -> [f64; 4] {
+    // Group texel indices and weights by axis.
+    let taps: [Vec<(i64, f64)>; 3] = std::array::from_fn(|axis| {
+        if !axes.contains(&axis) {
+            return vec![(coord[axis], 1.0)];
+        }
+        taps.iter()
+            .map(|(offset, weight)| {
+                let index = boundary_index(boundary, coord[axis] + offset, dims[axis].into());
+                (index.unwrap(), *weight)
+            })
+            .collect()
+    });
+
+    let [width, height, _] = dims.map(i64::from);
+    let mut sum = [0.0; 4];
+    for &(z, wz) in &taps[2] {
+        for &(y, wy) in &taps[1] {
+            for &(x, wx) in &taps[0] {
+                let first = 4 * (x + width * (y + height * z)) as usize;
+                for (total, value) in sum.iter_mut().zip(&texels[first..first + 4]) {
+                    *total += wx * wy * wz * f64::from(*value);
+                }
+            }
+        }
+    }
+    sum
+}
+
+/// Entry points of `texture_gaussian.wesl` with the texture binding and the
+/// axis each one blurs, for images and for volumes.
+const GAUSSIAN_PASSES: [&[(&str, u32, usize)]; 2] = [
+    &[("x_2d", 0, 0), ("y_2d", 0, 1)],
+    &[("x_3d", 3, 0), ("y_3d", 3, 1), ("z_3d", 3, 2)],
+];
+
+#[test]
+fn gaussian_passes_match_reference_at_every_texel() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let info = device.adapter_info();
+    eprintln!("adapter: {} ({:?})", info.name, info.backend);
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_gaussian", false).into()),
+    });
+
+    // Exercise a second mip with its own size and data, each axis reduced in
+    // turn to one texel, and a row longer than the widest kernel.
+    let cases = [
+        (false, [10, 6, 1], 2),
+        (false, [1, 5, 1], 1),
+        (false, [5, 1, 1], 1),
+        (false, [250, 2, 1], 1),
+        (true, [6, 10, 7], 2),
+        (true, [1, 3, 4], 1),
+        (true, [3, 1, 4], 1),
+        (true, [3, 4, 1], 1),
+    ];
+    for (volume, dims, level_count) in cases {
+        let levels = test_levels(dims, level_count);
+        let format = TextureFormat::Rgba32Float;
+        let view = sampled_texture(&device, &queue, volume, dims, format, &levels);
+        let probes: Vec<_> = (0..level_count)
+            .flat_map(|level| every_texel(mip_size(dims, level), level))
+            .collect();
+
+        // The documented error is 2^-15 of the largest texel, which is below
+        // 1024.
+        let tolerance = 1.0 / 32.0;
+        for &(entry, binding, axis) in GAUSSIAN_PASSES[usize::from(volume)] {
+            for sigma in [-1.0, 0.0, 0.1, 0.3, 0.8, 2.5, 32.0, 100.0] {
+                let taps = gaussian_reference_taps(sigma);
+                let target = (entry, binding);
+                let results =
+                    filter_texels(&device, &queue, &shader, target, &view, &[sigma], &probes);
+                assert_eq!(results.len(), probes.len());
+                for ([x, y, z, level], actual) in probes.iter().copied().zip(results) {
+                    let expected = separable_reference(
+                        &levels[level as usize],
+                        mip_size(dims, level as u32),
+                        &[axis],
+                        [x, y, z].map(i64::from),
+                        Boundary::Clamped,
+                        &taps,
+                    );
+                    for (a, e) in actual.into_iter().zip(expected) {
+                        assert!(
+                            (f64::from(a) - e).abs() <= tolerance,
+                            "{entry} {dims:?} sigma {sigma} level {level} at ({x}, {y}, {z}): \
+                             {actual:?}, expected {expected:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Checks each axis against weights worked out by hand. At a standard deviation
+/// of 1 / sqrt(2 ln 2) the weight at distance `d` is 2^-(d * d) of the centre's
+/// and the radius is 3, so the weights are 512, 256, 32 and 1 out of
+/// 512 + 2 * (256 + 32 + 1) = 1090.
+#[test]
+fn gaussian_passes_weigh_one_texel_as_computed_by_hand() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_gaussian", false).into()),
+    });
+    let sigma = 0.849_321_8;
+
+    // Put one texel of 1090 in a line of nine zeros, in the middle or at the
+    // start. At the start the taps before the edge repeat it, so the first
+    // result adds the centre and one whole side.
+    let lines = [
+        (4, [0.0, 1.0, 32.0, 256.0, 512.0, 256.0, 32.0, 1.0, 0.0]),
+        (0, [801.0, 289.0, 33.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+    ];
+    for (volume, passes) in [false, true].into_iter().zip(GAUSSIAN_PASSES) {
+        for &(entry, binding, axis) in passes {
+            for (at, expected) in lines {
+                let mut dims = [1; 3];
+                dims[axis] = 9;
+                let mut texels = vec![0.0; 9];
+                texels[at] = 1090.0;
+                let format = TextureFormat::R32Float;
+                let view = sampled_texture(&device, &queue, volume, dims, format, &[texels]);
+                let probes = every_texel(dims, 0);
+                let target = (entry, binding);
+                let results =
+                    filter_texels(&device, &queue, &shader, target, &view, &[sigma], &probes);
+                assert_eq!(results.len(), expected.len());
+
+                // The view fills the missing channels with 0, 0 and 1.
+                for (i, (actual, e)) in results.into_iter().zip(expected).enumerate() {
+                    for (a, e) in actual.into_iter().zip([e, 0.0, 0.0, 1.0]) {
+                        assert!(
+                            (a - e).abs() <= 1.0 / 64.0,
+                            "{entry} at {i}, texel {at} set: {actual:?}, expected {e}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Runs the documented horizontal pass into an `rgba16float` texture, then the
+/// vertical pass, and compares the result with one sum over both axes.
+#[test]
+fn gaussian_two_pass_blur_matches_dense_kernel() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_gaussian", false).into()),
+    });
+    let dims = [21, 13, 1];
+    let bytes: Vec<f32> = test_levels(dims, 1)[0].iter().map(|v| v % 256.0).collect();
+    let values: Vec<f32> = bytes.iter().map(|v| v / 255.0).collect();
+    let format = TextureFormat::Rgba8Unorm;
+    let view = sampled_texture(&device, &queue, false, dims, format, &[bytes]);
+
+    for sigma in [0.8, 2.5] {
+        let temp = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: None,
+                size: Extent3d {
+                    width: dims[0],
+                    height: dims[1],
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Rgba16Float,
+                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+            .create_view(&Default::default());
+        let settings = uniform(&device, &queue, &[sigma]);
+        dispatch(
+            &device,
+            &queue,
+            &shader,
+            "horizontal",
+            &[
+                (0, BindingResource::TextureView(&view)),
+                (1, BindingResource::TextureView(&temp)),
+                (2, settings.as_entire_binding()),
+            ],
+            [dims[0].div_ceil(8), dims[1].div_ceil(8)],
+        );
+        let probes = every_texel(dims, 0);
+        let target = ("y_2d", 0);
+        let results = filter_texels(&device, &queue, &shader, target, &temp, &[sigma], &probes);
+
+        // Storing a value up to 1 as a half float can round it by 2^-11. Each
+        // pass adds up to 2^-15.
+        let tolerance = 1.0 / 2048.0 + 2.0 / 32768.0;
+        let taps = gaussian_reference_taps(sigma);
+        assert_eq!(results.len(), probes.len());
+        for ([x, y, z, _], actual) in probes.into_iter().zip(results) {
+            let coord = [x, y, z].map(i64::from);
+            let expected =
+                separable_reference(&values, dims, &[0, 1], coord, Boundary::Clamped, &taps);
+            for (a, e) in actual.into_iter().zip(expected) {
+                assert!(
+                    (f64::from(a) - e).abs() <= tolerance,
+                    "sigma {sigma} at ({x}, {y}): {actual:?}, expected {expected:?}"
+                );
+            }
+        }
+    }
+}
+
+/// Checks the documented blur over caller-loaded samples, which wraps the left
+/// and right edges.
+#[test]
+fn gaussian_weights_blur_a_wrapped_row() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_gaussian", false).into()),
+    });
+    let dims = [10, 6, 1];
+    let levels = test_levels(dims, 2);
+    let format = TextureFormat::Rgba32Float;
+    let view = sampled_texture(&device, &queue, false, dims, format, &levels);
+    let probes: Vec<_> = (0..2)
+        .flat_map(|level| every_texel(mip_size(dims, level), level))
+        .collect();
+
+    for sigma in [0.0, 0.8, 2.5, 32.0] {
+        let taps = gaussian_reference_taps(sigma);
+        let target = ("wrapped_x_2d", 0);
+        let results = filter_texels(&device, &queue, &shader, target, &view, &[sigma], &probes);
+        assert_eq!(results.len(), probes.len());
+        for ([x, y, z, level], actual) in probes.iter().copied().zip(results) {
+            let expected = separable_reference(
+                &levels[level as usize],
+                mip_size(dims, level as u32),
+                &[0],
+                [x, y, z].map(i64::from),
+                Boundary::Wrapped,
+                &taps,
+            );
+            for (a, e) in actual.into_iter().zip(expected) {
+                // Texels are below 1024, so this allows an error of 2^-15.
+                assert!(
+                    (f64::from(a) - e).abs() <= 1.0 / 32.0,
+                    "sigma {sigma} level {level} at ({x}, {y}): {actual:?}, expected {expected:?}"
+                );
+            }
+        }
+    }
+}
