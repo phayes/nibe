@@ -1,0 +1,113 @@
+{# Inputs and checks shared by the decomposition tests. Call each macro once at
+   module scope. The test file must import `pcg3d` and `quat_to_mat3`. #}
+
+{# Defines `difficult_matrix`, which gives each lane a different matrix. #}
+{% macro define_difficult_matrix() %}
+// Pseudorandom vector `i` for `lane`, with components in [-1, 1).
+fn random_vector(lane: u32, i: u32) -> vec3f {
+    return vec3f(pcg3d(vec3u(lane, i, 11u)) >> vec3u(8u)) / 8388608.0 - 1.0;
+}
+
+// A pseudorandom rotation for `lane`, from a unit quaternion.
+fn random_rotation(lane: u32, i: u32) -> mat3x3f {
+    return quat_to_mat3(normalize(vec4f(random_vector(lane, i), 0.5)));
+}
+
+// A matrix for `lane`, cycling through ordinary and difficult kinds. A third of
+// them are scaled by 2^40 and another third by 2^-40.
+fn difficult_matrix(lane: u32) -> mat3x3f {
+    let a = random_vector(lane, 0u);
+    let b = random_vector(lane, 1u);
+    let c = random_vector(lane, 2u);
+    var full = mat3x3f(a, b, c);
+    switch lane % 9u {
+        // Small integers, with many singular matrices and repeated values.
+        case 1u: { full = mat3x3f(round(a), round(b), round(c)); }
+        // Columns, then rows, of very different lengths.
+        case 2u: { full = mat3x3f(a, b * 0.0009765625, c * 0.00000095367431640625); }
+        case 3u: { full = transpose(mat3x3f(a * 0.00000095367431640625, b, c * 0.0009765625)); }
+        // Rank one, then a last column that depends on the first two.
+        case 4u: { full = mat3x3f(a * c.x, a * c.y, a * c.z); }
+        case 5u: { full = mat3x3f(a, b, 0.5 * a - b); }
+        // Nearly a rotation, then nearly a reflection.
+        case 6u: { full = random_rotation(lane, 3u) + mat3x3f(a, b, c) * 0.0000002384185791015625; }
+        case 7u: { full = -1.0 * random_rotation(lane, 3u) + mat3x3f(a, b, c) * 0.0000002384185791015625; }
+        // Nearly parallel columns.
+        case 8u: { full = mat3x3f(a, a + b * 0.0000152587890625, a + c * 0.0000152587890625); }
+        default: {}
+    }
+    let scales = array(1.0, 1099511627776.0, 9.094947017729282379150390625e-13);
+    let scale = scales[(lane / 9u) % 3u];
+    return full * scale;
+}
+
+// Vector `i` for `lane`, whose components have random signs and magnitudes from
+// 2^-60 to 2^60. In a third of the lanes, every magnitude is within a factor of 2
+// of 2^60, and in another third of 2^-60.
+fn full_range_vector(lane: u32, i: u32) -> vec3f {
+    let lows = array(-60i, 59i, -60i);
+    let counts = array(120u, 1u, 1u);
+    let kind = lane % 3u;
+    let bits = pcg3d(vec3u(lane, i, 17u));
+    let exponent = vec3i(lows[kind]) + vec3i((bits >> vec3u(8u)) % vec3u(counts[kind]));
+    let magnitude = 1.0 + vec3f(pcg3d(vec3u(lane, i, 13u)) >> vec3u(9u)) / 8388608.0;
+    return ldexp(select(magnitude, -magnitude, (bits & vec3u(128u)) != vec3u(0u)), exponent);
+}
+
+// A matrix for `lane` with entries across the library's supported range.
+fn full_range_matrix(lane: u32) -> mat3x3f {
+    return mat3x3f(full_range_vector(lane, 0u), full_range_vector(lane, 1u), full_range_vector(lane, 2u));
+}
+{% endmacro %}
+
+{# Defines `turn_direction` and `turn_scale`, for tests of scaled 2D rotations and
+   reflections. Needs `define_difficult_matrix`. #}
+{% macro define_turns() %}
+// A unit vector for `lane`. A quarter of them point exactly along an axis.
+fn turn_direction(lane: u32) -> vec2f {
+    let axes = array(vec2f(1.0, 0.0), vec2f(0.0, 1.0), vec2f(-1.0, 0.0), vec2f(0.0, -1.0));
+    return select(normalize(random_vector(lane, 7u).xy), axes[(lane / 4u) % 4u], lane % 4u == 0u);
+}
+
+// A power of two for `lane`, from 2^-60 to 2^60.
+fn turn_scale(lane: u32) -> f32 {
+    return ldexp(1.0, i32(lane % 121u) - 60);
+}
+{% endmacro %}
+
+{# Defines `is_rotation_{type}` and `entries_within_{type}`. #}
+{% macro define_matrix_checks(m) %}
+{% set n = m.columns %}
+// Whether `r` has orthonormal columns within `tol` and does not mirror space.
+fn is_rotation_{{ m.name }}(r: {{ m.wgsl }}, tol: f32) -> bool {
+    let identity = {{ literal(m, [[1, 0], [0, 1]] if n == 2 else [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) }};
+    return entries_within_{{ m.name }}(transpose(r) * r, identity, tol) && determinant(r) > 0.5;
+}
+
+// Whether every entry of `a` is within `tol` of the same entry of `b`.
+fn entries_within_{{ m.name }}(a: {{ m.wgsl }}, b: {{ m.wgsl }}, tol: f32) -> bool {
+    return {% for c in range(n) %}all(abs(a[{{ c }}] - b[{{ c }}]) <= {{ m.column.wgsl }}(tol)){{ " && " if not loop.last }}{% endfor %};
+}
+
+// A lower bound on the largest singular value of `a`, from its entries alone.
+fn least_scale_{{ m.name }}(a: {{ m.wgsl }}) -> f32 {
+    return sqrt(({% for c in range(n) %}dot(a[{{ c }}], a[{{ c }}]){{ " + " if not loop.last }}{% endfor %}) / {{ n }}.0);
+}
+{% endmacro %}
+
+{# Defines two rotations with rational entries, and a diagonal matrix. #}
+{% macro define_known_factors() %}
+// Columns (1, 2, 2) / 3, (2, 1, -2) / 3 and (-2, 2, -1) / 3.
+fn known_u() -> mat3x3f {
+    return mat3x3f(vec3f(1.0, 2.0, 2.0), vec3f(2.0, 1.0, -2.0), vec3f(-2.0, 2.0, -1.0)) * (1.0 / 3.0);
+}
+
+// Turns the xy plane by the angle of a 3-4-5 triangle.
+fn known_v() -> mat3x3f {
+    return mat3x3f(vec3f(0.6, 0.8, 0.0), vec3f(-0.8, 0.6, 0.0), vec3f(0.0, 0.0, 1.0));
+}
+
+fn diagonal(d: vec3f) -> mat3x3f {
+    return mat3x3f(vec3f(d.x, 0.0, 0.0), vec3f(0.0, d.y, 0.0), vec3f(0.0, 0.0, d.z));
+}
+{% endmacro %}

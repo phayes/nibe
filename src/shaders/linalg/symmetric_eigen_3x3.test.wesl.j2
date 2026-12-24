@@ -1,0 +1,95 @@
+{% from "linalg/decomposition_tests.j2" import define_difficult_matrix, define_matrix_checks, define_known_factors %}
+import nibe_gpu::hash::integer::pcg3d;
+import nibe_gpu::linalg::decomposition::symmetric_eigen_3x3;
+import nibe_gpu::math::float::comparison::approx_eq_abs_vec3f;
+import nibe_gpu::transforms::quaternion::quat_to_mat3;
+{% set m = matrices | selectattr("name", "equalto", "mat3x3f") | first %}
+{{ define_difficult_matrix() }}
+{{ define_matrix_checks(m) }}
+{{ define_known_factors() }}
+
+// 2^-19, the documented bound.
+const tol = 0.0000019073486328125;
+
+@expects(vec3<bool>(true))
+fn test_symmetric_eigen_3x3_sweep(lane: u32) -> vec3<bool> {
+    // Symmetrize the shared matrices. In a third of the lanes, use a rotated
+    // diagonal matrix with an equal or nearly equal pair of eigenvalues instead.
+    let a = difficult_matrix(lane);
+    var m = 0.5 * (a + transpose(a));
+    if lane % 3u == 1u {
+        let r = random_rotation(lane, 5u);
+        let nearly = f32(lane % 4u) * 0.00000011920928955078125;
+        let stretch = r * diagonal(vec3f(1.0, 1.0 + nearly, random_vector(lane, 6u).x)) * transpose(r);
+        m = 0.5 * (stretch + transpose(stretch));
+    }
+
+    // Replace the entries above the diagonal, which must not be read.
+    var lower = m;
+    lower[1].x = 7e20;
+    lower[2].x = 8e20;
+    lower[2].y = 9e20;
+    let e = symmetric_eigen_3x3(lower);
+
+    // For a symmetric matrix, the eigenvalue magnitudes are the singular values.
+    let product = e.vectors * diagonal(e.values) * transpose(e.vectors);
+    return vec3(
+        entries_within_mat3x3f(product, m, tol * least_scale_mat3x3f(m)),
+        is_rotation_mat3x3f(e.vectors, tol),
+        e.values.x <= e.values.y && e.values.y <= e.values.z,
+    );
+}
+
+@expects(vec3<bool>(true))
+fn test_symmetric_eigen_3x3_full_range(lane: u32) -> vec3<bool> {
+    // Mirror the lower triangle, so that every entry stays in the supported range.
+    let a = full_range_matrix(lane);
+    let m = mat3x3f(a[0], vec3f(a[0].y, a[1].yz), vec3f(a[0].z, a[1].z, a[2].z));
+    let e = symmetric_eigen_3x3(m);
+    let product = e.vectors * diagonal(e.values) * transpose(e.vectors);
+    return vec3(
+        entries_within_mat3x3f(product, m, tol * least_scale_mat3x3f(m)),
+        is_rotation_mat3x3f(e.vectors, tol),
+        e.values.x <= e.values.y && e.values.y <= e.values.z,
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_symmetric_eigen_3x3_known() -> vec4<bool> {
+    // Eigenvalue 9 along (1, 2, 2) / 3, -3 along (2, 1, -2) / 3 and 2 along the
+    // last column.
+    let u = known_u();
+    let e = symmetric_eigen_3x3(u * diagonal(vec3f(9.0, -3.0, 2.0)) * transpose(u));
+    return vec4(
+        approx_eq_abs_vec3f(e.values, vec3f(-3.0, 2.0, 9.0), 0.00001),
+        abs(dot(e.vectors[0], u[1])) > 0.999999,
+        abs(dot(e.vectors[1], u[2])) > 0.999999,
+        abs(dot(e.vectors[2], u[0])) > 0.999999,
+    );
+}
+
+// A multiple of the identity keeps the axes and the exact values.
+@expects(array<f32, 12>(-3.0, -3.0, -3.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
+fn test_symmetric_eigen_3x3_isotropic() -> array<f32, 12> {
+    let e = symmetric_eigen_3x3(diagonal(vec3f(-3.0)));
+    let v = e.vectors;
+    return array(e.values.x, e.values.y, e.values.z, v[0].x, v[0].y, v[0].z, v[1].x, v[1].y, v[1].z, v[2].x, v[2].y, v[2].z);
+}
+
+@expects(array<f32, 12>(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
+fn test_symmetric_eigen_3x3_zero() -> array<f32, 12> {
+    let e = symmetric_eigen_3x3(diagonal(vec3f(0.0)));
+    let v = e.vectors;
+    return array(e.values.x, e.values.y, e.values.z, v[0].x, v[0].y, v[0].z, v[1].x, v[1].y, v[1].z, v[2].x, v[2].y, v[2].z);
+}
+
+// Every off-diagonal entry is below the spacing of floats near 2^20, so all three
+// eigenvalues round to nearly 2^20. The entries still make (1, 1, 1) the axis of
+// the largest one. Solving without removing the common offset loses that axis.
+@expects(true)
+fn test_symmetric_eigen_3x3_common_offset() -> bool {
+    let large = 1048576.0;
+    let small = 0.0625;
+    let e = symmetric_eigen_3x3(mat3x3f(vec3f(large, small, small), vec3f(small, large, small), vec3f(small, small, large)));
+    return abs(dot(e.vectors[2], vec3f(0.57735027))) > 0.999999;
+}

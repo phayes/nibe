@@ -1,0 +1,197 @@
+{% from "linalg/decomposition_tests.j2" import define_difficult_matrix, define_matrix_checks, define_known_factors, define_turns %}
+import nibe_gpu::hash::integer::pcg3d;
+import nibe_gpu::linalg::decomposition::{polar_mat2x2f, polar_mat3x3f};
+import nibe_gpu::transforms::quaternion::quat_to_mat3;
+{% set m2 = matrices | selectattr("name", "equalto", "mat2x2f") | first %}
+{% set m3 = matrices | selectattr("name", "equalto", "mat3x3f") | first %}
+{{ define_difficult_matrix() }}
+{{ define_matrix_checks(m2) }}
+{{ define_matrix_checks(m3) }}
+{{ define_known_factors() }}
+{{ define_turns() }}
+
+// 2^-19, the documented bound.
+const tol = 0.0000019073486328125;
+{% for name, source in [("sweep", "difficult_matrix"), ("full_range", "full_range_matrix")] %}
+
+@expects(vec4<bool>(true))
+fn test_polar_{{ name }}_mat3x3f(lane: u32) -> vec4<bool> {
+    let m = {{ source }}(lane);
+    let p = polar_mat3x3f(m);
+    let s = p.stretch;
+    let allowed = tol * least_scale_mat3x3f(m);
+
+    // No rotation is nearer. Turning the result by half a turn about a unit `axis`
+    // brings it nearer exactly when this quadratic form exceeds the trace.
+    let axis = normalize(random_vector(lane, 9u));
+    let trace = s[0].x + s[1].y + s[2].z;
+    return vec4(
+        entries_within_mat3x3f(p.rotation * s, m, allowed),
+        is_rotation_mat3x3f(p.rotation, tol),
+        s[0].y == s[1].x && s[0].z == s[2].x && s[1].z == s[2].y,
+        dot(axis, s * axis) <= trace + 4.0 * allowed,
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_polar_{{ name }}_mat2x2f(lane: u32) -> vec4<bool> {
+    let full = {{ source }}(lane);
+    let m = mat2x2f(full[0].xy, full[1].xy);
+    let p = polar_mat2x2f(m);
+    let s = p.stretch;
+    let allowed = tol * least_scale_mat2x2f(m);
+
+    // The nearest rotation is the one that leaves a nonnegative trace.
+    return vec4(
+        entries_within_mat2x2f(p.rotation * s, m, allowed),
+        is_rotation_mat2x2f(p.rotation, tol),
+        s[0].y == s[1].x,
+        s[0].x + s[1].y >= -4.0 * allowed,
+    );
+}
+{% endfor %}
+
+// A scaled rotation separates into the rotation and the scale.
+@expects(vec2<bool>(true))
+fn test_polar_scaled_rotation_mat2x2f(lane: u32) -> vec2<bool> {
+    let d = turn_direction(lane);
+    let scale = turn_scale(lane);
+    let r = mat2x2f(d, vec2f(-d.y, d.x));
+    let p = polar_mat2x2f(r * scale);
+    return vec2(
+        entries_within_mat2x2f(p.rotation, r, tol),
+        entries_within_mat2x2f(p.stretch, mat2x2f(scale, 0.0, 0.0, scale), tol * scale),
+    );
+}
+
+// Every rotation is equally near to a scaled reflection, so the result is the
+// identity and the stretch is the input.
+@expects(vec2<bool>(true))
+fn test_polar_scaled_reflection_mat2x2f(lane: u32) -> vec2<bool> {
+    let d = turn_direction(lane);
+    let scale = turn_scale(lane);
+    let m = mat2x2f(d, vec2f(d.y, -d.x)) * scale;
+    let p = polar_mat2x2f(m);
+    return vec2(
+        entries_within_mat2x2f(p.rotation, mat2x2f(1.0, 0.0, 0.0, 1.0), tol),
+        entries_within_mat2x2f(p.stretch, m, tol * scale),
+    );
+}
+
+// Half turns about the coordinate axes and about random ones, alone and after a
+// stretch by 4, 2 and 1. The tolerances allow for rounding in the inputs too.
+@expects(vec2<bool>(true))
+fn test_polar_half_turn_mat3x3f(lane: u32) -> vec2<bool> {
+    let axes = array(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
+    let axis = select(normalize(random_vector(lane, 8u)), axes[(lane / 4u) % 3u], lane % 2u == 0u);
+    let half_turn = 2.0 * mat3x3f(axis * axis.x, axis * axis.y, axis * axis.z) - diagonal(vec3f(1.0));
+    var stretch = diagonal(vec3f(1.0));
+    if (lane / 2u) % 2u == 1u {
+        stretch = known_u() * diagonal(vec3f(4.0, 2.0, 1.0)) * transpose(known_u());
+    }
+    let p = polar_mat3x3f(half_turn * stretch);
+    return vec2(
+        entries_within_mat3x3f(p.rotation, half_turn, 0.000004),
+        entries_within_mat3x3f(p.stretch, stretch, 0.00001),
+    );
+}
+
+// Many rotations are equally near to this reflection. For each of them, the
+// scales in the stretch are 1, 1 and -1, which add up to 1.
+@expects(vec3<bool>(true))
+fn test_polar_unit_reflection_mat3x3f() -> vec3<bool> {
+    let m = diagonal(vec3f(1.0, 1.0, -1.0));
+    let p = polar_mat3x3f(m);
+    let s = p.stretch;
+    return vec3(
+        entries_within_mat3x3f(p.rotation * s, m, tol),
+        is_rotation_mat3x3f(p.rotation, tol),
+        abs(s[0].x + s[1].y + s[2].z - 1.0) <= 4.0 * tol,
+    );
+}
+
+{% for name, scales, tolerance in [
+    ("rotated", "4.0, 8.0, 1.0", "0.000002"),
+    ("mirrored", "4.0, 8.0, -1.0", "0.000002"),
+    ("flattened", "4.0, 8.0, 0.0", "0.000002"),
+    ("thin", "1.0, 0.0009765625, 0.0", "0.001953125"),
+] %}
+// The factors are known: the rotation is u vᵀ and the stretch is v D vᵀ.
+{% if name == "thin" %}
+// The second scale is 2^-10 of the first, so the rotation error can reach 2^-9.
+{% endif %}
+@expects(vec2<bool>(true))
+fn test_polar_known_{{ name }}_mat3x3f() -> vec2<bool> {
+    let d = diagonal(vec3f({{ scales }}));
+    let p = polar_mat3x3f(known_u() * d * transpose(known_v()));
+    return vec2(
+        entries_within_mat3x3f(p.rotation, known_u() * transpose(known_v()), {{ tolerance }}),
+        entries_within_mat3x3f(p.stretch, known_v() * d * transpose(known_v()), 0.00001),
+    );
+}
+{% endfor %}
+
+// Only x survives, and it maps to 3z. The smallest turn from x to z keeps y and
+// takes z to -x.
+@expects(vec2<bool>(true))
+fn test_polar_rank_one_mat3x3f() -> vec2<bool> {
+    let p = polar_mat3x3f(mat3x3f(vec3f(0.0, 0.0, 3.0), vec3f(0.0), vec3f(0.0)));
+    return vec2(
+        entries_within_mat3x3f(p.rotation, mat3x3f(vec3f(0.0, 0.0, 1.0), vec3f(0.0, 1.0, 0.0), vec3f(-1.0, 0.0, 0.0)), 0.000001),
+        entries_within_mat3x3f(p.stretch, diagonal(vec3f(3.0, 0.0, 0.0)), 0.000003),
+    );
+}
+
+// The surviving direction maps to its opposite, so the turn is half a circle.
+@expects(vec2<bool>(true))
+fn test_polar_rank_one_opposite_mat3x3f() -> vec2<bool> {
+    let p = polar_mat3x3f(mat3x3f(vec3f(0.0), vec3f(0.0, -2.0, 0.0), vec3f(0.0)));
+    return vec2(
+        all(abs(p.rotation[1] - vec3f(0.0, -1.0, 0.0)) <= vec3f(0.000001)),
+        is_rotation_mat3x3f(p.rotation, tol),
+    );
+}
+
+@expects(vec2<bool>(true))
+fn test_polar_zero_mat3x3f() -> vec2<bool> {
+    let p = polar_mat3x3f(mat3x3f());
+    return vec2(
+        entries_within_mat3x3f(p.rotation, diagonal(vec3f(1.0)), 0.000001),
+        entries_within_mat3x3f(p.stretch, mat3x3f(), 0.0),
+    );
+}
+
+// The 3-4-5 rotation times the stretch with rows (2, 1) and (1, 3).
+@expects(vec2<bool>(true))
+fn test_polar_known_mat2x2f() -> vec2<bool> {
+    let p = polar_mat2x2f(mat2x2f(vec2f(0.4, 2.2), vec2f(-1.8, 2.6)));
+    return vec2(
+        entries_within_mat2x2f(p.rotation, mat2x2f(vec2f(0.6, 0.8), vec2f(-0.8, 0.6)), 0.000001),
+        entries_within_mat2x2f(p.stretch, mat2x2f(vec2f(2.0, 1.0), vec2f(1.0, 3.0)), 0.000002),
+    );
+}
+
+// Of the two axes, the one stretched less is mirrored.
+@expects(vec4<bool>(true))
+fn test_polar_mirrored_mat2x2f() -> vec4<bool> {
+    let keep = polar_mat2x2f(mat2x2f(3.0, 0.0, 0.0, -1.0));
+    let turn = polar_mat2x2f(mat2x2f(1.0, 0.0, 0.0, -3.0));
+    let identity = mat2x2f(1.0, 0.0, 0.0, 1.0);
+    return vec4(
+        entries_within_mat2x2f(keep.rotation, identity, 0.000001),
+        entries_within_mat2x2f(keep.stretch, mat2x2f(3.0, 0.0, 0.0, -1.0), 0.000001),
+        entries_within_mat2x2f(turn.rotation, -1.0 * identity, 0.000001),
+        entries_within_mat2x2f(turn.stretch, mat2x2f(-1.0, 0.0, 0.0, 3.0), 0.000001),
+    );
+}
+
+@expects(vec2<bool>(true))
+fn test_polar_ambiguous_mat2x2f() -> vec2<bool> {
+    let zero = polar_mat2x2f(mat2x2f());
+    let reflection = polar_mat2x2f(mat2x2f(0.0, 5.0, 5.0, 0.0));
+    let identity = mat2x2f(1.0, 0.0, 0.0, 1.0);
+    return vec2(
+        entries_within_mat2x2f(zero.rotation, identity, 0.0),
+        entries_within_mat2x2f(reflection.rotation, identity, 0.0),
+    );
+}

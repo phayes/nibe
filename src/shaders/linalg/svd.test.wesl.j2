@@ -1,0 +1,108 @@
+{% from "linalg/decomposition_tests.j2" import define_difficult_matrix, define_matrix_checks, define_known_factors, define_turns %}
+import nibe_gpu::hash::integer::pcg3d;
+import nibe_gpu::linalg::decomposition::{svd_mat2x2f, svd_mat3x3f};
+import nibe_gpu::math::float::comparison::{approx_eq_abs_vec2f, approx_eq_abs_vec3f};
+import nibe_gpu::transforms::quaternion::quat_to_mat3;
+{% set m2 = matrices | selectattr("name", "equalto", "mat2x2f") | first %}
+{% set m3 = matrices | selectattr("name", "equalto", "mat3x3f") | first %}
+{{ define_difficult_matrix() }}
+{{ define_matrix_checks(m2) }}
+{{ define_matrix_checks(m3) }}
+{{ define_known_factors() }}
+{{ define_turns() }}
+
+// 2^-19, the documented bound.
+const tol = 0.0000019073486328125;
+{% for name, source in [("sweep", "difficult_matrix"), ("full_range", "full_range_matrix")] %}
+
+@expects(vec4<bool>(true))
+fn test_svd_{{ name }}_mat3x3f(lane: u32) -> vec4<bool> {
+    let m = {{ source }}(lane);
+    let s = svd_mat3x3f(m);
+    let product = s.u * diagonal(s.values) * transpose(s.v);
+    return vec4(
+        entries_within_mat3x3f(product, m, tol * least_scale_mat3x3f(m)),
+        is_rotation_mat3x3f(s.u, tol),
+        is_rotation_mat3x3f(s.v, tol),
+        s.values.x >= s.values.y && s.values.y >= abs(s.values.z),
+    );
+}
+
+@expects(vec4<bool>(true))
+fn test_svd_{{ name }}_mat2x2f(lane: u32) -> vec4<bool> {
+    let full = {{ source }}(lane);
+    let m = mat2x2f(full[0].xy, full[1].xy);
+    let s = svd_mat2x2f(m);
+    let product = s.u * mat2x2f(s.values.x, 0.0, 0.0, s.values.y) * transpose(s.v);
+    return vec4(
+        entries_within_mat2x2f(product, m, tol * least_scale_mat2x2f(m)),
+        is_rotation_mat2x2f(s.u, tol),
+        is_rotation_mat2x2f(s.v, tol),
+        s.values.x >= abs(s.values.y),
+    );
+}
+{% endfor %}
+{% for name, sign in [("rotation", ""), ("reflection", "-")] %}
+
+// Both singular values of a scaled {{ name }} have the scale as their magnitude.
+@expects(vec4<bool>(true))
+fn test_svd_scaled_{{ name }}_mat2x2f(lane: u32) -> vec4<bool> {
+    let d = turn_direction(lane);
+    let scale = turn_scale(lane);
+    let m = mat2x2f(d, {{ sign }}vec2f(-d.y, d.x)) * scale;
+    let s = svd_mat2x2f(m);
+    let product = s.u * mat2x2f(s.values.x, 0.0, 0.0, s.values.y) * transpose(s.v);
+    return vec4(
+        entries_within_mat2x2f(product, m, tol * scale),
+        is_rotation_mat2x2f(s.u, tol),
+        is_rotation_mat2x2f(s.v, tol),
+        approx_eq_abs_vec2f(s.values, vec2f(scale, {{ sign }}scale), tol * scale),
+    );
+}
+{% endfor %}
+
+{% for name, last in [("rotated", "1.0"), ("mirrored", "-1.0"), ("flattened", "0.0")] %}
+// The largest value is along the second axis of the factors, so this also
+// checks that the columns are sorted with the values.
+@expects(vec4<bool>(true))
+fn test_svd_known_{{ name }}_mat3x3f() -> vec4<bool> {
+    let u = known_u();
+    let v = known_v();
+    let s = svd_mat3x3f(u * diagonal(vec3f(4.0, 8.0, {{ last }})) * transpose(v));
+    return vec4(
+        approx_eq_abs_vec3f(s.values, vec3f(8.0, 4.0, {{ last }}), 0.00001),
+        abs(dot(s.u[0], u[1])) > 0.999999 && abs(dot(s.v[0], v[1])) > 0.999999,
+        abs(dot(s.u[1], u[0])) > 0.999999 && abs(dot(s.v[1], v[0])) > 0.999999,
+        abs(dot(s.u[2], u[2])) > 0.999999 && abs(dot(s.v[2], v[2])) > 0.999999,
+    );
+}
+{% endfor %}
+
+// Rows (3, 0) and (4, 5) have singular values sqrt(45) and sqrt(5). Swapping the
+// rows mirrors the plane and negates the second.
+@expects(vec2<bool>(true))
+fn test_svd_known_mat2x2f() -> vec2<bool> {
+    let turned = svd_mat2x2f(mat2x2f(vec2f(3.0, 4.0), vec2f(0.0, 5.0)));
+    let mirrored = svd_mat2x2f(mat2x2f(vec2f(4.0, 3.0), vec2f(5.0, 0.0)));
+    return vec2(
+        approx_eq_abs_vec2f(turned.values, vec2f(6.7082039, 2.2360680), 0.00001),
+        approx_eq_abs_vec2f(mirrored.values, vec2f(6.7082039, -2.2360680), 0.00001),
+    );
+}
+
+@expects(array<f32, 10>(0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0))
+fn test_svd_zero_mat2x2f() -> array<f32, 10> {
+    let s = svd_mat2x2f(mat2x2f());
+    return array(s.values.x, s.values.y, s.u[0].x, s.u[0].y, s.u[1].x, s.u[1].y, s.v[0].x, s.v[0].y, s.v[1].x, s.v[1].y);
+}
+
+@expects(vec3<bool>(true))
+fn test_svd_zero_mat3x3f() -> vec3<bool> {
+    let s = svd_mat3x3f(mat3x3f());
+    let identity = diagonal(vec3f(1.0));
+    return vec3(
+        all(s.values == vec3f(0.0)),
+        entries_within_mat3x3f(s.u, identity, 0.000001),
+        entries_within_mat3x3f(s.v, identity, 0.000001),
+    );
+}
