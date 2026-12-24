@@ -330,8 +330,12 @@ public fn frustum_classify_sphere(frustum: Frustum, centre: vec3f, radius: f32, 
 /// [`perspective_matrix_infinite_reversed`](nibe_gpu::transforms::projection::perspective_matrix_infinite_reversed),
 /// has no corners. Plane normals need not have unit length.
 ///
-/// Corners lose accuracy as the three normals meeting there approach a common
-/// plane, as at the corners of a frustum with a very narrow field of view.
+/// Corners lose accuracy at very wide fields of view, where the side planes
+/// become nearly parallel to the near and far planes. For a narrow view, errors
+/// are small compared with the corner's distance but can be noticeable compared
+/// with the frustum's width: about 0.01% of its half-height at 0.1°. Errors also
+/// grow with the camera's distance from the origin: at 10,000 units, a corner can
+/// be off by a few thousandths of a unit, about 2% of a near distance of 0.1.
 @must_use public fn frustum_corners(frustum: Frustum) -> array<vec3f, 8> {
     var planes = frustum.planes;
     var corners: array<vec3f, 8>;
