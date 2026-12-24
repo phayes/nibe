@@ -2,8 +2,12 @@
 
 [`bvh_ray`](../../lib/spatial.md#spatial-bvh--fn-bvh_ray) walks a tree of
 boxes in software and hands each candidate leaf ID to the caller. On native
-Vulkan and DX12, wgpu's experimental ray queries can run the same kind of
-search on ray tracing hardware, over procedural boxes as well as triangles.
+Vulkan, DX12 and Metal, wgpu's experimental ray queries can run the same kind
+of search on ray tracing hardware, over procedural boxes as well as triangles.
+
+Triangles are done: [`spatial::ray_query`](../../lib/spatial.md#module-spatialray_query)
+has `trace_closest` and `trace_any`. This plan covers procedural boxes, which
+let callers trace their own shapes.
 
 Add this as a separate, opt-in query. `bvh_ray` stays the exact query with
 all of its current guarantees. The hardware query states up front what it
@@ -60,17 +64,15 @@ WGSL can't test for a feature at run time, and a shader with
 `enable wgpu_ray_query` fails to compile where the feature is missing. So
 the choice has to happen before the shader reaches the device.
 
-Make it with WESL conditional translation. Put the hardware query in the
-same module as `bvh_ray`, behind `@if` on a ray query capability, so only
-the code the device supports reaches the final shader. Today `@if` tests
-only flags the host passes to the linker, so the host would still need its
-own check of the adapter. Wait until WESL conditions can test device
-capabilities, and then Nibe needs no host-side check.
+Put the box query in `spatial::ray_query`, beside the triangle functions. That
+module already contains `enable wgpu_ray_query`, so only shaders that import
+it need the feature. Keep it out of `spatial::bvh`, which must work on every
+device.
 
-The capability must hold only when the adapter offers
-`Features::EXPERIMENTAL_RAY_QUERY` and its backend can build and intersect
-box geometry. That excludes Metal and the web today. A triangle-only variant
-may need its own condition, since triangles work on more backends.
+The application checks the adapter for `Features::EXPERIMENTAL_RAY_QUERY` and
+chooses which shader to load. A shader that offers both queries can put the
+import and the calls behind a WESL `@if` flag that the application sets when
+linking. Nibe needs no flag of its own.
 
 Don't fall back to `bvh_ray` silently. A caller who benchmarks the hardware
 query should be able to tell which query was linked.
@@ -83,23 +85,25 @@ hit, allowing for the documented differences in endpoints and ties.
 
 ## Backends and versions
 
-- Ray queries need `Features::EXPERIMENTAL_RAY_QUERY`, on Vulkan and DX12
-  only. wgpu marks them experimental and may change them.
+- Ray queries need `Features::EXPERIMENTAL_RAY_QUERY`, on Vulkan, DX12 or
+  Metal. wgpu marks them experimental and may change them.
 - Box geometry reached `wgpu-core` in
   [gfx-rs/wgpu#9290](https://github.com/gfx-rs/wgpu/pull/9290). Earlier
   releases exposed triangle geometry only. The wgpu 31 API includes it.
-- Metal does not support box intersections yet, as noted in the review of
-  that pull request. Together with the
-  [Metal BVH known issues](../../known_issues.md), treat Metal as
-  unsupported for the box query.
+- wgpu 31.0.1 builds box geometry on Metal and generates the shader code to
+  intersect it, since
+  [gfx-rs/wgpu#9304](https://github.com/gfx-rs/wgpu/pull/9304). This comes
+  from reading its source. Nibe has not run a box query on any backend.
+- wgpu expects two of its simple ray query tests to fail intermittently on
+  Metal ([gfx-rs/wgpu#9215](https://github.com/gfx-rs/wgpu/issues/9215)).
+  Check whether box queries are affected before relying on them there.
 
 ## Open questions
 
 - Should a leaf ID travel as `primitive_index`, within one geometry, or as
   `instance_custom_data`, which keeps only 24 bits?
-- Is a triangle-only variant worth adding alongside the box query?
-- How does this interact with the roadmap item on ray–triangle edge
-  rounding and hit-distance error bounds?
+- Which workload needs this? Add it when a caller has shapes that triangles
+  handle poorly.
 
 ## References
 
