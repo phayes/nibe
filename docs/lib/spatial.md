@@ -3611,9 +3611,10 @@ Requires `k` below `27`.
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl" title="View shaders/spatial/ray_query.wesl on GitHub">Source</a></p>
 
 Find the closest triangle along a ray with [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest), or use
-[`trace_any`](spatial.md#spatial-ray_query--fn-trace_any) to check whether a triangle blocks the ray.
+[`trace_any`](spatial.md#spatial-ray_query--fn-trace_any) to check whether a triangle blocks the ray. To trace your own
+shapes, such as spheres, put a box around each one and use [`shape_ray`](spatial.md#spatial-ray_query--fn-shape_ray).
 
-Both functions search an `acceleration_structure`, an index the graphics
+These functions search an `acceleration_structure`, an index the graphics
 driver builds from your meshes so the GPU can skip parts of the scene.
 GPUs with ray tracing hardware can speed up this search.
 
@@ -3636,6 +3637,77 @@ fn distance_ahead(eye: vec3f, forward: vec3f) -> f32 {
 ```
 
 
+<h3 id="spatial-ray_query-tracing-your-own-shapes">Tracing your own shapes</h3>
+
+
+The GPU finds the boxes a ray reaches. Your shader tests the shape in each
+box and accepts the hits it wants. The search keeps the closest one.
+
+```wesl
+import nibe_gpu::spatial::ray_query::{
+    shape_ray, shape_ray_accept, shape_ray_candidate, shape_ray_desc,
+};
+import nibe_gpu::geom::sphere::sphere_ray_interval;
+
+@group(0) @binding(0) var scene: acceleration_structure;
+// One sphere per box, in the same order: centre, then radius.
+@group(0) @binding(1) var<storage, read> spheres: array<vec4f>;
+
+// Returns the index of the closest sphere, or -1 if the ray misses.
+fn closest_sphere(eye: vec3f, forward: vec3f) -> i32 {
+    var q = shape_ray(eye, forward, 0.0, 1000.0);
+    var rays: ray_query;
+    rayQueryInitialize(&rays, scene, shape_ray_desc(q));
+    while rayQueryProceed(&rays) {
+        if !shape_ray_candidate(&q, rayQueryGetCandidateIntersection(&rays)) {
+            continue;
+        }
+        let sphere = spheres[q.id];
+        let span = sphere_ray_interval(
+            sphere.xyz, sphere.w, q.local_origin, q.local_direction, q.t_min, q.t_max,
+        );
+        if span.x <= span.y && shape_ray_accept(&q, span.x) {
+            rayQueryGenerateIntersection(&rays, q.limit);
+        }
+    }
+    return select(-1, i32(q.best_id), q.found);
+}
+```
+
+wgpu does not let you pass a `ray_query` to a function, so your shader
+declares it and makes the four `rayQuery` calls.
+
+- **Find the shape** from `q.id`, the position of its box in the buffer used
+  to build the mesh. Store your shapes in the same order. If the scene has
+  several meshes, set each instance's `custom_data` to the index of its
+  mesh's first shape and use `q.instance_data + q.id`.
+- **Test the shape** against `q.local_origin` and `q.local_direction`, which
+  are in the same coordinates as the box. Accept the first crossing at or
+  after `q.t_min`. A ray that starts inside a shape has already passed the
+  crossing where it would have entered.
+- **Find any hit** by returning as soon as [`shape_ray_accept`](spatial.md#spatial-ray_query--fn-shape_ray_accept) returns
+  `true`.
+- **Mix shapes and triangles** by calling [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest) first. If it hit,
+  pass its `t` as the `t_max` of [`shape_ray`](spatial.md#spatial-ray_query--fn-shape_ray), as in
+  `select(t_max, found.t, found.hit)`. This search ignores triangles, and the
+  triangle searches ignore boxes.
+
+The loop follows [`bvh_ray`](spatial.md#spatial-bvh--fn-bvh_ray), which
+works on any GPU. Both accept hits at `t_min` and `t_max`, and favour the
+smaller ID when hits are equal. Unlike `bvh_ray`, [`shape_ray`](spatial.md#spatial-ray_query--fn-shape_ray):
+
+- gives no candidates for a zero direction or a negative `t_min`;
+- visits boxes in an order the driver chooses;
+- needs a structure that the application builds with
+  `BlasGeometries::AabbGeometries` and rebuilds after a change.
+
+When you build the boxes:
+
+- **Keep each shape inside its box**, with a little room to spare. The GPU
+  can miss a hit outside the box. The spare room covers rounding in `t`.
+- **Don't swap the corners.** Every minimum must be at most its maximum.
+
+
 <h3 id="spatial-ray_query-requirements">Requirements</h3>
 
 
@@ -3653,7 +3725,7 @@ need none of these settings.
 
 ### SceneRayHit
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L50" title="View the first implementation of SceneRayHit on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L124" title="View the first implementation of SceneRayHit on GitHub">Source</a></p>
 
 Describes the nearest triangle that [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest) found. Check `hit`
 first. On a miss, all numbers are zero and both flags are `false`.
@@ -3664,7 +3736,7 @@ first. On a miss, all numbers are zero and both flags are `false`.
 
 #### `nibe_gpu::spatial::ray_query::SceneRayHit`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L50" title="View SceneRayHit on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L124" title="View SceneRayHit on GitHub">Source</a></p>
 
 ```wgsl
 public struct SceneRayHit {
@@ -3725,11 +3797,277 @@ Fields:
 
 </div>
 
+<div id="spatial-ray_query--struct-shaperayquery"></div>
+
+### ShapeRayQuery
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L268" title="View the first implementation of ShapeRayQuery on GitHub">Source</a></p>
+
+State of a [`shape_ray`](spatial.md#spatial-ray_query--fn-shape_ray) search. Read its fields only.
+
+The current box and the best hit are each identified by four numbers. In a
+scene with one instance of one group of boxes, `id` and `best_id` are enough.
+
+<div class="nibe-variants" data-family="ShapeRayQuery" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::ray_query::ShapeRayQuery">
+
+#### `nibe_gpu::spatial::ray_query::ShapeRayQuery`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L268" title="View ShapeRayQuery on GitHub">Source</a></p>
+
+```wgsl
+public struct ShapeRayQuery {
+    id: u32,
+    geometry: u32,
+    instance: u32,
+    instance_data: u32,
+    local_origin: vec3f,
+    local_direction: vec3f,
+    found: bool,
+    best_id: u32,
+    best_geometry: u32,
+    best_instance: u32,
+    best_instance_data: u32,
+    origin: vec3f,
+    direction: vec3f,
+    t_min: f32,
+    t_max: f32,
+    limit: f32,
+}
+```
+
+Fields:
+
+- `id: u32`
+
+  Index of the current box within its group. Valid, like the other
+  fields for the current box, after [`shape_ray_candidate`](spatial.md#spatial-ray_query--fn-shape_ray_candidate) returns `true`.
+
+- `geometry: u32`
+
+  Index of the current box's group in the list used to build the mesh.
+
+- `instance: u32`
+
+  Position of the current box's instance in the scene's instance list,
+  counted as in [`SceneRayHit`](spatial.md#spatial-ray_query--struct-scenerayhit).
+
+- `instance_data: u32`
+
+  The 24-bit `custom_data` of the current box's instance.
+
+- `local_origin: vec3f`
+
+  Ray origin in the coordinates the current box was built in.
+
+- `local_direction: vec3f`
+
+  Ray direction in the coordinates the current box was built in. A hit
+  has the same `t` along the local ray as along the original ray. In a
+  scaled instance this is not a unit vector, even if `direction` is.
+
+- `found: bool`
+
+  Whether any hit has been accepted.
+
+- `best_id: u32`
+
+  Index of the winning box within its group when `found` is true.
+
+- `best_geometry: u32`
+
+  Group of the winning box when `found` is true.
+
+- `best_instance: u32`
+
+  Instance of the winning box when `found` is true.
+
+- `best_instance_data: u32`
+
+  The `custom_data` of the winning instance when `found` is true.
+
+- `origin: vec3f`
+
+  Ray origin in world coordinates.
+
+- `direction: vec3f`
+
+  Ray direction in world coordinates.
+
+- `t_min: f32`
+
+  Lower inclusive ray parameter.
+
+- `t_max: f32`
+
+  Upper inclusive ray parameter, tightened to `t` on each accepted hit.
+
+- `limit: f32`
+
+  Value to pass to `rayQueryGenerateIntersection` after a hit is
+  accepted. It lies slightly beyond `t_max`.
+
+</div>
+
+</div>
+
+<div id="spatial-ray_query--fn-shape_ray"></div>
+
+### shape_ray
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L339" title="View the first implementation of shape_ray on GitHub">Source</a></p>
+
+Starts a search for shapes inside bounding boxes, over the inclusive
+interval `t_min` to `t_max` along `origin + t * direction`. See
+[the example](spatial.md#module-spatialray_query) for the full loop.
+
+The length of `direction` need not be 1. For a segment from `a` to `b`, use
+origin `a`, direction `b - a` and the interval `[0, 1]`.
+
+A zero direction, a NaN or infinity in any argument, or a range that
+fails `0 <= t_min <= t_max` gives no candidates. The search skips instances
+whose mask is zero.
+
+With a `t_min` of 0, the GPU can miss a box that the ray leaves exactly at
+its origin. If a shape's surface there should count as a hit, make its box
+slightly larger than the shape.
+
+<div class="nibe-variants" data-family="shape_ray" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::ray_query::shape_ray">
+
+#### `nibe_gpu::spatial::ray_query::shape_ray`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L339" title="View shape_ray on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn shape_ray(origin: vec3f, direction: vec3f, t_min: f32, t_max: f32) -> ShapeRayQuery
+```
+
+</div>
+
+</div>
+
+<div id="spatial-ray_query--fn-shape_ray_accept"></div>
+
+### shape_ray_accept
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L431" title="View the first implementation of shape_ray_accept on GitHub">Source</a></p>
+
+Returns `true` if the shape in the current box wins, and updates `found`,
+the `best_` fields, `t_max` and `limit`. Pass the ray parameter of the first
+place the ray crosses the shape at or after `t_min`. Values outside the
+current interval lose, so passing an earlier crossing loses the hit. You can
+call this several times for one candidate, and the smallest valid value wins.
+
+When it returns `true`, call `rayQueryGenerateIntersection(&rays, q.limit)`
+so the GPU skips boxes beyond the hit. Leaving out that call gives the
+same result more slowly. Don't pass `t` itself, because the GPU could then
+skip a box holding an equal hit.
+
+Equal values favour the smaller `instance`, then the smaller `geometry`,
+then the smaller `id`. The same shape placed by two different transforms can
+give values that differ by rounding, and the smaller value then wins.
+
+Keep each shape inside its box, with room for the rounding error in `t`.
+Otherwise the GPU can skip a box that holds the closest hit.
+
+Supply finite values. The function rejects nonfinite bit patterns that
+reach it, but WGSL can change them before the call.
+
+Known issue on Metal. If you pass a variable named `t` directly to
+`rayQueryGenerateIntersection`, wgpu generates code that reads an
+uninitialized value instead. The call can then do nothing, or tell the GPU
+the wrong distance and hide closer shapes. Passing `q.limit` avoids this.
+See [known issues](../known_issues.md#naga-metal-ray-query-hit-named-t).
+
+<div class="nibe-variants" data-family="shape_ray_accept" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::ray_query::shape_ray_accept">
+
+#### `nibe_gpu::spatial::ray_query::shape_ray_accept`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L431" title="View shape_ray_accept on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn shape_ray_accept(q: ptr<function, ShapeRayQuery>, t: f32) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="spatial-ray_query--fn-shape_ray_candidate"></div>
+
+### shape_ray_candidate
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L379" title="View the first implementation of shape_ray_candidate on GitHub">Source</a></p>
+
+Returns `true` if `candidate` is a bounding box, and stores which box it is
+and the ray in that box's coordinates in `q`. Returns `false` for a
+triangle, which you should skip.
+
+Call it after each `rayQueryProceed` that returns `true`, with the result
+of `rayQueryGetCandidateIntersection`.
+
+Every box the ray touches within `t_min` to `t_max` becomes a candidate,
+in no particular order, with one exception at a `t_min` of 0 described in
+[`shape_ray`](spatial.md#spatial-ray_query--fn-shape_ray). Accepting a hit narrows that range. The GPU can also report
+boxes the ray misses, and can report a box more than once. If repeats
+matter, as when counting, build the boxes with the wgpu geometry flag
+`NO_DUPLICATE_ANY_HIT_INVOCATION`.
+
+<div class="nibe-variants" data-family="shape_ray_candidate" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::ray_query::shape_ray_candidate">
+
+#### `nibe_gpu::spatial::ray_query::shape_ray_candidate`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L379" title="View shape_ray_candidate on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn shape_ray_candidate(q: ptr<function, ShapeRayQuery>, candidate: RayIntersection) -> bool
+```
+
+</div>
+
+</div>
+
+<div id="spatial-ray_query--fn-shape_ray_desc"></div>
+
+### shape_ray_desc
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L352" title="View the first implementation of shape_ray_desc on GitHub">Source</a></p>
+
+Returns the ray to pass to `rayQueryInitialize`. Call it once on a new
+query from [`shape_ray`](spatial.md#spatial-ray_query--fn-shape_ray), before accepting any hit.
+
+<div class="nibe-variants" data-family="shape_ray_desc" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::spatial::ray_query::shape_ray_desc">
+
+#### `nibe_gpu::spatial::ray_query::shape_ray_desc`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L352" title="View shape_ray_desc on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn shape_ray_desc(q: ShapeRayQuery) -> RayDesc
+```
+
+</div>
+
+</div>
+
 <div id="spatial-ray_query--fn-trace_any"></div>
 
 ### trace_any
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L108" title="View the first implementation of trace_any on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L179" title="View the first implementation of trace_any on GitHub">Source</a></p>
 
 Returns `true` if any triangle in `scene` blocks the ray. For a shadow
 test, this can be faster than [`trace_closest`](spatial.md#spatial-ray_query--fn-trace_closest) because the search can
@@ -3749,7 +4087,7 @@ triangles count are the same as for [`trace_closest`](spatial.md#spatial-ray_que
 
 #### `nibe_gpu::spatial::ray_query::trace_any`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L108" title="View trace_any on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L179" title="View trace_any on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3764,7 +4102,7 @@ public fn trace_any(scene: acceleration_structure, origin: vec3f, direction: vec
 
 ### trace_closest
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L153" title="View the first implementation of trace_closest on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L224" title="View the first implementation of trace_closest on GitHub">Source</a></p>
 
 Returns the closest triangle hit in `scene` along the ray from `origin`.
 The hit point is `origin + t * direction`, with `t` between `t_min` and
@@ -3795,7 +4133,7 @@ or move `origin` off the surface.
 
 #### `nibe_gpu::spatial::ray_query::trace_closest`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L153" title="View trace_closest on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/spatial/ray_query.wesl#L224" title="View trace_closest on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

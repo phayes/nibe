@@ -105,12 +105,15 @@ can later move to a package of their own.
   once for repeated box tests. Preserve the conservative ray interval.
 - [x] Test that rays through shared edges and corners of a closed mesh always
   hit, and [bound the error in the hit distance](../lib/geom.md#geom-triangle--fn-triangle_ray_t_error).
-- [ ] Bound the error in a ray's hit point, for starting a new ray off the
-  surface, and return the box padding a watertight BVH query needs.
+- [x] Bound the error in a [ray's hit point](../lib/geom.md#geom-triangle--fn-triangle_hit_point),
+  for [starting a new ray off the surface](../lib/geom.md#geom-triangle--fn-triangle_next_ray_origin),
+  and return the [box padding](../lib/geom.md#geom-triangle--fn-triangle_ray_box_padding)
+  a watertight BVH query needs.
 - [x] Test oriented boxes against [frustum corners](../lib/geom.md#geom-frustum--fn-frustum_corners_overlap_oriented_box)
   and add the full [separating-axis test](../lib/geom.md#geom-frustum--fn-frustum_overlaps_oriented_box_sat).
-- [ ] Fit oriented bounding boxes to point sets, minimizing volume or
-  surface area.
+- [x] [Fit oriented bounding boxes to point sets](../lib/geom.md#module-geombox_fit),
+  minimizing volume or surface area.
+- [x] Find when and where a [moving box touches a still one](../lib/geom.md#geom-box--fn-family-box_sweep).
 - [x] Find the [smallest sphere enclosing two spheres](../lib/geom.md#geom-sphere--fn-sphere_merge)
   and [enclose a point set](../lib/geom.md#geom-sphere_reduce--fn-reduce_enclosing_sphere)
   by reducing coordinate extrema independently of lane count.
@@ -132,13 +135,14 @@ See the [plan for hardware ray queries](ideas/hardware-ray-queries.md).
 
 - [x] Add [closest-hit and any-hit queries for triangles](../lib/spatial.md#module-spatialray_query)
   that run on ray tracing hardware through wgpu's experimental ray queries.
-- [ ] When a workload needs it, add a query over procedural boxes to the
-  same module, so callers can trace their own shapes. Keep
+- [x] Add a [query over boxes](../lib/spatial.md#spatial-ray_query--fn-shape_ray) to
+  the same module, so callers can trace their own shapes. Keep
   [`bvh_ray`](../lib/spatial.md#spatial-bvh--fn-bvh_ray) as the exact query,
   and document what the hardware query gives up.
-- [ ] Build the acceleration structure from the same leaf boxes as a
+- [x] Build the acceleration structure from the same leaf boxes as a
   `BvhNode` tree. Test that both queries agree on the closest hit, allowing
   for the documented differences.
+- [ ] Run the box query on Vulkan and DX12, and compare its speed with `bvh_ray`.
 
 ## Textures and grids
 
@@ -217,8 +221,9 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 - [x] Add [GGX importance sampling](../lib/light.md#module-lightggx_sampling).
 - [x] Add a complete [metallic-roughness material](../lib/light.md#module-lightmetallic_roughness)
   with evaluation, sampling and densities.
-- [ ] Return the light that rough surfaces lose to multiple scattering, and
-  evaluate bounded sampling of visible normals.
+- [x] Return the [light that rough surfaces lose to multiple scattering](../lib/light.md#module-lightggx_energy).
+- [ ] Use it in the metallic-roughness material, and evaluate bounded sampling
+  of visible normals.
 - [x] Add [Oklab and OKLCh conversions](../lib/colour.md#module-colouroklab)
   and [blend modes and compositing operators](../lib/colour.md#module-colourblend),
   including blends of translucent layers.

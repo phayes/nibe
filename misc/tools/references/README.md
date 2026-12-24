@@ -47,6 +47,12 @@ Run from inside the folder; some scripts read their siblings by relative path.
 - `screen_barycentric.py`: weights and screen gradients for
   `geom::screen_barycentric`, from ray and plane intersections in exact
   rationals.
+- `box_sweep.py`: contact times, sides and path bounds for the `box_sweep` and
+  `box_sweep_bounds` tables, in exact rationals.
+- `box_fit_sweep.py`: measures how tightly `geom::box_fit` fits on this machine's
+  GPU, through niffer, and checks in exact rationals that every point is inside.
+  With `--extents`, prints the best box for a list of points. Needs NumPy
+  and SciPy.
 
 ## `transforms/`
 
@@ -71,6 +77,13 @@ Run from inside the folder; `qshort.py` reads `grid.py`.
 - `closest_point_sweep.py`: measures the largest error of `curve::closest_point` on
   this machine's GPU, through niffer. Needs NumPy. Its generated tests fail on
   purpose, because that is how niffer prints the measurements.
+
+## `light/`
+
+- `ggx_energy.py`: integrals of the GGX highlight for the `light::ggx_energy` tests,
+  and the errors its documentation states. Run it with `fit` to derive the
+  coefficients again, or with `simulate` to compare the added light with a simulation
+  of every bounce. Needs NumPy, and SciPy for `fit`.
 
 ## `sdf/`
 

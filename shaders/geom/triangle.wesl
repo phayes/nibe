@@ -1176,7 +1176,9 @@ public fn triangle_next_ray_origin(
 
 // Why the padding is enough, with u = 2^-24 and 2u (one ULP) per operation,
 // which allows any rounding direction. `sheared_t_error` counts 1u instead and
-// so assumes rounding to nearest. Division costs 5u. In local axes, the hit test moves each corner to
+// so assumes rounding to nearest. Division costs 5u.
+//
+// In local axes, the hit test moves each corner to
 // s = (o.x - shear.x * o.z, o.y - shear.y * o.z), where o is its offset from
 // the ray's origin, and asks whether the triangle s contains zero.
 //

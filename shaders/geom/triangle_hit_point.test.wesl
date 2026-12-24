@@ -1,10 +1,10 @@
 // Generated from src/shaders/geom/triangle_hit_point.test.wesl.j2. Do not edit.
 // Check hit points and new ray origins against the exact plane of each triangle.
 //
-// In the lattice tests, corners are small integers plus a power of two, `base`. Every `f32` near them
-// is then a whole number of steps of `base * 2^-23`, so 64-bit integers give the
-// exact side of the plane. A larger `base` moves the triangle away from the world
-// origin, where each step is larger.
+// In the lattice tests, corners are small integers plus a power of two, `base`.
+// Every `f32` near them is then a whole number of steps of `base * 2^-23`, so
+// 64-bit integers give the exact side of the plane. A larger `base` moves the
+// triangle away from the world origin, where each step is larger.
 import nibe_gpu::geom::triangle::{
     TriangleRayHit,
     triangle_hit_point,

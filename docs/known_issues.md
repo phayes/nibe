@@ -103,6 +103,28 @@ The [standalone reproducer](dev/issues/naga-msl-packed-vec3-matrix/README.md)
 lists the forms that fail and includes failing shaders, a working one and the
 generated Metal source.
 
+## Naga Metal ray query hit named t
+
+**Platforms:** Naga 31.0.1 (MSL backend). Reproduced on Apple M1 Max. The same
+source line is in the Naga of niffer's wgpu fork at `644baca` and on wgpu's trunk
+on 2026-12-24, but neither was run.
+
+**Status:** open; no matching upstream report found on 2026-12-24.
+
+A search for your own shapes can return the wrong result if you pass a variable
+named `t` to `rayQueryGenerateIntersection`, as in
+`rayQueryGenerateIntersection(&rays, t)`. The WGSL is valid and nothing is
+reported. Naga generates `float t = t;`, which reads an uninitialized value. The
+call can then do nothing, or commit a wrong distance and hide closer shapes.
+
+On the M1 Max, every such call in the test shader was ignored. Renaming the
+variable fixed them all.
+
+**What callers can do.** Follow the loop in
+[`spatial::ray_query`](lib/spatial.md#module-spatialray_query), which passes
+`q.limit`. A struct field works, whatever its name. If you pass a variable, give
+it any name other than `t`.
+
 ## Naga DX12 subgroup inputs in a struct
 
 **Platforms:** DX12 through the Naga in niffer's wgpu fork at `ba116ff`
@@ -250,8 +272,11 @@ arithmetic, and those functions pass their tests on that adapter as written.
 | `point_in_triangle` | `geom::barycentric` | For points within a few ULP of an edge, the result can change. |
 | `triangle_ray_intersection`, `triangle_segment_intersection`, `triangle_segment_intersection_prepared` | `geom::triangle` | `hit` can change for rays or segments within a few ULP of an edge. The compiler can evaluate a shared edge differently for each triangle, so the watertight guarantee may fail. The tests pass on an Apple M1 Max. |
 | `triangle_ray_t_error`, `triangle_segment_t_error`, `triangle_segment_t_error_prepared` | `geom::triangle` | The bound accounts for rounding in the arithmetic as written. If the compiler reorders it, the error in `t` can exceed the bound. The tests on an Apple M1 Max found no case where it did. |
+| `triangle_hit_point`, `triangle_next_ray_origin`, `triangle_ray_box_padding` | `geom::triangle` | The bounds account for rounding in the arithmetic as written. If the compiler reorders it, the hit point's error can exceed its bound, a new ray can start on the wrong side of the surface, or a padded box can miss a hit inside it. The tests on an Apple M1 Max found no case of any of these. |
 | `reduce_enclosing_sphere` | `geom::sphere_reduce` | If the compiler replaces distances from the rounded centre with half the box span, the sphere can miss an endpoint. The adjacent-coordinate tests pass on an Apple M1 Max. |
 | `box_ray_interval_conservative`, `box_ray_interval_conservative_prepared`, `bvh_ray` | `geom::box`, `spatial::bvh` | The widening accounts for rounding in the slab arithmetic as written, including the cached reciprocal in the prepared test. If the compiler reorders the arithmetic or uses a less accurate reciprocal, the error can exceed the widening. A ray that touches an edge or corner can then miss the box, and a BVH query could skip the objects inside. The box tests pass on an Apple M1 Max. |
+| `box_sweep` | `geom::box` | The widening accounts for rounding in the arithmetic as written. If the compiler reorders it, the error can exceed the widening. A box that only grazes another can then be reported as a miss, or `t` can be slightly late. The tests pass on an Apple M1 Max. |
+| `box_frame_pad` | `geom::box_fit` | The padding covers the rounding in `box_frame_local` as written. If the compiler rotates the point and the translation separately, the error grows with the distance from zero, and points of a small box far away can fall outside the padded box. This has not been observed. The tests pass on an Apple M1 Max. |
 | `rgb_to_hsl` | `colour::hsl_hsv` | Saturation divides the chroma by `chroma + 2 * min(lo, 1 - hi)`, a sum without cancellation. Regrouped into `2 - hi - lo`, it cancels near white, so for colours whose components are all within a few ULP of `1` the saturation can be far outside the documented bound. An earlier form of the divisor returned `0.75` for an expected value of `1` on an Apple M1 Max; the current form passes its tests there. |
 | `sdf_repeat_polar` | `sdf::operators` | The sector is chosen from `complex_arg`, whose error bound is not guaranteed. A point near a sector boundary can get a different `index`, with `local` in the matching sector. |
 | `sdf_repeat_polar_candidate` | `sdf::operators` | The sectors are chosen from `complex_arg`, whose error bound is not guaranteed. If its error exceeds half a sector, both candidates can miss the closest copy, and the distance is then too large. Narrow sectors are most at risk. At 8192 sectors, all 16,384 pairs checked on an Apple M1 Max were correct. |

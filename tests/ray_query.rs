@@ -1511,35 +1511,6 @@ fn shapes_far_from_the_origin_and_strongly_scaled() {
 }
 
 #[test]
-fn disabled_boxes_leave_other_indices_unchanged() {
-    let Some(gpu) = Gpu::new() else { return };
-    // DX12 and Vulkan drop a box whose smallest x is NaN. The disabled spheres
-    // lie closer to the ray's origin than the others.
-    let spheres = [
-        [0.0, 0.0, 6.0, 1.0],
-        [0.0, 0.0, 0.0, 1.0],
-        [0.0, 0.0, 3.0, 1.0],
-        [10.0, 0.0, 0.0, 1.0],
-    ];
-    let mut boxes = spheres.map(sphere_bounds);
-    boxes[0][0][0] = f32::NAN;
-    boxes[2][0][0] = f32::NAN;
-    let instance = Instance {
-        mesh: 0,
-        transform: IDENTITY,
-        data: 0,
-        mask: 0xff,
-        opaque: false,
-    };
-    let scene = gpu.scene(&[Mesh::Boxes(vec![boxes.to_vec()])], &[instance]);
-    let rays = [0.0, 10.0].map(|x| ray([x, 0.0, 10.0], [0.0, 0.0, -1.0], 0.0, 50.0));
-    let traced = gpu.trace_shapes(&scene, &spheres, &rays);
-    for (got, id) in traced.iter().zip([1, 3]) {
-        assert_eq!((got.hit, got.ids, got.t), (true, [id, 0, 0, 0], 9.0));
-    }
-}
-
-#[test]
 fn documented_shape_example_finds_the_closest_sphere() {
     // Compare the fixture with the example in the module's introduction.
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));

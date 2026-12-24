@@ -418,7 +418,7 @@ fn shape_precedes_best(q: ptr<function, ShapeRayQuery>) -> bool {
 /// `rayQueryGenerateIntersection`, wgpu generates code that reads an
 /// uninitialized value instead. The call can then do nothing, or tell the GPU
 /// the wrong distance and hide closer shapes. Passing `q.limit` avoids this.
-/// See [known issues](../known_issues.md).
+/// See [known issues](../known_issues.md#naga-metal-ray-query-hit-named-t).
 @must_use
 public fn shape_ray_accept(q: ptr<function, ShapeRayQuery>, t: f32) -> bool {
     if !is_finite_bits_f32(t) || t < (*q).t_min || t > (*q).t_max {

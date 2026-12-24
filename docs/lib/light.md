@@ -931,6 +931,494 @@ Converts each component separately.
 
 </div>
 
+## Module `light/ggx_energy`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl" title="View shaders/light/ggx_energy.wesl on GitHub">Source</a></p>
+
+Restore the light that rough GGX highlights lose, so rough metals keep their
+brightness and nonmetals reflect no more light than they receive.
+
+[`specular_ggx`](light.md#light-brdf--fn-specular_ggx) treats a rough surface
+as tiny mirrors, called microfacets, and follows light for one bounce. Light
+that would bounce again between facets is lost. The loss grows with
+roughness: a white metal of width 1 seen head-on reflects only 31% of the
+light that reaches it.
+
+- To add the missing light, use [`ggx_multiscatter_brdf`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_brdf). It gives a second
+  highlight to add to the first.
+- To brighten the highlight you already have, use
+  [`ggx_multiscatter_scale`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_scale). It is cheaper and suits sampled rays and
+  environment maps, but the result depends on which direction is the view.
+- To light the matte base of a nonmetal with only the light its highlight
+  leaves over, use [`ggx_base_weight`](light.md#light-ggx_energy--fn-family-ggx_base_weight).
+- To find how much light the uncorrected highlight reflects, use
+  [`ggx_albedo`](light.md#light-ggx_energy--fn-ggx_albedo), [`ggx_albedo_average`](light.md#light-ggx_energy--fn-ggx_albedo_average) and [`ggx_albedo_schlick`](light.md#light-ggx_energy--fn-family-ggx_albedo_schlick).
+
+No lookup texture is needed. The functions evaluate short formulas fitted to
+numerical integrals of the highlight. The fit is for
+[`specular_ggx`](light.md#light-brdf--fn-specular_ggx) alone, which uses GGX
+with height-correlated Smith visibility. With another highlight formula, the
+result can be much too bright or too dark.
+
+
+<h3 id="light-ggx_energy-terms">Terms</h3>
+
+
+- A BRDF says how strongly light from one direction reflects towards another,
+  per steradian.
+- The Fresnel term is the fraction of light that a single facet reflects. It
+  rises towards 1 at shallow angles.
+- An albedo is the fraction of all the light received that leaves again.
+
+
+<h3 id="light-ggx_energy-inputs">Inputs</h3>
+
+
+- `n_dot_v` and `n_dot_l` are the cosines of the angles from the surface
+  normal to the viewer and to the light. Each must be in [0, 1]. If a dot
+  product can fall outside, clamp it with `saturate`: the functions take its
+  square root, so a negative cosine gives an invalid result.
+- `alpha` is the width of the GGX highlight, as for
+  [`specular_ggx`](light.md#light-brdf--fn-specular_ggx). It must be in
+  [0, 1]. Widths below $`2^{-20}`$, including 0, act as $`2^{-20}`$ when the lost light
+  is computed. Many materials store a perceptual roughness instead. Square it
+  to get the width.
+- `f0` is the reflectance seen head-on, in [0, 1], as for
+  [`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick). For a
+  metal, pass its colour. For most nonmetals, pass 0.04.
+
+
+<h3 id="light-ggx_energy-shade-a-metal">Shade a metal</h3>
+
+
+```wesl
+import nibe_gpu::light::brdf::specular_ggx;
+import nibe_gpu::light::fresnel::fresnel_schlick_vec3f;
+import nibe_gpu::light::ggx_energy::ggx_multiscatter_brdf_vec3f;
+
+// Returns the BRDF. Multiply it by the light's radiance and by `n_dot_l`.
+fn metal(n_dot_h: f32, n_dot_l: f32, n_dot_v: f32, v_dot_h: f32, alpha: f32, colour: vec3f) -> vec3f {
+    let first = fresnel_schlick_vec3f(v_dot_h, colour) * specular_ggx(n_dot_h, n_dot_l, n_dot_v, alpha);
+    return first + ggx_multiscatter_brdf_vec3f(n_dot_l, n_dot_v, alpha, colour);
+}
+```
+
+
+<h3 id="light-ggx_energy-shade-a-nonmetal">Shade a nonmetal</h3>
+
+
+```wesl
+import nibe_gpu::light::brdf::{diffuse_lambert_vec3f, specular_ggx};
+import nibe_gpu::light::fresnel::fresnel_schlick_f32;
+import nibe_gpu::light::ggx_energy::{ggx_base_weight_f32, ggx_multiscatter_brdf_f32};
+
+// Returns the BRDF. Multiply it by the light's radiance and by `n_dot_l`.
+fn plastic(n_dot_h: f32, n_dot_l: f32, n_dot_v: f32, v_dot_h: f32, alpha: f32, colour: vec3f) -> vec3f {
+    let first = fresnel_schlick_f32(v_dot_h, 0.04) * specular_ggx(n_dot_h, n_dot_l, n_dot_v, alpha);
+    let highlight = first + ggx_multiscatter_brdf_f32(n_dot_l, n_dot_v, alpha, 0.04);
+    let base = ggx_base_weight_f32(n_dot_l, n_dot_v, alpha, 0.04) * diffuse_lambert_vec3f(colour);
+    return highlight + base;
+}
+```
+
+
+<h3 id="light-ggx_energy-accuracy">Accuracy</h3>
+
+
+Under even light from every direction, a surface that loses nothing reflects
+exactly 1. These surfaces come close from every view:
+
+| Surface | Light reflected |
+| --- | --- |
+| White metal with [`ggx_multiscatter_brdf`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_brdf) | 0.995 to 1.005 |
+| White metal with [`ggx_multiscatter_scale`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_scale) | 0.993 to 1.008 |
+| Nonmetal, white base with [`ggx_base_weight`](light.md#light-ggx_energy--fn-family-ggx_base_weight) | 0.993 to 1.007 |
+
+These figures hold for widths from $`2^{-20}`$ to 1.
+
+For coloured metals, the added light is an estimate. It uses the average
+Fresnel term over all angles, for every bounce in [`ggx_multiscatter_brdf`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_brdf)
+and for every bounce after the first in [`ggx_multiscatter_scale`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_scale).
+
+Compared with simulations that follow every bounce, the total light reflected
+is:
+
+- Within 0.02 for `alpha` of 0.25 and more. Without the added light, the
+  total at `alpha` equal to 1 is up to 0.39 too low for an `f0` of 0.8, and
+  0.69 too low for a white metal.
+- Up to 0.07 too low for narrower highlights at shallow views. A white metal
+  stays within the range in the table.
+
+<div id="light-ggx_energy--fn-ggx_albedo"></div>
+
+### ggx_albedo
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L201" title="View the first implementation of ggx_albedo on GitHub">Source</a></p>
+
+Returns the fraction of light that the GGX highlight reflects when the
+surface is seen from one direction under even light, before the Fresnel
+term.
+
+- `n_dot_v` is the cosine of the angle from the surface normal to the
+  viewer. It must be in [0, 1].
+- `alpha` is the width of the highlight. It must be in [0, 1].
+
+This is the integral of [`specular_ggx`](light.md#light-brdf--fn-specular_ggx)
+times `n_dot_l` over all light directions, also called the directional
+albedo. The missing part, 1 minus the result, is light that would bounce more
+than once.
+
+- For `alpha` of $`2^{-20}`$ and more, the result is within 0.004 of the exact
+  integral.
+- It is 1 at grazing views, where `n_dot_v` is 0.
+- It is lowest at `alpha` equal to 1 seen head-on, where the exact integral is
+  0.307 and the result is 0.305.
+- Narrower highlights, including a perfect mirror with `alpha` equal to 0, act
+  as $`2^{-20}`$. An exact mirror always gives 1, but the result dips to about 0.89
+  where `n_dot_v` is near $`2^{-20}`$.
+
+To include the Fresnel term, use [`ggx_albedo_schlick`](light.md#light-ggx_energy--fn-family-ggx_albedo_schlick).
+
+<div class="nibe-variants" data-family="ggx_albedo" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_albedo">
+
+#### `nibe_gpu::light::ggx_energy::ggx_albedo`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L201" title="View ggx_albedo on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_albedo(n_dot_v: f32, alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_energy--fn-ggx_albedo_average"></div>
+
+### ggx_albedo_average
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L219" title="View the first implementation of ggx_albedo_average on GitHub">Source</a></p>
+
+Returns the fraction of light that the GGX highlight reflects over all view
+directions, before the Fresnel term.
+
+`alpha` is the width of the highlight. It must be in [0, 1].
+
+This averages [`ggx_albedo`](light.md#light-ggx_energy--fn-ggx_albedo) over the hemisphere, weighted by the cosine of
+the view angle:
+
+```math
+E_{avg} = 2 \int_0^1 E(\mu) \, \mu \, d\mu
+```
+
+The result is within 0.003 of the exact integral. It falls from 1 for a
+mirror to 0.41 for `alpha` equal to 1.
+
+<div class="nibe-variants" data-family="ggx_albedo_average" data-axes="">
+
+<div class="nibe-variant" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_albedo_average">
+
+#### `nibe_gpu::light::ggx_energy::ggx_albedo_average`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L219" title="View ggx_albedo_average on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_albedo_average(alpha: f32) -> f32
+```
+
+</div>
+
+</div>
+
+<div id="light-ggx_energy--fn-family-ggx_albedo_schlick"></div>
+
+### ggx_albedo_schlick
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L258" title="View the first implementation of ggx_albedo_schlick on GitHub">Source</a></p>
+
+Returns the fraction of light that the GGX highlight reflects when the
+surface is seen from one direction under even light, including Schlick's
+Fresnel term.
+
+- `n_dot_v` is the cosine of the angle from the surface normal to the
+  viewer. It must be in [0, 1].
+- `alpha` is the width of the highlight. It must be in [0, 1].
+- `f0` is the reflectance seen head-on, in [0, 1].
+
+This is the integral of [`specular_ggx`](light.md#light-brdf--fn-specular_ggx)
+times [`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick) and
+`n_dot_l` over all light directions. The result never exceeds [`ggx_albedo`](light.md#light-ggx_energy--fn-ggx_albedo).
+For `alpha` of $`2^{-20}`$ and more, it is within 0.007 of the exact integral.
+
+To light a glossy surface from an environment map that is already blurred to
+match its roughness, multiply the blurred light by this. Multiply by
+[`ggx_multiscatter_scale`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_scale) as well to include the light from later bounces.
+
+<div class="nibe-variants" data-family="ggx_albedo_schlick" data-axes="type">
+
+<div class="nibe-variant" id="light-ggx_energy--fn-ggx_albedo_schlick_f32" data-type="f32" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_albedo_schlick_f32">
+
+#### `nibe_gpu::light::ggx_energy::ggx_albedo_schlick_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L258" title="View ggx_albedo_schlick_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_albedo_schlick_f32(n_dot_v: f32, alpha: f32, f0: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="light-ggx_energy--fn-ggx_albedo_schlick_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_albedo_schlick_vec3f">
+
+#### `nibe_gpu::light::ggx_energy::ggx_albedo_schlick_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L449" title="View ggx_albedo_schlick_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_albedo_schlick_vec3f(n_dot_v: f32, alpha: f32, f0: vec3f) -> vec3f
+```
+
+Each component of `f0` is a colour channel, and the result has the same
+channels.
+
+</div>
+
+</div>
+
+<div id="light-ggx_energy--fn-family-ggx_base_weight"></div>
+
+### ggx_base_weight
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L387" title="View the first implementation of ggx_base_weight on GitHub">Source</a></p>
+
+Returns the factor for a matte base under a GGX highlight, so the base
+receives only the light that the highlight does not reflect.
+
+- `n_dot_l` and `n_dot_v` are the cosines of the angles from the surface
+  normal to the light and viewer. Each must be in [0, 1].
+- `alpha` is the width of the highlight. It must be in [0, 1].
+- `f0` is the reflectance of the highlight seen head-on, in [0, 1].
+
+Multiply [`diffuse_lambert`](light.md#light-brdf--fn-family-diffuse_lambert) by the
+result. Add the highlight and [`ggx_multiscatter_brdf`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_brdf) to complete the
+material.
+
+With $`R(\mu)`$ the fraction of light that the two highlights reflect at a
+cosine $`\mu`$ and $`R_{avg}`$ its average over the hemisphere, the result is
+
+```math
+\frac{(1 - R(n \cdot l))(1 - R(n \cdot v))}{1 - R_{avg}}
+```
+
+<div class="nibe-variants" data-family="ggx_base_weight" data-axes="type">
+
+<div class="nibe-variant" id="light-ggx_energy--fn-ggx_base_weight_f32" data-type="f32" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_base_weight_f32">
+
+#### `nibe_gpu::light::ggx_energy::ggx_base_weight_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L387" title="View ggx_base_weight_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_base_weight_f32(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0: f32) -> f32
+```
+
+- Swapping `n_dot_l` and `n_dot_v` gives the same result up to rounding.
+- A white base makes the whole material reflect all the light it receives,
+  to within 0.7%, for `alpha` of $`2^{-20}`$ and more. A darker base absorbs its
+  share of the light that reaches it.
+- The result is within 0.007 of the formula.
+- The result can slightly exceed 1 when both directions are near the normal.
+  It falls towards 0 near grazing angles on smooth surfaces.
+- With `f0` equal to 1, no light reaches the base and the result is 0.
+
+</div>
+
+<div class="nibe-variant" id="light-ggx_energy--fn-ggx_base_weight_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_base_weight_vec3f">
+
+#### `nibe_gpu::light::ggx_energy::ggx_base_weight_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L591" title="View ggx_base_weight_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_base_weight_vec3f(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0: vec3f) -> vec3f
+```
+
+Each component of `f0` is a colour channel, and the result has the same
+channels.
+
+- Swapping `n_dot_l` and `n_dot_v` gives the same result up to rounding.
+- A white base makes the whole material reflect all the light it receives,
+  to within 0.7%, for `alpha` of $`2^{-20}`$ and more. A darker base absorbs its
+  share of the light that reaches it.
+- The result is within 0.007 of the formula.
+- A coloured `f0` tints the base with the opposite colour, because each
+  channel of the base receives what the highlight leaves over. To keep the
+  base's own hue, pass the largest channel of `f0` in all three.
+- The result can slightly exceed 1 when both directions are near the normal.
+  It falls towards 0 near grazing angles on smooth surfaces.
+- With `f0` equal to 1, no light reaches the base and the result is 0.
+
+</div>
+
+</div>
+
+<div id="light-ggx_energy--fn-family-ggx_multiscatter_brdf"></div>
+
+### ggx_multiscatter_brdf
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L308" title="View the first implementation of ggx_multiscatter_brdf on GitHub">Source</a></p>
+
+Returns a BRDF to add to the GGX highlight for the light that bounces more
+than once between microfacets.
+
+- `n_dot_l` and `n_dot_v` are the cosines of the angles from the surface
+  normal to the light and viewer. Each must be in [0, 1].
+- `alpha` is the width of the highlight. It must be in [0, 1].
+- `f0` is the reflectance seen head-on, in [0, 1].
+
+Add the result to
+[`fresnel_schlick`](light.md#light-fresnel--fn-family-fresnel_schlick) times
+[`specular_ggx`](light.md#light-brdf--fn-specular_ggx). It already includes
+the Fresnel term. Multiply the sum by the light's radiance and by `n_dot_l`.
+
+With the single-bounce albedo $`E`$ from [`ggx_albedo`](light.md#light-ggx_energy--fn-ggx_albedo) and its average
+$`E_{avg}`$ from [`ggx_albedo_average`](light.md#light-ggx_energy--fn-ggx_albedo_average), the result is
+
+```math
+\frac{F_{avg}^2 \, (1 - S)}{1 - F_{avg} \, S} \cdot
+\frac{(1 - E(n \cdot l))(1 - E(n \cdot v))}{\pi (1 - E_{avg})}
+```
+
+Here $`F_{avg} = F_0 + (1 - F_0) / 21`$ is the Fresnel term averaged over all
+angles. $`S = \frac{2}{3} (1 - E_{avg})`$ is the fraction of light that stays
+between the facets after each later bounce.
+
+- Swapping `n_dot_l` and `n_dot_v` gives the same result up to rounding.
+- With `f0` equal to 1, the two highlights together reflect all the light
+  they receive, to within 0.5%, for `alpha` of $`2^{-20}`$ and more.
+- The result is 0 when either cosine is 0.
+- On rough surfaces the added light is broad. As `alpha` falls, it shrinks to
+  a thin ring at the horizon, where both cosines are about as small as
+  `alpha`. The ring holds little light but is very bright: at an `alpha` of
+  0.001 it reaches about 470 per steradian.
+- For `alpha` of at least 0.25 and cosines of at least 0.05, the result is
+  within 5% of the formula. The relative error grows for narrower
+  highlights, to about 50% at an `alpha` of 0.01, where little light is
+  added.
+
+In a path tracer, choose rays for this part with
+[`cosine_hemisphere_direction`](rand.md#rand-sample--fn-cosine_hemisphere_direction).
+To keep using only the highlight's own rays, scale them with
+[`ggx_multiscatter_scale`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_scale) instead.
+
+<div class="nibe-variants" data-family="ggx_multiscatter_brdf" data-axes="type">
+
+<div class="nibe-variant" id="light-ggx_energy--fn-ggx_multiscatter_brdf_f32" data-type="f32" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_multiscatter_brdf_f32">
+
+#### `nibe_gpu::light::ggx_energy::ggx_multiscatter_brdf_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L308" title="View ggx_multiscatter_brdf_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_multiscatter_brdf_f32(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="light-ggx_energy--fn-ggx_multiscatter_brdf_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_multiscatter_brdf_vec3f">
+
+#### `nibe_gpu::light::ggx_energy::ggx_multiscatter_brdf_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L503" title="View ggx_multiscatter_brdf_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_multiscatter_brdf_vec3f(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0: vec3f) -> vec3f
+```
+
+Each component of `f0` is a colour channel, and the result has the same
+channels. Every extra bounce tints the light again, so rough coloured metals
+become more saturated.
+
+</div>
+
+</div>
+
+<div id="light-ggx_energy--fn-family-ggx_multiscatter_scale"></div>
+
+### ggx_multiscatter_scale
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L351" title="View the first implementation of ggx_multiscatter_scale on GitHub">Source</a></p>
+
+Returns a factor of at least 1 that brightens the GGX highlight to include
+the light that bounces more than once between microfacets.
+
+- `n_dot_v` is the cosine of the angle from the surface normal to the
+  viewer. It must be in [0, 1].
+- `alpha` is the width of the highlight. It must be in [0, 1].
+- `f0` is the reflectance seen head-on, in [0, 1].
+
+Multiply the whole highlight by the result, including its Fresnel term. You
+can also multiply the weight of a ray from
+[`ggx_sample_reflection`](light.md#light-ggx_sampling--fn-ggx_sample_reflection)
+or the result of [`ggx_albedo_schlick`](light.md#light-ggx_energy--fn-family-ggx_albedo_schlick).
+
+- The result is at most 3.3. For an `f0` of 0.04 it stays below 1.13.
+- With `f0` equal to 1, the scaled highlight reflects all the light it
+  receives, to within 0.8%, for `alpha` of $`2^{-20}`$ and more.
+- The fit changes the result by at most 0.03.
+- For any `f0` in [0, 1], [`ggx_albedo_schlick`](light.md#light-ggx_energy--fn-family-ggx_albedo_schlick) times this factor is at most
+  1, up to rounding.
+- Swapping the light and the viewer changes the result. Use
+  [`ggx_multiscatter_brdf`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_brdf) if your renderer needs both orders to agree, as
+  bidirectional path tracing does.
+
+The extra light has the shape of the highlight itself. In simulations with
+`alpha` of 0.25 and more, light that has bounced several times is spread more
+like [`ggx_multiscatter_brdf`](light.md#light-ggx_energy--fn-family-ggx_multiscatter_brdf) than like the highlight.
+
+<div class="nibe-variants" data-family="ggx_multiscatter_scale" data-axes="type">
+
+<div class="nibe-variant" id="light-ggx_energy--fn-ggx_multiscatter_scale_f32" data-type="f32" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_multiscatter_scale_f32">
+
+#### `nibe_gpu::light::ggx_energy::ggx_multiscatter_scale_f32`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L351" title="View ggx_multiscatter_scale_f32 on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_multiscatter_scale_f32(n_dot_v: f32, alpha: f32, f0: f32) -> f32
+```
+
+</div>
+
+<div class="nibe-variant" id="light-ggx_energy--fn-ggx_multiscatter_scale_vec3f" data-type="vec3f" data-qualified-name="nibe_gpu::light::ggx_energy::ggx_multiscatter_scale_vec3f">
+
+#### `nibe_gpu::light::ggx_energy::ggx_multiscatter_scale_vec3f`
+
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L549" title="View ggx_multiscatter_scale_vec3f on GitHub">Source</a></p>
+
+```wgsl
+@must_use
+public fn ggx_multiscatter_scale_vec3f(n_dot_v: f32, alpha: f32, f0: vec3f) -> vec3f
+```
+
+Each component of `f0` is a colour channel, and the result has the same
+channels.
+
+</div>
+
+</div>
+
 ## Module `light/ggx_sampling`
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_sampling.wesl" title="View shaders/light/ggx_sampling.wesl on GitHub">Source</a></p>
