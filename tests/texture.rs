@@ -812,7 +812,7 @@ fn linear_filter_error(device: &wgpu::Device, queue: &wgpu::Queue, volume: bool)
         // Put a black texel beside a white one along `axis`.
         let mut dims = [1; 3];
         dims[axis] = 2;
-        let texels = vec![[0.0; 4], [255.0; 4]].concat();
+        let texels = [[0.0; 4], [255.0; 4]].concat();
         let format = TextureFormat::Rgba8Unorm;
         let view = sampled_texture(device, queue, volume, dims, format, &[texels]);
 

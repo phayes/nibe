@@ -349,7 +349,7 @@ fn test_quat_hermite_reversible() -> vec4<bool> {
 }
 
 @expects(vec3<bool>(true))
-fn test_quat_hermite_frame_independent()-> vec3<bool> {
+fn test_quat_hermite_frame_independent() -> vec3<bool> {
     // Turning the keys and velocities by `key3` turns the whole path by `key3`.
     // Each side can be off by `between_tol`.
     let q0 = quat_mul(key3, key1);
