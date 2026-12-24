@@ -182,10 +182,16 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
   matrix multiply.
 - [x] Add [sparse matrix–vector products](../lib/linalg.md#module-linalgsparse) over CSR and block-CSR.
 - [ ] Add conjugate-gradient and Jacobi solvers built from device-wide reductions.
-- [ ] Adopt a **gradient companion** convention (`_grad` functions returning
-  value and derivative) and apply it to SDFs, interpolation, curves and
-  transforms, following the existing noise derivatives. Bilinear and trilinear
-  interpolation have [`bilinear_grad` and `trilinear_grad`](../lib/math.md#module-mathinterpolation).
+- [x] Add **dual numbers** in [`math::dual`](../lib/math.md#module-mathdual): arithmetic that carries exact
+  derivatives, up to rounding, through a caller's own formula. Use the layout
+  of the existing `_grad` functions, `(value, d/dx, d/dy)` in 2D and
+  `(value, d/dx, d/dy, d/dz)` in 3D, so their results can be used directly.
+  Cover products, quotients, roots, powers, trigonometry, exponentials,
+  logarithms, `min`, `max` and length, with a chain-rule helper for other
+  functions and a way to turn a point into inputs.
+- [x] Add [`_grad` functions](../lib/sdf.md#module-sdfgradient) for torus, box and plane distances. Elsewhere, add
+  them only where dual numbers are slower or less accurate. Check each one
+  against dual numbers and finite differences.
 - [ ] Benchmark vector gradient noise that shares one lattice traversal
   across components.
 
