@@ -1561,3 +1561,481 @@ fn gaussian_weights_blur_a_wrapped_row() {
         }
     }
 }
+
+/// Averages the `texels` of a level of size `dims` around `coord`, repeating
+/// the edge texels. Each neighbour weighs the product of its `taps` weights
+/// along the first `axes` axes and `similarity(neighbour, centre)`, which takes
+/// the positions of two texels in x-fastest order.
+fn similarity_reference(
+    texels: &[f32],
+    dims: [u32; 3],
+    axes: usize,
+    coord: [i64; 3],
+    taps: &[(i64, f64)],
+    similarity: impl Fn(usize, usize) -> f64,
+) -> [f64; 4] {
+    let still = [(0, 1.0)];
+    let [xs, ys, zs] = std::array::from_fn(|axis| if axis < axes { taps } else { &still[..] });
+    let index = |offset: [i64; 3]| {
+        let [x, y, z]: [i64; 3] = std::array::from_fn(|axis| {
+            let n = dims[axis].into();
+            boundary_index(Boundary::Clamped, coord[axis] + offset[axis], n).unwrap()
+        });
+        (x + i64::from(dims[0]) * (y + i64::from(dims[1]) * z)) as usize
+    };
+
+    let centre = index([0; 3]);
+    let mut sum = [0.0; 4];
+    let mut total = 0.0;
+    for &(z, wz) in zs {
+        for &(y, wy) in ys {
+            for &(x, wx) in xs {
+                let at = index([x, y, z]);
+                let weight = wx * wy * wz * similarity(at, centre);
+                for (sum, value) in sum.iter_mut().zip(&texels[4 * at..][..4]) {
+                    *sum += weight * f64::from(*value);
+                }
+                total += weight;
+            }
+        }
+    }
+    sum.map(|sum| sum / total)
+}
+
+/// Returns the bilateral weight between two values that differ by `a - b` in
+/// each channel. A width of zero or less accepts only equal values.
+fn range_weight_reference(a: &[f32], b: &[f32], range_sigma: f32) -> f64 {
+    if range_sigma <= 0.0 {
+        return if a == b { 1.0 } else { 0.0 };
+    }
+    let squared: f64 = a
+        .iter()
+        .zip(b)
+        .map(|(a, b)| ((f64::from(*a) - f64::from(*b)) / f64::from(range_sigma)).powi(2))
+        .sum();
+    (-0.5 * squared).exp()
+}
+
+/// Computes the bilateral filter of `texels` at `coord`. Follows the documented
+/// limits on `sigma`: 5 for an image and 2 for a volume.
+fn bilateral_reference(
+    texels: &[f32],
+    dims: [u32; 3],
+    axes: usize,
+    coord: [i64; 3],
+    [sigma, range_sigma]: [f32; 2],
+) -> [f64; 4] {
+    let taps = gaussian_reference_taps(sigma.min(if axes == 2 { 5.0 } else { 2.0 }));
+    similarity_reference(texels, dims, axes, coord, &taps, |a, b| {
+        range_weight_reference(&texels[4 * a..][..4], &texels[4 * b..][..4], range_sigma)
+    })
+}
+
+/// Entry points of `texture_bilateral.wesl` with the texture binding, for an
+/// image and for a volume.
+const BILATERAL_FILTERS: [(&str, u32); 2] = [("filter_2d", 0), ("filter_3d", 3)];
+
+#[test]
+fn bilateral_filters_match_reference_at_every_texel() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let info = device.adapter_info();
+    eprintln!("adapter: {} ({:?})", info.name, info.backend);
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_bilateral", false).into()),
+    });
+
+    // Exercise a second mip with its own size and data, each axis reduced in
+    // turn to one texel, and an image wider than the largest kernel.
+    let cases = [
+        (false, [10, 6, 1], 2),
+        (false, [1, 5, 1], 1),
+        (false, [5, 1, 1], 1),
+        (false, [40, 3, 1], 1),
+        (true, [6, 10, 7], 2),
+        (true, [1, 3, 4], 1),
+        (true, [3, 1, 4], 1),
+        (true, [3, 4, 1], 1),
+    ];
+    for (volume, dims, level_count) in cases {
+        let axes = if volume { 3 } else { 2 };
+        let levels = test_levels(dims, level_count);
+        let format = TextureFormat::Rgba32Float;
+        let view = sampled_texture(&device, &queue, volume, dims, format, &levels);
+        let probes: Vec<_> = (0..level_count)
+            .flat_map(|level| every_texel(mip_size(dims, level), level))
+            .collect();
+
+        // The documented error is 2^-14 of the largest texel, which is below
+        // 1024.
+        let tolerance = 1.0 / 16.0;
+        let target = BILATERAL_FILTERS[usize::from(volume)];
+        for sigma in [-1.0, 0.1, 0.8, 2.0, 100.0] {
+            for range_sigma in [-1.0, 0.0, 60.0, 400.0, 1e18] {
+                let widths = [sigma, range_sigma];
+                let results =
+                    filter_texels(&device, &queue, &shader, target, &view, &widths, &probes);
+                assert_eq!(results.len(), probes.len());
+                for ([x, y, z, level], actual) in probes.iter().copied().zip(results) {
+                    let expected = bilateral_reference(
+                        &levels[level as usize],
+                        mip_size(dims, level as u32),
+                        axes,
+                        [x, y, z].map(i64::from),
+                        widths,
+                    );
+                    for (a, e) in actual.into_iter().zip(expected) {
+                        assert!(
+                            (f64::from(a) - e).abs() <= tolerance,
+                            "{axes}D {dims:?} widths {widths:?} level {level} at ({x}, {y}, {z}): \
+                             {actual:?}, expected {expected:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// With a very large range width, the filter must match one Gaussian pass per
+/// axis.
+#[test]
+fn bilateral_filters_approach_a_plain_gaussian() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_bilateral", false).into()),
+    });
+    for (volume, dims) in [(false, [10, 6, 1]), (true, [6, 5, 7])] {
+        let axes: &[usize] = if volume { &[0, 1, 2] } else { &[0, 1] };
+        let levels = test_levels(dims, 1);
+        let format = TextureFormat::Rgba32Float;
+        let view = sampled_texture(&device, &queue, volume, dims, format, &levels);
+        let probes = every_texel(dims, 0);
+        let target = BILATERAL_FILTERS[usize::from(volume)];
+        for sigma in [0.8, 2.0] {
+            let widths = [sigma, 1e18];
+            let results = filter_texels(&device, &queue, &shader, target, &view, &widths, &probes);
+            assert_eq!(results.len(), probes.len());
+            let taps = gaussian_reference_taps(sigma);
+            for ([x, y, z, _], actual) in probes.iter().copied().zip(results) {
+                let coord = [x, y, z].map(i64::from);
+                let expected =
+                    separable_reference(&levels[0], dims, axes, coord, Boundary::Clamped, &taps);
+                for (a, e) in actual.into_iter().zip(expected) {
+                    assert!(
+                        (f64::from(a) - e).abs() <= 1.0 / 16.0,
+                        "{dims:?} sigma {sigma} at ({x}, {y}, {z}): {actual:?}, \
+                         expected {expected:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Checks each axis against weights worked out by hand. With both widths at
+/// 1 / sqrt(2 ln 2), the distance weights are 512, 256, 32 and 1 out of 1090,
+/// and a difference of 1 in value halves a weight.
+#[test]
+fn bilateral_filters_weigh_one_texel_as_computed_by_hand() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_bilateral", false).into()),
+    });
+    let widths = [0.849_321_8; 2];
+
+    // One texel of 1 sits in the middle of eight zeros. Seen from itself, all
+    // the others are halved. Seen from a zero, only that texel is.
+    let from_zero = |weight: f64| 0.5 * weight / (1090.0 - 0.5 * weight);
+    let half = [512.0 / (512.0 + 0.5 * 578.0)]
+        .into_iter()
+        .chain([256.0, 32.0, 1.0, 0.0].map(from_zero));
+    let half: Vec<f64> = half.collect();
+
+    for (volume, target) in [false, true].into_iter().zip(BILATERAL_FILTERS) {
+        for axis in 0..if volume { 3 } else { 2 } {
+            let mut dims = [1; 3];
+            dims[axis] = 9;
+            let mut texels = vec![0.0; 9];
+            texels[4] = 1.0;
+            let format = TextureFormat::R32Float;
+            let view = sampled_texture(&device, &queue, volume, dims, format, &[texels]);
+            let probes = every_texel(dims, 0);
+            let results = filter_texels(&device, &queue, &shader, target, &view, &widths, &probes);
+            assert_eq!(results.len(), 9);
+
+            // The view fills the missing channels with 0, 0 and 1.
+            for (i, actual) in results.into_iter().enumerate() {
+                let expected = [half[i.abs_diff(4)], 0.0, 0.0, 1.0];
+                for (a, e) in actual.into_iter().zip(expected) {
+                    assert!(
+                        (f64::from(a) - e).abs() <= 1.0 / 16384.0,
+                        "{target:?} axis {axis} at {i}: {actual:?}, expected {expected:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn bilateral_filters_leave_a_flat_texture_unchanged() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_bilateral", false).into()),
+    });
+    let colour = [3.0, -0.5, 1.0, 0.25];
+    for (volume, dims) in [(false, [5, 3, 1]), (true, [5, 3, 4])] {
+        let texels = colour.repeat(dims.iter().product::<u32>() as usize);
+        let format = TextureFormat::Rgba32Float;
+        let view = sampled_texture(&device, &queue, volume, dims, format, &[texels]);
+        let probes = every_texel(dims, 0);
+        let target = BILATERAL_FILTERS[usize::from(volume)];
+        for widths in [
+            [0.0, 0.0],
+            [0.8, 0.0],
+            [100.0, -1.0],
+            [100.0, 1e-18],
+            [100.0, 1e18],
+        ] {
+            let results = filter_texels(&device, &queue, &shader, target, &view, &widths, &probes);
+            assert_eq!(results.len(), probes.len());
+            for (probe, actual) in probes.iter().zip(results) {
+                for (a, e) in actual.into_iter().zip(colour) {
+                    assert!(
+                        (a - e).abs() <= 3.0 / 16384.0,
+                        "{target:?} {widths:?} at {probe:?}: {actual:?}, expected {colour:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Smooths a checkerboard of noise on both sides of a large step. The noise
+/// must shrink and the step must stay, although a plain Gaussian blurs it.
+#[test]
+fn bilateral_filters_smooth_noise_and_keep_a_hard_edge() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_bilateral", false).into()),
+    });
+    for (volume, dims) in [(false, [16, 12, 1]), (true, [12, 6, 6])] {
+        let side = |x: i32| if x < dims[0] as i32 / 2 { 10.0 } else { 1000.0 };
+        let probes = every_texel(dims, 0);
+        let texels: Vec<f32> = probes
+            .iter()
+            .flat_map(|[x, y, z, _]| [side(*x) + if (x + y + z) % 2 == 0 { 1.0 } else { -1.0 }; 4])
+            .collect();
+        let format = TextureFormat::Rgba32Float;
+        let view = sampled_texture(&device, &queue, volume, dims, format, &[texels]);
+        let target = BILATERAL_FILTERS[usize::from(volume)];
+        let run = |range_sigma| {
+            let widths = [2.0, range_sigma];
+            filter_texels(&device, &queue, &shader, target, &view, &widths, &probes)
+        };
+
+        // The sides differ by 99 range widths, so none of the far side may leak
+        // in. At worst the noise halves, in a corner.
+        let largest_error = |results: Vec<[f32; 4]>| {
+            assert_eq!(results.len(), probes.len());
+            let errors = probes.iter().zip(results).flat_map(|([x, ..], actual)| {
+                let expected = side(*x);
+                actual.map(|a| {
+                    assert!(a.is_finite());
+                    (a - expected).abs()
+                })
+            });
+            errors.fold(0.0, f32::max)
+        };
+        let kept = largest_error(run(10.0));
+        assert!(
+            kept <= 0.5,
+            "{target:?}: the edge or noise is off by {kept}"
+        );
+        let blurred = largest_error(run(1e18));
+        assert!(
+            blurred > 100.0,
+            "{target:?}: a plain blur is off by {blurred}"
+        );
+    }
+}
+
+/// Runs the documented pass into an `rgba16float` texture and reads it back
+/// with a filter too narrow to change it.
+#[test]
+fn bilateral_example_pass_matches_reference() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_bilateral", false).into()),
+    });
+    let dims = [21, 13, 1];
+    let bytes: Vec<f32> = test_levels(dims, 1)[0].iter().map(|v| v % 64.0).collect();
+    let values: Vec<f32> = bytes.iter().map(|v| v / 255.0).collect();
+    let format = TextureFormat::Rgba8Unorm;
+    let view = sampled_texture(&device, &queue, false, dims, format, &[bytes]);
+    let filtered = device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: Extent3d {
+                width: dims[0],
+                height: dims[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba16Float,
+            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+        .create_view(&Default::default());
+    dispatch(
+        &device,
+        &queue,
+        &shader,
+        "denoise",
+        &[
+            (0, BindingResource::TextureView(&view)),
+            (1, BindingResource::TextureView(&filtered)),
+        ],
+        [dims[0].div_ceil(8), dims[1].div_ceil(8)],
+    );
+    let probes = every_texel(dims, 0);
+    let target = BILATERAL_FILTERS[0];
+    let results = filter_texels(
+        &device, &queue, &shader, target, &filtered, &[0.0; 2], &probes,
+    );
+
+    // Storing a value below 1/4 as a half float can round it by 2^-13. Each of
+    // the two filters adds up to 2^-14 of that.
+    let tolerance = 1.0 / 8192.0 + 1.0 / 32768.0;
+    assert_eq!(results.len(), probes.len());
+    for ([x, y, z, _], actual) in probes.into_iter().zip(results) {
+        let coord = [x, y, z].map(i64::from);
+        let expected = bilateral_reference(&values, dims, 2, coord, [1.5, 0.1]);
+        for (a, e) in actual.into_iter().zip(expected) {
+            assert!(
+                (f64::from(a) - e).abs() <= tolerance,
+                "at ({x}, {y}): {actual:?}, expected {expected:?}"
+            );
+        }
+    }
+}
+
+/// Checks the documented loop that smooths lighting over each surface, guided by
+/// textures of normals and positions.
+#[test]
+fn bilateral_weights_follow_edges_in_another_texture() {
+    let (device, queue, _) = pollster::block_on(open_device());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(link_fixture("texture_bilateral", false).into()),
+    });
+
+    // A steep slope that rises 3 units per texel along x ends in a flat floor at
+    // x = 5. At x = 9 the floor steps up by two plane widths and its normal
+    // turns by about one normal width, so weights across that edge are partial.
+    let dims = [13, 7, 1];
+    let probes = every_texel(dims, 0);
+    let normals: Vec<f32> = probes
+        .iter()
+        .flat_map(|[x, ..]| match x {
+            0..5 => [-3.0 / 10f32.sqrt(), 0.0, 1.0 / 10f32.sqrt(), 0.0],
+            5..9 => [0.0, 0.0, 1.0, 0.0],
+            _ => [0.0, 0.2, 0.96f32.sqrt(), 0.0],
+        })
+        .collect();
+    let positions: Vec<f32> = probes
+        .iter()
+        .flat_map(|[x, y, ..]| {
+            let height = match x {
+                0..5 => 3.0 * *x as f32,
+                5..9 => 15.0,
+                _ => 15.1,
+            };
+            [*x as f32, *y as f32, height, 0.0]
+        })
+        .collect();
+    let lighting = test_levels(dims, 1).remove(0);
+    let format = TextureFormat::Rgba32Float;
+    let texture = |texels: &[f32]| {
+        let levels = [texels.to_vec()];
+        sampled_texture(&device, &queue, false, dims, format, &levels)
+    };
+
+    let input = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("probes"),
+        size: 16 * probes.len() as u64,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let bytes: Vec<_> = probes
+        .iter()
+        .flatten()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+    queue.write_buffer(&input, 0, &bytes);
+    let results = output(&device, 4 * probes.len() as u64);
+    dispatch(
+        &device,
+        &queue,
+        &shader,
+        "guided_2d",
+        &[
+            (0, BindingResource::TextureView(&texture(&lighting))),
+            (4, input.as_entire_binding()),
+            (5, results.as_entire_binding()),
+            (6, BindingResource::TextureView(&texture(&normals))),
+            (7, BindingResource::TextureView(&texture(&positions))),
+        ],
+        [(probes.len() as u32).div_ceil(64), 1],
+    );
+    let words = read_words(&device, &queue, &results);
+
+    // Texels are below 1024, so this allows an error of 2^-14.
+    let tolerance = 1.0 / 16.0;
+    let taps = gaussian_reference_taps(1.0);
+    let clamped = Boundary::Clamped;
+    for ([x, y, z, _], actual) in probes.iter().copied().zip(words.as_chunks::<4>().0) {
+        let coord = [x, y, z].map(i64::from);
+        let actual = actual.map(|word| f64::from(f32::from_bits(word)));
+        let expected = similarity_reference(&lighting, dims, 2, coord, &taps, |a, b| {
+            let distance: f64 = (0..3)
+                .map(|c| {
+                    let offset = f64::from(positions[4 * a + c]) - f64::from(positions[4 * b + c]);
+                    f64::from(normals[4 * b + c]) * offset
+                })
+                .sum();
+            range_weight_reference(&normals[4 * a..][..3], &normals[4 * b..][..3], 0.2)
+                * (-0.5 * (distance / 0.05).powi(2)).exp()
+        });
+        for (a, e) in actual.into_iter().zip(expected) {
+            assert!(
+                (a - e).abs() <= tolerance,
+                "at ({x}, {y}): {actual:?}, expected {expected:?}"
+            );
+        }
+
+        // Where the whole kernel lies on the slope, the result is a plain
+        // Gaussian blur. Comparing heights with a fixed width would leave out
+        // the neighbours along x and give something else.
+        if x <= 1 {
+            let plain = separable_reference(&lighting, dims, &[0, 1], coord, clamped, &taps);
+            let columns = separable_reference(&lighting, dims, &[1], coord, clamped, &taps);
+            for c in 0..4 {
+                assert!(
+                    (actual[c] - plain[c]).abs() <= tolerance,
+                    "slope at ({x}, {y}): {actual:?}, expected {plain:?}"
+                );
+            }
+            assert!((0..4).any(|c| (actual[c] - columns[c]).abs() > 1.0));
+        }
+    }
+}
