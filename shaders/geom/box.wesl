@@ -50,6 +50,25 @@
 //! let left = box_ray_interval_conservative_prepared_3d(a, ray, 0.0, t_max);
 //! let right = box_ray_interval_conservative_prepared_3d(b, ray, 0.0, t_max);
 //! ```
+//!
+//! To stop a moving box from passing through others, use [`box_sweep`]. It
+//! finds when the box first touches a still box and which side it reaches.
+//! Use [`box_sweep_bounds`] first to find the boxes near the path. A zero
+//! `normal` means that nothing blocks the motion, as when sliding along a wall:
+//!
+//! ```wesl
+//! import nibe_gpu::geom::box::{box_overlaps_3d_f32, box_sweep_3d, box_sweep_bounds_3d};
+//!
+//! // The part of `motion` that `player` can complete before a wall stops it.
+//! var allowed = 1.0;
+//! // Repeat for each wall.
+//! if (box_overlaps_3d_f32(box_sweep_bounds_3d(player, motion), wall)) {
+//!     let sweep = box_sweep_3d(player, motion, wall);
+//!     if (any(sweep.normal != vec3f(0.0))) {
+//!         allowed = min(allowed, sweep.t);
+//!     }
+//! }
+//! ```
 
 // Provenance: original Nibe code. The ray test is the standard slab method.
 import nibe_gpu::bits::float::ulp::{ulp_step_vec2f, ulp_step_vec3f};
@@ -623,6 +642,162 @@ public fn box_ray_interval_conservative_prepared_2d(
     let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
     let hit = t_enter <= t_exit && !empty && !outside_parallel;
     return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
+}
+
+/// The result of [`box_sweep`]: whether a moving box touches a still one, how
+/// far along its path, and which side of the still box it reaches.
+/// @family BoxSweepHit
+/// @variant dim=2d
+public struct BoxSweepHit_2d {
+    /// Whether the boxes touch or overlap at any time during the motion.
+    hit: bool,
+
+    /// The fraction of the motion completed at first contact, from 0 at the
+    /// start to 1 at the end. It is 1 on a miss, when the whole motion is free.
+    t: f32,
+
+    /// The direction that the side reached faces, pointing out of the still
+    /// box. One component is 1 or -1 and the rest are zero. It is all zeros on
+    /// a miss, and when the boxes touch or overlap at the start without the
+    /// motion pressing them together.
+    normal: vec2f,
+}
+
+/// Moves the box `moving` in a straight line by `motion` and returns when it
+/// first touches the box `still`, and on which side.
+///
+/// `motion` is the whole displacement, not a unit direction. If both boxes
+/// move, pass the motion of `moving` minus the motion of `still`.
+///
+/// Touching counts as a hit, as in [`box_overlaps`]. This includes grazing an
+/// edge or corner and first contact at the very end of the motion. An empty box
+/// never hits.
+///
+/// If the boxes touch or overlap at the start, the result is a hit with
+/// `t = 0`, even with no motion. `normal` then tells whether to stop:
+///
+/// - If they only touch on some side and `motion` moves toward that side,
+///   `normal` is that side's direction.
+/// - Otherwise `normal` is zero. The boxes already overlap, or they are sliding
+///   along each other or moving apart. To tell overlap from contact, use the
+///   check for overlap with positive size in [`box_intersection`].
+///
+/// If the box reaches several sides at the same time, or within rounding of it,
+/// `normal` is one of them. This happens when it meets a corner head on.
+///
+/// To move a box among many others, sweep it against each one nearby:
+///
+/// - Keep the hit with the smallest `t` among those with a nonzero `normal`. A
+///   hit with a zero `normal` doesn't block the motion, so ignore it.
+/// - To stop a distance `gap` before the surface, move by `motion` times
+///   `max(t - gap / abs(dot(motion, normal)), 0.0)`. If no hit has a nonzero
+///   `normal`, move by all of `motion`.
+/// - To slide along the surface, take the `rest` of the motion, subtract
+///   `normal * dot(rest, normal)`, and sweep again.
+///
+/// A gap also stops a box from catching on seams. Without one, a box sliding
+/// along a floor made of several boxes touches the side of each next box and
+/// stops there.
+///
+/// Rounding never hides a hit:
+///
+/// - `t` is never later than the exact first contact. It is earlier by at most
+///   `2^-19` times its own value, about 2 parts in a million.
+/// - Boxes that pass each other, or stop short, by less than about `2^-18`
+///   times the length of `motion` may be reported as a hit.
+/// - `t` is 0 exactly when the boxes touch or overlap at the start.
+///
+/// After adding `motion * t` to both corners of `moving`, the boxes touch at
+/// most. Rounding can make them overlap slightly if you instead rebuild the box
+/// from its centre or from one corner and a size, or if you move both boxes and
+/// they travel much farther than `motion`, the difference between them. The next
+/// sweep would then give a zero `normal` and let the box move through. To prevent
+/// this, leave a gap of several times the spacing between neighbouring `f32`
+/// values at the largest coordinate or distance moved.
+///
+/// Known issue: on Metal through wgpu, [fast math](../known_issues.md#fast-math-on-metal)
+/// can change the arithmetic enough to miss a grazing hit or make `t` slightly
+/// late.
+///
+/// @family box_sweep
+/// @variant dim=2d
+@must_use
+public fn box_sweep_2d(moving: Box_2d_f32, motion: vec2f, still: Box_2d_f32) -> BoxSweepHit_2d {
+    // If either box is empty, use zero corners for both, so that an empty box's
+    // extreme corners can't overflow. The result is a miss either way.
+    let empty = box_is_empty_2d_f32(moving) || box_is_empty_2d_f32(still);
+    let moving_low = select(moving.low, vec2f(0.0), empty);
+    let moving_high = select(moving.high, vec2f(0.0), empty);
+    let still_low = select(still.low, vec2f(0.0), empty);
+    let still_high = select(still.high, vec2f(0.0), empty);
+
+    // On each axis the boxes overlap while `gap_low <= t * motion <= gap_high`.
+    let gap_low = still_low - moving_high;
+    let gap_high = still_high - moving_low;
+
+    // Find when each axis starts and stops overlapping. An axis with no
+    // motion overlaps throughout or never, so give it times outside [0, 1]
+    // and check its gaps directly.
+    let parallel = abs(motion) < vec2f(5.421011e-20);
+    let divisor = select(motion, vec2f(1.0), parallel);
+    let backward = motion < vec2f(0.0);
+    let near = select(select(gap_low, gap_high, backward) / divisor, vec2f(-1.0), parallel);
+    let far = select(select(gap_high, gap_low, backward) / divisor, vec2f(2.0), parallel);
+    let separated = any(parallel & ((gap_low > vec2f(0.0)) | (gap_high < vec2f(0.0))));
+
+    // The boxes touch once every axis overlaps, until the first one stops.
+    let entry = max(near.x, near.y);
+    let exit = min(far.x, far.y);
+
+    // Count relative error in units of 2^-24: the subtraction costs at most 2
+    // and the division at most 5 (2.5 ULP). Moving by 16 units covers both,
+    // plus 2 for the widening product, and stays within 32 units (2^-19).
+    // Signs are exact, so a start in contact still gives exactly 0.
+    let t = max(entry, 0.0) * 0.99999904632568359375;
+    let last = min(exit * 1.00000095367431640625, 1.0);
+    let hit = t <= last && !empty && !separated;
+
+    // The last axis to start overlapping is the side reached. A negative
+    // entry means that every axis already overlapped before the start.
+    let x_last = near.x >= near.y;
+    let side = vec2<bool>(x_last, !x_last);
+    let facing = select(vec2f(-1.0), vec2f(1.0), backward);
+    let normal = select(vec2f(0.0), facing, side & vec2<bool>(hit && entry >= 0.0));
+    return BoxSweepHit_2d(hit, select(1.0, t, hit), normal);
+}
+
+/// Returns a box covering everything `box` passes through as it moves in a
+/// straight line by `motion`. Use it to look up possible hits in a grid or
+/// tree of boxes, then test each one with [`box_sweep_2d`].
+///
+/// The result always contains the exact path, so it needs no padding for
+/// rounding. It also contains the box at `box.low + motion * t` and
+/// `box.high + motion * t` computed in `f32`, for any `t` from 0 to 1.
+///
+/// Each side that `motion` moves outward is at most 2
+/// [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) beyond the exact
+/// path. A side whose exact end is zero moves to `2^-126` in magnitude instead.
+/// Every other side keeps its coordinate from `box`.
+///
+/// An empty box is returned unchanged.
+///
+/// The box covers the corners that a diagonal path cuts past, so a box that
+/// overlaps it may still be missed by the motion.
+///
+/// @family box_sweep_bounds
+/// @variant dim=2d
+@must_use public fn box_sweep_bounds_2d(box: Box_2d_f32, motion: vec2f) -> Box_2d_f32 {
+    if box_is_empty_2d_f32(box) {
+        return box;
+    }
+
+    // Each sum is rounded by less than one ULP, so one step outward covers it.
+    let steps = vec2i(1i);
+    let moved_low = ulp_step_vec2f(box.low + motion, -steps);
+    let moved_high = ulp_step_vec2f(box.high + motion, steps);
+    let low = select(box.low, moved_low, motion < vec2f(0.0));
+    let high = select(box.high, moved_high, motion > vec2f(0.0));
+    return Box_2d_f32(low, high);
 }
 
 /// An axis-aligned box covering every point from `low` to `high`, inclusive.
@@ -1458,6 +1633,164 @@ public fn box_ray_interval_conservative_prepared_3d(
     let outside_parallel = any(parallel & ((origin < low) | (origin > high)));
     let hit = t_enter <= t_exit && !empty && !outside_parallel;
     return select(vec2f(1.0, 0.0), vec2f(t_enter, t_exit), hit);
+}
+
+/// The result of [`box_sweep`]: whether a moving box touches a still one, how
+/// far along its path, and which side of the still box it reaches.
+/// @family BoxSweepHit
+/// @variant dim=3d
+public struct BoxSweepHit_3d {
+    /// Whether the boxes touch or overlap at any time during the motion.
+    hit: bool,
+
+    /// The fraction of the motion completed at first contact, from 0 at the
+    /// start to 1 at the end. It is 1 on a miss, when the whole motion is free.
+    t: f32,
+
+    /// The direction that the side reached faces, pointing out of the still
+    /// box. One component is 1 or -1 and the rest are zero. It is all zeros on
+    /// a miss, and when the boxes touch or overlap at the start without the
+    /// motion pressing them together.
+    normal: vec3f,
+}
+
+/// Moves the box `moving` in a straight line by `motion` and returns when it
+/// first touches the box `still`, and on which side.
+///
+/// `motion` is the whole displacement, not a unit direction. If both boxes
+/// move, pass the motion of `moving` minus the motion of `still`.
+///
+/// Touching counts as a hit, as in [`box_overlaps`]. This includes grazing an
+/// edge or corner and first contact at the very end of the motion. An empty box
+/// never hits.
+///
+/// If the boxes touch or overlap at the start, the result is a hit with
+/// `t = 0`, even with no motion. `normal` then tells whether to stop:
+///
+/// - If they only touch on some side and `motion` moves toward that side,
+///   `normal` is that side's direction.
+/// - Otherwise `normal` is zero. The boxes already overlap, or they are sliding
+///   along each other or moving apart. To tell overlap from contact, use the
+///   check for overlap with positive size in [`box_intersection`].
+///
+/// If the box reaches several sides at the same time, or within rounding of it,
+/// `normal` is one of them. This happens when it meets a corner head on.
+///
+/// To move a box among many others, sweep it against each one nearby:
+///
+/// - Keep the hit with the smallest `t` among those with a nonzero `normal`. A
+///   hit with a zero `normal` doesn't block the motion, so ignore it.
+/// - To stop a distance `gap` before the surface, move by `motion` times
+///   `max(t - gap / abs(dot(motion, normal)), 0.0)`. If no hit has a nonzero
+///   `normal`, move by all of `motion`.
+/// - To slide along the surface, take the `rest` of the motion, subtract
+///   `normal * dot(rest, normal)`, and sweep again.
+///
+/// A gap also stops a box from catching on seams. Without one, a box sliding
+/// along a floor made of several boxes touches the side of each next box and
+/// stops there.
+///
+/// Rounding never hides a hit:
+///
+/// - `t` is never later than the exact first contact. It is earlier by at most
+///   `2^-19` times its own value, about 2 parts in a million.
+/// - Boxes that pass each other, or stop short, by less than about `2^-18`
+///   times the length of `motion` may be reported as a hit.
+/// - `t` is 0 exactly when the boxes touch or overlap at the start.
+///
+/// After adding `motion * t` to both corners of `moving`, the boxes touch at
+/// most. Rounding can make them overlap slightly if you instead rebuild the box
+/// from its centre or from one corner and a size, or if you move both boxes and
+/// they travel much farther than `motion`, the difference between them. The next
+/// sweep would then give a zero `normal` and let the box move through. To prevent
+/// this, leave a gap of several times the spacing between neighbouring `f32`
+/// values at the largest coordinate or distance moved.
+///
+/// Known issue: on Metal through wgpu, [fast math](../known_issues.md#fast-math-on-metal)
+/// can change the arithmetic enough to miss a grazing hit or make `t` slightly
+/// late.
+///
+/// @family box_sweep
+/// @variant dim=3d
+@must_use
+public fn box_sweep_3d(moving: Box_3d_f32, motion: vec3f, still: Box_3d_f32) -> BoxSweepHit_3d {
+    // If either box is empty, use zero corners for both, so that an empty box's
+    // extreme corners can't overflow. The result is a miss either way.
+    let empty = box_is_empty_3d_f32(moving) || box_is_empty_3d_f32(still);
+    let moving_low = select(moving.low, vec3f(0.0), empty);
+    let moving_high = select(moving.high, vec3f(0.0), empty);
+    let still_low = select(still.low, vec3f(0.0), empty);
+    let still_high = select(still.high, vec3f(0.0), empty);
+
+    // On each axis the boxes overlap while `gap_low <= t * motion <= gap_high`.
+    let gap_low = still_low - moving_high;
+    let gap_high = still_high - moving_low;
+
+    // Find when each axis starts and stops overlapping. An axis with no
+    // motion overlaps throughout or never, so give it times outside [0, 1]
+    // and check its gaps directly.
+    let parallel = abs(motion) < vec3f(5.421011e-20);
+    let divisor = select(motion, vec3f(1.0), parallel);
+    let backward = motion < vec3f(0.0);
+    let near = select(select(gap_low, gap_high, backward) / divisor, vec3f(-1.0), parallel);
+    let far = select(select(gap_high, gap_low, backward) / divisor, vec3f(2.0), parallel);
+    let separated = any(parallel & ((gap_low > vec3f(0.0)) | (gap_high < vec3f(0.0))));
+
+    // The boxes touch once every axis overlaps, until the first one stops.
+    let entry = max(max(near.x, near.y), near.z);
+    let exit = min(min(far.x, far.y), far.z);
+
+    // Count relative error in units of 2^-24: the subtraction costs at most 2
+    // and the division at most 5 (2.5 ULP). Moving by 16 units covers both,
+    // plus 2 for the widening product, and stays within 32 units (2^-19).
+    // Signs are exact, so a start in contact still gives exactly 0.
+    let t = max(entry, 0.0) * 0.99999904632568359375;
+    let last = min(exit * 1.00000095367431640625, 1.0);
+    let hit = t <= last && !empty && !separated;
+
+    // The last axis to start overlapping is the side reached. A negative
+    // entry means that every axis already overlapped before the start.
+    let x_last = near.x >= near.y && near.x >= near.z;
+    let y_last = !x_last && near.y >= near.z;
+    let side = vec3<bool>(x_last, y_last, !x_last && !y_last);
+
+    let facing = select(vec3f(-1.0), vec3f(1.0), backward);
+    let normal = select(vec3f(0.0), facing, side & vec3<bool>(hit && entry >= 0.0));
+    return BoxSweepHit_3d(hit, select(1.0, t, hit), normal);
+}
+
+/// Returns a box covering everything `box` passes through as it moves in a
+/// straight line by `motion`. Use it to look up possible hits in a grid or
+/// tree of boxes, then test each one with [`box_sweep_3d`].
+///
+/// The result always contains the exact path, so it needs no padding for
+/// rounding. It also contains the box at `box.low + motion * t` and
+/// `box.high + motion * t` computed in `f32`, for any `t` from 0 to 1.
+///
+/// Each side that `motion` moves outward is at most 2
+/// [ULP](https://en.wikipedia.org/wiki/Unit_in_the_last_place) beyond the exact
+/// path. A side whose exact end is zero moves to `2^-126` in magnitude instead.
+/// Every other side keeps its coordinate from `box`.
+///
+/// An empty box is returned unchanged.
+///
+/// The box covers the corners that a diagonal path cuts past, so a box that
+/// overlaps it may still be missed by the motion.
+///
+/// @family box_sweep_bounds
+/// @variant dim=3d
+@must_use public fn box_sweep_bounds_3d(box: Box_3d_f32, motion: vec3f) -> Box_3d_f32 {
+    if box_is_empty_3d_f32(box) {
+        return box;
+    }
+
+    // Each sum is rounded by less than one ULP, so one step outward covers it.
+    let steps = vec3i(1i);
+    let moved_low = ulp_step_vec3f(box.low + motion, -steps);
+    let moved_high = ulp_step_vec3f(box.high + motion, steps);
+    let low = select(box.low, moved_low, motion < vec3f(0.0));
+    let high = select(box.high, moved_high, motion > vec3f(0.0));
+    return Box_3d_f32(low, high);
 }
 
 /// An axis-aligned box covering every point from `low` to `high`, inclusive.
