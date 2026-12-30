@@ -20,6 +20,7 @@
 //! - The square pyramid stands on the origin with its apex on the +y axis.
 //! - The capsule, round cone, oriented box and oriented cylinder take endpoints
 //!   `a` and `b` in the same frame as `point`.
+//! - The triangle takes its three corners in the same frame as `point`.
 //!
 //! ### Place a shape
 //!
@@ -50,8 +51,10 @@
 //! large compared with the small distance being measured.
 
 import nibe_gpu::geom::segment::{segment_distance_squared_2d, segment_distance_2d, segment_distance_3d};
+import nibe_gpu::math::complex::complex_root_of_unity;
 import nibe_gpu::math::consts::{below_pi_f32, sqrt_3, tau};
-import nibe_gpu::sdf::operators::sdf_extrude;
+import nibe_gpu::math::vector::cross_2d;
+import nibe_gpu::sdf::operators::{sdf_extrude, sdf_repeat_polar};
 {% for t in types(kind="float") if t.lanes in [2, 3] %}
 {% macro max_component(v) -%}
 {% if t.lanes == 3 %}max(max({{ v }}.x, {{ v }}.y), {{ v }}.z){% else %}max({{ v }}.x, {{ v }}.y){% endif %}
@@ -859,4 +862,140 @@ public fn sdf_equilateral_triangle(point: vec2f, apothem: f32) -> f32 {
     let side = segment_distance_2d(folded, vec2f(sqrt_3 * apothem, -apothem), vec2f(0.0, 2.0 * apothem));
     let inside = dot(folded, vec2f(0.5 * sqrt_3, 0.5)) < apothem;
     return select(side, -side, inside);
+}
+
+/// Returns the signed distance from `point` to a triangle with corners `a`,
+/// `b` and `c`. The corners can be in either order, clockwise or
+/// counter-clockwise.
+///
+/// Corners that coincide or lie on one line are accepted. They give the
+/// distance to the segment that joins them, or to the single point they share,
+/// with no negative results apart from rounding.
+///
+/// For a triangle with equal sides centred on the origin,
+/// [`sdf_equilateral_triangle`] is cheaper.
+@must_use
+public fn sdf_triangle(point: vec2f, a: vec2f, b: vec2f, c: vec2f) -> f32 {
+    // The nearest boundary point is on the nearest of the three sides.
+    let to_ab = segment_distance_squared_2d(point, a, b);
+    let to_bc = segment_distance_squared_2d(point, b, c);
+    let to_ca = segment_distance_squared_2d(point, c, a);
+    let distance = sqrt(min(min(to_ab, to_bc), to_ca));
+
+    // Inside, a ray from the point crosses the boundary an odd number of times.
+    // Rounding can only miscount a side that the point is almost touching.
+    // Comparing the signs of the three edge areas is cheaper, but for nearly
+    // collinear corners it can report a distant point on their line as inside.
+    let crosses_ab = ray_crosses_side(point, a, b);
+    let crosses_bc = ray_crosses_side(point, b, c);
+    let crosses_ca = ray_crosses_side(point, c, a);
+    let inside = (crosses_ab != crosses_bc) != crosses_ca;
+    return select(distance, -distance, inside);
+}
+
+// Returns whether a ray from `point` toward +x crosses the segment from `a` to
+// `b`. An end level with `point` counts as below it, so a ray through a corner
+// crosses the two sides that meet there consistently.
+fn ray_crosses_side(point: vec2f, a: vec2f, b: vec2f) -> bool {
+    let a_above = a.y > point.y;
+    let b_above = b.y > point.y;
+    let on_left = cross_2d(b - a, point - a) > 0.0;
+    return a_above != b_above && on_left == b_above;
+}
+
+/// Returns the signed distance from `point` to a sector of a ring: the part of
+/// the ring between two circles that lies within an angle of the +y axis. Its
+/// ends are straight and point toward the origin, the centre of both circles.
+/// Use it for pie slices, gauges and progress rings.
+///
+/// `inner_radius` and `outer_radius` are the radii of the two circles. They
+/// must be nonnegative, with `inner_radius` no greater than `outer_radius`.
+///
+/// `half_angle_sin_cos` is `vec2f(sin(a), cos(a))`, where `a` is the angle
+/// from +y to each end, so the sector spans `2 * a` in total. It must have
+/// length 1, and `a` must be from 0 to π, so the first component is
+/// nonnegative.
+///
+/// - Zero `inner_radius` gives a pie slice with its tip at the origin.
+/// - Equal radii give the distance to an arc, with no negative results.
+///   Subtract a radius from the result to draw the arc as a stroke with round
+///   ends. Where such a stroke overlaps itself, the result inside is only a
+///   bound.
+/// - Zero `a` gives the distance to the segment along +y between the two
+///   radii, with no negative results.
+/// - `a` equal to π, passed as exactly `vec2f(0.0, -1.0)`, gives a closed ring,
+///   or a disc when `inner_radius` is zero. There is no seam where the ends
+///   meet.
+///
+/// Just below a full turn, the two ends face each other across a thin gap, and
+/// distances inside the ring are measured to them. A computed `sin(a)` is
+/// not always exactly zero at π, so pass the constant when you want a closed
+/// ring.
+@must_use
+public fn sdf_sector(point: vec2f, inner_radius: f32, outer_radius: f32, half_angle_sin_cos: vec2f) -> f32 {
+    let radius = length(point);
+    let past_outer = radius - outer_radius;
+    let past_inner = inner_radius - radius;
+
+    // A full turn has no ends, and a disc has no inner circle either.
+    if (half_angle_sin_cos.x <= 0.0 && half_angle_sin_cos.y < 0.0) {
+        return max(past_outer, select(past_inner, past_outer, inner_radius == 0.0));
+    }
+
+    // The sector is symmetric across the y axis, so fold the point to the
+    // right and measure to the end there: `along` it from the origin, and
+    // `across` it, away from +y.
+    let folded = vec2f(abs(point.x), point.y);
+    let along = dot(folded, half_angle_sin_cos);
+    let across = folded.x * half_angle_sin_cos.y - folded.y * half_angle_sin_cos.x;
+    let to_end = length(vec2f(along - clamp(along, inner_radius, outer_radius), across));
+
+    // Beyond the end's angle, the end is nearest. Within it, the nearest arc
+    // point is in the point's own direction, and the end only limits the depth
+    // inside.
+    return select(to_end, max(max(past_outer, past_inner), -to_end), across < 0.0);
+}
+
+/// Returns the signed distance from `point` to a regular polygon, whose
+/// sides and angles are all equal, centred on the origin.
+///
+/// `apothem` is the distance from the centre to each side. It must be
+/// nonnegative; zero gives the distance to the origin. The corners are
+/// `apothem / cos(π / sides)` from the centre.
+///
+/// `sides` must be from 3 to 8192. With more sides than that, the polygon is
+/// the same as a circle to within `f32` precision, so use [`sdf_circle`].
+///
+/// One side is always parallel to the x axis, at y = `-apothem`. With an even
+/// number of sides, the opposite side is at y = `apothem`. With an odd number,
+/// the opposite corner is on the +y axis; negate `point.y` to put it on the -y
+/// axis instead. To turn the polygon by any angle, rotate `point` the other way.
+///
+/// Some polygons have cheaper and more accurate functions of their own, with
+/// the same orientation:
+///
+/// - 3 sides: [`sdf_equilateral_triangle`].
+/// - 4 sides: [`sdf_box_2d`], with both half extents equal to `apothem`.
+/// - 6 sides: [`sdf_hexagon`].
+///
+/// Expect an error of up to about 2^-18 times the larger of `length(point)` and
+/// the distance from the centre to a corner.
+@must_use
+public fn sdf_regular_polygon(point: vec2f, apothem: f32, sides: u32) -> f32 {
+    // Turn the nearest side to face +x, starting from the one that faces -y.
+    // Then fold across the x axis, through the middle of that side.
+    let turned = sdf_repeat_polar(vec2f(-point.y, point.x), sides).local;
+    var folded = vec2f(turned.x, abs(turned.y));
+
+    // Rounding in the angle can select the side next to the nearest one. Fold
+    // across the line through the corner between them to correct it.
+    let corner = complex_root_of_unity(1u, 2u * sides);
+    let mirror = vec2f(-corner.y, corner.x);
+    folded -= 2.0 * max(dot(folded, mirror), 0.0) * mirror;
+
+    // Measure outward from the side, and along it beyond the corner. Inside,
+    // the folded point is always level with the side.
+    let outward = folded.x - apothem;
+    let beyond = max(folded.y - apothem * corner.y / corner.x, 0.0);
+    return length(vec2f(max(outward, 0.0), beyond)) + min(outward, 0.0);
 }

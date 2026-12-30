@@ -42,6 +42,7 @@ import nibe_gpu::sdf::primitives::{
     sdf_oriented_box,
     sdf_oriented_cylinder,
     sdf_plane,
+    sdf_regular_polygon,
     sdf_rhombus,
     sdf_round_cone_2d,
     sdf_round_cone_3d,
@@ -49,10 +50,12 @@ import nibe_gpu::sdf::primitives::{
     sdf_rounded_box_3d,
     sdf_rounded_box_corners,
     sdf_rounded_cylinder,
+    sdf_sector,
     sdf_sphere,
     sdf_spheroid,
     sdf_square_pyramid,
     sdf_torus,
+    sdf_triangle,
     sdf_triangular_prism
 };
 
@@ -1262,6 +1265,521 @@ fn equilateral_triangle_failures() -> vec4u {
 @expects(vec4u(0u, 0u, 0u, 512u))
 fn test_exact_equilateral_triangle() -> vec4u {
     return equilateral_triangle_failures();
+}
+
+fn triangle_distance(p: vec2f) -> f32 {
+    return sdf_triangle(p, vec2f(-1.0, -0.7), vec2f(1.1, -0.3), vec2f(-0.2, 1.0));
+}
+
+// Counts, in order: gradients that do not have unit length, moves along the
+// gradient that miss the surface, and pairs of points between which the
+// distance changes too much. The last component is the number of samples, which
+// shows that the loop ran to the end, or 0 if too few points were smooth or too
+// few were inside.
+fn triangle_failures() -> vec4u {
+    var wrong = vec3u(0u);
+    var samples = 0u;
+    var checked = 0u;
+    var smooth_points = 0u;
+    var inside = 0u;
+    for(var i = 0u; i < sample_count; i++) {
+        // Skip the first sample, which is a corner of the cube.
+        let p = (halton_2d(i + 1u) * 2.0 - 1.0) * half_width;
+        let d = triangle_distance(p);
+        samples++;
+
+        // Compare with points in every direction, from 0.001 to 1 away.
+        for(var k = 0u; k < 4u; k++) {
+            let direction = normalize(halton_2d(4u * i + k + 1u) - 0.5 + vec2f(0.0001));
+
+            let q = p + direction * pow(0.1, f32(k));
+            wrong.z += u32(abs(triangle_distance(q) - d) > length(q - p) + step_tolerance);
+        }
+
+        checked++;
+        inside += u32(d < 0.0);
+
+        // Take central differences, and look for a jump in the slope.
+        var gradient = vec2f(0.0);
+        var bend = 0.0;
+        for(var k = 0u; k < 2u; k++) {
+            var e = vec2f(0.0);
+            e[k] = h;
+            let ahead = triangle_distance(p + e);
+            let behind = triangle_distance(p - e);
+            gradient[k] = (ahead - behind) / (2.0 * h);
+            bend = max(bend, abs(ahead - 2.0 * d + behind));
+        }
+        if bend > smooth_limit {
+            continue;
+        }
+        smooth_points++;
+        wrong.x += u32(abs(length(gradient) - 1.0) > gradient_tolerance);
+        wrong.y += u32(abs(triangle_distance(p - d * gradient)) > surface_tolerance);
+    }
+
+    // Most points must count, and enough of them must be inside.
+    var covered = smooth_points * 10u >= checked * 8u && checked >= 256u;
+
+    covered &= inside >= 16u;
+
+    return vec4u(wrong, select(0u, samples, covered));
+}
+
+@expects(vec4u(0u, 0u, 0u, 512u))
+fn test_exact_triangle() -> vec4u {
+    return triangle_failures();
+}
+
+fn triangle_obtuse_distance(p: vec2f) -> f32 {
+    return sdf_triangle(p, vec2f(-1.2, 0.6), vec2f(1.3, 0.4), vec2f(0.3, -0.5));
+}
+
+// Counts, in order: gradients that do not have unit length, moves along the
+// gradient that miss the surface, and pairs of points between which the
+// distance changes too much. The last component is the number of samples, which
+// shows that the loop ran to the end, or 0 if too few points were smooth or too
+// few were inside.
+fn triangle_obtuse_failures() -> vec4u {
+    var wrong = vec3u(0u);
+    var samples = 0u;
+    var checked = 0u;
+    var smooth_points = 0u;
+    var inside = 0u;
+    for(var i = 0u; i < sample_count; i++) {
+        // Skip the first sample, which is a corner of the cube.
+        let p = (halton_2d(i + 1u) * 2.0 - 1.0) * half_width;
+        let d = triangle_obtuse_distance(p);
+        samples++;
+
+        // Compare with points in every direction, from 0.001 to 1 away.
+        for(var k = 0u; k < 4u; k++) {
+            let direction = normalize(halton_2d(4u * i + k + 1u) - 0.5 + vec2f(0.0001));
+
+            let q = p + direction * pow(0.1, f32(k));
+            wrong.z += u32(abs(triangle_obtuse_distance(q) - d) > length(q - p) + step_tolerance);
+        }
+
+        checked++;
+        inside += u32(d < 0.0);
+
+        // Take central differences, and look for a jump in the slope.
+        var gradient = vec2f(0.0);
+        var bend = 0.0;
+        for(var k = 0u; k < 2u; k++) {
+            var e = vec2f(0.0);
+            e[k] = h;
+            let ahead = triangle_obtuse_distance(p + e);
+            let behind = triangle_obtuse_distance(p - e);
+            gradient[k] = (ahead - behind) / (2.0 * h);
+            bend = max(bend, abs(ahead - 2.0 * d + behind));
+        }
+        if bend > smooth_limit {
+            continue;
+        }
+        smooth_points++;
+        wrong.x += u32(abs(length(gradient) - 1.0) > gradient_tolerance);
+        wrong.y += u32(abs(triangle_obtuse_distance(p - d * gradient)) > surface_tolerance);
+    }
+
+    // Most points must count, and enough of them must be inside.
+    var covered = smooth_points * 10u >= checked * 8u && checked >= 256u;
+
+    covered &= inside >= 16u;
+
+    return vec4u(wrong, select(0u, samples, covered));
+}
+
+@expects(vec4u(0u, 0u, 0u, 512u))
+fn test_exact_triangle_obtuse() -> vec4u {
+    return triangle_obtuse_failures();
+}
+
+fn sector_distance(p: vec2f) -> f32 {
+    return sdf_sector(p, 0.4, 1.2, vec2f(0.8, 0.6));
+}
+
+// Counts, in order: gradients that do not have unit length, moves along the
+// gradient that miss the surface, and pairs of points between which the
+// distance changes too much. The last component is the number of samples, which
+// shows that the loop ran to the end, or 0 if too few points were smooth or too
+// few were inside.
+fn sector_failures() -> vec4u {
+    var wrong = vec3u(0u);
+    var samples = 0u;
+    var checked = 0u;
+    var smooth_points = 0u;
+    var inside = 0u;
+    for(var i = 0u; i < sample_count; i++) {
+        // Skip the first sample, which is a corner of the cube.
+        let p = (halton_2d(i + 1u) * 2.0 - 1.0) * half_width;
+        let d = sector_distance(p);
+        samples++;
+
+        // Compare with points in every direction, from 0.001 to 1 away.
+        for(var k = 0u; k < 4u; k++) {
+            let direction = normalize(halton_2d(4u * i + k + 1u) - 0.5 + vec2f(0.0001));
+
+            let q = p + direction * pow(0.1, f32(k));
+            wrong.z += u32(abs(sector_distance(q) - d) > length(q - p) + step_tolerance);
+        }
+
+        checked++;
+        inside += u32(d < 0.0);
+
+        // Take central differences, and look for a jump in the slope.
+        var gradient = vec2f(0.0);
+        var bend = 0.0;
+        for(var k = 0u; k < 2u; k++) {
+            var e = vec2f(0.0);
+            e[k] = h;
+            let ahead = sector_distance(p + e);
+            let behind = sector_distance(p - e);
+            gradient[k] = (ahead - behind) / (2.0 * h);
+            bend = max(bend, abs(ahead - 2.0 * d + behind));
+        }
+        if bend > smooth_limit {
+            continue;
+        }
+        smooth_points++;
+        wrong.x += u32(abs(length(gradient) - 1.0) > gradient_tolerance);
+        wrong.y += u32(abs(sector_distance(p - d * gradient)) > surface_tolerance);
+    }
+
+    // Most points must count, and enough of them must be inside.
+    var covered = smooth_points * 10u >= checked * 8u && checked >= 256u;
+
+    covered &= inside >= 16u;
+
+    return vec4u(wrong, select(0u, samples, covered));
+}
+
+@expects(vec4u(0u, 0u, 0u, 512u))
+fn test_exact_sector() -> vec4u {
+    return sector_failures();
+}
+
+fn sector_wide_distance(p: vec2f) -> f32 {
+    return sdf_sector(p, 0.5, 1.1, vec2f(0.6, -0.8));
+}
+
+// Counts, in order: gradients that do not have unit length, moves along the
+// gradient that miss the surface, and pairs of points between which the
+// distance changes too much. The last component is the number of samples, which
+// shows that the loop ran to the end, or 0 if too few points were smooth or too
+// few were inside.
+fn sector_wide_failures() -> vec4u {
+    var wrong = vec3u(0u);
+    var samples = 0u;
+    var checked = 0u;
+    var smooth_points = 0u;
+    var inside = 0u;
+    for(var i = 0u; i < sample_count; i++) {
+        // Skip the first sample, which is a corner of the cube.
+        let p = (halton_2d(i + 1u) * 2.0 - 1.0) * half_width;
+        let d = sector_wide_distance(p);
+        samples++;
+
+        // Compare with points in every direction, from 0.001 to 1 away.
+        for(var k = 0u; k < 4u; k++) {
+            let direction = normalize(halton_2d(4u * i + k + 1u) - 0.5 + vec2f(0.0001));
+
+            let q = p + direction * pow(0.1, f32(k));
+            wrong.z += u32(abs(sector_wide_distance(q) - d) > length(q - p) + step_tolerance);
+        }
+
+        checked++;
+        inside += u32(d < 0.0);
+
+        // Take central differences, and look for a jump in the slope.
+        var gradient = vec2f(0.0);
+        var bend = 0.0;
+        for(var k = 0u; k < 2u; k++) {
+            var e = vec2f(0.0);
+            e[k] = h;
+            let ahead = sector_wide_distance(p + e);
+            let behind = sector_wide_distance(p - e);
+            gradient[k] = (ahead - behind) / (2.0 * h);
+            bend = max(bend, abs(ahead - 2.0 * d + behind));
+        }
+        if bend > smooth_limit {
+            continue;
+        }
+        smooth_points++;
+        wrong.x += u32(abs(length(gradient) - 1.0) > gradient_tolerance);
+        wrong.y += u32(abs(sector_wide_distance(p - d * gradient)) > surface_tolerance);
+    }
+
+    // Most points must count, and enough of them must be inside.
+    var covered = smooth_points * 10u >= checked * 8u && checked >= 256u;
+
+    covered &= inside >= 16u;
+
+    return vec4u(wrong, select(0u, samples, covered));
+}
+
+@expects(vec4u(0u, 0u, 0u, 512u))
+fn test_exact_sector_wide() -> vec4u {
+    return sector_wide_failures();
+}
+
+fn sector_pie_distance(p: vec2f) -> f32 {
+    return sdf_sector(p, 0.0, 1.2, vec2f(0.8, -0.6));
+}
+
+// Counts, in order: gradients that do not have unit length, moves along the
+// gradient that miss the surface, and pairs of points between which the
+// distance changes too much. The last component is the number of samples, which
+// shows that the loop ran to the end, or 0 if too few points were smooth or too
+// few were inside.
+fn sector_pie_failures() -> vec4u {
+    var wrong = vec3u(0u);
+    var samples = 0u;
+    var checked = 0u;
+    var smooth_points = 0u;
+    var inside = 0u;
+    for(var i = 0u; i < sample_count; i++) {
+        // Skip the first sample, which is a corner of the cube.
+        let p = (halton_2d(i + 1u) * 2.0 - 1.0) * half_width;
+        let d = sector_pie_distance(p);
+        samples++;
+
+        // Compare with points in every direction, from 0.001 to 1 away.
+        for(var k = 0u; k < 4u; k++) {
+            let direction = normalize(halton_2d(4u * i + k + 1u) - 0.5 + vec2f(0.0001));
+
+            let q = p + direction * pow(0.1, f32(k));
+            wrong.z += u32(abs(sector_pie_distance(q) - d) > length(q - p) + step_tolerance);
+        }
+
+        checked++;
+        inside += u32(d < 0.0);
+
+        // Take central differences, and look for a jump in the slope.
+        var gradient = vec2f(0.0);
+        var bend = 0.0;
+        for(var k = 0u; k < 2u; k++) {
+            var e = vec2f(0.0);
+            e[k] = h;
+            let ahead = sector_pie_distance(p + e);
+            let behind = sector_pie_distance(p - e);
+            gradient[k] = (ahead - behind) / (2.0 * h);
+            bend = max(bend, abs(ahead - 2.0 * d + behind));
+        }
+        if bend > smooth_limit {
+            continue;
+        }
+        smooth_points++;
+        wrong.x += u32(abs(length(gradient) - 1.0) > gradient_tolerance);
+        wrong.y += u32(abs(sector_pie_distance(p - d * gradient)) > surface_tolerance);
+    }
+
+    // Most points must count, and enough of them must be inside.
+    var covered = smooth_points * 10u >= checked * 8u && checked >= 256u;
+
+    covered &= inside >= 16u;
+
+    return vec4u(wrong, select(0u, samples, covered));
+}
+
+@expects(vec4u(0u, 0u, 0u, 512u))
+fn test_exact_sector_pie() -> vec4u {
+    return sector_pie_failures();
+}
+
+fn sector_arc_distance(p: vec2f) -> f32 {
+    return sdf_sector(p, 0.8, 0.8, vec2f(0.6, -0.8));
+}
+
+// Counts, in order: gradients that do not have unit length, moves along the
+// gradient that miss the surface, and pairs of points between which the
+// distance changes too much. The last component is the number of samples, which
+// shows that the loop ran to the end, or 0 if too few points were smooth or too
+// few were inside.
+fn sector_arc_failures() -> vec4u {
+    var wrong = vec3u(0u);
+    var samples = 0u;
+    var checked = 0u;
+    var smooth_points = 0u;
+    var inside = 0u;
+    for(var i = 0u; i < sample_count; i++) {
+        // Skip the first sample, which is a corner of the cube.
+        let p = (halton_2d(i + 1u) * 2.0 - 1.0) * half_width;
+        let d = sector_arc_distance(p);
+        samples++;
+
+        // Compare with points in every direction, from 0.001 to 1 away.
+        for(var k = 0u; k < 4u; k++) {
+            let direction = normalize(halton_2d(4u * i + k + 1u) - 0.5 + vec2f(0.0001));
+
+            let q = p + direction * pow(0.1, f32(k));
+            wrong.z += u32(abs(sector_arc_distance(q) - d) > length(q - p) + step_tolerance);
+        }
+
+        // This shape is only exact outside.
+        if d <= h {
+            continue;
+        }
+
+        checked++;
+        inside += u32(d < 0.0);
+
+        // Take central differences, and look for a jump in the slope.
+        var gradient = vec2f(0.0);
+        var bend = 0.0;
+        for(var k = 0u; k < 2u; k++) {
+            var e = vec2f(0.0);
+            e[k] = h;
+            let ahead = sector_arc_distance(p + e);
+            let behind = sector_arc_distance(p - e);
+            gradient[k] = (ahead - behind) / (2.0 * h);
+            bend = max(bend, abs(ahead - 2.0 * d + behind));
+        }
+        if bend > smooth_limit {
+            continue;
+        }
+        smooth_points++;
+        wrong.x += u32(abs(length(gradient) - 1.0) > gradient_tolerance);
+        wrong.y += u32(abs(sector_arc_distance(p - d * gradient)) > surface_tolerance);
+    }
+
+    // Most points must count, and enough of them must be inside.
+    var covered = smooth_points * 10u >= checked * 8u && checked >= 256u;
+
+    return vec4u(wrong, select(0u, samples, covered));
+}
+
+@expects(vec4u(0u, 0u, 0u, 512u))
+fn test_exact_sector_arc() -> vec4u {
+    return sector_arc_failures();
+}
+
+fn regular_pentagon_distance(p: vec2f) -> f32 {
+    return sdf_regular_polygon(p, 0.8, 5u);
+}
+
+// Counts, in order: gradients that do not have unit length, moves along the
+// gradient that miss the surface, and pairs of points between which the
+// distance changes too much. The last component is the number of samples, which
+// shows that the loop ran to the end, or 0 if too few points were smooth or too
+// few were inside.
+fn regular_pentagon_failures() -> vec4u {
+    var wrong = vec3u(0u);
+    var samples = 0u;
+    var checked = 0u;
+    var smooth_points = 0u;
+    var inside = 0u;
+    for(var i = 0u; i < sample_count; i++) {
+        // Skip the first sample, which is a corner of the cube.
+        let p = (halton_2d(i + 1u) * 2.0 - 1.0) * half_width;
+        let d = regular_pentagon_distance(p);
+        samples++;
+
+        // Compare with points in every direction, from 0.001 to 1 away.
+        for(var k = 0u; k < 4u; k++) {
+            let direction = normalize(halton_2d(4u * i + k + 1u) - 0.5 + vec2f(0.0001));
+
+            let q = p + direction * pow(0.1, f32(k));
+            wrong.z += u32(abs(regular_pentagon_distance(q) - d) > length(q - p) + step_tolerance);
+        }
+
+        checked++;
+        inside += u32(d < 0.0);
+
+        // Take central differences, and look for a jump in the slope.
+        var gradient = vec2f(0.0);
+        var bend = 0.0;
+        for(var k = 0u; k < 2u; k++) {
+            var e = vec2f(0.0);
+            e[k] = h;
+            let ahead = regular_pentagon_distance(p + e);
+            let behind = regular_pentagon_distance(p - e);
+            gradient[k] = (ahead - behind) / (2.0 * h);
+            bend = max(bend, abs(ahead - 2.0 * d + behind));
+        }
+        if bend > smooth_limit {
+            continue;
+        }
+        smooth_points++;
+        wrong.x += u32(abs(length(gradient) - 1.0) > gradient_tolerance);
+        wrong.y += u32(abs(regular_pentagon_distance(p - d * gradient)) > surface_tolerance);
+    }
+
+    // Most points must count, and enough of them must be inside.
+    var covered = smooth_points * 10u >= checked * 8u && checked >= 256u;
+
+    covered &= inside >= 16u;
+
+    return vec4u(wrong, select(0u, samples, covered));
+}
+
+@expects(vec4u(0u, 0u, 0u, 512u))
+fn test_exact_regular_pentagon() -> vec4u {
+    return regular_pentagon_failures();
+}
+
+fn regular_heptagon_distance(p: vec2f) -> f32 {
+    return sdf_regular_polygon(p, 0.9, 7u);
+}
+
+// Counts, in order: gradients that do not have unit length, moves along the
+// gradient that miss the surface, and pairs of points between which the
+// distance changes too much. The last component is the number of samples, which
+// shows that the loop ran to the end, or 0 if too few points were smooth or too
+// few were inside.
+fn regular_heptagon_failures() -> vec4u {
+    var wrong = vec3u(0u);
+    var samples = 0u;
+    var checked = 0u;
+    var smooth_points = 0u;
+    var inside = 0u;
+    for(var i = 0u; i < sample_count; i++) {
+        // Skip the first sample, which is a corner of the cube.
+        let p = (halton_2d(i + 1u) * 2.0 - 1.0) * half_width;
+        let d = regular_heptagon_distance(p);
+        samples++;
+
+        // Compare with points in every direction, from 0.001 to 1 away.
+        for(var k = 0u; k < 4u; k++) {
+            let direction = normalize(halton_2d(4u * i + k + 1u) - 0.5 + vec2f(0.0001));
+
+            let q = p + direction * pow(0.1, f32(k));
+            wrong.z += u32(abs(regular_heptagon_distance(q) - d) > length(q - p) + step_tolerance);
+        }
+
+        checked++;
+        inside += u32(d < 0.0);
+
+        // Take central differences, and look for a jump in the slope.
+        var gradient = vec2f(0.0);
+        var bend = 0.0;
+        for(var k = 0u; k < 2u; k++) {
+            var e = vec2f(0.0);
+            e[k] = h;
+            let ahead = regular_heptagon_distance(p + e);
+            let behind = regular_heptagon_distance(p - e);
+            gradient[k] = (ahead - behind) / (2.0 * h);
+            bend = max(bend, abs(ahead - 2.0 * d + behind));
+        }
+        if bend > smooth_limit {
+            continue;
+        }
+        smooth_points++;
+        wrong.x += u32(abs(length(gradient) - 1.0) > gradient_tolerance);
+        wrong.y += u32(abs(regular_heptagon_distance(p - d * gradient)) > surface_tolerance);
+    }
+
+    // Most points must count, and enough of them must be inside.
+    var covered = smooth_points * 10u >= checked * 8u && checked >= 256u;
+
+    covered &= inside >= 16u;
+
+    return vec4u(wrong, select(0u, samples, covered));
+}
+
+@expects(vec4u(0u, 0u, 0u, 512u))
+fn test_exact_regular_heptagon() -> vec4u {
+    return regular_heptagon_failures();
 }
 
 fn ellipse_wide_distance(p: vec2f) -> f32 {
