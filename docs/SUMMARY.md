@@ -17,6 +17,7 @@
   - [Device](lib/device.md)
   - [Diff](lib/diff.md)
   - [Dispatch](lib/dispatch.md)
+  - [Draw](lib/draw.md)
   - [Encoding](lib/encoding.md)
   - [Filtering](lib/filtering.md)
   - [Geom](lib/geom.md)

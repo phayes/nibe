@@ -15,7 +15,7 @@ Library review status and notes. Add detailed findings and follow-up items below
 | [Curve](../lib/curve.md) | 👀 |  |
 | [Diff](../lib/diff.md) | 👀 |  |
 | [Dispatch](../lib/dispatch.md) | 👀 |  |
-| Draw |  |  |
+| [Draw](../lib/draw.md) | 🤖 |  |
 | [Encoding](../lib/encoding.md) | 👀 |  |
 | [Filtering](../lib/filtering.md) | 👀 |  |
 | [Geom](../lib/geom.md) | 👀 |  |

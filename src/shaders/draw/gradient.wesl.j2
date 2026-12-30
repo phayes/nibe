@@ -89,12 +89,8 @@ public struct RadialGradientParameter {
     valid: bool,
 }
 
-// Returns a power of two that scales `largest` into [1, 2), and its reciprocal.
-// Scaling by powers of two is exact. A zero `largest` gives finite factors.
-fn unit_scale(largest: f32) -> vec2f {
-    let exponent = clamp(bitcast<u32>(largest) & 0x7f800000u, 0x00800000u, 0x7e800000u);
-    return vec2f(bitcast<f32>(0x7f000000u - exponent), bitcast<f32>(exponent));
-}
+{% from "math/float/unit_scale.j2" import define_unit_scale %}
+{{ define_unit_scale() }}
 
 // How it works
 //

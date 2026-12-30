@@ -249,6 +249,15 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
   [tetrahedron](../lib/sdf.md#sdf-polyhedra--fn-sdf_tetrahedron).
 - [x] Add an exact signed distance function for a regular
   [icosahedron](../lib/sdf.md#sdf-polyhedra--fn-sdf_icosahedron).
+- [x] Add exact 2D signed distances for any [triangle](../lib/sdf.md#sdf-primitives--fn-sdf_triangle),
+  [pie slices, ring sectors and arcs](../lib/sdf.md#sdf-primitives--fn-sdf_sector)
+  and [regular polygons](../lib/sdf.md#sdf-primitives--fn-sdf_regular_polygon).
+- [x] Add [exact pixel coverage](../lib/draw.md#module-drawcoverage) for edges,
+  lines, boxes and polygons.
+- [x] Add [constant-width lines and joins](../lib/draw.md#module-drawstroke) that
+  handle endpoints behind the camera.
+- [x] Add [stripes, grids and checkerboards](../lib/draw.md#module-drawpattern)
+  averaged over a pixel, and the [two-circle radial gradient](../lib/draw.md#module-drawgradient).
 - [x] Check [neighbouring cells](../lib/sdf.md#module-sdfoperators) when
   repeating asymmetric shapes.
 - [x] Test that exact signed distances have unit gradients where smooth
@@ -289,6 +298,8 @@ See the [implementation plan for grid windows and convolution](ideas/grid-window
 
 - [ ] Benchmark [row sorting](../lib/collectives.md#sort_segment) with original
   indices, batched short rows or merged runs.
+- [ ] Add exact circle coverage to [`draw::coverage`](../lib/draw.md#module-drawcoverage),
+  and segment counts to `curve` for flattening Bézier curves within a tolerance.
 - [ ] Evaluate separate ID reservation and claim calls and versioned IDs for reuse.
 - [ ] Add graph contraction and multilevel coarsening if capped label
   propagation leaves cuts well short of a multilevel partitioner. Decide

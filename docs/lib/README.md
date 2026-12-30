@@ -11,6 +11,7 @@
 | [Curve](curve.md) | Bézier, Hermite, Catmull–Rom, and B-spline curves, arc lengths, curvature, bounding boxes, closest points, and parametric surfaces. |
 | [Diff](diff.md) | Finite differences on regular grids, including staggered face gradients and divergence, Jacobians, Hessians and derivatives at grid edges. |
 | [Dispatch](dispatch.md) | Workgroup counts, invocation indices, and grid-stride loops for compute dispatches. |
+| [Draw](draw.md) | Exact pixel coverage, thick lines and joins, antialiased stripes, grids and checkerboards, and radial gradients. |
 | [Encoding](encoding.md) | Quantization, normalized integers, octahedral encoding, and compact numeric formats. |
 | [Filtering](filtering.md) | Binomial blur, convolution and correlation on images and volumes, edge detection and dithering. |
 | [Geom](geom.md) | Geometric primitives, bounding volumes, barycentric coordinates, distances, and intersections. |

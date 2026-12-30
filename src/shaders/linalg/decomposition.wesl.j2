@@ -50,12 +50,8 @@ const max_column_overlap = 2.9802322387695312e-8;
 // error, so they do not define a direction.
 const min_direction_squared = 5.684341886080802e-14;
 
-// Returns a power of two that scales `largest` into [1, 2), and its reciprocal.
-// Scaling by powers of two is exact. A zero `largest` gives finite factors.
-fn unit_scale(largest: f32) -> vec2f {
-    let exponent = clamp(bitcast<u32>(largest) & 0x7f800000u, 0x00800000u, 0x7e800000u);
-    return vec2f(bitcast<f32>(0x7f000000u - exponent), bitcast<f32>(exponent));
-}
+{% from "math/float/unit_scale.j2" import define_unit_scale %}
+{{ define_unit_scale() }}
 
 // Returns the cosine, sine and tangent of the smaller angle that uncouples two
 // axes. `gap` is the second diagonal entry minus the first, and `coupling` is
