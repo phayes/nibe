@@ -3184,7 +3184,7 @@ Fields:
 
 #### `nibe_gpu::collections::device::id_counter::RawDeviceIdCounterSet_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L914" title="View RawDeviceIdCounterSet_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L923" title="View RawDeviceIdCounterSet_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public struct RawDeviceIdCounterSet_vec3u {
@@ -3228,7 +3228,7 @@ Fields:
 
 #### `nibe_gpu::collections::device::id_counter::RawDeviceIdCounterSet_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1247" title="View RawDeviceIdCounterSet_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1265" title="View RawDeviceIdCounterSet_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public struct RawDeviceIdCounterSet_vec4u {
@@ -3316,7 +3316,7 @@ public fn id_counter_set_take_vec2u(buffer: ptr<storage, array<atomic<u32>>, rea
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L956" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L965" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
@@ -3328,7 +3328,7 @@ public fn id_counter_set_take_vec3u(buffer: ptr<storage, array<atomic<u32>>, rea
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1289" title="View id_counter_set_take_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1307" title="View id_counter_set_take_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
@@ -3402,7 +3402,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1039" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1048" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
@@ -3422,7 +3422,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_batch_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1372" title="View id_counter_set_take_batch_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1390" title="View id_counter_set_take_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
@@ -3487,7 +3487,7 @@ public fn id_counter_set_take_up_to_vec2u(buffer: ptr<storage, array<atomic<u32>
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L989" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L998" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_up_to_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
@@ -3499,7 +3499,7 @@ public fn id_counter_set_take_up_to_vec3u(buffer: ptr<storage, array<atomic<u32>
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1322" title="View id_counter_set_take_up_to_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1340" title="View id_counter_set_take_up_to_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_up_to_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
@@ -3574,7 +3574,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1091" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1100" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_up_to_batch_vec3u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
@@ -3594,7 +3594,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::device::id_counter::id_counter_set_take_up_to_batch_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1424" title="View id_counter_set_take_up_to_batch_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/device/id_counter.wesl#L1442" title="View id_counter_set_take_up_to_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_up_to_batch_vec4u(buffer: ptr<storage, array<atomic<u32>>, read_write>, counters: RawDeviceIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
@@ -9216,7 +9216,7 @@ Fields:
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounterSet_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L591" title="View RawWorkgroupIdCounterSet_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L600" title="View RawWorkgroupIdCounterSet_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public struct RawWorkgroupIdCounterSet_vec3u {
@@ -9260,7 +9260,7 @@ Fields:
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::RawWorkgroupIdCounterSet_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L924" title="View RawWorkgroupIdCounterSet_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L942" title="View RawWorkgroupIdCounterSet_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public struct RawWorkgroupIdCounterSet_vec4u {
@@ -9348,7 +9348,7 @@ public fn id_counter_set_take_vec2u(buffer: ptr<workgroup, array<atomic<u32>, AT
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L633" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L642" title="View id_counter_set_take_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
@@ -9360,7 +9360,7 @@ public fn id_counter_set_take_vec3u(buffer: ptr<workgroup, array<atomic<u32>, AT
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L966" title="View id_counter_set_take_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L984" title="View id_counter_set_take_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
@@ -9434,7 +9434,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L716" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L725" title="View id_counter_set_take_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_batch_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
@@ -9454,7 +9454,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_batch_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1049" title="View id_counter_set_take_batch_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1067" title="View id_counter_set_take_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_batch_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u
@@ -9519,7 +9519,7 @@ public fn id_counter_set_take_up_to_vec2u(buffer: ptr<workgroup, array<atomic<u3
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L666" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L675" title="View id_counter_set_take_up_to_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_up_to_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32) -> IdCounterSetGrant_vec3u
@@ -9531,7 +9531,7 @@ public fn id_counter_set_take_up_to_vec3u(buffer: ptr<workgroup, array<atomic<u3
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L999" title="View id_counter_set_take_up_to_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1017" title="View id_counter_set_take_up_to_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_up_to_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32) -> IdCounterSetGrant_vec4u
@@ -9606,7 +9606,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec3u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L768" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L777" title="View id_counter_set_take_up_to_batch_vec3u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_up_to_batch_vec3u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec3u, per_unit: vec3u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec3u
@@ -9626,7 +9626,7 @@ workgroup storage limit) and a 16-byte one used by both broadcasts.
 
 #### `nibe_gpu::collections::workgroup::raw::id_counter::id_counter_set_take_up_to_batch_vec4u`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1101" title="View id_counter_set_take_up_to_batch_vec4u on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/collections/workgroup/raw/id_counter.wesl#L1119" title="View id_counter_set_take_up_to_batch_vec4u on GitHub">Source</a></p>
 
 ```wgsl
 public fn id_counter_set_take_up_to_batch_vec4u(buffer: ptr<workgroup, array<atomic<u32>, ATOMIC_SCRATCH_SIZE>>, counters: RawWorkgroupIdCounterSet_vec4u, per_unit: vec4u, units: u32, ctx: WorkgroupContext) -> IdCounterSetGrant_vec4u

@@ -2244,9 +2244,28 @@ fn test_set_take_at_largest_capacity() -> array<u32, 18> {
 
 // Every ID of the largest counters in one request. Ends with whether every
 // next word reached the end and every reserved word equals it.
+//
+// Only counter 1's first ID is read. NVIDIA's DX12 driver dropped the
+// `atomicAdd` of the other counters when nothing used their results.
+
 @buffer(ids, 16u, 0x5a5a5a5au)
 @expects(vec4u(0xffffffffu, 0u, 0xffffffffu, 1u))
-fn test_set_take_every_id_at_once() -> vec4u {
+fn test_set_take_every_id_at_once_vec2u() -> vec4u {
+    start_set_vec2u(vec2u(0u));
+    let grant = id_counter_set_take_vec2u(
+            &ids,
+            set_of_vec2u(vec2u(0xffffffffu)),
+            vec2u(1u),
+            0xffffffffu,
+        );
+    let next = set_nexts_vec2u();
+    let settled = all(next == vec2u(0xffffffffu)) && all(set_reserveds_vec2u() == next);
+    return vec4u(grant.units, grant.first.y, next.x, select(0u, 1u, settled));
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@expects(vec4u(0xffffffffu, 0u, 0xffffffffu, 1u))
+fn test_set_take_every_id_at_once_vec3u() -> vec4u {
     start_set_vec3u(vec3u(0u));
     let grant = id_counter_set_take_vec3u(
             &ids,
@@ -2256,7 +2275,22 @@ fn test_set_take_every_id_at_once() -> vec4u {
         );
     let next = set_nexts_vec3u();
     let settled = all(next == vec3u(0xffffffffu)) && all(set_reserveds_vec3u() == next);
-    return vec4u(grant.units, grant.first.y, next.z, select(0u, 1u, settled));
+    return vec4u(grant.units, grant.first.y, next.x, select(0u, 1u, settled));
+}
+
+@buffer(ids, 16u, 0x5a5a5a5au)
+@expects(vec4u(0xffffffffu, 0u, 0xffffffffu, 1u))
+fn test_set_take_every_id_at_once_vec4u() -> vec4u {
+    start_set_vec4u(vec4u(0u));
+    let grant = id_counter_set_take_vec4u(
+            &ids,
+            set_of_vec4u(vec4u(0xffffffffu)),
+            vec4u(1u),
+            0xffffffffu,
+        );
+    let next = set_nexts_vec4u();
+    let settled = all(next == vec4u(0xffffffffu)) && all(set_reserveds_vec4u() == next);
+    return vec4u(grant.units, grant.first.y, next.x, select(0u, 1u, settled));
 }
 
 // Each counter's refused word saturates at 0xffffffff.

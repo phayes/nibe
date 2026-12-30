@@ -178,32 +178,26 @@ fn test_grid_stride_loop_visits_items() -> u32 {
     return grid_stride_visits(3u, 7u, 25u);
 }
 
-// The builtins the module examples pass to these functions. The test harness
-// dispatches one workgroup, so `num_workgroups` is `vec3u(1u)` and
-// `workgroup_id` is `vec3u(0u)`.
-struct DispatchBuiltins {
-    @builtin(workgroup_id) workgroup_id: vec3u,
-    @builtin(num_workgroups) num_workgroups: vec3u,
-    @builtin(local_invocation_index) local_index: u32,
-}
-
 // Runs the module's grid-stride example over `2 * WORKGROUP_SIZE + 1` items
 // with real builtins. Lane `0` handles items `0`, `WORKGROUP_SIZE`, and
 // `2 * WORKGROUP_SIZE`; every other lane handles two items.
+//
+// The harness dispatches one workgroup, so `num_workgroups` is `vec3u(1u)` and
+// `workgroup_id` is `vec3u(0u)`. They are separate arguments because Naga can
+// pass a helper the wrong `num_workgroups` on DX12 when it is in a struct.
 @expects(true)
-fn test_grid_stride_example_sequence(builtins: DispatchBuiltins) -> bool {
+fn test_grid_stride_example_sequence(
+    lane: u32,
+    @builtin(workgroup_id) workgroup_id: vec3u,
+    @builtin(num_workgroups) num_workgroups: vec3u,
+) -> bool {
     let count = 2u * WORKGROUP_SIZE + 1u;
-    let stride = dispatch_invocation_count(builtins.num_workgroups, WORKGROUP_SIZE);
-    let first = linear_invocation_index(
-        builtins.workgroup_id,
-        builtins.num_workgroups,
-        builtins.local_index,
-        WORKGROUP_SIZE,
-    );
+    let stride = dispatch_invocation_count(num_workgroups, WORKGROUP_SIZE);
+    let first = linear_invocation_index(workgroup_id, num_workgroups, lane, WORKGROUP_SIZE);
     var visits = 0u;
     var i = first;
     for (; i < count && visits < 16u; i = grid_stride_next(i, stride, count)) {
         visits += 1u;
     }
-    return visits == select(2u, 3u, builtins.local_index == 0u);
+    return visits == select(2u, 3u, lane == 0u);
 }

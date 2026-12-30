@@ -106,18 +106,6 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 /// helps both.
 {%- endmacro %}
 
-{# The known issue shared by the reductions that use `mean_center`. `effect` completes "can".
-   `observed` is false when no test has shown the effect. #}
-{% macro dx12_known_issue(effect, observed=true) -%}
-/// Known issue: on DX12, samples that are very large compared with their spread can
-/// {{ effect }}.
-{%- if not observed %}
-/// No incorrect result has been observed for this function.
-{%- endif %}
-/// Subtracting a rough center from the samples before pushing them reduces the risk. See
-/// [known issues](../known_issues.md#workgroup-statistics-of-very-large-values-on-dx12).
-{%- endmacro %}
-
 {# Scalar count and vector sums reuse one region sequentially. #}
 {% macro scratch_requirement(t) -%}
 /// Successful computation requires at least `{{ "WORKGROUP_SIZE" if t.lanes == 1 else "4 * WORKGROUP_SIZE" }}` free ordinary scratch words.
@@ -240,7 +228,11 @@ import nibe_gpu::stats::moments::OnlineMoments_{{ t.name }};
 // All lanes must call. Empty lanes pass a zero `weight` and a finite `lane_mean`.
 // The result is workgroup-uniform when `divisor` is. Borrows ordinary scratch words.
 fn mean_center_{{ t.name }}(lane_mean: {{ t.wgsl }}, weight: f32, rough_mean: {{ t.wgsl }}, divisor: f32, ctx: WorkgroupContext) -> {{ t.wgsl }} {
-    return rough_mean + reduce_sum_{{ t.name }}(weight * (lane_mean - rough_mean), ctx) / divisor;
+    let center = rough_mean + reduce_sum_{{ t.name }}(weight * (lane_mean - rough_mean), ctx) / divisor;
+    // Every finite center is in this range, so `clamp` leaves it unchanged. It
+    // stops DXC from moving the callers' subtraction inside the sum above.
+    const largest = 3.4028234663852886e38;
+    return clamp(center, {{ t.wgsl }}(-largest), {{ t.wgsl }}(largest));
 }
 
 /// Returns one accumulator holding the samples of every lane's `stats`, to every lane.
@@ -251,8 +243,6 @@ fn mean_center_{{ t.name }}(lane_mean: {{ t.wgsl }}, weight: f32, rough_mean: {{
 {{ stats_requirements() }}
 ///
 {{ result_contract("online_stats_merge", "online", t) }}
-///
-{{ dx12_known_issue("make `m2` too large") }}
 ///
 {{ variant("reduce_online_stats", type=t) }}
 {{ scratch_requirement(t) }}
@@ -286,8 +276,6 @@ public fn reduce_online_stats_fast_{{ t.name }}(stats: OnlineStats_{{ t.name }},
 {{ covariance_requirements() }}
 ///
 {{ result_contract("online_covariance_merge", "online", t) }}
-///
-{{ dx12_known_issue("make `comoment` inaccurate", observed=false) }}
 ///
 {{ variant("reduce_online_covariance", type=t) }}
 {{ scratch_requirement(t) }}
@@ -326,8 +314,6 @@ public fn reduce_online_covariance_fast_{{ t.name }}(cov: OnlineCovariance_{{ t.
 {{ count_limits() }}
 ///
 {{ result_contract("online_moments_merge", "moments", t) }}
-///
-{{ dx12_known_issue("make `m2`, `m3` and `m4` inaccurate") }}
 ///
 {{ variant("reduce_online_moments", type=t) }}
 {{ scratch_requirement(t) }}

@@ -856,7 +856,16 @@ fn take_set_vec2u(
             continue;
         }
         if granted != 0u {
-            first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
+            // A granted ID is below `capacity`, so it never equals
+            // `id_counter_none` and this never breaks. Checking it stops
+            // NVIDIA's DX12 driver from dropping the `atomicAdd` when the caller
+            // ignores this counter's first ID and asks for a constant
+            // `0xffffffff` units.
+            let base = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
+            if base == id_counter_none {
+                break;
+            }
+            first[k] = base;
         }
         if granted < units {
             let counter = RawDeviceIdCounter(
@@ -1189,7 +1198,16 @@ fn take_set_vec3u(
             continue;
         }
         if granted != 0u {
-            first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
+            // A granted ID is below `capacity`, so it never equals
+            // `id_counter_none` and this never breaks. Checking it stops
+            // NVIDIA's DX12 driver from dropping the `atomicAdd` when the caller
+            // ignores this counter's first ID and asks for a constant
+            // `0xffffffff` units.
+            let base = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
+            if base == id_counter_none {
+                break;
+            }
+            first[k] = base;
         }
         if granted < units {
             let counter = RawDeviceIdCounter(
@@ -1522,7 +1540,16 @@ fn take_set_vec4u(
             continue;
         }
         if granted != 0u {
-            first[k] = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
+            // A granted ID is below `capacity`, so it never equals
+            // `id_counter_none` and this never breaks. Checking it stops
+            // NVIDIA's DX12 driver from dropping the `atomicAdd` when the caller
+            // ignores this counter's first ID and asks for a constant
+            // `0xffffffff` units.
+            let base = atomicAdd(&(*buffer)[counters.next_words[k]], granted * per_unit[k]);
+            if base == id_counter_none {
+                break;
+            }
+            first[k] = base;
         }
         if granted < units {
             let counter = RawDeviceIdCounter(

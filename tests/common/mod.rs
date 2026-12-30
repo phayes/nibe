@@ -31,14 +31,25 @@ pub fn link_fixture_at(root: &Path, fixture: &str, subgroups: bool) -> String {
         .to_string()
 }
 
+/// Creates a wgpu instance that searches Vulkan, Metal and DX12, or the
+/// backends that `WGPU_BACKEND` names.
+///
+/// Leaves OpenGL out by default. On Windows with an NVIDIA GPU, starting it
+/// from several tests at once can overflow the stack of wgpu's OpenGL thread,
+/// which ends the test process.
+pub fn new_instance() -> wgpu::Instance {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+    descriptor.backends = wgpu::Backends::PRIMARY.with_env();
+    wgpu::Instance::new(descriptor)
+}
+
 /// Opens the default adapter's device, with `wgpu::Features::SUBGROUP`
 /// enabled when the adapter supports it. Returns the device, its queue, and
 /// whether subgroups are enabled.
 ///
 /// Panics if no adapter is available or the device can't be opened.
 pub async fn open_device() -> (wgpu::Device, wgpu::Queue, bool) {
-    let instance =
-        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let instance = new_instance();
     let adapter = instance.request_adapter(&Default::default()).await.unwrap();
     let subgroups = adapter.features() & wgpu::Features::SUBGROUP;
     let (device, queue) = adapter

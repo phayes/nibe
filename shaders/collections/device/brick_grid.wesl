@@ -199,7 +199,10 @@ public fn brick_grid_sample(
     position: vec3f,
     background: f32,
 ) -> f32 {
-    let p = vec3i(floor(position));
+    // On DX12, DXC can make `fract(position)` return `0.75` instead of `0.25`
+    // for a constant such as `-0.75`. Subtracting the floor avoids this.
+    let corner = floor(position);
+    let p = vec3i(corner);
     return trilinear_f32(
             brick_grid_load(state, voxels, grid, p + vec3i(0, 0, 0), background),
             brick_grid_load(state, voxels, grid, p + vec3i(1, 0, 0), background),
@@ -209,6 +212,6 @@ public fn brick_grid_sample(
             brick_grid_load(state, voxels, grid, p + vec3i(1, 0, 1), background),
             brick_grid_load(state, voxels, grid, p + vec3i(0, 1, 1), background),
             brick_grid_load(state, voxels, grid, p + vec3i(1, 1, 1), background),
-            fract(position),
+            position - corner,
         );
 }

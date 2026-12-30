@@ -174,9 +174,8 @@ point and pass just that field to the helper, as in
 `process(inputs.num_workgroups)`.
 
 Nibe's dispatch functions take the count directly as a `vec3u`. They rely
-on the caller to supply the correct value. The test
-`test_grid_stride_example_sequence` receives the whole struct, so it reads
-a zero count and calculates a step size of zero on DX12.
+on the caller to supply the correct value. With a zero count,
+`dispatch_invocation_count` returns a step size of zero.
 
 ## Naga rejects a loop left only by return
 
@@ -344,8 +343,8 @@ the fraction before using it in other arithmetic, for example
 **Platforms:** DX12 through wgpu with the DXC shader compiler. Observed on
 an NVIDIA RTX 3050 Laptop GPU with DXC from Windows SDK 10.0.26100.0.
 
-**Status:** open in DXC. Nibe works around the issue in the colour functions
-listed below.
+**Status:** open in DXC. Nibe works around the issue in the functions named
+below.
 
 `fract(x)` measures how far `x` lies above the nearest integer at or below it.
 For example, `-0.75` is `0.25` above `-1`. When a function received the constant
@@ -356,41 +355,62 @@ the correct result.
 **What callers can do.** In your own shaders, use `x - floor(x)` in place of
 `fract(x)` if `x` can be a negative constant. No changes are needed when
 calling `hue_to_rgb`, `rotate_hue`, `mix_hue` or the HSL and HSV functions
-that use them in `colour::hsl_hsv`. Without the workaround, `hue_to_rgb(-0.75)`
-gave the colour at `0.75` turns instead of `0.25` turns.
+that use them in `colour::hsl_hsv`, or `brick_grid_sample` in
+`collections::device::brick_grid`. Without the workaround, `hue_to_rgb(-0.75)`
+gave the colour at `0.75` turns instead of `0.25` turns, and
+`brick_grid_sample` blended the voxels around a negative constant position with
+the wrong weights.
 
 ## Workgroup statistics of very large values on DX12
 
 **Platforms:** DX12 through wgpu with the DXC shader compiler. Observed on
 an NVIDIA RTX 3050 Laptop GPU with driver 621.47 and DXC from Windows SDK
-10.0.26100.0, without subgroups. The same tests pass on Vulkan on that GPU
-and on Metal on an Apple M1 Max.
+10.0.26100.0, without subgroups. Vulkan on that GPU and Metal on an Apple M1
+Max were unaffected.
 
-**Status:** open; tracked in
-[phayes/nibe#6](https://github.com/phayes/nibe/issues/6). Last reproduced on
-2026-12-24.
+**Status:** Nibe works around the issue in the functions listed below.
 
-The workgroup reductions in `stats::workgroup` can report spread that isn't in
-the data when the samples are very large compared with their spread. In the
-failing tests, every sample equals the same value, about
-$`8.6 \times 10^{17}`$ in magnitude, so the sums that measure spread should be
-close to zero. They came out larger than the tests allow. The sample count was
-correct, and the mean was within the tests' tolerance.
+To measure spread, the reductions in `stats::workgroup` first find a center
+close to the mean, then subtract it from each lane's mean. The compiler can
+change the order of the additions and subtractions. WGSL allows this, but for
+samples that are very large compared with their spread, rounding then removes a
+small correction to the center. Samples that were all equal, at about
+$`8.6 \times 10^{17}`$ in magnitude, were reported as having spread.
 
-The likely cause is that the compiler changes the order of a subtraction and
-an addition. WGSL allows this, but here rounding then removes a small
-correction to the mean.
+**What callers can do.** No changes are needed when calling the functions
+below. In your own shaders, apply a `clamp` that doesn't change the value to
+the center before subtracting it. In our tests, this kept the correction.
 
-| Function | Module | Effect |
+| Function | Module | Without the workaround |
 | --- | --- | --- |
-| `reduce_online_stats` | `stats::workgroup` | `m2`, and the variance computed from it, can be too large. |
-| `reduce_online_moments` | `stats::workgroup` | `m2`, `m3` and `m4`, and the variance, skewness and kurtosis computed from them, can be wrong. |
-| `reduce_online_covariance` | `stats::workgroup` | Uses the same calculation, so `comoment` may be affected. No incorrect result was observed. |
+| `reduce_online_stats` | `stats::workgroup` | `m2`, and the variance computed from it, could be too large. |
+| `reduce_online_moments` | `stats::workgroup` | `m2`, `m3` and `m4`, and the variance, skewness and kurtosis computed from them, could be wrong. |
+| `reduce_online_covariance` | `stats::workgroup` | Uses the same calculation. No incorrect result was observed. |
 
-**What callers can do.** If your samples are far from zero compared with their
-spread, subtract a rough center, such as a typical sample, from each one before
-adding it to an accumulator. Add the center back to the resulting mean. The
-spread doesn't change.
+## Dropped atomic additions on NVIDIA with DX12
+
+**Platforms:** DX12 through wgpu with the DXC shader compiler. Observed on
+an NVIDIA RTX 3050 Laptop GPU with driver 621.47 and DXC from Windows SDK
+10.0.26100.0. Vulkan on the same GPU and Microsoft's software DX12 device were
+unaffected.
+
+**Status:** open in NVIDIA's driver. Nibe works around the issue.
+
+The [`id_counter_set_take`](lib/collections.md#module-collectionsdeviceid_counter)
+functions advance several counters with `atomicAdd` in a loop and return each
+counter's first ID. When a shader asked for a constant `0xffffffff` units and
+ignored some of those first IDs, the driver skipped the `atomicAdd` for the
+ignored counters. Their next words stayed at `0`, so a later call could hand
+out the same IDs again. The compiled DXIL contains every `atomicAdd`, and
+it gives the correct result on the software device.
+
+Asking for `0xfffffffe` units, or reading the number from a buffer, gave the
+correct result. So did simpler shaders that ignore the result of `atomicAdd` or
+`atomicSub`.
+
+**What callers can do.** No changes are needed when calling Nibe's functions.
+They compare each result with a value it can never equal, which kept every
+`atomicAdd` in our tests.
 
 ## Unsigned division and remainder on Apple Silicon
 

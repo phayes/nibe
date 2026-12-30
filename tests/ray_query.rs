@@ -8,7 +8,7 @@
 
 mod common;
 
-use common::{dispatch, link_fixture, read_words};
+use common::{dispatch, link_fixture, new_instance, read_words};
 use wgpu::{AccelerationStructureFlags as BuildFlags, BufferUsages, util::DeviceExt};
 
 type Triangle = [[f32; 3]; 3];
@@ -87,8 +87,7 @@ impl Gpu {
     /// selected adapter lacks ray queries. Failing to find an adapter or
     /// open the device fails the test.
     fn new() -> Option<Self> {
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let instance = new_instance();
         // On systems with multiple GPUs, `WGPU_POWER_PREF` lets the caller
         // request a low-power or high-performance adapter.
         let options = wgpu::RequestAdapterOptions {

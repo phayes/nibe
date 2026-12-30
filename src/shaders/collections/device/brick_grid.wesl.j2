@@ -173,7 +173,10 @@ public fn brick_grid_load(state: {{ state }}, voxels: {{ pool }}, grid: RawDevic
 /// including possible loss of small corner values near large ones.
 @must_use
 public fn brick_grid_sample(state: {{ state }}, voxels: {{ pool }}, grid: RawDeviceBrickGrid, position: vec3f, background: f32) -> f32 {
-    let p = vec3i(floor(position));
+    // On DX12, DXC can make `fract(position)` return `0.75` instead of `0.25`
+    // for a constant such as `-0.75`. Subtracting the floor avoids this.
+    let corner = floor(position);
+    let p = vec3i(corner);
     return trilinear_f32(
         {% for z in range(2) %}
         {% for y in range(2) %}
@@ -182,6 +185,6 @@ public fn brick_grid_sample(state: {{ state }}, voxels: {{ pool }}, grid: RawDev
         {% endfor %}
         {% endfor %}
         {% endfor %}
-        fract(position)
+        position - corner
     );
 }
