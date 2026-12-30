@@ -88,7 +88,7 @@ Contributors should be open and honest about any AI use, and work with us constr
 | [Stats](https://phayes.github.io/nibe/lib/stats.html) | Statistical moments (mean, variance, covariance, skewness, and kurtosis) as online statistics, with merging and workgroup-wide combination. | ✅ |
 | [Transforms](https://phayes.github.io/nibe/lib/transforms.html) | Quaternions, rotations, frames, affine and similarity transforms, projections, depth, and coordinate systems. | ✅ |
 
-✅ Done · 🚧 Work in progress · Blank: not started.
+✅ Done · 🚧 Work in progress
 
 See [review status and notes](docs/dev/review.md).
 
