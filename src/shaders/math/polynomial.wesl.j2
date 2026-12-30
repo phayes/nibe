@@ -57,6 +57,10 @@
 const quadratic_double_tolerance = 0.0000002384185791015625;
 const cubic_double_tolerance = 0.0000019073486328125;
 
+// 2^-24. When `b²` equals `4ac`, a GPU that rounds only one of the two products
+// gets a discriminant of up to this fraction of `b²` instead of zero.
+const quadratic_rounding = 0.000000059604644775390625;
+
 // 2^-19. Three roots count as equal when the cubic's value and slope at their
 // mean are within this fraction of the cube and square of the mean.
 const triple_tolerance = 0.0000019073486328125;
@@ -94,8 +98,11 @@ public struct CubicRoots {
 /// the other stays accurate. Smaller values can make a root overflow, so pass
 /// zero instead when `a` is only rounding error.
 ///
-/// The discriminant `b² - 4ac` counts as zero when it is negative by at most
-/// 2^-22 times `b²`. The two roots are then equal.
+/// The discriminant `b² - 4ac`, as computed in `f32`, counts as zero when it is
+/// negative by at most 2^-22 times `b²`, or positive by at most 2^-24 times
+/// `b²`. The two roots are then equal. Distinct roots can come back as equal
+/// ones when they differ by less than about 2^-10 of their size. This never
+/// happens when the coefficients are integers and `b²` is below 2^24.
 @must_use
 public fn quadratic_roots(a: f32, b: f32, c: f32) -> QuadraticRoots {
     if (a == 0.0) {
@@ -110,14 +117,14 @@ public fn quadratic_roots(a: f32, b: f32, c: f32) -> QuadraticRoots {
     if (discriminant < -quadratic_double_tolerance * square) {
         return QuadraticRoots(0u, vec2f());
     }
+    if (discriminant <= quadratic_rounding * square) {
+        return QuadraticRoots(2u, vec2f(-0.5 * b / a));
+    }
 
     // Take the root that adds magnitudes, then get the other from the product
     // of the roots, `c / a`. This avoids cancellation when `4ac` is small.
-    let root = sqrt(max(discriminant, 0.0));
+    let root = sqrt(discriminant);
     let q = -0.5 * (b + select(root, -root, b < 0.0));
-    if (q == 0.0) {
-        return QuadraticRoots(2u, vec2f());
-    }
     let first = q / a;
     let second = c / q;
     return QuadraticRoots(2u, vec2f(min(first, second), max(first, second)));

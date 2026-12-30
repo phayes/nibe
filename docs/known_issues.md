@@ -216,21 +216,32 @@ themselves that close to zero.
 
 ## Fast math on Metal
 
-**Platforms:** Metal, when shaders are compiled through wgpu. Checked against
-wgpu 30.0.2.
+**Platforms:** Metal, when shaders are compiled through wgpu or a browser.
+Checked against wgpu 31.0.1.
 
 **Status:** open. There is no setting in Nibe that avoids it.
 
 Some backends compile shaders with fast math enabled. Metal does unless the
-host turns it off, and wgpu leaves it enabled. Under fast math the compiler may
-rewrite floating-point arithmetic in ways that change the rounded result. It
-may:
+host turns it off, and wgpu releases up to 31.0.1 leave it enabled. Under fast
+math the compiler may rewrite floating-point arithmetic in ways that change the
+rounded result. It may:
 
 - reorder additions and multiplications, and combine arithmetic inside a
   function with arithmetic in its caller;
-- replace a division with multiplication by a reciprocal;
+- merge divisions, or replace a division with multiplication by a reciprocal;
 - assume that no value is a NaN or an infinity;
 - treat positive and negative zero as the same value.
+
+Metal also has a relaxed setting, from macOS 15 and iOS 18. It allows the same
+rewrites, but keeps NaNs and infinities. Chrome and Safari use it for WebGPU,
+wgpu's development version has switched to it, and niffer runs Nibe's tests with
+it. Everything below applies to relaxed math too, except the entry for functions
+that classify NaNs and infinities.
+
+A rewrite can also make an intermediate value overflow or round to zero, even if
+every value is in range as written. Turning both settings off prevents these
+rewrites, but Metal may still fuse a multiply with an add, which rounds once
+instead of twice.
 
 A `let` declaration or a function call does not stop these rewrites. WGSL itself
 permits an implementation to reassociate operations and to fuse a multiply with

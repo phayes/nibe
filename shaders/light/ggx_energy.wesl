@@ -311,9 +311,13 @@ public fn ggx_multiscatter_brdf_f32(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0: 
 
     // Spread the lost light so that it integrates to the loss at `n_dot_v` and
     // stays the same when the directions are swapped.
+    //
+    // The ratio is below 5e10, so the clamp never changes it. It stops the
+    // compiler from merging the divisions, whose combined divisor can round
+    // to 0 for narrow highlights at grazing angles.
     let loss_v = single_scatter_loss(n_dot_v, alpha);
     let loss_l = single_scatter_loss(n_dot_l, alpha);
-    let lobe = frac_1_pi * loss_l * (loss_v / loss_average);
+    let lobe = frac_1_pi * loss_l * clamp(loss_v / loss_average, 0.0, 1e11);
 
     let fresnel = average_fresnel_f32(f0);
     return fresnel * returned_share_f32(fresnel, loss_average) * lobe;
@@ -506,9 +510,13 @@ public fn ggx_multiscatter_brdf_vec3f(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0
 
     // Spread the lost light so that it integrates to the loss at `n_dot_v` and
     // stays the same when the directions are swapped.
+    //
+    // The ratio is below 5e10, so the clamp never changes it. It stops the
+    // compiler from merging the divisions, whose combined divisor can round
+    // to 0 for narrow highlights at grazing angles.
     let loss_v = single_scatter_loss(n_dot_v, alpha);
     let loss_l = single_scatter_loss(n_dot_l, alpha);
-    let lobe = frac_1_pi * loss_l * (loss_v / loss_average);
+    let lobe = frac_1_pi * loss_l * clamp(loss_v / loss_average, 0.0, 1e11);
 
     let fresnel = average_fresnel_vec3f(f0);
     return fresnel * returned_share_vec3f(fresnel, loss_average) * lobe;

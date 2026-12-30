@@ -66,6 +66,16 @@ fn test_quadratic_roots_double() -> vec4<bool> {
     );
 }
 
+// The discriminant is 1, barely above 2^-24 times `b²`, so these close roots
+// stay distinct.
+@expects(vec2<bool>(true))
+fn test_quadratic_roots_close() -> vec2<bool> {
+    return vec2(
+        matches(quadratic_roots(1.0, -4001.0, 4002000.0), 2u, vec2f(2000.0, 2001.0)),
+        matches(quadratic_roots(-1.0, -4001.0, -4002000.0), 2u, vec2f(-2001.0, -2000.0)),
+    );
+}
+
 @expects(vec4<bool>(true))
 fn test_quadratic_roots_lower_degree() -> vec4<bool> {
     return vec4(

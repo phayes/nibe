@@ -1177,7 +1177,7 @@ public fn ggx_albedo_schlick_f32(n_dot_v: f32, alpha: f32, f0: f32) -> f32
 
 #### `nibe_gpu::light::ggx_energy::ggx_albedo_schlick_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L449" title="View ggx_albedo_schlick_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L453" title="View ggx_albedo_schlick_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1195,7 +1195,7 @@ channels.
 
 ### ggx_base_weight
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L387" title="View the first implementation of ggx_base_weight on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L391" title="View the first implementation of ggx_base_weight on GitHub">Source</a></p>
 
 Returns the factor for a matte base under a GGX highlight, so the base
 receives only the light that the highlight does not reflect.
@@ -1222,7 +1222,7 @@ cosine $`\mu`$ and $`R_{avg}`$ its average over the hemisphere, the result is
 
 #### `nibe_gpu::light::ggx_energy::ggx_base_weight_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L387" title="View ggx_base_weight_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L391" title="View ggx_base_weight_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1244,7 +1244,7 @@ public fn ggx_base_weight_f32(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0: f32) -
 
 #### `nibe_gpu::light::ggx_energy::ggx_base_weight_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L591" title="View ggx_base_weight_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L599" title="View ggx_base_weight_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1338,7 +1338,7 @@ public fn ggx_multiscatter_brdf_f32(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0: 
 
 #### `nibe_gpu::light::ggx_energy::ggx_multiscatter_brdf_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L503" title="View ggx_multiscatter_brdf_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L507" title="View ggx_multiscatter_brdf_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1357,7 +1357,7 @@ become more saturated.
 
 ### ggx_multiscatter_scale
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L351" title="View the first implementation of ggx_multiscatter_scale on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L355" title="View the first implementation of ggx_multiscatter_scale on GitHub">Source</a></p>
 
 Returns a factor of at least 1 that brightens the GGX highlight to include
 the light that bounces more than once between microfacets.
@@ -1392,7 +1392,7 @@ like [`ggx_multiscatter_brdf`](light.md#light-ggx_energy--fn-family-ggx_multisca
 
 #### `nibe_gpu::light::ggx_energy::ggx_multiscatter_scale_f32`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L351" title="View ggx_multiscatter_scale_f32 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L355" title="View ggx_multiscatter_scale_f32 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -1405,7 +1405,7 @@ public fn ggx_multiscatter_scale_f32(n_dot_v: f32, alpha: f32, f0: f32) -> f32
 
 #### `nibe_gpu::light::ggx_energy::ggx_multiscatter_scale_vec3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L549" title="View ggx_multiscatter_scale_vec3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/light/ggx_energy.wesl#L557" title="View ggx_multiscatter_scale_vec3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

@@ -157,6 +157,28 @@ fn test_ggx_energy_limits_are_finite() -> vec4<bool> {
     );
 }
 
+// Cosines and widths, stored so that the compiler cannot evaluate the calls
+// in advance. In order: 2^-11, 2^-17; 2^-20, 2^-20; 2^-14, 2^-20; 2^-24, 2^-20.
+@group(1) @binding(0) var<storage, read> grazing: array<vec2f>;
+
+// Products of these inputs can underflow, although every result is in range.
+// The expected values are the fitted formula in double precision, for an `f0`
+// of 1. The second direction of the third result has the cosine 2^-20.
+@buffer(grazing, array(
+    0x3a000000u, 0x37000000u, 0x35800000u, 0x35800000u,
+    0x38800000u, 0x35800000u, 0x33800000u, 0x35800000u,
+))
+@expects(vec4<bool>(true))
+fn test_ggx_multiscatter_brdf_of_narrow_highlight_at_grazing_angles() -> vec4<bool> {
+    let lobe = vec4f(
+        ggx_multiscatter_brdf_f32(grazing[0].x, grazing[0].x, grazing[0].y, 1.0),
+        ggx_multiscatter_brdf_f32(grazing[1].x, grazing[1].x, grazing[1].y, 1.0),
+        ggx_multiscatter_brdf_f32(grazing[2].x, grazing[1].x, grazing[2].y, 1.0),
+        ggx_multiscatter_brdf_f32(grazing[3].x, grazing[3].x, grazing[3].y, 1.0),
+    );
+    return approx_eq_each_vec4f(lobe, vec4f(7.65166004, 249863305.0, 321080.786, 4193317.48), 0.0, 1e-5);
+}
+
 @expects(true)
 fn test_ggx_energy_is_reciprocal() -> bool {
     var close = 0u;

@@ -170,8 +170,13 @@ public fn screen_barycentric(uv: vec2f, a: vec4f, b: vec4f, c: vec4f, viewport_s
     // The weighted offsets must sum to zero in x and y. The signed areas
     // `cross_2d(b, c)`, `cross_2d(c, a)` and `cross_2d(a, b)` give the relative
     // weights.
+    //
+    // The clamp to the f32 range never changes the partial sum: it stops the
+    // compiler from reordering the additions. For an extremely thin triangle
+    // another order can round the total to 0, as if it were edge-on.
+    const largest = 3.4028234663852886e38;
     let areas = cross(x, y);
-    let total = areas.x + areas.y + areas.z;
+    let total = clamp(areas.x + areas.y, -largest, largest) + areas.z;
     let weights = div_or_vec3f(areas, vec3f(total), vec3f(0.0));
 
     // Recover the visible point's clip `w`. Zero weights give zero. For an

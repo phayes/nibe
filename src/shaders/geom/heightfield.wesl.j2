@@ -31,6 +31,9 @@ public fn heightfield_mean_curvature(gradient: vec2f, hessian: vec3f) -> f32 {
 public fn heightfield_gaussian_curvature(gradient: vec2f, hessian: vec3f) -> f32 {
     let det = hessian.x * hessian.z - hessian.y * hessian.y;
     let inv = 1.0 / (1.0 + dot(gradient, gradient));
-    // Keep the intermediate in range even when the squared divisor overflows.
-    return (det * inv) * inv;
+    // Apply the divisor in two steps, since its square can overflow. The clamp
+    // to the f32 range never changes the value: it stops the compiler from
+    // squaring the divisor first.
+    const largest = 3.4028234663852886e38;
+    return clamp(det * inv, -largest, largest) * inv;
 }

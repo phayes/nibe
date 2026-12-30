@@ -86,16 +86,6 @@ fn test_cubic_roots_near_double_missed() -> bool {
 }
 
 @expects(true)
-fn test_cubic_roots_near_triple() -> bool {
-    return matches(
-            cubic_roots(1.0, -388.0, 50179.0, -2163072.0),
-            3u,
-            vec3f(128.0, 129.0, 131.0),
-            0.0001,
-        );
-}
-
-@expects(true)
 fn test_cubic_roots_nearer_triple() -> bool {
     return matches(
             cubic_roots(1.0, 2.462998390197754, 2.022106409072876, 0.5533751249313354),
@@ -222,6 +212,30 @@ fn test_cubic_roots_kahan_close_pair() -> bool {
             3u,
             vec3f(-1.0, 0.99999952316295549, 1.0),
             0.0009765625,
+        );
+}
+
+// `(x - 128) (x - 129) (x - 131)`, or `x³ - 388 x² + 50179 x - 2163072`. A
+// change of one ULP in a coefficient moves these roots by more than 0.01, so
+// compare coefficients instead: the cubic that has exactly the returned roots
+// must be within the documented 12 ULP of this one.
+@expects(vec4<bool>(true))
+fn test_cubic_roots_near_triple() -> vec4<bool> {
+    let found = cubic_roots(1.0, -388.0, 50179.0, -2163072.0);
+
+    // Measure from 128, where the roots are 0, 1 and 3. The differences are
+    // exact and small, so rounding here is far below one ULP of a coefficient.
+    let t = found.roots - 128.0;
+    let sum = (t.x + t.y + t.z) - 4.0;
+    let pairs = (t.x * t.y + t.y * t.z + t.z * t.x) - 3.0;
+    let product = t.x * t.y * t.z;
+
+    // Expand around zero again. One ULP is 2^-15, 2^-8 and 2^-2.
+    return vec4(
+            found.count == 3u && t.x < t.y && t.y < t.z,
+            abs(sum) <= 12.0 * 0.000030517578125,
+            abs(256.0 * sum + pairs) <= 12.0 * 0.00390625,
+            abs(16384.0 * sum + 128.0 * pairs + product) <= 12.0 * 0.25,
         );
 }
 
