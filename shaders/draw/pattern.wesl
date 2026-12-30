@@ -1,29 +1,27 @@
 // Generated from src/shaders/draw/pattern.wesl.j2. Do not edit.
 //! Draw antialiased stripes, dashes, grid lines and checkerboards.
 //!
-//! Sampling a repeating pattern once per pixel makes it shimmer when its
-//! details are smaller than a pixel. These functions instead average the
-//! pattern over the area that a pixel covers, called its footprint. Edges
-//! come out antialiased, and a distant pattern fades towards its average
-//! shade. This greatly reduces aliasing, but can leave a faint ripple where
-//! the details are close to the size of a pixel or smaller.
+//! Fine patterns can shimmer when a single pixel spans several details. These
+//! functions average the pattern over the region a pixel covers, called its
+//! footprint. This smooths edges and fades distant patterns towards their
+//! average shade. Details about a pixel wide or smaller can still leave a
+//! faint ripple.
 //!
-//! The result is a coverage from `0` to `1`. Use it as an alpha value, or to
-//! `mix` between two colours. The cost is the same however many cells the
-//! footprint covers.
+//! Use the coverage from `0` to `1` as alpha or to `mix` two colours. The cost
+//! stays the same however many cells fit in a pixel.
 //!
 //! ### Finding the footprint
 //!
-//! The footprint is the full width that a pixel covers on each pattern axis,
-//! in the same units as the position. In a fragment shader, combine the
-//! derivatives of the pattern position along each axis:
+//! Measure the full width of a pixel along each pattern axis in the same units
+//! as the position. This fragment shader estimates those widths from the
+//! changes in position between neighbouring fragments.
 //!
 //! ```wesl
 //! import nibe_gpu::draw::pattern::{checkerboard_coverage, grid_coverage};
 //!
 //! @fragment
 //! fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
-//!     // Eight cells across the surface, before any wrapping or branching.
+//!     // Measure eight cells per UV unit before wrapping or branching.
 //!     let position = uv * 8.0;
 //!     let dx = dpdx(position);
 //!     let dy = dpdy(position);
@@ -36,57 +34,52 @@
 //! }
 //! ```
 //!
-//! `fwidth(position)` is a simpler choice that blurs rotated patterns more.
+//! For a simpler estimate, use `fwidth(position)`. It blurs rotated patterns
+//! more.
 //!
-//! - Call `dpdx`, `dpdy` and `fwidth` in uniform control flow, before any
-//!   branch that depends on per-pixel values. They compare neighbouring
-//!   fragments, so those fragments must all make the call. The functions in
-//!   this module can be called anywhere.
-//! - Take derivatives of the continuous position. A position wrapped with
-//!   `fract` jumps at each seam, which gives a huge footprint and a visible
-//!   line there.
+//! - Compute `dpdx`, `dpdy` or `fwidth` before branching on per-pixel values.
+//!   These operations compare neighbouring fragments, so all must reach the
+//!   call in uniform control flow. You can call the pattern functions inside
+//!   branches.
+//! - Take derivatives before wrapping the position with `fract`. A jump at a
+//!   seam gives an oversized footprint that can leave a visible line.
+//! - In other shader stages, use the known scale, such as the number of cells
+//!   per pixel.
 //!
-//! In other shader stages, compute the footprint from the known scale, such as
-//! the number of cells per pixel.
+//! ### How rotation affects the average
 //!
-//! ### Exactness
-//!
-//! The averages are exact, up to rounding, for a footprint that is a rectangle
-//! aligned with the pattern axes. On a rotated or sheared surface, a pixel
-//! covers a slanted shape, so any rectangle is an approximation. `fwidth`
-//! gives the size of the rectangle around that shape, which blurs more than
-//! necessary. The lengths in the example give a smaller rectangle that is
-//! usually closer to the true average.
+//! The average is exact up to rounding for rectangles aligned with the pattern
+//! axes. Rotation or shear can make the pixel slant across the pattern. In
+//! that case `fwidth` gives the enclosing rectangle, which can blur details.
+//! The example uses a smaller rectangle that usually gives a closer estimate.
 //!
 //! ### Large worlds
 //!
-//! Far from the origin, an `f32` position is too coarse for fine detail.
-//! Before that precision is lost, subtract a whole number of cells near the
-//! camera from the position. For a checkerboard, the numbers subtracted from
-//! `x` and `y` must add up to an even number, or the colours swap.
+//! Far from the origin, `f32` positions lose fine detail. Before losing
+//! precision, shift the origin near the camera by subtracting whole cell
+//! counts. For checkerboards, the two counts must add up to an even number to
+//! keep the colours from swapping.
 
 // Provenance: original Nibe code.
 
-// Returns the average of a pattern of bars, one per unit cell, over an interval
-// of positive length `footprint`.
+// Returns the fraction of a positive interval of length `footprint` covered by
+// bars of width `width`, one per unit cell.
 //
-// `width` is the width of each bar. An interval of length 1 or less can reach
-// two bars. The margins locate the centre of the interval relative to them,
-// as the signed distance to an edge, positive on the bar's side:
+// An interval at most one cell long can overlap two bars. Each margin measures
+// the centre's signed distance from an edge, positive on the bar's side.
 //
-// - `nearest` is the margin for one bar, from the closer of its two edges.
-// - `next` is the margin for the other bar, from the edge that faces the first
-//   bar. Its far edge must be at least half a cell from the centre.
+// - `nearest` uses the closer edge of the first bar.
+// - `next` uses the edge of the other bar facing the first. Its far edge must
+//   be at least half a cell from the centre.
 fn average_bars(nearest: f32, next: f32, width: f32, footprint: f32) -> f32 {
-    // Remove an even number of whole cells, half from each end, so the centre
-    // stays put. Each removed cell holds exactly `width`. The rest is between
-    // -1 and 1; a negative rest means that too many cells were removed.
+    // Round to the nearest even number of cells to remove equal numbers from
+    // both ends. Each contributes `width`. The remainder lies in [-1, 1]. A
+    // negative remainder means we must subtract the excess coverage.
     let whole = 2.0 * round(0.5 * footprint);
     let rest = footprint - whole;
     let length = abs(rest);
 
-    // Measure the overlap with each bar from the margins. Differences of
-    // positions within the cell keep narrow footprints accurate.
+    // Use distances within a cell to keep narrow overlaps accurate.
     let half = 0.5 * length;
     let overlap = clamp(half + nearest, 0.0, min(length, width)) + clamp(half + next, 0.0, length);
 
@@ -94,40 +87,39 @@ fn average_bars(nearest: f32, next: f32, width: f32, footprint: f32) -> f32 {
     return saturate((whole * width + sign(rest) * overlap) / footprint);
 }
 
-// Returns the signed distance from the nearest integer to `position`. The
-// subtraction is exact. The clamp never changes the value: it stops the
-// compiler from merging the subtraction with later arithmetic, which would
-// lose the fraction of large positions.
+// Returns the exact signed offset of `position` from the nearest integer. The
+// clamp leaves the value unchanged and stops the compiler from combining the
+// subtraction with later arithmetic. That rewrite can lose the fractional part
+// of large positions.
 fn offset_from_integer(position: f32) -> f32 {
     return clamp(position - round(position), -0.5, 0.5);
 }
 
-/// Returns how much of a pixel is covered by stripes that repeat once per unit
-/// of `position`.
+/// Returns the fraction of a pixel covered by stripes. Each cycle starts at an
+/// integer `position` and lasts one unit.
 ///
-/// - `duty` is the covered fraction of each cycle, from `0` to `1`. The stripe
-///   starts at each integer: with a duty of `0.25`, it covers `0` to `0.25`,
-///   `1` to `1.25`, and so on.
-/// - `footprint` is the width of the pixel in cycles, centred on `position`.
-///   It must not be negative.
+/// - `duty` is the fraction of each cycle covered by a stripe, from `0` to
+///   `1`. For example, `0.25` covers the first quarter of every cycle.
+/// - `footprint` is the nonnegative width of the pixel in cycles, centred on
+///   `position`.
 ///
-/// The result is the average over the footprint. It is `duty` when the
-/// footprint is a positive whole number of cycles, and approaches `duty` as
-/// the footprint grows.
+/// Coverage averages over the footprint. It equals `duty` for any positive
+/// whole number of cycles and approaches `duty` as the footprint grows.
 ///
-/// A footprint of `0` samples a single point: `1` on the stripe and `0` off
-/// it. The start of each stripe counts as covered and its end does not, so a
-/// duty of `0` gives `0` everywhere and a duty of `1` gives `1` everywhere.
+/// A zero footprint samples one point. A stripe includes its start and
+/// excludes its end. Points on a stripe give `1` and others give `0`. A duty
+/// of `0` covers nothing and `1` covers everything.
 ///
-/// For regular dashes along a line, divide the distance along the line by the
-/// length of one dash and gap, and divide its footprint by the same length.
-/// `duty` is then the dash's share of that length.
+/// For dashes, divide both the distance along the line and the footprint by
+/// the combined length of one dash and one gap. Set `duty` to the dash's share
+/// of that length.
 ///
-/// The error is at most about `1e-6`, plus the effect of moving the stripe's
-/// edges by up to 2^-24 of a cycle. This holds at any distance from zero, for
-/// `position` as stored in an `f32`.
+/// For the stored `f32` position, the error is at most about 1e-6 plus the
+/// effect of shifting stripe edges by up to 2^-24 of a cycle. This holds at
+/// any distance from zero.
 @must_use public fn stripe_coverage(position: f32, duty: f32, footprint: f32) -> f32 {
-    // The stripes within reach run from 0 to `duty` and from -1 to `duty - 1`.
+    // Relative to the nearest integer, the two candidate stripes start at 0
+    // and −1 and end at `duty` and `duty - 1` respectively.
     let offset = offset_from_integer(position);
     let previous_end = duty - 1.0;
 
@@ -138,49 +130,47 @@ fn offset_from_integer(position: f32) -> f32 {
     return average_bars(min(offset, duty - offset), previous_end - offset, duty, footprint);
 }
 
-// Returns the average coverage along one axis of lines of width `line_width`
-// centred on the integers.
+// Averages coverage along one axis for lines of width `line_width` centred on
+// integers.
 fn line_coverage(position: f32, line_width: f32, footprint: f32) -> f32 {
     let offset = offset_from_integer(position);
     let half_width = 0.5 * line_width;
 
     if footprint == 0.0 {
-        // Halfway between integers, `offset` can be 0.5. Only lines of width 1
-        // reach it, and there it is the start of the next line.
+        // An offset of 0.5 falls on a line only at width 1, where the next
+        // line starts.
         let on_line = offset >= -half_width && offset < half_width;
         return select(0.0, 1.0, on_line || 1.0 - offset <= half_width);
     }
 
-    // By symmetry, only the line on the near side can be the second one. Its
-    // margin is `half_width + distance - 1`, written as two terms that are
-    // never positive, so they can't cancel.
+    // Only the closer neighbour can overlap. Write its margin
+    // `half_width + distance - 1` as a sum of nonpositive terms to avoid
+    // cancellation.
     let distance = abs(offset);
     let next = (half_width - 0.5) + (distance - 0.5);
     return average_bars(half_width - distance, next, line_width, footprint);
 }
 
-/// Returns how much of a pixel is covered by the lines of a grid with one line
-/// centred on every integer of each axis.
+/// Returns the fraction of a pixel covered by grid lines centred on integer
+/// coordinates. Intersections count once.
 ///
-/// - `line_width` is the full width of the lines as a fraction of a cell, from
-///   `0` to `1`. Its `x` applies to the lines at whole values of `position.x`,
-///   and its `y` to those at whole values of `position.y`.
-/// - `footprint` is the size of the pixel in cells along each axis, centred on
-///   `position`. Neither component may be negative.
+/// - `line_width` gives each full width in cells, from `0` to `1`. Use
+///   `line_width.x` for lines at integer `position.x` and `line_width.y` for
+///   lines at integer `position.y`.
+/// - `footprint` gives the width and height of the pixel in cells, centred on
+///   `position`. Both components must be nonnegative.
 ///
-/// The result is the average over the rectangular footprint. Places where two
-/// lines cross count once. As the footprint grows in both axes, the result
-/// approaches `x + y - x * y`, where `x` and `y` are the two line widths.
+/// Coverage averages over this rectangle. As both dimensions grow, it
+/// approaches $`x + y - xy`$, where $`x`$ and $`y`$ are the two line widths.
 ///
-/// An axis with a footprint of `0` is sampled at a single point. The lower edge
-/// of each line counts as covered and the upper edge does not, so lines of
-/// width `0` are never visible and lines of width `1` cover everything.
+/// A zero footprint on either axis samples one coordinate there. Each line
+/// includes its lower coordinate and excludes its upper one. A width of `1`
+/// covers everything. Set one width to `0` to hide those lines and draw only
+/// the other set.
 ///
-/// To draw the lines of one axis only, set the other line width to `0`.
-///
-/// The error is at most about `1e-6`, plus the effect of moving the edges of
-/// the lines by up to 2^-24 of a cell. This holds at any distance from the
-/// origin, for `position` as stored in `f32` components.
+/// For the stored `f32` coordinates, the error is at most about 1e-6 plus the
+/// effect of shifting line edges by up to 2^-24 of a cell. This holds at any
+/// distance from the origin.
 @must_use public fn grid_coverage(position: vec2f, line_width: vec2f, footprint: vec2f) -> f32 {
     let x = line_coverage(position.x, line_width.x, footprint.x);
     let y = line_coverage(position.y, line_width.y, footprint.y);
@@ -189,29 +179,26 @@ fn line_coverage(position: f32, line_width: f32, footprint: f32) -> f32 {
     return saturate(x + y * (1.0 - x));
 }
 
-/// Returns how much of a pixel is covered by the "on" squares of a checkerboard
-/// with cells of size 1.
+/// Returns the fraction of a pixel covered by the "on" squares of a
+/// checkerboard. Each square spans one unit. Scale `position` to change the
+/// cell size.
 ///
-/// A cell is on when its integer coordinates add up to an even number. The
-/// cell from `(0, 0)` to `(1, 1)` is on, and its four direct neighbours are
-/// off. Scale `position` to change the size of the cells.
+/// A cell is on if its integer coordinates add up to an even number. The cell
+/// from `(0, 0)` to `(1, 1)` is on and its four direct neighbours are off.
 ///
-/// `footprint` is the size of the pixel in cells along each axis, centred on
-/// `position`. Neither component may be negative.
+/// Pass the pixel's width and height in cells as `footprint`. Both must be
+/// nonnegative. Coverage averages over this rectangle centred on `position`.
+/// It approaches `0.5` as the footprint grows and equals `0.5` whenever either
+/// dimension spans a positive even number of cells.
 ///
-/// The result is the average over the rectangular footprint. It is `0.5` when
-/// the footprint is a positive even number of cells along either axis, and
-/// approaches `0.5` as the footprint grows.
+/// A zero footprint on either axis samples one coordinate there. At a boundary
+/// the cell with the higher coordinate owns the point.
 ///
-/// An axis with a footprint of `0` is sampled at a single point. A point on the
-/// boundary between two cells belongs to the cell with the higher coordinate.
-///
-/// The error is at most about `1e-6`, plus the effect of moving the cell edges
-/// by up to 2^-23 of a cell. This holds at any distance from the origin, for
-/// `position` as stored in `f32` components.
+/// For the stored `f32` coordinates, the error is at most about 1e-6 plus the
+/// effect of shifting cell edges by up to 2^-23 of a cell. This holds at any
+/// distance from the origin.
 @must_use public fn checkerboard_coverage(position: vec2f, footprint: vec2f) -> f32 {
-    // Along each axis, find the fraction of the footprint in even cells: a
-    // stripe pattern with a period of two cells.
+    // Even cells form stripes that repeat every two cells along each axis.
     let x = stripe_coverage(0.5 * position.x, 0.5, 0.5 * footprint.x);
     let y = stripe_coverage(0.5 * position.y, 0.5, 0.5 * footprint.y);
 

@@ -66,8 +66,8 @@ fn test_quadratic_roots_double() -> vec4<bool> {
     );
 }
 
-// The discriminant is 1, barely above 2^-24 times `b²`, so these close roots
-// stay distinct.
+// Both quadratics have roots one unit apart. The discriminant `b² - 4ac` is 1,
+// just above `2^-24 * b²`, so the solver should still report two roots.
 @expects(vec2<bool>(true))
 fn test_quadratic_roots_close() -> vec2<bool> {
     return vec2(

@@ -178,9 +178,9 @@ public fn screen_barycentric(
     // `cross_2d(b, c)`, `cross_2d(c, a)` and `cross_2d(a, b)` give the relative
     // weights.
     //
-    // The clamp to the f32 range never changes the partial sum: it stops the
-    // compiler from reordering the additions. For an extremely thin triangle
-    // another order can round the total to 0, as if it were edge-on.
+    // Clamping to the `f32` range leaves the partial sum unchanged and stops
+    // the compiler from reordering the additions. A different order can round
+    // the total to zero for a very thin triangle, making it appear edge-on.
     const largest = 3.4028234663852886e38;
     let areas = cross(x, y);
     let total = clamp(areas.x + areas.y, -largest, largest) + areas.z;

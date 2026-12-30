@@ -58,8 +58,8 @@
 const quadratic_double_tolerance = 0.0000002384185791015625;
 const cubic_double_tolerance = 0.0000019073486328125;
 
-// 2^-24. When `b²` equals `4ac`, a GPU that rounds only one of the two products
-// gets a discriminant of up to this fraction of `b²` instead of zero.
+// Even when `b²` and `4ac` are equal, the GPU may round only one product. The
+// resulting discriminant can be as large as 2^-24 times `b²`.
 const quadratic_rounding = 0.000000059604644775390625;
 
 // 2^-19. Three roots count as equal when the cubic's value and slope at their
@@ -99,11 +99,14 @@ public struct CubicRoots {
 /// the other stays accurate. Smaller values can make a root overflow, so pass
 /// zero instead when `a` is only rounding error.
 ///
-/// The discriminant `b² - 4ac`, as computed in `f32`, counts as zero when it is
-/// negative by at most 2^-22 times `b²`, or positive by at most 2^-24 times
-/// `b²`. The two roots are then equal. Distinct roots can come back as equal
-/// ones when they differ by less than about 2^-10 of their size. This never
-/// happens when the coefficients are integers and `b²` is below 2^24.
+/// For a quadratic, the function returns a repeated root when the `f32`
+/// discriminant $`b^2 - 4ac`$ rounds to zero or lies close to it. It treats
+/// values up to 2^-22 times $`b^2`$ below zero or 2^-24 times $`b^2`$ above
+/// zero as zero.
+///
+/// Two distinct roots can therefore appear equal if they differ by less than
+/// about 2^-10 of their magnitude. They stay distinct for integer coefficients
+/// when $`b^2`$ is below 2^24.
 @must_use public fn quadratic_roots(a: f32, b: f32, c: f32) -> QuadraticRoots {
     if a == 0.0 {
         if b == 0.0 {

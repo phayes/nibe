@@ -42,7 +42,7 @@ factor gives the input. The zero matrix gives identity rotations.
 
 ### Polar
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L506" title="View the first implementation of Polar on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L507" title="View the first implementation of Polar on GitHub">Source</a></p>
 
 A polar decomposition: the original matrix is `rotation * stretch`.
 
@@ -52,7 +52,7 @@ A polar decomposition: the original matrix is `rotation * stretch`.
 
 #### `nibe_gpu::linalg::decomposition::Polar_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L506" title="View Polar_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L507" title="View Polar_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct Polar_mat2x2f {
@@ -78,7 +78,7 @@ Fields:
 
 #### `nibe_gpu::linalg::decomposition::Polar_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L518" title="View Polar_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L519" title="View Polar_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct Polar_mat3x3f {
@@ -106,7 +106,7 @@ Fields:
 
 ### Qr
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L613" title="View the first implementation of Qr on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L614" title="View the first implementation of Qr on GitHub">Source</a></p>
 
 A QR decomposition: the original matrix is `q * r`.
 
@@ -116,7 +116,7 @@ A QR decomposition: the original matrix is `q * r`.
 
 #### `nibe_gpu::linalg::decomposition::Qr_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L613" title="View Qr_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L614" title="View Qr_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct Qr_mat2x2f {
@@ -142,7 +142,7 @@ Fields:
 
 #### `nibe_gpu::linalg::decomposition::Qr_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L625" title="View Qr_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L626" title="View Qr_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct Qr_mat3x3f {
@@ -170,7 +170,7 @@ Fields:
 
 ### Svd
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L216" title="View the first implementation of Svd on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L217" title="View the first implementation of Svd on GitHub">Source</a></p>
 
 A singular value decomposition: two rotations and the scale between them.
 
@@ -183,7 +183,7 @@ matrix of `values`.
 
 #### `nibe_gpu::linalg::decomposition::Svd_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L216" title="View Svd_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L217" title="View Svd_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 public struct Svd_mat2x2f {
@@ -215,7 +215,7 @@ Fields:
 
 #### `nibe_gpu::linalg::decomposition::Svd_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L235" title="View Svd_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L236" title="View Svd_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 public struct Svd_mat3x3f {
@@ -249,7 +249,7 @@ Fields:
 
 ### SymmetricEigen3x3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L83" title="View the first implementation of SymmetricEigen3x3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L84" title="View the first implementation of SymmetricEigen3x3 on GitHub">Source</a></p>
 
 Eigenvalues and orthonormal axes of a real symmetric 3 × 3 matrix.
 
@@ -259,7 +259,7 @@ Eigenvalues and orthonormal axes of a real symmetric 3 × 3 matrix.
 
 #### `nibe_gpu::linalg::decomposition::SymmetricEigen3x3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L83" title="View SymmetricEigen3x3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L84" title="View SymmetricEigen3x3 on GitHub">Source</a></p>
 
 ```wgsl
 public struct SymmetricEigen3x3 {
@@ -286,7 +286,7 @@ Fields:
 
 ### polar
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L550" title="View the first implementation of polar on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L551" title="View the first implementation of polar on GitHub">Source</a></p>
 
 Returns the polar decomposition of `m`: a rotation and a symmetric `stretch`
 with `m = rotation * stretch`.
@@ -309,7 +309,7 @@ times the largest singular value. `stretch` is exactly symmetric, and
 
 #### `nibe_gpu::linalg::decomposition::polar_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L550" title="View polar_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L551" title="View polar_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -328,7 +328,7 @@ reflection. The identity is returned in that case.
 
 #### `nibe_gpu::linalg::decomposition::polar_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L601" title="View polar_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L602" title="View polar_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -358,7 +358,7 @@ Near these cases, rounding can turn `rotation` noticeably. With `values` from
 
 ### qr
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L651" title="View the first implementation of qr on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L652" title="View the first implementation of qr on GitHub">Source</a></p>
 
 Returns the QR decomposition of `m`: a rotation `q` and an upper triangular
 `r` with `m = q * r`.
@@ -378,7 +378,7 @@ orthonormal to about $`2^{-20}`$.
 
 #### `nibe_gpu::linalg::decomposition::qr_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L651" title="View qr_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L652" title="View qr_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -394,7 +394,7 @@ gives `q` a first column of +x.
 
 #### `nibe_gpu::linalg::decomposition::qr_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L701" title="View qr_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L702" title="View qr_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -414,7 +414,7 @@ column counts as parallel when the sine of the angle is below about $`2^{-22}`$.
 
 ### svd
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L275" title="View the first implementation of svd on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L276" title="View the first implementation of svd on GitHub">Source</a></p>
 
 Returns the singular value decomposition of `m`: rotations `u` and `v` and
 scales `values` with `m = u * s * transpose(v)`, where `s` is the diagonal
@@ -443,7 +443,7 @@ tiny changes to `m` can turn `u` and `v` by a large angle, but the product
 
 #### `nibe_gpu::linalg::decomposition::svd_mat2x2f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L275" title="View svd_mat2x2f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L276" title="View svd_mat2x2f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -460,7 +460,7 @@ but turns both rotations into reflections.
 
 #### `nibe_gpu::linalg::decomposition::svd_mat3x3f`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L368" title="View svd_mat3x3f on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L369" title="View svd_mat3x3f on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -482,7 +482,7 @@ followed by the smallest turn that takes `v[0]` to `u[0]`.
 
 ### symmetric_eigen_3x3
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L106" title="View the first implementation of symmetric_eigen_3x3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L107" title="View the first implementation of symmetric_eigen_3x3 on GitHub">Source</a></p>
 
 Returns the eigenvalues and eigenvectors of a real symmetric 3 × 3 matrix.
 
@@ -506,7 +506,7 @@ are nearly equal, tiny changes to `m` can turn the pair by a large angle.
 
 #### `nibe_gpu::linalg::decomposition::symmetric_eigen_3x3`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L106" title="View symmetric_eigen_3x3 on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/linalg/decomposition.wesl#L107" title="View symmetric_eigen_3x3 on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

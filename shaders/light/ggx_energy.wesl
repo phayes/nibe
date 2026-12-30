@@ -312,9 +312,9 @@ public fn ggx_multiscatter_brdf_f32(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0: 
     // Spread the lost light so that it integrates to the loss at `n_dot_v` and
     // stays the same when the directions are swapped.
     //
-    // The ratio is below 5e10, so the clamp never changes it. It stops the
-    // compiler from merging the divisions, whose combined divisor can round
-    // to 0 for narrow highlights at grazing angles.
+    // The ratio stays below 5e10, so the clamp leaves it unchanged. It stops
+    // the compiler from combining the divisions. For narrow highlights at
+    // grazing angles, the combined divisor can round to zero.
     let loss_v = single_scatter_loss(n_dot_v, alpha);
     let loss_l = single_scatter_loss(n_dot_l, alpha);
     let lobe = frac_1_pi * loss_l * clamp(loss_v / loss_average, 0.0, 1e11);
@@ -511,9 +511,9 @@ public fn ggx_multiscatter_brdf_vec3f(n_dot_l: f32, n_dot_v: f32, alpha: f32, f0
     // Spread the lost light so that it integrates to the loss at `n_dot_v` and
     // stays the same when the directions are swapped.
     //
-    // The ratio is below 5e10, so the clamp never changes it. It stops the
-    // compiler from merging the divisions, whose combined divisor can round
-    // to 0 for narrow highlights at grazing angles.
+    // The ratio stays below 5e10, so the clamp leaves it unchanged. It stops
+    // the compiler from combining the divisions. For narrow highlights at
+    // grazing angles, the combined divisor can round to zero.
     let loss_v = single_scatter_loss(n_dot_v, alpha);
     let loss_l = single_scatter_loss(n_dot_l, alpha);
     let lobe = frac_1_pi * loss_l * clamp(loss_v / loss_average, 0.0, 1e11);

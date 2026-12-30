@@ -1,8 +1,8 @@
 import nibe_gpu::draw::pattern::{checkerboard_coverage, grid_coverage, stripe_coverage};
 
-// Draws a checkerboard with grid lines and a dashed stripe, taking footprints
-// from derivatives in uniform control flow and calling `stripe_coverage` in a
-// branch that depends on the fragment.
+// Draw a checkerboard with grid lines and a dashed stripe. Compute derivatives
+// in uniform control flow so every fragment contributes, then call
+// `stripe_coverage` only for fragments in the stripe.
 @fragment
 fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
     let position = uv * 8.0;

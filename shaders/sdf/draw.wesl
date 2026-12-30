@@ -17,8 +17,8 @@
 //! pass a width to the other variants: for example, the size of one pixel
 //! in distance units.
 //!
-//! To get the exact area of a pixel that a straight edge, line, box or
-//! polygon covers, use `draw::coverage` instead.
+//! Use `draw::coverage` to measure the exact fraction of a pixel covered by a
+//! straight edge, line, axis-aligned box or polygon.
 //!
 //! This fragment shader draws a disc with a darker outline:
 //!

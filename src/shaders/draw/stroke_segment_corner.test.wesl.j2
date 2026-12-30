@@ -1,17 +1,18 @@
-// Expected corners are worked out by hand: cut the segment at the depth planes,
-// find its direction in pixels, move sideways by the half width in pixels, then
-// convert back with `ndc = 2 * pixels / viewport_size` and multiply by `w`.
+// To find the expected corners by hand, clip the segment to the depth planes
+// and find its direction on screen. Move half the stroke width perpendicular to
+// it in pixels. Convert that offset to normalised device coordinates with
+// `2 * pixels / viewport_size`, then multiply by `w` for clip coordinates.
 
 import nibe_gpu::draw::stroke::{StrokeCorner, stroke_segment_corner};
 import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_abs_vec2f, approx_eq_abs_vec4f};
 
 const tol = 0.000002;
 
-// √2 times 20, so that a diagonal line's edge is 20 pixels away on each axis.
+// A half width of `20 * sqrt(2)` offsets a diagonal by 20 pixels on each axis.
 const diagonal_20 = 28.284271;
 
-// Returns whether all four corners are marked invalid and share one finite
-// position outside the view, with `t` zero.
+// A hidden segment should put all four corners at the same finite position
+// outside the view, each marked invalid with `t = 0`.
 fn collapses(a: vec4f, b: vec4f) -> bool {
     let size = vec2f(800.0, 400.0);
     let first = stroke_segment_corner(a, b, false, 1.0, 5.0, size);
@@ -30,7 +31,8 @@ fn matches(corner: StrokeCorner, position: vec4f, t: f32) -> bool {
     return corner.valid && approx_eq_abs_vec4f(corner.position, position, tol) && approx_eq_abs_f32(corner.t, t, tol);
 }
 
-// Ten pixels are 0.05 of the 400-pixel height. Left of +x is up.
+// The left side of a stroke travelling along +x is above it. On a screen 400
+// pixels high, 10 pixels up adds `2 * 10 / 400 = 0.05` to normalised y.
 @expects(vec4<bool>(true))
 fn test_stroke_segment_corner_horizontal() -> vec4<bool> {
     let a = vec4f(-0.5, 0.25, 0.5, 1.0);
@@ -44,9 +46,9 @@ fn test_stroke_segment_corner_horizontal() -> vec4<bool> {
     );
 }
 
-// The ends project to (0, 0) and (0.3, 0.8), which is (120, 160) pixels apart.
-// The left offset of 5 pixels is (-4, 3) pixels, or (-0.01, 0.015) after the
-// division by `w`.
+// After division by `w`, the endpoints are `(0, 0)` and `(0.3, 0.8)`. The
+// stroke travels 120 pixels right and 160 up. Moving 5 pixels to its left gives
+// an offset of `(-4, 3)` pixels, or `(-0.01, 0.015)` in normalised coordinates.
 @expects(vec4<bool>(true))
 fn test_stroke_segment_corner_unequal_w() -> vec4<bool> {
     let a = vec4f(0.0, 0.0, 1.0, 2.0);
@@ -60,7 +62,8 @@ fn test_stroke_segment_corner_unequal_w() -> vec4<bool> {
     );
 }
 
-// Scaling both ends by 2^57 or 2^-57 scales the corners and nothing else.
+// Scaling both endpoints by 2^57 or 2^-57 scales the clip coordinates of each
+// corner but leaves its screen position and `t` unchanged.
 @expects(vec2<bool>(true))
 fn test_stroke_segment_corner_extreme_magnitudes() -> vec2<bool> {
     let size = vec2f(800.0, 400.0);
@@ -76,9 +79,9 @@ fn test_stroke_segment_corner_extreme_magnitudes() -> vec2<bool> {
     return result;
 }
 
-// An infinite far plane with standard depth: `z = w - 1`, so the near plane is
-// at `w = 1`. The segment crosses it halfway, at (1, 0, 0, 1). On screen it runs
-// from (1, 0) to (0.8, 0.2), so left is down and to the left.
+// With standard depth and an infinite far plane, `z = w - 1`. The segment
+// crosses the near plane `w = 1` halfway along, at `(1, 0, 0, 1)`. On screen it
+// runs from `(1, 0)` to `(0.8, 0.2)`, so its left side faces down and left.
 @expects(vec4<bool>(true))
 fn test_stroke_segment_corner_start_behind_camera() -> vec4<bool> {
     let a = vec4f(-2.0, -1.0, -4.0, -3.0);
@@ -104,8 +107,8 @@ fn test_stroke_segment_corner_end_behind_camera() -> vec2<bool> {
     );
 }
 
-// The same segment again with reversed depth and an infinite far plane: `z` is
-// always 1 and the near plane is `z = w`.
+// Reversing depth with an infinite far plane keeps `z = 1` throughout. The
+// segment now meets the near plane where `z = w`.
 @expects(vec2<bool>(true))
 fn test_stroke_segment_corner_reversed_depth() -> vec2<bool> {
     let a = vec4f(-2.0, -1.0, 1.0, -3.0);
@@ -117,7 +120,8 @@ fn test_stroke_segment_corner_reversed_depth() -> vec2<bool> {
     );
 }
 
-// Depth runs from -1 to 3, so the visible part is from t = 0.25 to t = 0.5.
+// Depth increases from -1 to 3. Only depths from 0 to 1 are visible, giving
+// `0.25 <= t <= 0.5`.
 @expects(vec2<bool>(true))
 fn test_stroke_segment_corner_crosses_both_planes() -> vec2<bool> {
     let a = vec4f(-0.5, 0.0, -1.0, 1.0);
@@ -129,9 +133,9 @@ fn test_stroke_segment_corner_crosses_both_planes() -> vec2<bool> {
     );
 }
 
-// `a` is a million units behind the near plane and `b` a quarter of a unit in
-// front, so the weight of `a` at the crossing is 0.25 / 1000000.25. Computing it
-// as `1 - t` would move `x` by up to 0.03.
+// The near plane lies a million units ahead of `a` and only 0.25 behind `b`. At
+// the crossing, `a` contributes a fraction `0.25 / 1000000.25`. Rounding `t`
+// before computing `1 - t` could shift `x` by up to 0.03.
 @expects(vec2<bool>(true))
 fn test_stroke_segment_corner_far_behind_camera() -> vec2<bool> {
     let a = vec4f(1000000.0, 0.0, -1000000.0, -999999.0);
@@ -140,10 +144,9 @@ fn test_stroke_segment_corner_far_behind_camera() -> vec2<bool> {
     return vec2(corner.valid, approx_eq_abs_vec4f(corner.position, vec4f(0.24999994, 0.0, 0.0, 1.0), 0.00001));
 }
 
-// The segment crosses the near plane `z = w` at (0.5, 0, 1, 1), so half of the
-// screen's half width is visible: 200 pixels. The weight of the near endpoint
-// rounds to 1 at both ends of that part, in either order. Ten pixels are 0.05 of
-// the height.
+// The segment meets the near plane `z = w` at about `(0.5, 0, 1, 1)`. Its
+// visible length is 200 pixels even though the near endpoint's weight rounds to
+// 1 at both ends, in either order. The 10-pixel offset is 0.05 in normalised y.
 @expects(vec4<bool>(true))
 fn test_stroke_segment_corner_weight_rounds_to_one() -> vec4<bool> {
     let far = vec4f(33554432.0, 0.0, 1.0, -33554432.0);
@@ -157,9 +160,9 @@ fn test_stroke_segment_corner_weight_rounds_to_one() -> vec4<bool> {
     );
 }
 
-// With `z` always zero, only the camera's plane `w = 0` cuts the segment. The
-// start is then infinitely far away toward (1, 1), and the line keeps its width
-// at the other end, which projects to (0, 0.5).
+// With `z = 0` throughout, only the camera plane `w = 0` clips the segment. The
+// projected start recedes towards infinity along `(1, 1)`. The stroke should
+// keep its width at the other end, which projects to `(0, 0.5)`.
 @expects(vec4<bool>(true))
 fn test_stroke_segment_corner_crosses_camera_plane() -> vec4<bool> {
     let a = vec4f(1.0, 0.5, 0.0, -1.0);
@@ -188,9 +191,9 @@ fn test_stroke_segment_corner_starts_on_camera_plane() -> vec2<bool> {
     );
 }
 
-// Each component is one way to be fully outside the depth range: nearer than the
-// near plane, beyond the far plane, outside a different plane at each end, and
-// wholly on the camera's plane.
+// Nothing is visible if the segment lies entirely before the near plane or
+// beyond the far plane. The third segment crosses the two planes without
+// entering the visible region. The fourth lies on the camera plane.
 @expects(vec4<bool>(true))
 fn test_stroke_segment_corner_fully_clipped() -> vec4<bool> {
     return vec4(
@@ -201,9 +204,10 @@ fn test_stroke_segment_corner_fully_clipped() -> vec4<bool> {
     );
 }
 
-// The same point twice, two depths along one line of sight, a segment that only
-// touches the near plane, and two different points 2^-23 apart, which is shorter
-// than 2^-21 times their distance from the centre.
+// The first three segments project to one point because their endpoints
+// coincide, lie on one line of sight or just touch the near plane. The last
+// pair is 2^-23 apart, below the threshold of 2^-21 times the distance from the
+// centre.
 @expects(vec4<bool>(true))
 fn test_stroke_segment_corner_projects_to_point() -> vec4<bool> {
     return vec4(
@@ -214,8 +218,8 @@ fn test_stroke_segment_corner_projects_to_point() -> vec4<bool> {
     );
 }
 
-// A segment a tenth of a pixel long, near the edge of the screen, is still drawn.
-// It points straight up, so left is toward -x.
+// A vertical stroke near the screen edge is still visible at a length of 0.1
+// pixel. It points up, so its left edge lies towards -x.
 @expects(vec2<bool>(true))
 fn test_stroke_segment_corner_short() -> vec2<bool> {
     let a = vec4f(0.75, 0.75, 0.5, 1.0);

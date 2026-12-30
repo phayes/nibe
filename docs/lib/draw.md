@@ -4,20 +4,22 @@
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw.wesl" title="View shaders/draw.wesl on GitHub">Source</a></p>
 
-Draw antialiased 2D graphics from formulas, without textures:
+Draw smooth-edged 2D shapes and patterns without textures.
 
-- [Coverage](#module-drawcoverage): exactly how much of a pixel an edge, a
-  line, a box or a polygon covers.
-- [Stroke](#module-drawstroke): thick lines from 3D segments, and the
-  corners where two segments of a path meet.
-- [Pattern](#module-drawpattern): stripes, dashes, grid lines and
-  checkerboards that fade smoothly in the distance.
-- [Gradient](#module-drawgradient): the position of a point along a radial
-  gradient between two circles, with short recipes for linear and conic ones.
+- [Coverage](#module-drawcoverage) measures the exact fraction of a pixel
+  covered by an edge, line, box or polygon.
+- [Stroke](#module-drawstroke) builds thick lines from 3D segments and
+  joins neighbouring segments at corners.
+- [Pattern](#module-drawpattern) draws stripes, dashes, grids and
+  checkerboards that fade smoothly with distance.
+- [Gradient](#module-drawgradient) finds a point's position along a radial
+  gradient between two circles. It also shows how to draw linear and conic
+  gradients.
 
-For other shapes, such as circles, rounded boxes, arcs and regular
-polygons, take a signed distance from `sdf::primitives`, combine it with others
-through `sdf::operators`, and turn it into coverage with `sdf::draw`.
+For circles, rounded boxes, arcs and regular polygons, use
+`sdf::primitives` to find the signed distance to each shape. Combine shapes
+with `sdf::operators` and turn the distance into pixel coverage with
+`sdf::draw`.
 
 To combine a shape's colour with what is behind it, use `colour::blend`.
 
@@ -25,14 +27,13 @@ To combine a shape's colour with what is behind it, use `colour::blend`.
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl" title="View shaders/draw/coverage.wesl on GitHub">Source</a></p>
 
-Compute exactly how much of a pixel a shape covers, for antialiased edges,
-lines, boxes and polygons.
+Measure the exact fraction of a pixel covered by an edge, line, box or
+polygon. Use this fraction as alpha to smooth the shape's edges. A value of
+`0` leaves the pixel untouched and `1` covers it completely.
 
-Every function treats the pixel as a unit square centred at the origin,
-from `-0.5` to `0.5` on both axes. Move and scale the shape into this
-space first: subtract the pixel's centre from its positions, and measure
-lengths in pixels. Coverage runs from `0` (the pixel shows none of the
-shape) to `1` (fully covered). Use it as an alpha value.
+Work in pixels with the current pixel's centre at the origin. Subtract that
+centre from each position and convert lengths to pixels. The pixel then
+spans `-0.5` to `0.5` on each axis.
 
 - [`half_plane_coverage`](draw.md#draw-coverage--fn-half_plane_coverage) covers one side of a straight edge.
 - [`strip_coverage`](draw.md#draw-coverage--fn-strip_coverage) covers a straight line of a given width.
@@ -40,9 +41,9 @@ shape) to `1` (fully covered). Use it as an alpha value.
 - [`segment_area_contribution`](draw.md#draw-coverage--fn-segment_area_contribution) gives one edge's share of a polygon's
   area inside the pixel. Add up all the edges of an outline.
 
-This function gives the coverage of a triangle, with its corners in
-framebuffer coordinates. `position` is the centre of the pixel, such as
-the `xy` of `@builtin(position)`:
+For example, pass the triangle's corners in framebuffer coordinates and the
+pixel centre as `position`. In a fragment shader, use the `xy` components
+of `@builtin(position)` for the centre.
 
 ```wesl
 import nibe_gpu::draw::coverage::segment_area_contribution;
@@ -62,53 +63,51 @@ fn triangle_coverage(a: vec2f, b: vec2f, c: vec2f, position: vec2f) -> f32 {
 <h3 id="draw-coverage-shapes-that-share-an-edge">Shapes that share an edge</h3>
 
 
-The coverages of neighbouring shapes that share an edge add up to the
-coverage of the two together. Drawing one after the other with alpha
-blending does not add them: the background shows through as a faint seam.
-For shapes of one colour, add the coverages first, then blend once.
+When two shapes meet along an edge, their coverages add up to the coverage
+of the combined shape. Blending them separately can leave a faint seam of
+background colour. If both shapes have the same colour, add their coverages
+and blend once.
 
 
-<h3 id="draw-coverage-coverage-from-a-function-that-varies-across-the-screen">Coverage from a function that varies across the screen</h3>
+<h3 id="draw-coverage-describing-an-edge">Describing an edge</h3>
 
 
-[`half_plane_coverage`](draw.md#draw-coverage--fn-half_plane_coverage) and [`strip_coverage`](draw.md#draw-coverage--fn-strip_coverage) describe an edge by a value
-at the pixel's centre and its gradient: how much the value changes per
-pixel along x and along y. The result is exact when the value changes at a
-constant rate across the pixel, and an approximation when the edge curves.
+For [`half_plane_coverage`](draw.md#draw-coverage--fn-half_plane_coverage) and [`strip_coverage`](draw.md#draw-coverage--fn-strip_coverage), give the value of a
+function at the pixel centre and its gradient. The gradient tells you how
+much the value changes per pixel along x and y. Coverage is exact when the
+rate of change is constant across the pixel. For curved edges it is
+approximate.
 
-No function here takes derivatives, so all of them work in every shader
-stage. Compute the gradient from a formula, or in a fragment shader use
-`vec2f(dpdx(value), dpdy(value))`.
+These functions work in every shader stage because they take no
+derivatives. Calculate the gradient directly or use
+`vec2f(dpdx(value), dpdy(value))` in a fragment shader.
 
 
 <h3 id="draw-coverage-choosing-between-this-module-and-sdf-draw">Choosing between this module and <code>sdf::draw</code></h3>
 
 
-Use this module when the area itself matters: thin lines that must keep
-their weight, neighbouring shapes that must add up to a full pixel, edges
-that must look equally sharp at every angle, or polygons.
+Use exact areas to keep thin lines visible, make adjoining shapes fill a
+pixel, keep edges equally sharp at every angle or draw polygons.
 
-Use [`sdf_fill_coverage`](sdf.md#sdf-draw--fn-sdf_fill_coverage) and its
-neighbours to draw a shape from a signed distance alone. They need no
-gradient, and you choose how soft the edge is. The edge follows a
-smoothstep curve, which only approximates the covered area.
+If you know only the signed distance or want to control edge softness, use
+[`sdf_fill_coverage`](sdf.md#sdf-draw--fn-sdf_fill_coverage) or a related
+function in `sdf::draw`. These approximate coverage with a `smoothstep`
+curve and need no gradient.
 
 <div id="draw-coverage--fn-box_coverage"></div>
 
 ### box_coverage
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L179" title="View the first implementation of box_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L174" title="View the first implementation of box_coverage on GitHub">Source</a></p>
 
 Returns the fraction of the pixel covered by an axis-aligned `box`.
 
-Give the box in pixels, relative to the pixel's centre. To do so, subtract
-the centre from both corners, then divide by the pixel's size if the box
-is in other units.
+Subtract the pixel centre from both corners. If the coordinates use other
+units, divide each component by the pixel size along that axis.
 
-The result is the exact area, within $`2^{-22}`$. A box thinner than a
-pixel gives its true area, however small. A box with no width or no height
-gives `0`, and so does an empty box, such as
-[`box_empty`](geom.md#geom-box--fn-family-box_empty).
+The error is at most $`2^{-22}`$. Even a box narrower than one pixel contributes
+its actual area. A box with zero width or height gives `0`, as does an
+empty box such as [`box_empty`](geom.md#geom-box--fn-family-box_empty).
 
 <div class="nibe-variants" data-family="box_coverage" data-axes="">
 
@@ -116,7 +115,7 @@ gives `0`, and so does an empty box, such as
 
 #### `nibe_gpu::draw::coverage::box_coverage`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L179" title="View box_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L174" title="View box_coverage on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -131,22 +130,19 @@ public fn box_coverage(box: Box_2d_f32) -> f32
 
 ### half_plane_coverage
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L106" title="View the first implementation of half_plane_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L102" title="View the first implementation of half_plane_coverage on GitHub">Source</a></p>
 
-Returns the fraction of the pixel on the side of a straight edge where a
-linear function is zero or negative.
+Returns the fraction of the pixel where a linear function is zero or
+negative. Its zero line marks the edge.
 
-The function equals `value` at the pixel's centre and
-`value + dot(gradient, p)` at a point `p` of the pixel. `gradient` is its
-change per pixel along x and y. Scaling both by the same positive factor
-gives the same coverage up to rounding, so `value` need not be a distance
-in pixels.
+Pass the function's value at the pixel centre as `value` and its change per
+pixel along x and y as `gradient`. At offset `p` the function is
+`value + dot(gradient, p)`. You can use any units. Multiplying both inputs
+by the same positive factor preserves coverage up to rounding.
 
-The result is the exact area at every edge angle, within $`2^{-20}`$ (about
-$`1 \times 10^{-6}`$).
-
-When both components of `gradient` are zero, the function is the same all
-over the pixel: the result is `1` if `value <= 0`, and `0` otherwise.
+The error is at most $`2^{-20}`$ (about $`1 \times 10^{-6}`$) at any angle. A zero gradient makes
+the value constant across the pixel, so coverage is `1` if `value <= 0` and
+`0` otherwise.
 
 For a softer edge, or when only a distance is known, use
 [`sdf_fill_coverage`](sdf.md#sdf-draw--fn-sdf_fill_coverage).
@@ -157,7 +153,7 @@ For a softer edge, or when only a distance is known, use
 
 #### `nibe_gpu::draw::coverage::half_plane_coverage`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L106" title="View half_plane_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L102" title="View half_plane_coverage on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -172,57 +168,50 @@ public fn half_plane_coverage(value: f32, gradient: vec2f) -> f32
 
 ### segment_area_contribution
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L240" title="View the first implementation of segment_area_contribution on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L227" title="View the first implementation of segment_area_contribution on GitHub">Source</a></p>
 
-Returns the signed area that the straight edge from `a` to `b` adds to the
-part of a polygon inside the pixel.
+Returns the signed area that the polygon edge from `a` to `b` contributes
+inside the pixel. Give both endpoints in pixels relative to the pixel
+centre. Either can lie outside the pixel.
 
-Add the results for every edge of a closed outline, in order, including the
-edge from the last corner back to the first. The sum is the outline's
-area inside the pixel, positive when the corners run counterclockwise with
-+y up. In framebuffer coordinates, where +y points down, the signs are
-reversed: outlines that look counterclockwise on screen give a negative
-sum.
+Walk around the outline and add the contributions in order. Include the
+edge back to the first corner. With +y up, a counter-clockwise outline gives
+a positive sum. In framebuffer coordinates (+y down), an outline that
+looks counter-clockwise on screen gives a negative sum.
 
-Give `a` and `b` in pixels, relative to the pixel's centre. They can lie
-anywhere, inside the pixel or outside.
+For an outline that never crosses or overlaps itself, use
+`min(abs(sum), 1.0)` as coverage. Trace holes in the opposite direction to
+the surrounding outline.
 
-The result is the area of the part of the pixel to the left of the edge,
-within the range of y that the edge spans. It is positive when the edge goes
-towards +y and negative when it goes towards −y.
+Each edge contributes the area to its left (smaller x) within the range of
+y it spans. Travel towards +y adds area and travel towards −y subtracts it.
 
-- Edges to the right of the pixel still contribute, so don't skip them.
-- Edges entirely to the left of, above, or below the pixel give `0`, as do
-  horizontal edges.
-- Swapping `a` and `b` negates the result, so an edge shared by two polygons
-  with the same orientation cancels.
+- Include edges to the right of the pixel. They still contribute.
+- Horizontal edges contribute `0`, as do edges entirely to the left, above
+  or below.
+- Reversing an edge negates its contribution. A shared edge cancels when
+  both polygons have the same orientation.
 
-For a simple outline, one that never crosses or overlaps itself,
-`min(abs(sum), 1.0)` is its coverage. The sum also handles holes that run
-in the opposite direction to the outline around them.
+Overlapping outlines count the shared area once per outline. Opposite
+directions cancel. A sum of `1` could mean a full pixel or two outlines
+covering the same half. In general the sum alone cannot resolve overlaps
+for either the nonzero or the even-odd fill rule.
 
-Where outlines overlap within a pixel, the sum counts the shared area once
-for each outline, and areas of opposite direction cancel. One number can't
-tell these cases apart: a sum of `1` can mean a full pixel, or two outlines
-covering the same half. The sum is therefore not enough to apply the nonzero
-or even-odd fill rule there.
+A point's winding number counts how many times the outlines go round it,
+counting opposite turns negatively. If the pixel contains at most two
+consecutive winding numbers, such as `1` and `2`, these rules give exact
+coverage.
 
-The winding number of a point is how many times the outlines go around it,
-counting opposite directions as negative. While it takes at most two
-neighbouring values within the pixel, such as `1` and `2`, the sum gives
-the exact coverage:
+- For nonzero fill, use `min(abs(sum), 1.0)`.
+- For even-odd fill, set `r = abs(sum) % 2.0` and use `min(r, 2.0 - r)`.
 
-- For the nonzero rule, use `min(abs(sum), 1.0)`.
-- For the even-odd rule, use `min(r, 2.0 - r)` with `r = abs(sum) % 2.0`.
+Otherwise, for example at a self-crossing, these formulas can leave seams
+or holes. Resolve overlaps first or sample several points per pixel.
 
-In other pixels, such as where an outline crosses itself, these formulas can
-leave a visible seam or hole. Resolve the overlaps first, or test several
-points in each pixel.
-
-The result is within $`2^{-20}`$ (about $`1 \times 10^{-6}`$) of the exact area when at least one
-endpoint has both coordinates from `-1` to `1`. Otherwise, multiply this
-bound by the larger of `abs(x)` and `abs(y)` for the endpoint where that is
-smaller. The errors of all the edges add up in a sum.
+The error per edge is at most $`2^{-20}`$ (about $`1 \times 10^{-6}`$) if either endpoint has
+both coordinates between `-1` and `1` inclusive. Otherwise, compute
+`max(abs(x), abs(y))` for each endpoint and multiply the bound by the
+smaller result. Add the bounds for all edges to bound the error in the sum.
 
 <div class="nibe-variants" data-family="segment_area_contribution" data-axes="">
 
@@ -230,7 +219,7 @@ smaller. The errors of all the edges add up in a sum.
 
 #### `nibe_gpu::draw::coverage::segment_area_contribution`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L240" title="View segment_area_contribution on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L227" title="View segment_area_contribution on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -245,27 +234,26 @@ public fn segment_area_contribution(a: vec2f, b: vec2f) -> f32
 
 ### strip_coverage
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L137" title="View the first implementation of strip_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L132" title="View the first implementation of strip_coverage on GitHub">Source</a></p>
 
 Returns the fraction of the pixel covered by a straight line of constant
-width: the area where a linear function is within `half_width` of zero.
+width. The line covers points where a linear function is within
+`half_width` of zero.
 
-The function equals `value` at the pixel's centre and
-`value + dot(gradient, p)` at a point `p` of the pixel. `gradient` is its
-change per pixel along x and y.
+Pass the function's value at the pixel centre as `value` and its change per
+pixel along x and y as `gradient`. At offset `p` the function is
+`value + dot(gradient, p)`.
 
-`half_width` must be nonnegative and in the same units as `value`. For a
-width in pixels, pass a signed distance in pixels as `value`, with a
-gradient of length `1`; or multiply half the width by `length(gradient)`.
+Use a nonnegative `half_width` in the same units as `value`. To specify it
+in pixels, use a signed distance in pixels and a unit gradient. For other
+gradients, multiply the half width in pixels by `length(gradient)`.
 
-The result is the exact area at every angle, within $`2^{-20}`$ (about $`1 \times 10^{-6}`$).
-Very thin lines fade smoothly and keep their proportions instead of
-rounding to zero, except where an edge of the line passes within rounding
-of a corner of the pixel. A line of zero width gives `0`.
+The error is at most $`2^{-20}`$ (about $`1 \times 10^{-6}`$) at any angle. Even very thin lines
+fade in proportion to their width without rounding away, except when an
+edge passes within rounding distance of a pixel corner.
 
-When both components of `gradient` are zero, the function is the same all
-over the pixel: the result is `1` if `abs(value) <= half_width` and
-`half_width` is above zero, and `0` otherwise.
+A zero width always gives `0`. For a positive width and zero gradient,
+coverage is `1` if `abs(value) <= half_width` and `0` otherwise.
 
 For softer edges, or when only a distance is known, use
 [`sdf_stroke_coverage`](sdf.md#sdf-draw--fn-sdf_stroke_coverage).
@@ -276,7 +264,7 @@ For softer edges, or when only a distance is known, use
 
 #### `nibe_gpu::draw::coverage::strip_coverage`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L137" title="View strip_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/coverage.wesl#L132" title="View strip_coverage on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -291,18 +279,21 @@ public fn strip_coverage(value: f32, gradient: vec2f, half_width: f32) -> f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/gradient.wesl" title="View shaders/draw/gradient.wesl on GitHub">Source</a></p>
 
-Radial gradients between two circles, as HTML canvas and SVG define them.
+Find a point's position along a two-circle radial gradient as used in HTML
+canvas and SVG.
 
-A gradient gives every point a number `t`: `0` where the gradient starts and
-`1` where it ends. You choose the colours by mixing or looking them up by
-`t`. For a radial gradient, [`radial_gradient_parameter`](draw.md#draw-gradient--fn-radial_gradient_parameter) returns `t`, and
-whether the gradient reaches the point at all.
+[`radial_gradient_parameter`](draw.md#draw-gradient--fn-radial_gradient_parameter) tells you whether the gradient reaches a
+point and gives its position `t`. Use `t` to mix colours or look them up in
+a palette. The first circle corresponds to `0` and the second to `1`.
+
+This example shades a ball lit from the upper left in pixel coordinates
+with +y pointing down. Apply it inside the ball's outline. The gradient
+extends the dark rim colour beyond the outline too.
 
 ```wesl
 import nibe_gpu::draw::gradient::radial_gradient_parameter;
 
-// A ball lit from the upper left, in pixels with y pointing down. The light
-// colour starts at the highlight and reaches the dark colour at the rim.
+// Blend from the small circle at the highlight to the large one at the rim.
 fn ball_colour(point: vec2f) -> vec4f {
     let gradient = radial_gradient_parameter(point, vec2f(70.0, 60.0), 5.0, vec2f(100.0), 80.0);
     if (!gradient.valid) {
@@ -318,26 +309,26 @@ fn ball_colour(point: vec2f) -> vec4f {
 <h3 id="draw-gradient-beyond-the-ends">Beyond the ends</h3>
 
 
-`t` is below `0` or above `1` for points past the first or last colour.
-Choose what to paint there before you use it:
+Values below `0` or above `1` extend past the end colours. Choose how to
+handle them before looking up a colour.
 
-- **Extend the end colours**: `saturate(t)`, as canvas does.
-- **Repeat the gradient**: [`repeat_uv_1d`](sampling.md#sampling-texel--fn-repeat_uv_1d)
-  from `nibe_gpu::sampling::texel`.
-- **Repeat it back and forth**:
+- Use `saturate(t)` to extend the end colours as canvas does.
+- Use [`repeat_uv_1d`](sampling.md#sampling-texel--fn-repeat_uv_1d) to repeat
+  the colours.
+- Use
   [`mirror_repeat_uv_1d`](sampling.md#sampling-texel--fn-mirror_repeat_uv_1d)
-  from the same module.
+  to alternate the direction of each repeat.
 
-Dropping points where `t` is above `1` is not the same as stopping the
-gradient at its second circle. Where circles overlap, a smaller `t` between
-`0` and `1` can also fit the point, and [`radial_gradient_parameter`](draw.md#draw-gradient--fn-radial_gradient_parameter) returns
-only the largest.
+Discarding values above `1` can leave gaps when circles overlap. A circle
+between `0` and `1` may also pass through the point, but
+[`radial_gradient_parameter`](draw.md#draw-gradient--fn-radial_gradient_parameter) returns only the largest `t`.
 
 
 <h3 id="draw-gradient-linear-and-conic-gradients">Linear and conic gradients</h3>
 
 
-These need only one line each:
+For a linear gradient, measure progress along a segment. For a conic
+gradient, measure the turn around a centre.
 
 ```wesl
 import nibe_gpu::geom::segment::segment_closest_parameter_2d;
@@ -351,13 +342,13 @@ fn linear_parameter(point: vec2f, start: vec2f, end: vec2f) -> f32 {
     return segment_closest_parameter_2d(point, start, end);
 }
 
-// The same, but continuing past both ends, for repeating or mirroring.
+// Keep values beyond both ends to repeat or mirror the gradient.
 fn unclamped_linear_parameter(point: vec2f, start: vec2f, end: vec2f) -> f32 {
     return dot(point - start, end - start) / distance_squared_vec2f(start, end);
 }
 
 // From 0 to 1 over one turn about `centre`, starting on the +x axis and
-// turning toward +y.
+// turning towards +y.
 fn conic_parameter(point: vec2f, centre: vec2f) -> f32 {
     return repeat_uv_1d(complex_arg(point - centre) * frac_1_tau);
 }
@@ -367,10 +358,9 @@ fn conic_parameter(point: vec2f, centre: vec2f) -> f32 {
 
 ### RadialGradientParameter
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/gradient.wesl#L82" title="View the first implementation of RadialGradientParameter on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/gradient.wesl#L83" title="View the first implementation of RadialGradientParameter on GitHub">Source</a></p>
 
-A position along a radial gradient, returned by
-[`radial_gradient_parameter`](draw.md#draw-gradient--fn-radial_gradient_parameter).
+The result of [`radial_gradient_parameter`](draw.md#draw-gradient--fn-radial_gradient_parameter) at one point.
 
 <div class="nibe-variants" data-family="RadialGradientParameter" data-axes="">
 
@@ -378,7 +368,7 @@ A position along a radial gradient, returned by
 
 #### `nibe_gpu::draw::gradient::RadialGradientParameter`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/gradient.wesl#L82" title="View RadialGradientParameter on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/gradient.wesl#L83" title="View RadialGradientParameter on GitHub">Source</a></p>
 
 ```wgsl
 public struct RadialGradientParameter {
@@ -391,9 +381,9 @@ Fields:
 
 - `t: f32`
 
-  Which of the gradient's circles gives the point its colour: `0` is the
-  first circle and `1` the second. It can be any value, including below `0`
-  and above `1`. Zero when `valid` is `false`.
+  Position along the gradient, from `0` at the first circle to `1` at the
+  second. Values can extend past either end. If `valid` is `false`, `t`
+  is `0`.
 
 - `valid: bool`
 
@@ -408,56 +398,52 @@ Fields:
 
 ### radial_gradient_parameter
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/gradient.wesl#L181" title="View the first implementation of radial_gradient_parameter on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/gradient.wesl#L176" title="View the first implementation of radial_gradient_parameter on GitHub">Source</a></p>
 
-Returns where `point` lies along the radial gradient from the circle at
-`centre0` with radius `radius0` to the circle at `centre1` with radius
-`radius1`.
+Returns the position `t` of `point` along a radial gradient and whether the
+gradient reaches it.
 
-The gradient is a series of circles, one for each `t`. Their centres and
-radii change steadily, from the first circle at `t = 0` to the second at
-`t = 1`, and on past both for as long as the radius isn't negative. The
-result is the `t` of the circle that passes through `point`. When several
-do, it is the largest `t`, the circle that canvas paints on top.
+The first circle has centre `centre0` and radius `radius0`. The second has
+centre `centre1` and radius `radius1`. Both radii must be nonnegative. Set
+`radius0` to zero to start at a point.
 
-- **One circle inside the other**: every point is valid.
-- **Neither inside the other**: the circles sweep out a cone, or a strip when
-  the radii are equal. Points outside it are invalid.
-- **Touching from inside**: points are valid on the side of the shared
-  tangent line that holds the circles, and invalid on the line itself. Close
-  to the line, `t` can be extremely large, or extremely negative when
-  `radius1` is the smaller radius.
-- **The same circle twice, or two zero radii**: every point is invalid.
+Imagine a circle moving from the first position at `t = 0` to the second at
+`t = 1`. Its centre and radius change at constant rates. Continue in both
+directions while the radius stays nonnegative. If several circles pass
+through `point`, the result uses the largest `t`, which canvas paints on
+top.
 
-The radii must not be negative; zero is allowed. For the common gradient
-spreading out from a single point, pass a `radius0` of `0`.
+- If one circle lies strictly inside the other, every point is valid.
+- If neither contains the other, the circles sweep out a cone, or a strip
+  for equal radii. Points outside it are invalid.
+- If the circles touch from inside, only points on the circles' side of the
+  shared tangent line are valid. The line itself is invalid. Near it, `t`
+  can become very large, or very negative if `radius1` is smaller.
+- Identical circles or two zero radii make every point invalid.
 
-SVG differs from canvas in one case. When a repeating gradient spreads out
-from a point on the edge of its second circle, SVG paints the invalid side in
-the average of the gradient's colours.
+The result leaves `t` unclamped. See the module introduction for ways to
+extend, repeat or mirror the colours. SVG differs from canvas for a
+repeating gradient that starts at a point on the second circle's edge. SVG
+fills the invalid side with the average gradient colour.
 
-`t` is not clamped. See the module introduction for extending, repeating or
-mirroring the colours past the ends.
+Rounding can shift the apparent position by up to about $`2^{-19}`$ of the
+largest distance or radius involved. Beyond the ends this estimate grows in
+proportion to $`|t|`$. The computed radius can fall below zero by at most
+the same amount. These estimates come from a CPU model of `f32` arithmetic
+and have no formal proof.
 
-Rounding has the same effect as moving the point slightly, by up to about
-$`2^{-19}`$ of the largest distance or radius involved. Beyond the ends of the
-gradient, this grows in proportion to `|t|`. The radius of the circle at `t`
-can come out below zero by no more than that. The figure is measured with a CPU
-model of the `f32` arithmetic, not proven.
+Expect less accuracy in `t` where it changes rapidly, especially near the
+edge of a cone or strip or where circles crowd together. A point within
+rounding distance of the edge can be valid or invalid.
 
-So `t` is accurate where it changes slowly from point to point, and less so
-where it changes fast: near the edge of the cone or strip, and wherever the
-circles crowd together. A point within rounding of the edge can come out
-valid or invalid.
+Near internal contact, a small change can decide whether the gradient
+reaches the far side at all. The circles count as touching when the centre
+distance and absolute radius difference agree to within about $`2^{-21}`$ of
+their size. For circles meant to touch, use coordinates near the origin to
+retain enough precision.
 
-Circles that nearly touch from inside are the hardest case, because a tiny
-change decides whether the far side is painted at all. They count as touching
-when the distance between the centres and the difference of the radii agree to
-within about $`2^{-21}`$ of their size. Coordinates far from zero may be too coarse
-for that, so give circles meant to touch coordinates near the origin.
-
-`t` must stay within the `f32` range. A point extremely far away compared with
-the difference between the circles can exceed it.
+Keep `t` within the `f32` range. It can overflow when the point is
+extremely far away compared with the difference between the circles.
 
 <div class="nibe-variants" data-family="radial_gradient_parameter" data-axes="">
 
@@ -465,7 +451,7 @@ the difference between the circles can exceed it.
 
 #### `nibe_gpu::draw::gradient::radial_gradient_parameter`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/gradient.wesl#L181" title="View radial_gradient_parameter on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/gradient.wesl#L176" title="View radial_gradient_parameter on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -482,31 +468,29 @@ public fn radial_gradient_parameter(point: vec2f, centre0: vec2f, radius0: f32, 
 
 Draw antialiased stripes, dashes, grid lines and checkerboards.
 
-Sampling a repeating pattern once per pixel makes it shimmer when its
-details are smaller than a pixel. These functions instead average the
-pattern over the area that a pixel covers, called its footprint. Edges
-come out antialiased, and a distant pattern fades towards its average
-shade. This greatly reduces aliasing, but can leave a faint ripple where
-the details are close to the size of a pixel or smaller.
+Fine patterns can shimmer when a single pixel spans several details. These
+functions average the pattern over the region a pixel covers, called its
+footprint. This smooths edges and fades distant patterns towards their
+average shade. Details about a pixel wide or smaller can still leave a
+faint ripple.
 
-The result is a coverage from `0` to `1`. Use it as an alpha value, or to
-`mix` between two colours. The cost is the same however many cells the
-footprint covers.
+Use the coverage from `0` to `1` as alpha or to `mix` two colours. The cost
+stays the same however many cells fit in a pixel.
 
 
 <h3 id="draw-pattern-finding-the-footprint">Finding the footprint</h3>
 
 
-The footprint is the full width that a pixel covers on each pattern axis,
-in the same units as the position. In a fragment shader, combine the
-derivatives of the pattern position along each axis:
+Measure the full width of a pixel along each pattern axis in the same units
+as the position. This fragment shader estimates those widths from the
+changes in position between neighbouring fragments.
 
 ```wesl
 import nibe_gpu::draw::pattern::{checkerboard_coverage, grid_coverage};
 
 @fragment
 fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
-    // Eight cells across the surface, before any wrapping or branching.
+    // Measure eight cells per UV unit before wrapping or branching.
     let position = uv * 8.0;
     let dx = dpdx(position);
     let dy = dpdy(position);
@@ -519,65 +503,60 @@ fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
 }
 ```
 
-`fwidth(position)` is a simpler choice that blurs rotated patterns more.
+For a simpler estimate, use `fwidth(position)`. It blurs rotated patterns
+more.
 
-- Call `dpdx`, `dpdy` and `fwidth` in uniform control flow, before any
-  branch that depends on per-pixel values. They compare neighbouring
-  fragments, so those fragments must all make the call. The functions in
-  this module can be called anywhere.
-- Take derivatives of the continuous position. A position wrapped with
-  `fract` jumps at each seam, which gives a huge footprint and a visible
-  line there.
-
-In other shader stages, compute the footprint from the known scale, such as
-the number of cells per pixel.
-
-
-<h3 id="draw-pattern-exactness">Exactness</h3>
+- Compute `dpdx`, `dpdy` or `fwidth` before branching on per-pixel values.
+  These operations compare neighbouring fragments, so all must reach the
+  call in uniform control flow. You can call the pattern functions inside
+  branches.
+- Take derivatives before wrapping the position with `fract`. A jump at a
+  seam gives an oversized footprint that can leave a visible line.
+- In other shader stages, use the known scale, such as the number of cells
+  per pixel.
 
 
-The averages are exact, up to rounding, for a footprint that is a rectangle
-aligned with the pattern axes. On a rotated or sheared surface, a pixel
-covers a slanted shape, so any rectangle is an approximation. `fwidth`
-gives the size of the rectangle around that shape, which blurs more than
-necessary. The lengths in the example give a smaller rectangle that is
-usually closer to the true average.
+<h3 id="draw-pattern-how-rotation-affects-the-average">How rotation affects the average</h3>
+
+
+The average is exact up to rounding for rectangles aligned with the pattern
+axes. Rotation or shear can make the pixel slant across the pattern. In
+that case `fwidth` gives the enclosing rectangle, which can blur details.
+The example uses a smaller rectangle that usually gives a closer estimate.
 
 
 <h3 id="draw-pattern-large-worlds">Large worlds</h3>
 
 
-Far from the origin, an `f32` position is too coarse for fine detail.
-Before that precision is lost, subtract a whole number of cells near the
-camera from the position. For a checkerboard, the numbers subtracted from
-`x` and `y` must add up to an even number, or the colours swap.
+Far from the origin, `f32` positions lose fine detail. Before losing
+precision, shift the origin near the camera by subtracting whole cell
+counts. For checkerboards, the two counts must add up to an even number to
+keep the colours from swapping.
 
 <div id="draw-pattern--fn-checkerboard_coverage"></div>
 
 ### checkerboard_coverage
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L212" title="View the first implementation of checkerboard_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L200" title="View the first implementation of checkerboard_coverage on GitHub">Source</a></p>
 
-Returns how much of a pixel is covered by the "on" squares of a checkerboard
-with cells of size 1.
+Returns the fraction of a pixel covered by the "on" squares of a
+checkerboard. Each square spans one unit. Scale `position` to change the
+cell size.
 
-A cell is on when its integer coordinates add up to an even number. The
-cell from `(0, 0)` to `(1, 1)` is on, and its four direct neighbours are
-off. Scale `position` to change the size of the cells.
+A cell is on if its integer coordinates add up to an even number. The cell
+from `(0, 0)` to `(1, 1)` is on and its four direct neighbours are off.
 
-`footprint` is the size of the pixel in cells along each axis, centred on
-`position`. Neither component may be negative.
+Pass the pixel's width and height in cells as `footprint`. Both must be
+nonnegative. Coverage averages over this rectangle centred on `position`.
+It approaches `0.5` as the footprint grows and equals `0.5` whenever either
+dimension spans a positive even number of cells.
 
-The result is the average over the rectangular footprint. It is `0.5` when
-the footprint is a positive even number of cells along either axis, and
-approaches `0.5` as the footprint grows.
+A zero footprint on either axis samples one coordinate there. At a boundary
+the cell with the higher coordinate owns the point.
 
-An axis with a footprint of `0` is sampled at a single point. A point on the
-boundary between two cells belongs to the cell with the higher coordinate.
-
-The error is at most about `1e-6`, plus the effect of moving the cell edges
-by up to $`2^{-23}`$ of a cell. This holds at any distance from the origin, for
-`position` as stored in `f32` components.
+For the stored `f32` coordinates, the error is at most about $`1 \times 10^{-6}`$ plus the
+effect of shifting cell edges by up to $`2^{-23}`$ of a cell. This holds at any
+distance from the origin.
 
 <div class="nibe-variants" data-family="checkerboard_coverage" data-axes="">
 
@@ -585,7 +564,7 @@ by up to $`2^{-23}`$ of a cell. This holds at any distance from the origin, for
 
 #### `nibe_gpu::draw::pattern::checkerboard_coverage`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L212" title="View checkerboard_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L200" title="View checkerboard_coverage on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -600,30 +579,28 @@ public fn checkerboard_coverage(position: vec2f, footprint: vec2f) -> f32
 
 ### grid_coverage
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L184" title="View the first implementation of grid_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L174" title="View the first implementation of grid_coverage on GitHub">Source</a></p>
 
-Returns how much of a pixel is covered by the lines of a grid with one line
-centred on every integer of each axis.
+Returns the fraction of a pixel covered by grid lines centred on integer
+coordinates. Intersections count once.
 
-- `line_width` is the full width of the lines as a fraction of a cell, from
-  `0` to `1`. Its `x` applies to the lines at whole values of `position.x`,
-  and its `y` to those at whole values of `position.y`.
-- `footprint` is the size of the pixel in cells along each axis, centred on
-  `position`. Neither component may be negative.
+- `line_width` gives each full width in cells, from `0` to `1`. Use
+  `line_width.x` for lines at integer `position.x` and `line_width.y` for
+  lines at integer `position.y`.
+- `footprint` gives the width and height of the pixel in cells, centred on
+  `position`. Both components must be nonnegative.
 
-The result is the average over the rectangular footprint. Places where two
-lines cross count once. As the footprint grows in both axes, the result
-approaches `x + y - x * y`, where `x` and `y` are the two line widths.
+Coverage averages over this rectangle. As both dimensions grow, it
+approaches $`x + y - xy`$, where $`x`$ and $`y`$ are the two line widths.
 
-An axis with a footprint of `0` is sampled at a single point. The lower edge
-of each line counts as covered and the upper edge does not, so lines of
-width `0` are never visible and lines of width `1` cover everything.
+A zero footprint on either axis samples one coordinate there. Each line
+includes its lower coordinate and excludes its upper one. A width of `1`
+covers everything. Set one width to `0` to hide those lines and draw only
+the other set.
 
-To draw the lines of one axis only, set the other line width to `0`.
-
-The error is at most about `1e-6`, plus the effect of moving the edges of
-the lines by up to $`2^{-24}`$ of a cell. This holds at any distance from the
-origin, for `position` as stored in `f32` components.
+For the stored `f32` coordinates, the error is at most about $`1 \times 10^{-6}`$ plus the
+effect of shifting line edges by up to $`2^{-24}`$ of a cell. This holds at any
+distance from the origin.
 
 <div class="nibe-variants" data-family="grid_coverage" data-axes="">
 
@@ -631,7 +608,7 @@ origin, for `position` as stored in `f32` components.
 
 #### `nibe_gpu::draw::pattern::grid_coverage`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L184" title="View grid_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L174" title="View grid_coverage on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -646,32 +623,30 @@ public fn grid_coverage(position: vec2f, line_width: vec2f, footprint: vec2f) ->
 
 ### stripe_coverage
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L129" title="View the first implementation of stripe_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L120" title="View the first implementation of stripe_coverage on GitHub">Source</a></p>
 
-Returns how much of a pixel is covered by stripes that repeat once per unit
-of `position`.
+Returns the fraction of a pixel covered by stripes. Each cycle starts at an
+integer `position` and lasts one unit.
 
-- `duty` is the covered fraction of each cycle, from `0` to `1`. The stripe
-  starts at each integer: with a duty of `0.25`, it covers `0` to `0.25`,
-  `1` to `1.25`, and so on.
-- `footprint` is the width of the pixel in cycles, centred on `position`.
-  It must not be negative.
+- `duty` is the fraction of each cycle covered by a stripe, from `0` to
+  `1`. For example, `0.25` covers the first quarter of every cycle.
+- `footprint` is the nonnegative width of the pixel in cycles, centred on
+  `position`.
 
-The result is the average over the footprint. It is `duty` when the
-footprint is a positive whole number of cycles, and approaches `duty` as
-the footprint grows.
+Coverage averages over the footprint. It equals `duty` for any positive
+whole number of cycles and approaches `duty` as the footprint grows.
 
-A footprint of `0` samples a single point: `1` on the stripe and `0` off
-it. The start of each stripe counts as covered and its end does not, so a
-duty of `0` gives `0` everywhere and a duty of `1` gives `1` everywhere.
+A zero footprint samples one point. A stripe includes its start and
+excludes its end. Points on a stripe give `1` and others give `0`. A duty
+of `0` covers nothing and `1` covers everything.
 
-For regular dashes along a line, divide the distance along the line by the
-length of one dash and gap, and divide its footprint by the same length.
-`duty` is then the dash's share of that length.
+For dashes, divide both the distance along the line and the footprint by
+the combined length of one dash and one gap. Set `duty` to the dash's share
+of that length.
 
-The error is at most about `1e-6`, plus the effect of moving the stripe's
-edges by up to $`2^{-24}`$ of a cycle. This holds at any distance from zero, for
-`position` as stored in an `f32`.
+For the stored `f32` position, the error is at most about $`1 \times 10^{-6}`$ plus the
+effect of shifting stripe edges by up to $`2^{-24}`$ of a cycle. This holds at
+any distance from zero.
 
 <div class="nibe-variants" data-family="stripe_coverage" data-axes="">
 
@@ -679,7 +654,7 @@ edges by up to $`2^{-24}`$ of a cycle. This holds at any distance from zero, for
 
 #### `nibe_gpu::draw::pattern::stripe_coverage`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L129" title="View stripe_coverage on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/pattern.wesl#L120" title="View stripe_coverage on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -694,17 +669,16 @@ public fn stripe_coverage(position: f32, duty: f32, footprint: f32) -> f32
 
 <p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl" title="View shaders/draw/stroke.wesl on GitHub">Source</a></p>
 
-Build the geometry of thick lines: segments with a constant width in
-pixels, and the corners where they meet.
+Draw thick lines that keep a constant width in pixels and build the corners
+where segments meet.
 
-- [`stroke_segment_corner`](draw.md#draw-stroke--fn-stroke_segment_corner) turns a 3D line segment into a rectangle on
-  screen, one corner per vertex shader invocation.
-- [`stroke_join`](draw.md#draw-stroke--fn-stroke_join) finds the points that connect two segments of a 2D path,
-  as a pointed miter or a flat bevel.
+- [`stroke_segment_corner`](draw.md#draw-stroke--fn-stroke_segment_corner) projects a 3D segment into a rectangle on
+  screen. Each vertex shader invocation supplies one corner.
+- [`stroke_join`](draw.md#draw-stroke--fn-stroke_join) connects two segments of a 2D path with a pointed miter
+  or a flat bevel.
 
-This example draws each segment as a line four pixels wide with smooth
-sides. Draw it as a triangle strip with 4 vertices and one instance per
-segment:
+This example draws lines four pixels wide with smooth sides. Use a triangle
+strip with four vertices and one instance per segment.
 
 ```wesl
 import nibe_gpu::draw::stroke::stroke_segment_corner;
@@ -739,7 +713,7 @@ fn vertex(@builtin(vertex_index) corner: u32, @builtin(instance_index) index: u3
     let at_end = corner >= 2u;
     let side = select(1.0, -1.0, (corner & 1u) == 1u);
 
-    // Make room for the soft edges.
+    // Extend each side by half the fade width.
     let padded = half_width + 0.5 * smoothing;
     let at = stroke_segment_corner(a, b, at_end, side, padded, camera.viewport_size);
     return Varyings(at.position, side * padded, at.t);
@@ -756,62 +730,59 @@ fn fragment(in: Varyings) -> @location(0) vec4f {
 <h3 id="draw-stroke-smooth-edges">Smooth edges</h3>
 
 
-The example fades the sides of the line over `smoothing` pixels. This takes
-three steps:
+To fade each side over `smoothing` pixels, follow these steps.
 
 - Add half of `smoothing` to the half width passed to
-  [`stroke_segment_corner`](draw.md#draw-stroke--fn-stroke_segment_corner), so the rectangle covers the whole fade.
-- Pass the signed offset from the centreline, in pixels, to the fragment
-  shader. Mark it `@interpolate(linear)`: it varies evenly across the screen,
-  and the default perspective interpolation would distort it.
-- Call [`sdf_stroke_coverage`](sdf.md#sdf-draw--fn-sdf_stroke_coverage) with
-  that offset and the original half width, and use the result as alpha.
+  [`stroke_segment_corner`](draw.md#draw-stroke--fn-stroke_segment_corner). This leaves room for the full fade.
+- Pass the signed distance from the centreline in pixels to the fragment
+  shader. Use `@interpolate(linear)` so the distance changes evenly across
+  the screen. Perspective interpolation would distort it.
+- Use [`sdf_stroke_coverage`](sdf.md#sdf-draw--fn-sdf_stroke_coverage)
+  with that distance and the original half width to get alpha.
 
-Values that belong to the line itself, such as `along`, keep the default
-interpolation.
+Keep the default interpolation for values along the line, such as `along`.
 
-Some OpenGL ES and WebGL 2 devices don't support `@interpolate(linear)`, and
-wgpu rejects it on them. For those, pass `offset * position.w` with the
-default interpolation and multiply it by `position.w` in the fragment shader,
-where that field holds `1 / w`.
+On some OpenGL ES and WebGL 2 devices, wgpu rejects `@interpolate(linear)`
+because the device lacks support. Pass `offset * position.w` with default
+interpolation and multiply the interpolated value by `position.w` in the
+fragment shader, where it holds `1 / w`.
 
 
 <h3 id="draw-stroke-joins-caps-and-dashes">Joins, caps and dashes</h3>
 
 
-The rectangle ends squarely at the segment's endpoints, without smoothing
-there. For round or square ends, build your own larger rectangle around the
-line and shade it with the distance to the whole line, using
+The rectangle stops at each endpoint with a flat, unsmoothed edge. For
+round or projecting square caps, build a larger rectangle. Shade it in
+pixel coordinates using the distance to the whole line from
 [`sdf_capsule_2d`](sdf.md#sdf-primitives--fn-sdf_capsule_2d) or
-[`sdf_oriented_box`](sdf.md#sdf-primitives--fn-sdf_oriented_box) in pixel
-coordinates. The caller also chooses the vertex order, divides round joins
-into triangles and places dashes.
+[`sdf_oriented_box`](sdf.md#sdf-primitives--fn-sdf_oriented_box). You
+choose the vertex order, split round joins into triangles and place dashes.
 
-To join the segments of a 3D path, first find each segment's direction in
-pixels. Call [`stroke_segment_corner`](draw.md#draw-stroke--fn-stroke_segment_corner) with a `side` of 0 for both ends, and
-take the change in `position.xy / position.w * viewport_size` from start to
-end. This works even when the far end of a segment is behind the camera. Pass
-the two directions to [`stroke_join`](draw.md#draw-stroke--fn-stroke_join). Skip the join if either segment is not
-`valid`, or if the vertex they share is outside the depth range.
+To join two segments of a 3D path, find both directions in pixels. Call
+[`stroke_segment_corner`](draw.md#draw-stroke--fn-stroke_segment_corner) with `side` set to `0` at both ends of each
+segment. Subtract the start value of
+`position.xy / position.w * viewport_size` from the end value. This works
+even if the far endpoint lies behind the camera. Pass the directions to
+[`stroke_join`](draw.md#draw-stroke--fn-stroke_join). Skip the join if either segment has `valid` set to `false`
+or the shared vertex lies outside the depth range.
 
 
 <h3 id="draw-stroke-left-and-right">Left and right</h3>
 
 
-Left is the side on your left as you travel along the line, when +y points
-up: a quarter turn counter-clockwise, as
-[`perp_2d`](math.md#math-vector--fn-perp_2d) gives. Clip space has +y up, so
-this is also the left side on screen. Framebuffer coordinates, such as
-`@builtin(position)` in a fragment shader, have +y down. There, the left side
-of the direction `(x, y)` is `(y, -x)`.
+With +y up, rotate the direction of travel a quarter turn counter-clockwise
+to find the left side, as [`perp_2d`](math.md#math-vector--fn-perp_2d)
+does. This matches screen left in clip space. Framebuffer coordinates,
+including `@builtin(position)` in a fragment shader, have +y down. There,
+screen left for direction `(x, y)` is `(y, -x)`.
 
 <div id="draw-stroke--struct-strokecorner"></div>
 
 ### StrokeCorner
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L185" title="View the first implementation of StrokeCorner on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L181" title="View the first implementation of StrokeCorner on GitHub">Source</a></p>
 
-One corner of the rectangle that [`stroke_segment_corner`](draw.md#draw-stroke--fn-stroke_segment_corner) builds.
+A screen rectangle corner returned by [`stroke_segment_corner`](draw.md#draw-stroke--fn-stroke_segment_corner).
 
 <div class="nibe-variants" data-family="StrokeCorner" data-axes="">
 
@@ -819,7 +790,7 @@ One corner of the rectangle that [`stroke_segment_corner`](draw.md#draw-stroke--
 
 #### `nibe_gpu::draw::stroke::StrokeCorner`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L185" title="View StrokeCorner on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L181" title="View StrokeCorner on GitHub">Source</a></p>
 
 ```wgsl
 public struct StrokeCorner {
@@ -837,13 +808,13 @@ Fields:
 
 - `t: f32`
 
-  Where this end of the visible part lies on the original segment, from 0
-  at `a` to 1 at `b`.
+  Position of the clipped endpoint along the original segment, from `0`
+  at `a` to `1` at `b`.
 
 - `valid: bool`
 
-  Whether the segment has a visible part to draw. If false, `t` is 0 and all
-  four corners share one position outside the view, so nothing is drawn.
+  Whether any segment remains to draw. If `false`, `t` is `0` and all
+  four corners coincide outside the view, so nothing appears.
 
 </div>
 
@@ -853,10 +824,10 @@ Fields:
 
 ### StrokeJoin
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L112" title="View the first implementation of StrokeJoin on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L108" title="View the first implementation of StrokeJoin on GitHub">Source</a></p>
 
-The left side of a join between two segments, as offsets from the vertex
-where they meet. The offsets are for a line of half width 1.
+Offsets from the shared vertex to the left side of a join. Each assumes a
+line with a half width of 1.
 
 <div class="nibe-variants" data-family="StrokeJoin" data-axes="">
 
@@ -864,7 +835,7 @@ where they meet. The offsets are for a line of half width 1.
 
 #### `nibe_gpu::draw::stroke::StrokeJoin`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L112" title="View StrokeJoin on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L108" title="View StrokeJoin on GitHub">Source</a></p>
 
 ```wgsl
 public struct StrokeJoin {
@@ -887,12 +858,12 @@ Fields:
 
 - `tip: vec2f`
 
-  Offset to the tip of the miter, where the two left edges meet. For a
-  bevel, this is instead the midpoint of `incoming` and `outgoing`.
+  Offset to the point where the left edges meet for a miter, or to the
+  midpoint of `incoming` and `outgoing` for a bevel.
 
 - `is_miter: bool`
 
-  Whether the join is a miter. If false, it is a bevel.
+  `true` for a pointed miter and `false` for a flat bevel.
 
 </div>
 
@@ -902,47 +873,47 @@ Fields:
 
 ### stroke_join
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L166" title="View the first implementation of stroke_join on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L162" title="View the first implementation of stroke_join on GitHub">Source</a></p>
 
-Returns the offsets that join two segments of a thick 2D line, for the left
-side of the line.
+Returns the offsets needed to join the left edges of two thick 2D line
+segments.
 
-`incoming` is the direction of travel into the vertex and `outgoing` the
-direction out of it. Neither may be zero, and their lengths don't matter. Use
-coordinates with the same scale on both axes, such as pixels, because a
-stretched space would skew the join.
+Pass the direction of travel towards the shared vertex as `incoming` and
+the direction away from it as `outgoing`. Both must be nonzero. Their
+lengths do not matter. Use the same scale on both axes, as in pixel
+coordinates, to avoid distorting the join.
 
-Multiply each offset by the line's half width and add it to the vertex. For
-the right side, negate the offsets. The gap to fill is on the outside of the
-turn: the right side when
+Multiply each offset by the half width and add it to the vertex. Negate the
+offsets for the right side. With +y down, the returned offsets appear on
+the right on screen.
+
+Fill the gap on the outside of the turn. This is the right side when
 [`cross_2d(incoming, outgoing)`](math.md#math-vector--fn-cross_2d) is
-positive, and the left side when it is negative. If +y points down in your
-coordinates, the offsets returned here are on the right as seen on screen.
+positive and the left when it is negative. Using the positions computed
+from the offsets, draw triangles (vertex, `incoming`, `tip`) and (vertex,
+`tip`, `outgoing`). This also works for a bevel because `tip` lies on its
+flat edge.
 
-To fill the gap, draw the triangles (vertex, `incoming`, `tip`) and
-(vertex, `tip`, `outgoing`). These work for a bevel too, because its `tip` lies
-on the flat edge.
+Set `miter_limit` from 1 to 1024. It limits the distance from the vertex to
+the tip in half widths, just like SVG's `stroke-miterlimit`, which defaults
+to 4. Sharper turns produce longer miters. Beyond the limit the join
+becomes a bevel.
 
-`miter_limit` is the longest miter allowed, measured from the vertex to the
-tip in half widths. It must be from 1 to 1024. This is the same ratio as
-`stroke-miterlimit` in SVG, where the default is 4. A sharper turn has a longer
-miter, and becomes a bevel once it passes the limit:
+- A straight continuation has length 1.
+- A right-angle turn has length $`\sqrt{2}`$.
+- An exact reversal always gives a bevel with `tip` near zero.
 
-- A straight continuation has a miter of length 1.
-- A right-angle turn has a miter of length √2.
-- An exact reversal has no miter. It is always a bevel, with a `tip` of about
-  zero.
+On the inside of a turn, use the miter tip to trim the segments where their
+inner edges cross. The tip reaches back along each segment by
+`half_width * abs(dot(tip, direction))`, where `direction` is that
+segment's unit direction. If this exceeds either segment's length, the
+edges do not cross and you cannot trim there. A bevel tip never gives this
+crossing.
 
-On the inside of the turn, a miter's tip is where the two inner edges cross, so
-it can be used to trim the segments. It reaches back along each segment by
-`half_width * abs(dot(tip, direction))`, where `direction` is that segment's
-direction with length 1. If this is longer than either segment, the edges don't
-cross and the tip can't be used. A bevel's tip is never this crossing point.
-
-The relative error of a miter `tip` grows with its length, to about $`2^{-12}`$ at
-a length of 1024. A miter whose length is within that error of the limit can
-become either kind of join. With a limit of 1, a straight continuation can be
-either, and the offsets are the same up to rounding.
+Relative error in a miter's `tip` grows with its length, reaching about
+$`2^{-12}`$ at length 1024. Within that error of the limit, either join can
+result. With a limit of 1, even a straight continuation can give either
+join, with the same offsets up to rounding.
 
 <div class="nibe-variants" data-family="stroke_join" data-axes="">
 
@@ -950,7 +921,7 @@ either, and the offsets are the same up to rounding.
 
 #### `nibe_gpu::draw::stroke::stroke_join`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L166" title="View stroke_join on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L162" title="View stroke_join on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -965,62 +936,63 @@ public fn stroke_join(incoming: vec2f, outgoing: vec2f, miter_limit: f32) -> Str
 
 ### stroke_segment_corner
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L277" title="View the first implementation of stroke_segment_corner on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L274" title="View the first implementation of stroke_segment_corner on GitHub">Source</a></p>
 
-Returns one corner of the rectangle that draws the segment from `a` to `b` with
+Returns one corner of a rectangle that draws the segment from `a` to `b` at
 a constant width in pixels.
 
-Call it once for each of the four corners, usually in a vertex shader:
+Call once per corner, usually in the vertex shader.
 
-- `a` and `b` are the segment's endpoints in clip space, before dividing by
-  `w`. Pass the same values for all four corners.
-- `at_end` selects the end of the segment: false for `a`, true for `b`.
-- `side` is 1 for the left edge and -1 for the right edge, as seen on screen
-  when travelling from `a` to `b`. Zero gives the centreline.
-- `half_width` is the distance in pixels from the centreline to each edge. It
-  must be nonnegative.
-- `viewport_size` is the viewport's width and height in pixels. Both must be at
-  least 1.
+- Pass the same clip-space endpoints `a` and `b` for all four corners,
+  before dividing by `w`.
+- Set `at_end` to `false` for the start at `a` or `true` for the end at
+  `b`.
+- Looking along the segment from `a` to `b` on screen, use `side` of `1`
+  for left, `-1` for right or `0` for the centreline.
+- `half_width` is the nonnegative distance in pixels from the centreline to
+  either edge.
+- `viewport_size` gives the viewport width and height in pixels. Each must
+  be at least 1.
 
-For a triangle strip, the order start left, start right, end left, end right
-makes both triangles counter-clockwise on screen.
+For a triangle strip, use start left, start right, end left, end right.
+Both triangles then run counter-clockwise on screen.
 
-The segment is first cut to WebGPU's depth range, `0 <= z <= w`. Endpoints can
-therefore lie behind the camera, and both standard and reversed depth work,
-with or without a far plane. The rectangle can extend past the sides of the
-screen, where the GPU clips it as usual.
+The function clips the segment to WebGPU's depth range `0 <= z <= w`.
+Endpoints may lie behind the camera. Standard and reversed depth both work
+with or without a far plane. The GPU clips any part of the rectangle that
+extends beyond the sides of the screen.
 
-Each corner keeps the `z` and `w` of its point on the segment, so depth testing
-and perspective interpolation work as they do for the line itself. To
-interpolate a value given at the endpoints, compute
-`mix(value_a, value_b, corner.t)` for each corner and pass it to the fragment
-shader with the default interpolation.
+Each corner keeps its centreline point's `z` and `w` for depth testing and
+perspective interpolation. To interpolate endpoint values, pass
+`mix(value_a, value_b, corner.t)` from each corner to the fragment shader
+using the default interpolation.
 
-`w` is always positive when `valid` is true. Without a near plane, as when `z` is
-always zero, the visible part can reach the camera's own plane, where `w` is
-zero. A tiny positive `w` then takes its place. If `x` and `y` are also zero or
-nearly zero there, the segment passes through the camera itself, and the line
-can be drawn in the wrong direction.
+When `valid` is `true`, `w` is positive. Without a near plane, for example
+when `z` is always zero, the visible segment can reach the camera plane at
+`w = 0`. The function substitutes a tiny positive `w` there. If `x` and `y`
+are also zero or nearly zero, the line passes through or very near the
+camera and may point the wrong way.
 
-An end that was cut loses accuracy when both endpoints are far away compared
-with the `w` at the cut. For a cut end on screen, the error in `xy / w` can
-reach about $`2^{-22}`$ times the endpoints' largest coordinate, divided by that `w`.
-For example, with endpoints 1000 units away and a near plane at 0.1, this is up
-to about 2 pixels in a viewport 1920 pixels wide. The error is much smaller when
-one endpoint is close to the cut. Splitting very long segments avoids it.
+Clipping loses accuracy when both endpoints are far away compared with `w`
+at the cut. For a clipped endpoint on screen, the error in `xy / w` can
+reach about $`2^{-22}`$ times the largest absolute endpoint coordinate divided by
+`w` at the cut. With endpoints 1000 units away and a near plane at 0.1,
+that can mean about 2 pixels in a viewport 1920 pixels wide.
 
-This error also turns the line's direction. When the visible part is short on
-screen, the corners can therefore be off by more than the centreline is.
+This error can also change the direction, so a short projected segment can
+have larger errors at the corners than on the centreline. Split very long
+segments to keep one endpoint near the cut and reduce the error.
 
-`valid` is false in either of these cases:
+The result has `valid` set to `false` in either case below.
 
 - No part of the segment lies within the depth range.
-- The visible part projects to a single point, as when it points straight at
-  the camera. A visible part also counts as a point if it is shorter than about
-  $`2^{-21}`$ times its distance from the centre of the screen. For a point on screen,
-  that is under a hundredth of a pixel in a viewport up to 16384 pixels wide.
+- The visible part projects to a point, for example when it points directly
+  at the camera. Lengths below about $`2^{-21}`$ times the distance from the
+  screen centre also count as a point. On screen this is under a hundredth
+  of a pixel for viewports up to 16384 pixels wide.
 
-The caller can ignore `valid` when drawing all four corners as one rectangle.
+You can ignore `valid` when drawing all four corners together as a
+rectangle.
 
 <div class="nibe-variants" data-family="stroke_segment_corner" data-axes="">
 
@@ -1028,7 +1000,7 @@ The caller can ignore `valid` when drawing all four corners as one rectangle.
 
 #### `nibe_gpu::draw::stroke::stroke_segment_corner`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L277" title="View stroke_segment_corner on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/draw/stroke.wesl#L274" title="View stroke_segment_corner on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

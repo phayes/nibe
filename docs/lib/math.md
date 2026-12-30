@@ -8435,7 +8435,7 @@ Fields:
 
 ### cubic_roots
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L206" title="View the first implementation of cubic_roots on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L209" title="View the first implementation of cubic_roots on GitHub">Source</a></p>
 
 Returns the real roots of `a x³ + b x² + c x + d`.
 
@@ -8464,7 +8464,7 @@ zero, call that instead.
 
 #### `nibe_gpu::math::polynomial::cubic_roots`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L206" title="View cubic_roots on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L209" title="View cubic_roots on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -8479,7 +8479,7 @@ public fn cubic_roots(a: f32, b: f32, c: f32, d: f32) -> CubicRoots
 
 ### quadratic_roots
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L107" title="View the first implementation of quadratic_roots on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L110" title="View the first implementation of quadratic_roots on GitHub">Source</a></p>
 
 Returns the real roots of `a x² + b x + c`.
 
@@ -8493,11 +8493,14 @@ zero. When it is tiny compared with `b`, one of the roots is very large, and
 the other stays accurate. Smaller values can make a root overflow, so pass
 zero instead when `a` is only rounding error.
 
-The discriminant `b² - 4ac`, as computed in `f32`, counts as zero when it is
-negative by at most $`2^{-22}`$ times `b²`, or positive by at most $`2^{-24}`$ times
-`b²`. The two roots are then equal. Distinct roots can come back as equal
-ones when they differ by less than about $`2^{-10}`$ of their size. This never
-happens when the coefficients are integers and `b²` is below $`2^{24}`$.
+For a quadratic, the function returns a repeated root when the `f32`
+discriminant $`b^2 - 4ac`$ rounds to zero or lies close to it. It treats
+values up to $`2^{-22}`$ times $`b^2`$ below zero or $`2^{-24}`$ times $`b^2`$ above
+zero as zero.
+
+Two distinct roots can therefore appear equal if they differ by less than
+about $`2^{-10}`$ of their magnitude. They stay distinct for integer coefficients
+when $`b^2`$ is below $`2^{24}`$.
 
 <div class="nibe-variants" data-family="quadratic_roots" data-axes="">
 
@@ -8505,7 +8508,7 @@ happens when the coefficients are integers and `b²` is below $`2^{24}`$.
 
 #### `nibe_gpu::math::polynomial::quadratic_roots`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L107" title="View quadratic_roots on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/math/polynomial.wesl#L110" title="View quadratic_roots on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

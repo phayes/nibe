@@ -192,14 +192,18 @@ fn test_ggx_energy_limits_are_finite() -> vec4<bool> {
         );
 }
 
-// Cosines and widths, stored so that the compiler cannot evaluate the calls
-// in advance. In order: 2^-11, 2^-17; 2^-20, 2^-20; 2^-14, 2^-20; 2^-24, 2^-20.
+// Each pair gives the cosine of a grazing angle and the highlight width.
+// Storing the pairs prevents the compiler from evaluating the calls in advance.
+// The pairs are `(2^-11, 2^-17)`, `(2^-20, 2^-20)`, `(2^-14, 2^-20)` and
+// `(2^-24, 2^-20)`.
 @group(1) @binding(0)
 var<storage, read> grazing: array<vec2f>;
 
-// Products of these inputs can underflow, although every result is in range.
-// The expected values are the fitted formula in double precision, for an `f0`
-// of 1. The second direction of the third result has the cosine 2^-20.
+// Light nearly parallel to the surface gives very small cosines. Products can
+// underflow even though all four results fit in `f32`. The expected values come
+// from evaluating the fitted formula in double precision with `f0 = 1`. Only
+// the third case uses different cosines for the two directions, 2^-14 and
+// 2^-20.
 @buffer(
     grazing,
     array(

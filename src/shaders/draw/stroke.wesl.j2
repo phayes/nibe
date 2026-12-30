@@ -1,14 +1,13 @@
-//! Build the geometry of thick lines: segments with a constant width in
-//! pixels, and the corners where they meet.
+//! Draw thick lines that keep a constant width in pixels and build the corners
+//! where segments meet.
 //!
-//! - [`stroke_segment_corner`] turns a 3D line segment into a rectangle on
-//!   screen, one corner per vertex shader invocation.
-//! - [`stroke_join`] finds the points that connect two segments of a 2D path,
-//!   as a pointed miter or a flat bevel.
+//! - [`stroke_segment_corner`] projects a 3D segment into a rectangle on
+//!   screen. Each vertex shader invocation supplies one corner.
+//! - [`stroke_join`] connects two segments of a 2D path with a pointed miter
+//!   or a flat bevel.
 //!
-//! This example draws each segment as a line four pixels wide with smooth
-//! sides. Draw it as a triangle strip with 4 vertices and one instance per
-//! segment:
+//! This example draws lines four pixels wide with smooth sides. Use a triangle
+//! strip with four vertices and one instance per segment.
 //!
 //! ```wesl
 //! import nibe_gpu::draw::stroke::stroke_segment_corner;
@@ -43,7 +42,7 @@
 //!     let at_end = corner >= 2u;
 //!     let side = select(1.0, -1.0, (corner & 1u) == 1u);
 //!
-//!     // Make room for the soft edges.
+//!     // Extend each side by half the fade width.
 //!     let padded = half_width + 0.5 * smoothing;
 //!     let at = stroke_segment_corner(a, b, at_end, side, padded, camera.viewport_size);
 //!     return Varyings(at.position, side * padded, at.t);
@@ -58,56 +57,53 @@
 //!
 //! ### Smooth edges
 //!
-//! The example fades the sides of the line over `smoothing` pixels. This takes
-//! three steps:
+//! To fade each side over `smoothing` pixels, follow these steps.
 //!
 //! - Add half of `smoothing` to the half width passed to
-//!   [`stroke_segment_corner`], so the rectangle covers the whole fade.
-//! - Pass the signed offset from the centreline, in pixels, to the fragment
-//!   shader. Mark it `@interpolate(linear)`: it varies evenly across the screen,
-//!   and the default perspective interpolation would distort it.
-//! - Call [`sdf_stroke_coverage`](nibe_gpu::sdf::draw::sdf_stroke_coverage) with
-//!   that offset and the original half width, and use the result as alpha.
+//!   [`stroke_segment_corner`]. This leaves room for the full fade.
+//! - Pass the signed distance from the centreline in pixels to the fragment
+//!   shader. Use `@interpolate(linear)` so the distance changes evenly across
+//!   the screen. Perspective interpolation would distort it.
+//! - Use [`sdf_stroke_coverage`](nibe_gpu::sdf::draw::sdf_stroke_coverage)
+//!   with that distance and the original half width to get alpha.
 //!
-//! Values that belong to the line itself, such as `along`, keep the default
-//! interpolation.
+//! Keep the default interpolation for values along the line, such as `along`.
 //!
-//! Some OpenGL ES and WebGL 2 devices don't support `@interpolate(linear)`, and
-//! wgpu rejects it on them. For those, pass `offset * position.w` with the
-//! default interpolation and multiply it by `position.w` in the fragment shader,
-//! where that field holds `1 / w`.
+//! On some OpenGL ES and WebGL 2 devices, wgpu rejects `@interpolate(linear)`
+//! because the device lacks support. Pass `offset * position.w` with default
+//! interpolation and multiply the interpolated value by `position.w` in the
+//! fragment shader, where it holds `1 / w`.
 //!
 //! ### Joins, caps and dashes
 //!
-//! The rectangle ends squarely at the segment's endpoints, without smoothing
-//! there. For round or square ends, build your own larger rectangle around the
-//! line and shade it with the distance to the whole line, using
+//! The rectangle stops at each endpoint with a flat, unsmoothed edge. For
+//! round or projecting square caps, build a larger rectangle. Shade it in
+//! pixel coordinates using the distance to the whole line from
 //! [`sdf_capsule_2d`](nibe_gpu::sdf::primitives::sdf_capsule_2d) or
-//! [`sdf_oriented_box`](nibe_gpu::sdf::primitives::sdf_oriented_box) in pixel
-//! coordinates. The caller also chooses the vertex order, divides round joins
-//! into triangles and places dashes.
+//! [`sdf_oriented_box`](nibe_gpu::sdf::primitives::sdf_oriented_box). You
+//! choose the vertex order, split round joins into triangles and place dashes.
 //!
-//! To join the segments of a 3D path, first find each segment's direction in
-//! pixels. Call [`stroke_segment_corner`] with a `side` of 0 for both ends, and
-//! take the change in `position.xy / position.w * viewport_size` from start to
-//! end. This works even when the far end of a segment is behind the camera. Pass
-//! the two directions to [`stroke_join`]. Skip the join if either segment is not
-//! `valid`, or if the vertex they share is outside the depth range.
+//! To join two segments of a 3D path, find both directions in pixels. Call
+//! [`stroke_segment_corner`] with `side` set to `0` at both ends of each
+//! segment. Subtract the start value of
+//! `position.xy / position.w * viewport_size` from the end value. This works
+//! even if the far endpoint lies behind the camera. Pass the directions to
+//! [`stroke_join`]. Skip the join if either segment has `valid` set to `false`
+//! or the shared vertex lies outside the depth range.
 //!
 //! ### Left and right
 //!
-//! Left is the side on your left as you travel along the line, when +y points
-//! up: a quarter turn counter-clockwise, as
-//! [`perp_2d`](nibe_gpu::math::vector::perp_2d) gives. Clip space has +y up, so
-//! this is also the left side on screen. Framebuffer coordinates, such as
-//! `@builtin(position)` in a fragment shader, have +y down. There, the left side
-//! of the direction `(x, y)` is `(y, -x)`.
+//! With +y up, rotate the direction of travel a quarter turn counter-clockwise
+//! to find the left side, as [`perp_2d`](nibe_gpu::math::vector::perp_2d)
+//! does. This matches screen left in clip space. Framebuffer coordinates,
+//! including `@builtin(position)` in a fragment shader, have +y down. There,
+//! screen left for direction `(x, y)` is `(y, -x)`.
 
 import nibe_gpu::math::float::reciprocal::div_or_vec2f;
 import nibe_gpu::math::vector::perp_2d;
 
-/// The left side of a join between two segments, as offsets from the vertex
-/// where they meet. The offsets are for a line of half width 1.
+/// Offsets from the shared vertex to the left side of a join. Each assumes a
+/// line with a half width of 1.
 public struct StrokeJoin {
     /// Offset to the left edge of the incoming segment. Its length is 1.
     incoming: vec2f,
@@ -115,62 +111,62 @@ public struct StrokeJoin {
     /// Offset to the left edge of the outgoing segment. Its length is 1.
     outgoing: vec2f,
 
-    /// Offset to the tip of the miter, where the two left edges meet. For a
-    /// bevel, this is instead the midpoint of `incoming` and `outgoing`.
+    /// Offset to the point where the left edges meet for a miter, or to the
+    /// midpoint of `incoming` and `outgoing` for a bevel.
     tip: vec2f,
 
-    /// Whether the join is a miter. If false, it is a bevel.
+    /// `true` for a pointed miter and `false` for a flat bevel.
     is_miter: bool,
 }
 
-/// Returns the offsets that join two segments of a thick 2D line, for the left
-/// side of the line.
+/// Returns the offsets needed to join the left edges of two thick 2D line
+/// segments.
 ///
-/// `incoming` is the direction of travel into the vertex and `outgoing` the
-/// direction out of it. Neither may be zero, and their lengths don't matter. Use
-/// coordinates with the same scale on both axes, such as pixels, because a
-/// stretched space would skew the join.
+/// Pass the direction of travel towards the shared vertex as `incoming` and
+/// the direction away from it as `outgoing`. Both must be nonzero. Their
+/// lengths do not matter. Use the same scale on both axes, as in pixel
+/// coordinates, to avoid distorting the join.
 ///
-/// Multiply each offset by the line's half width and add it to the vertex. For
-/// the right side, negate the offsets. The gap to fill is on the outside of the
-/// turn: the right side when
+/// Multiply each offset by the half width and add it to the vertex. Negate the
+/// offsets for the right side. With +y down, the returned offsets appear on
+/// the right on screen.
+///
+/// Fill the gap on the outside of the turn. This is the right side when
 /// [`cross_2d(incoming, outgoing)`](nibe_gpu::math::vector::cross_2d) is
-/// positive, and the left side when it is negative. If +y points down in your
-/// coordinates, the offsets returned here are on the right as seen on screen.
+/// positive and the left when it is negative. Using the positions computed
+/// from the offsets, draw triangles (vertex, `incoming`, `tip`) and (vertex,
+/// `tip`, `outgoing`). This also works for a bevel because `tip` lies on its
+/// flat edge.
 ///
-/// To fill the gap, draw the triangles (vertex, `incoming`, `tip`) and
-/// (vertex, `tip`, `outgoing`). These work for a bevel too, because its `tip` lies
-/// on the flat edge.
+/// Set `miter_limit` from 1 to 1024. It limits the distance from the vertex to
+/// the tip in half widths, just like SVG's `stroke-miterlimit`, which defaults
+/// to 4. Sharper turns produce longer miters. Beyond the limit the join
+/// becomes a bevel.
 ///
-/// `miter_limit` is the longest miter allowed, measured from the vertex to the
-/// tip in half widths. It must be from 1 to 1024. This is the same ratio as
-/// `stroke-miterlimit` in SVG, where the default is 4. A sharper turn has a longer
-/// miter, and becomes a bevel once it passes the limit:
+/// - A straight continuation has length 1.
+/// - A right-angle turn has length $`\sqrt{2}`$.
+/// - An exact reversal always gives a bevel with `tip` near zero.
 ///
-/// - A straight continuation has a miter of length 1.
-/// - A right-angle turn has a miter of length √2.
-/// - An exact reversal has no miter. It is always a bevel, with a `tip` of about
-///   zero.
+/// On the inside of a turn, use the miter tip to trim the segments where their
+/// inner edges cross. The tip reaches back along each segment by
+/// `half_width * abs(dot(tip, direction))`, where `direction` is that
+/// segment's unit direction. If this exceeds either segment's length, the
+/// edges do not cross and you cannot trim there. A bevel tip never gives this
+/// crossing.
 ///
-/// On the inside of the turn, a miter's tip is where the two inner edges cross, so
-/// it can be used to trim the segments. It reaches back along each segment by
-/// `half_width * abs(dot(tip, direction))`, where `direction` is that segment's
-/// direction with length 1. If this is longer than either segment, the edges don't
-/// cross and the tip can't be used. A bevel's tip is never this crossing point.
-///
-/// The relative error of a miter `tip` grows with its length, to about 2^-12 at
-/// a length of 1024. A miter whose length is within that error of the limit can
-/// become either kind of join. With a limit of 1, a straight continuation can be
-/// either, and the offsets are the same up to rounding.
+/// Relative error in a miter's `tip` grows with its length, reaching about
+/// 2^-12 at length 1024. Within that error of the limit, either join can
+/// result. With a limit of 1, even a straight continuation can give either
+/// join, with the same offsets up to rounding.
 @must_use
 public fn stroke_join(incoming: vec2f, outgoing: vec2f, miter_limit: f32) -> StrokeJoin {
     let left_in = perp_2d(normalize(incoming));
     let left_out = perp_2d(normalize(outgoing));
 
-    // For a turn by angle φ, the sum of the unit offsets points along the miter
-    // and has length `2 cos(φ / 2)`. The miter's length is `1 / cos(φ / 2)`, which
-    // is `2 / length(sum)`. Adding the offsets keeps more precision near a
-    // reversal than `1 + dot(u, v)`, which is half the sum's squared length.
+    // For a turn through φ, the unit offsets sum to a vector along the miter
+    // of length `2 cos(φ / 2)`. The miter length is `1 / cos(φ / 2)`, or
+    // `2 / length(sum)`. Near a reversal, adding offsets retains more
+    // precision than computing half the squared length as `1 + dot(u, v)`.
     let sum = left_in + left_out;
     let sum_squared = dot(sum, sum);
 
@@ -181,35 +177,35 @@ public fn stroke_join(incoming: vec2f, outgoing: vec2f, miter_limit: f32) -> Str
     return StrokeJoin(left_in, left_out, sum * (2.0 / sum_squared), true);
 }
 
-/// One corner of the rectangle that [`stroke_segment_corner`] builds.
+/// A screen rectangle corner returned by [`stroke_segment_corner`].
 public struct StrokeCorner {
     /// The corner in clip space, ready for `@builtin(position)`.
     position: vec4f,
 
-    /// Where this end of the visible part lies on the original segment, from 0
-    /// at `a` to 1 at `b`.
+    /// Position of the clipped endpoint along the original segment, from `0`
+    /// at `a` to `1` at `b`.
     t: f32,
 
-    /// Whether the segment has a visible part to draw. If false, `t` is 0 and all
-    /// four corners share one position outside the view, so nothing is drawn.
+    /// Whether any segment remains to draw. If `false`, `t` is `0` and all
+    /// four corners coincide outside the view, so nothing appears.
     valid: bool,
 }
 
-// Smallest `w` of a returned position: 2^-60, the smallest input magnitude the
-// library supports. No supported positive `w` is changed by it.
+// Keep `w` at least 2^-60, the smallest supported input magnitude. This
+// preserves every supported positive `w`.
 const min_w = 8.673617379884035e-19;
 
-// Projected lengths below this fraction of the endpoints' distance from the
-// screen's centre are lost in rounding: 2^-22.
+// Treat projected lengths below 2^-22 of the endpoints' distance from the
+// screen centre as rounding error.
 const min_relative_length = 2.384185791015625e-7;
 
-// Returns the weights of `from` and `to`, in that order, at the point where the
-// segment between them first enters the clip planes, going from `from`. The
-// arguments are the ends' signed distances to the planes, negative when outside.
-// At least one end must be inside each plane.
+// Returns the weights of `from` and `to` at entry into the depth range,
+// travelling from `from`. Each input gives one endpoint's signed distances to
+// both planes, negative outside. Each plane must have at least one endpoint on
+// or inside it.
 //
-// The two weights are computed separately because `1 - weight` would lose the
-// smaller one to rounding when an endpoint is far outside.
+// Compute both weights directly. When one endpoint lies far outside,
+// subtracting the larger weight from 1 can round the smaller one to zero.
 fn clipped_weights(from_inside: vec2f, to_inside: vec2f) -> vec2f {
     let outside = from_inside < vec2f(0.0);
     let span = to_inside - from_inside;
@@ -220,90 +216,90 @@ fn clipped_weights(from_inside: vec2f, to_inside: vec2f) -> vec2f {
     return vec2f(min(keep.x, keep.y), max(move_by.x, move_by.y));
 }
 
-/// Returns one corner of the rectangle that draws the segment from `a` to `b` with
+/// Returns one corner of a rectangle that draws the segment from `a` to `b` at
 /// a constant width in pixels.
 ///
-/// Call it once for each of the four corners, usually in a vertex shader:
+/// Call once per corner, usually in the vertex shader.
 ///
-/// - `a` and `b` are the segment's endpoints in clip space, before dividing by
-///   `w`. Pass the same values for all four corners.
-/// - `at_end` selects the end of the segment: false for `a`, true for `b`.
-/// - `side` is 1 for the left edge and -1 for the right edge, as seen on screen
-///   when travelling from `a` to `b`. Zero gives the centreline.
-/// - `half_width` is the distance in pixels from the centreline to each edge. It
-///   must be nonnegative.
-/// - `viewport_size` is the viewport's width and height in pixels. Both must be at
-///   least 1.
+/// - Pass the same clip-space endpoints `a` and `b` for all four corners,
+///   before dividing by `w`.
+/// - Set `at_end` to `false` for the start at `a` or `true` for the end at
+///   `b`.
+/// - Looking along the segment from `a` to `b` on screen, use `side` of `1`
+///   for left, `-1` for right or `0` for the centreline.
+/// - `half_width` is the nonnegative distance in pixels from the centreline to
+///   either edge.
+/// - `viewport_size` gives the viewport width and height in pixels. Each must
+///   be at least 1.
 ///
-/// For a triangle strip, the order start left, start right, end left, end right
-/// makes both triangles counter-clockwise on screen.
+/// For a triangle strip, use start left, start right, end left, end right.
+/// Both triangles then run counter-clockwise on screen.
 ///
-/// The segment is first cut to WebGPU's depth range, `0 <= z <= w`. Endpoints can
-/// therefore lie behind the camera, and both standard and reversed depth work,
-/// with or without a far plane. The rectangle can extend past the sides of the
-/// screen, where the GPU clips it as usual.
+/// The function clips the segment to WebGPU's depth range `0 <= z <= w`.
+/// Endpoints may lie behind the camera. Standard and reversed depth both work
+/// with or without a far plane. The GPU clips any part of the rectangle that
+/// extends beyond the sides of the screen.
 ///
-/// Each corner keeps the `z` and `w` of its point on the segment, so depth testing
-/// and perspective interpolation work as they do for the line itself. To
-/// interpolate a value given at the endpoints, compute
-/// `mix(value_a, value_b, corner.t)` for each corner and pass it to the fragment
-/// shader with the default interpolation.
+/// Each corner keeps its centreline point's `z` and `w` for depth testing and
+/// perspective interpolation. To interpolate endpoint values, pass
+/// `mix(value_a, value_b, corner.t)` from each corner to the fragment shader
+/// using the default interpolation.
 ///
-/// `w` is always positive when `valid` is true. Without a near plane, as when `z` is
-/// always zero, the visible part can reach the camera's own plane, where `w` is
-/// zero. A tiny positive `w` then takes its place. If `x` and `y` are also zero or
-/// nearly zero there, the segment passes through the camera itself, and the line
-/// can be drawn in the wrong direction.
+/// When `valid` is `true`, `w` is positive. Without a near plane, for example
+/// when `z` is always zero, the visible segment can reach the camera plane at
+/// `w = 0`. The function substitutes a tiny positive `w` there. If `x` and `y`
+/// are also zero or nearly zero, the line passes through or very near the
+/// camera and may point the wrong way.
 ///
-/// An end that was cut loses accuracy when both endpoints are far away compared
-/// with the `w` at the cut. For a cut end on screen, the error in `xy / w` can
-/// reach about 2^-22 times the endpoints' largest coordinate, divided by that `w`.
-/// For example, with endpoints 1000 units away and a near plane at 0.1, this is up
-/// to about 2 pixels in a viewport 1920 pixels wide. The error is much smaller when
-/// one endpoint is close to the cut. Splitting very long segments avoids it.
+/// Clipping loses accuracy when both endpoints are far away compared with `w`
+/// at the cut. For a clipped endpoint on screen, the error in `xy / w` can
+/// reach about 2^-22 times the largest absolute endpoint coordinate divided by
+/// `w` at the cut. With endpoints 1000 units away and a near plane at 0.1,
+/// that can mean about 2 pixels in a viewport 1920 pixels wide.
 ///
-/// This error also turns the line's direction. When the visible part is short on
-/// screen, the corners can therefore be off by more than the centreline is.
+/// This error can also change the direction, so a short projected segment can
+/// have larger errors at the corners than on the centreline. Split very long
+/// segments to keep one endpoint near the cut and reduce the error.
 ///
-/// `valid` is false in either of these cases:
+/// The result has `valid` set to `false` in either case below.
 ///
 /// - No part of the segment lies within the depth range.
-/// - The visible part projects to a single point, as when it points straight at
-///   the camera. A visible part also counts as a point if it is shorter than about
-///   2^-21 times its distance from the centre of the screen. For a point on screen,
-///   that is under a hundredth of a pixel in a viewport up to 16384 pixels wide.
+/// - The visible part projects to a point, for example when it points directly
+///   at the camera. Lengths below about 2^-21 times the distance from the
+///   screen centre also count as a point. On screen this is under a hundredth
+///   of a pixel for viewports up to 16384 pixels wide.
 ///
-/// The caller can ignore `valid` when drawing all four corners as one rectangle.
+/// You can ignore `valid` when drawing all four corners together as a
+/// rectangle.
 @must_use
 public fn stroke_segment_corner(a: vec4f, b: vec4f, at_end: bool, side: f32, half_width: f32, viewport_size: vec2f) -> StrokeCorner {
     let hidden = StrokeCorner(vec4f(2.0, 2.0, 0.0, 1.0), 0.0, false);
 
-    // Reject a segment that is wholly outside one plane. A visible point has
-    // `w >= z >= 0`, so also reject segments that never have a positive `w`.
+    // Reject segments wholly outside either plane. Visible points satisfy
+    // `w >= z >= 0` and projection requires some positive `w`.
     let a_inside = vec2f(a.z, a.w - a.z);
     let b_inside = vec2f(b.z, b.w - b.z);
     if any(max(a_inside, b_inside) < vec2f(0.0)) || max(a.w, b.w) <= 0.0 {
         return hidden;
     }
 
-    // Find the weights of `a` and `b` at each end of the visible part. From start to
-    // end, the weight of `a` must fall and the weight of `b` must rise. Near an
-    // endpoint, one of them can round to 1 at both ends, so either change will do.
+    // Across a visible segment, the weight of `a` falls and that of `b` rises.
+    // Accept either change because one weight may round to 1 at both ends.
     let start_weights = clipped_weights(a_inside, b_inside);
     let end_weights = clipped_weights(b_inside, a_inside).yx;
     if start_weights.x <= end_weights.x && start_weights.y >= end_weights.y {
         return hidden;
     }
 
-    // A crossing at the camera's plane can round to a `w` of zero or below. A tiny
-    // positive `w` stands for a point very far away in the same direction.
+    // At the camera plane, `w` can round to zero or below. A small positive
+    // value represents a distant point in the same direction.
     var start = a * start_weights.x + b * start_weights.y;
     var end = a * end_weights.x + b * end_weights.y;
     start.w = max(start.w, min_w);
     end.w = max(end.w, min_w);
 
-    // The projected segment is `end.xy / end.w - start.xy / start.w`. Multiplying
-    // by both `w` keeps its direction and avoids dividing by a tiny `w`.
+    // Multiply `end.xy / end.w - start.xy / start.w` by both positive `w`
+    // values to preserve direction without dividing by tiny values.
     let end_term = end.xy * start.w;
     let start_term = start.xy * end.w;
     let along = end_term - start_term;
@@ -313,8 +309,8 @@ public fn stroke_segment_corner(a: vec4f, b: vec4f, at_end: bool, side: f32, hal
         return hidden;
     }
 
-    // Turn the direction in pixels, then convert the offset back to clip space.
-    // Dividing by `reach` first keeps the squared length in range.
+    // Find the perpendicular in pixels, then convert the offset to clip space.
+    // Divide by `reach` first to keep the squared length in range.
     let normal = perp_2d(normalize(along / reach * viewport_size));
     let offset = normal * (side * half_width) * 2.0 / viewport_size;
 

@@ -1,7 +1,7 @@
 // Generated from src/shaders/draw/strip_coverage.test.wesl.j2. Do not edit.
-// Expected values are areas of rectangles, triangles and trapezoids cut from
-// the unit pixel, worked out by hand unless a comment says otherwise. `tol` is
-// the documented error bound, 2^-20.
+// Except for the table below, the expected areas come from measuring the
+// rectangles, triangles and trapezoids inside a unit pixel by hand. `tol` is
+// the documented error bound of 2^-20.
 
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
 import nibe_gpu::draw::coverage::strip_coverage;
@@ -26,9 +26,9 @@ const tol = 9.5367431640625e-7;
 const tiny = 8.673617379884035e-19;
 const huge = 1.152921504606847e18;
 
-// Expected areas come from clipping the pixel square as a polygon in exact
-// rational arithmetic (Python `fractions`) and taking the shoelace area. The
-// inputs are exact in `f32`.
+// To get the reference areas, clip the pixel square to both edges of the strip
+// and apply the shoelace formula to the remaining vertices. Python's
+// `fractions` module keeps both steps exact. All inputs are exact in `f32`.
 
 @expects(true)
 fn test_strip_coverage_clipped_polygon_1() -> bool {
@@ -110,9 +110,9 @@ fn test_strip_coverage_clipped_polygon_16() -> bool {
     return near(strip_coverage(-1.09375, vec2f(-3.390625, 0.078125), 1.125), 0.5092165899, tol);
 }
 
-// `half_width` is in the units of `value`: with a gradient of 2 per pixel, a
-// half width of 0.25 makes a line 0.25 pixels wide. The last line is centred
-// on the pixel's edge, so only half of it shows.
+// `half_width` uses the same units as `value`. At 2 units per pixel, a half
+// width of 0.25 gives a full width of 0.25 pixels. Only half of the last strip
+// lies inside the pixel because it runs along the pixel edge.
 @expects(vec4<bool>(true))
 fn test_strip_coverage_axis_aligned() -> vec4<bool> {
     return vec4(
@@ -123,8 +123,8 @@ fn test_strip_coverage_axis_aligned() -> vec4<bool> {
         );
 }
 
-// `abs(x + y) <= 0.5` leaves two corner triangles of area 0.125 uncovered.
-// Moved by 0.5, its far edge passes through a corner, and the near one through
+// `abs(x + y) <= 0.5` leaves two triangles uncovered, each of area 0.125.
+// Adding 0.5 to `x + y` puts one edge through a corner and the other through
 // the centre.
 @expects(vec2<bool>(true))
 fn test_strip_coverage_diagonal() -> vec2<bool> {
@@ -134,11 +134,11 @@ fn test_strip_coverage_diagonal() -> vec2<bool> {
         );
 }
 
-// Thin lines keep their proportions. Both lines have `half_width = 2^-30`.
-// The first crosses the pixel from side to side with a slope of 1/4, so its
-// area is `2 * half_width`. The second, `x + y = -0.5`, runs across a corner.
-// It is half as long as the diagonal of the pixel, so its area is
-// `half_width`. The bounds allow a relative error of 2^-20.
+// Divide coverage by `half_width` (2^-30) to check the proportions of very thin
+// strips. The first spans the pixel and shifts sideways by 1/4 pixel, giving an
+// area of `2 * half_width`. The other two cross opposite corners along half a
+// diagonal, each covering `half_width`. The checks allow at most 2^-20 relative
+// error.
 @expects(vec3<bool>(true))
 fn test_strip_coverage_thin() -> vec3<bool> {
     let half_width = 9.313225746154785e-10;
@@ -153,9 +153,9 @@ fn test_strip_coverage_thin() -> vec3<bool> {
         );
 }
 
-// The only visible edge is at `1000.25 + 0.75 * x = 1000`, so the line covers
-// `x <= -1/3`. Dividing 1000.25 by the gradient first would lose more than
-// `tol` here.
+// Only one edge crosses the pixel. Solving `1000.25 + 0.75 * x = 1000` gives
+// `x = -1/3`, so the strip covers the left sixth. Dividing 1000.25 by the
+// gradient first would lose more than `tol`.
 @expects(true)
 fn test_strip_coverage_wide() -> bool {
     return near(strip_coverage(1000.25, vec2f(0.75, 0.0), 1000.0), 0.1666666667, tol);
@@ -171,8 +171,8 @@ fn test_strip_coverage_inside_and_outside() -> vec4f {
         );
 }
 
-// Centre lines through the middle, across a corner, through a corner of the
-// pixel and along its side.
+// A strip of zero width covers no area, even through the centre, across a
+// corner, through a corner or along a side.
 @expects(vec4f(0.0))
 fn test_strip_coverage_zero_width() -> vec4f {
     return vec4f(

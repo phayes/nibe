@@ -1,6 +1,6 @@
 // Generated from src/shaders/draw/segment_area_contribution.test.wesl.j2. Do not edit.
-// Expected values are signed areas worked out by hand unless a comment says
-// otherwise. `tol` is the documented error bound, 2^-20, for x from -1 to 1.
+// Unless stated otherwise, the expected values are signed areas calculated by
+// hand. For x between -1 and 1, `tol` is the documented error bound of 2^-20.
 
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
 import nibe_gpu::draw::coverage::segment_area_contribution;
@@ -21,10 +21,11 @@ fn near(value: f32, expected: f32, tolerance: f32) -> bool {
 
 const tol = 9.5367431640625e-7;
 
-// Expected areas come from clipping the region between the edge and a vertical
-// line left of the pixel, in exact rational arithmetic (Python `fractions`),
-// and taking the shoelace area. The inputs are exact in `f32`. Endpoints reach
-// 2 pixels from the centre, which doubles the error bound.
+// For the reference areas, clip the region between the edge and a vertical line
+// left of the pixel to the pixel square. Apply the shoelace formula to the
+// remaining vertices. Python's `fractions` module keeps both steps exact. The
+// inputs are exact in `f32`. Endpoints up to 2 pixels from the centre double
+// the error bound.
 
 @expects(true)
 fn test_segment_area_contribution_clipped_polygon_1() -> bool {
@@ -181,8 +182,8 @@ fn test_segment_area_contribution_vertical() -> vec4<bool> {
         );
 }
 
-// Edges to the right still count the full width of the rows they span. Edges to
-// the left, above, below and along a row count nothing.
+// An edge to the right contributes the full pixel width for every row it spans.
+// Edges to the left, above or below contribute nothing, as do horizontal edges.
 @expects(array<f32, 7>(1.0, -0.5, 0.0, 0.0, 0.0, 0.0, 0.0))
 fn test_segment_area_contribution_outside_pixel() -> array<f32, 7> {
     return array<f32, 7>(
@@ -205,9 +206,9 @@ fn test_segment_area_contribution_nearly_vertical() -> bool {
     return near(area * 4194304.0, 1.0, tol);
 }
 
-// The line `y = x + 0.25`, between points 1000 pixels away. The area to its
-// left is a right triangle with legs of 0.75. The error bound grows with the
-// distance.
+// The line `y = x + 0.25` leaves a right triangle with legs of length 0.75 on
+// its left. Both endpoints are about 1000 pixels away, so the error bound grows
+// with that distance.
 @expects(vec2<bool>(true))
 fn test_segment_area_contribution_long() -> vec2<bool> {
     let a = vec2f(-1000.0, -999.75);
@@ -218,9 +219,9 @@ fn test_segment_area_contribution_long() -> vec2<bool> {
         );
 }
 
-// One endpoint is far away and the other in or beside the pixel, so the error
-// bound doesn't grow. Measuring from the far endpoint would be off by about 1e-5.
-// The expected areas come from the same exact clipping as the table above.
+// One endpoint is close to the pixel, so the usual tolerance still applies.
+// Measuring from the distant endpoint could introduce an error of about 1e-5.
+// The expected areas use the same exact clipping as the table above.
 @expects(vec4<bool>(true))
 fn test_segment_area_contribution_long_with_near_end() -> vec4<bool> {
     let far = vec2f(-701.3125, -1003.6875);
@@ -232,9 +233,9 @@ fn test_segment_area_contribution_long_with_near_end() -> vec4<bool> {
         );
 }
 
-// These edges stay left of the pixel but reach so far away that finding their
-// position in the pixel's rows by interpolation can be off by several pixels.
-// The last two end just below the rows, at the largest `f32` below -0.5.
+// All three edges stay to the left, so they contribute zero. Interpolating from
+// so far away can misplace an edge by several pixels. The last two start just
+// below the pixel at the largest `f32` less than -0.5.
 @expects(vec3f(0.0))
 fn test_segment_area_contribution_long_to_the_left() -> vec3f {
     return vec3f(
@@ -255,9 +256,9 @@ fn triangle_area(a: vec2f, b: vec2f, c: vec2f) -> f32 {
         + segment_area_contribution(c, a);
 }
 
-// A small triangle inside the pixel gives half its base times its height. A
-// large one around the pixel gives 1. Reversing the corners changes the sign.
-// Three edges can add three errors.
+// The small triangle covers `0.625 * 0.5 / 2 = 0.15625`. Reversing its corners
+// reverses the sign. The large triangle covers the whole pixel and the shifted
+// triangle misses it. Each tolerance allows for errors from all three edges.
 @expects(vec4<bool>(true))
 fn test_segment_area_contribution_closed_triangle() -> vec4<bool> {
     let a = vec2f(-0.25, -0.375);
@@ -279,11 +280,11 @@ fn test_segment_area_contribution_closed_triangle() -> vec4<bool> {
         );
 }
 
-// Splits a triangle over a grid of 8 by 8 pixels. No pixel may hold less than
-// nothing or more than a full pixel, and the parts must add up to the area of
-// the whole triangle: `0.5 * (6.5 * 5.25 - 2.25 * 0.75) = 16.21875`. The
-// tolerance is far below the area of one pixel, but allows for the errors of 192
-// edges.
+// Across the 8 by 8 grid, each pixel's coverage should lie between 0 and 1. The
+// sum should equal the triangle's area,
+// `0.5 * (6.5 * 5.25 - 2.25 * 0.75) = 16.21875`. The tolerance of 0.001 allows
+// for rounding in 192 edge contributions while remaining much smaller than one
+// pixel.
 @expects(vec3<bool>(true))
 fn test_segment_area_contribution_pixel_grid() -> vec3<bool> {
     var total = 0.0;

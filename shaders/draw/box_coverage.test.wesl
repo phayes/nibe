@@ -1,12 +1,13 @@
 // Generated from src/shaders/draw/box_coverage.test.wesl.j2. Do not edit.
-// Expected values are products of side lengths worked out by hand. The inputs
-// and results are exact in `f32`.
+// The expected area is the width of the box inside the pixel times its height
+// inside the pixel. These hand calculations and their inputs are exact in
+// `f32`.
 
 import nibe_gpu::draw::coverage::box_coverage;
 import nibe_gpu::geom::box::{Box_2d_f32, box_empty_2d_f32};
 
-// Each box reaches past a different corner of the pixel, and its two visible
-// sides differ.
+// Each box covers a different corner of the pixel. The covered rectangle has
+// unequal sides.
 @expects(vec4f(0.375, 0.375, 0.09375, 0.65625))
 fn test_box_coverage_corners() -> vec4f {
     return vec4f(
@@ -17,8 +18,8 @@ fn test_box_coverage_corners() -> vec4f {
         );
 }
 
-// A box inside the pixel gives its own area, a box around it gives 1, and boxes
-// that pass or only touch the pixel give 0.
+// A box entirely inside the pixel covers its own area. A box containing the
+// pixel covers 1. A box that misses the pixel or just touches it covers 0.
 @expects(vec4f(0.125, 1.0, 0.0, 0.0))
 fn test_box_coverage_inside_around_outside() -> vec4f {
     return vec4f(
@@ -29,8 +30,8 @@ fn test_box_coverage_inside_around_outside() -> vec4f {
         );
 }
 
-// The pixel is up and to the left of the last box, so a missing clamp on both
-// axes would give a positive area.
+// Both boxes miss the pixel on both axes. Multiplying two negative overlaps
+// would incorrectly give a positive area.
 @expects(vec2f(0.0))
 fn test_box_coverage_outside_on_both_axes() -> vec2f {
     return vec2f(
@@ -39,7 +40,7 @@ fn test_box_coverage_outside_on_both_axes() -> vec2f {
         );
 }
 
-// A box is empty when `low` is above `high` on either axis or on both.
+// A box is empty if `low` exceeds `high` on either axis.
 @expects(vec4f(0.0))
 fn test_box_coverage_empty() -> vec4f {
     return vec4f(
@@ -50,8 +51,8 @@ fn test_box_coverage_empty() -> vec4f {
         );
 }
 
-// Thin boxes give their true area, and boxes without a width give 0. The thin
-// sides are 2^-30, and the second box is a quarter of a pixel long.
+// The first two boxes are 2^-30 pixels thick. One spans the pixel and the other
+// spans a quarter of it. Only the box with zero width has zero area.
 @expects(vec3f(9.313225746154785e-10, 2.3283064365386963e-10, 0.0))
 fn test_box_coverage_thin() -> vec3f {
     return vec3f(

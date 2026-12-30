@@ -51,8 +51,9 @@ const max_column_overlap = 2.9802322387695312e-8;
 // error, so they do not define a direction.
 const min_direction_squared = 5.684341886080802e-14;
 
-// Returns a power of two that scales `largest` into [1, 2), and its reciprocal.
-// Scaling by powers of two is exact. A zero `largest` gives finite factors.
+// Returns a power of two in `x` and its reciprocal in `y`. Multiplying a
+// supported positive `largest` by `x` puts it in [1, 2) without rounding. Both
+// factors stay finite even when `largest` is zero.
 fn unit_scale(largest: f32) -> vec2f {
     let exponent = clamp(bitcast<u32>(largest) & 0x7f800000u, 0x00800000u, 0x7e800000u);
     return vec2f(bitcast<f32>(0x7f000000u - exponent), bitcast<f32>(exponent));

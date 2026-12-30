@@ -1,7 +1,7 @@
 // Generated from src/shaders/draw/half_plane_coverage.test.wesl.j2. Do not edit.
-// Expected values are areas of triangles and trapezoids cut from the unit
-// pixel, worked out by hand unless a comment says otherwise. `tol` is the
-// documented error bound, 2^-20.
+// Coverage is the area of the unit pixel on the covered side of the line.
+// Except for the table below, the expected areas come from measuring triangles
+// and trapezoids by hand. `tol` is the documented error bound of 2^-20.
 
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
 import nibe_gpu::draw::coverage::half_plane_coverage;
@@ -26,9 +26,9 @@ const tol = 9.5367431640625e-7;
 const tiny = 8.673617379884035e-19;
 const huge = 1.152921504606847e18;
 
-// Expected areas come from clipping the pixel square as a polygon in exact
-// rational arithmetic (Python `fractions`) and taking the shoelace area. The
-// inputs are exact in `f32`.
+// To get the reference areas, clip the pixel square to the half-plane and apply
+// the shoelace formula to the remaining vertices. Python's `fractions` module
+// keeps both steps exact. All inputs are exact in `f32`.
 
 @expects(true)
 fn test_half_plane_coverage_clipped_polygon_1() -> bool {
@@ -110,8 +110,8 @@ fn test_half_plane_coverage_clipped_polygon_16() -> bool {
     return near(half_plane_coverage(-0.3125, vec2f(-0.828125, 0.3125)), 0.8715801887, tol);
 }
 
-// The covered side is the one where the function is negative. For `x + 0.25`
-// that is `x <= -0.25`, a quarter of the pixel.
+// The half-plane covers points where the value is zero or negative. For
+// `x + 0.25`, that means `x <= -0.25`, the left quarter of the pixel.
 @expects(vec4<bool>(true))
 fn test_half_plane_coverage_axis_aligned() -> vec4<bool> {
     return vec4(
@@ -122,8 +122,9 @@ fn test_half_plane_coverage_axis_aligned() -> vec4<bool> {
         );
 }
 
-// `x + y <= -0.5` cuts off a corner triangle with legs of 0.5, area 0.125,
-// whichever corner the gradient points away from.
+// The line `x + y = -0.5` cuts off a triangle with two legs of length 0.5.
+// Changing the signs of the gradient moves it to another corner without
+// changing its area of 0.125.
 @expects(vec4<bool>(true))
 fn test_half_plane_coverage_every_corner() -> vec4<bool> {
     return vec4(
@@ -134,8 +135,9 @@ fn test_half_plane_coverage_every_corner() -> vec4<bool> {
         );
 }
 
-// Beyond the farthest corner the result is exact. For the gradient `(3, 4)`
-// that corner is at a value of 3.5.
+// For a gradient of `(3, 4)`, the value changes by at most
+// `0.5 * (3 + 4) = 3.5` from the centre to a corner. Beyond that, coverage is
+// exactly 0 or 1.
 @expects(vec4f(0.0, 1.0, 0.0, 1.0))
 fn test_half_plane_coverage_outside_pixel() -> vec4f {
     return vec4f(
@@ -156,8 +158,8 @@ fn test_half_plane_coverage_zero_gradient() -> vec4f {
         );
 }
 
-// A slight tilt barely changes the area of an axis-aligned edge, even when the
-// tilt is too small to register against the larger component.
+// A slight tilt should barely change coverage, even if adding the smaller
+// gradient component to the larger one rounds away the difference.
 @expects(vec4<bool>(true))
 fn test_half_plane_coverage_nearly_axis_aligned() -> vec4<bool> {
     return vec4(
@@ -168,7 +170,8 @@ fn test_half_plane_coverage_nearly_axis_aligned() -> vec4<bool> {
         );
 }
 
-// The same corner triangle at the ends of the supported range.
+// Scaling both the value and the gradient to either limit should leave the same
+// corner triangle.
 @expects(vec2<bool>(true))
 fn test_half_plane_coverage_scale() -> vec2<bool> {
     return vec2(

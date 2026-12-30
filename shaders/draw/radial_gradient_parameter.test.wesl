@@ -1,10 +1,11 @@
 // Generated from src/shaders/draw/radial_gradient_parameter.test.wesl.j2. Do not edit.
-// Expected values are worked out by hand. Most points are built to lie on the
-// circle at a chosen `t`: its centre plus its radius times a unit vector `n`,
-// such as (0.6, 0.8). When two circles pass through the point, `n` is chosen so
-// that `t` is the larger. The point is then at the trailing side of the circle,
-// where the circle moves away from it: `dot(n, centre1 - centre0)` is less than
-// `radius0 - radius1`.
+// To work out most expected values by hand, choose `t` first. Place the point
+// on that circle at `centre + radius * n`, where `n` is a unit direction such
+// as `(0.6, 0.8)`.
+//
+// If two circles reach the point, the gradient uses the larger `t`. Choose the
+// trailing side, where the circle moves away from the point as `t` increases.
+// Here `dot(n, centre1 - centre0) < radius0 - radius1`.
 import nibe_gpu::draw::gradient::{RadialGradientParameter, radial_gradient_parameter};
 import nibe_gpu::geom::segment::segment_closest_parameter_2d;
 import nibe_gpu::math::complex::complex_arg;
@@ -13,11 +14,11 @@ import nibe_gpu::math::float::comparison::{approx_eq_abs_f32, approx_eq_abs_vec4
 import nibe_gpu::math::vector::distance_squared_vec2f;
 import nibe_gpu::sampling::texel::repeat_uv_1d;
 
-// About 2^-20, a few rounding steps for points where `t` changes slowly.
+// About 2^-20 allows for a few rounding steps where `t` changes slowly.
 const tol = 0.000001;
 
-// Whether the gradient reaches the point at `t`, within `tol` or a relative
-// `tol` for larger values.
+// Check that the point lies on a valid circle at the expected `t`. Use `tol` as
+// an absolute tolerance near zero and a relative tolerance for larger values.
 fn at(result: RadialGradientParameter, t: f32) -> bool {
     return result.valid && approx_eq_f32(result.t, t, tol, tol);
 }
@@ -26,7 +27,8 @@ fn rejected(result: RadialGradientParameter) -> bool {
     return !result.valid && result.t == 0.0;
 }
 
-// One circle inside the other. The circle at `t` has centre (2t, t) and radius 1 + 4t.
+// One circle contains the other. At `t`, the centre is `(2t, t)` and the radius
+// is `1 + 4t`.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_contained() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -39,7 +41,7 @@ fn test_radial_gradient_contained() -> vec4<bool> {
         );
 }
 
-// The same circles in the opposite order.
+// Swapping the circles changes each expected parameter from `t` to `1 - t`.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_contained_shrinking() -> vec4<bool> {
     let c0 = vec2f(2.0, 1.0);
@@ -52,8 +54,9 @@ fn test_radial_gradient_contained_shrinking() -> vec4<bool> {
         );
 }
 
-// Points at distance 5 and 0 from the shared centre. The radius reaches zero at
-// `t = -0.5` when it grows, and at `t = 1.5` when it shrinks.
+// With a shared centre, the radius must equal the point's distance from it,
+// either 5 or 0. The growing radius reaches zero at `t = -0.5` and the
+// shrinking radius at `t = 1.5`.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_concentric() -> vec4<bool> {
     let c = vec2f(3.0, -2.0);
@@ -65,8 +68,9 @@ fn test_radial_gradient_concentric() -> vec4<bool> {
         );
 }
 
-// A strip of half-width 5 along the x axis, with `n` = (-0.6, 0.8), and points
-// just inside and outside its edge.
+// A circle of radius 5 moving along the x axis sweeps out a strip. The first
+// two points use directions `(-0.6, ±0.8)`. The last two lie just inside and
+// just outside the edge at `y = 5`.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_equal_radii() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -79,9 +83,10 @@ fn test_radial_gradient_equal_radii() -> vec4<bool> {
         );
 }
 
-// A cone along the x axis. The circle at `t` has centre (10t, 0), radius
-// 1 + 2t and `n` = (-0.6, 0.8). At x = 5 the cone's half-height is
-// 2 / sqrt(0.96) = 2.0412.
+// The growing circle sweeps out a cone. Its centre is `(10t, 0)` and its radius
+// is `1 + 2t`. The first two points use `n = (-0.6, 0.8)`. The last two
+// straddle the upper edge at `x = 5`, where the height above the axis is
+// `2 / sqrt(0.96)`, about 2.0412.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_cone_growing() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -94,7 +99,8 @@ fn test_radial_gradient_cone_growing() -> vec4<bool> {
         );
 }
 
-// The radius shrinks from 3 to 1 instead: it is 3 - 2t.
+// The radius now shrinks from 3 to 1 as `3 - 2t`. At `x = 5` the cone has the
+// same height as before.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_cone_shrinking() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -107,8 +113,8 @@ fn test_radial_gradient_cone_shrinking() -> vec4<bool> {
         );
 }
 
-// The tips of the two cones above are at x = -5 and x = 15. Past the tip, only
-// circles of negative radius pass through a point.
+// The growing cone starts at `x = -5` and the shrinking cone ends at `x = 15`.
+// Reaching these points beyond the tips would require a negative radius.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_behind_cone_tip() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -121,8 +127,8 @@ fn test_radial_gradient_behind_cone_tip() -> vec4<bool> {
         );
 }
 
-// Centres 5 apart and radii that differ by 5, so the circles touch at (-3, -4).
-// The circle at `t` has centre (3t, 4t) and radius 5 + 5t.
+// The centres are 5 units apart and the radii differ by 5, so the circles touch
+// at `(-3, -4)`. At `t`, the centre is `(3t, 4t)` and the radius is `5 + 5t`.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_tangent() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -135,9 +141,10 @@ fn test_radial_gradient_tangent() -> vec4<bool> {
         );
 }
 
-// The touching point (0, 0) of a zero-radius circle and another point of the
-// tangent line there, then points past the line for both orders of the circles
-// above.
+// The gradient excludes the tangent line and the region beyond it. First check
+// the contact point `(0, 0)` of a zero-radius circle and another point on its
+// tangent. Then check a point beyond the previous pair's tangent in both circle
+// orders.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_beyond_tangent_line() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -150,11 +157,12 @@ fn test_radial_gradient_beyond_tangent_line() -> vec4<bool> {
         );
 }
 
-// Circles meant to touch, whose decimal coordinates and radii are not exact in
-// `f32`, so the stored pairs miss tangency slightly. Subtracting the centres
-// rounds again and can even change which side of tangency a pair is on. The
-// circle at `t` has radius 0.1 + 0.5t; its centre starts at (0.1, 0.2) and moves
-// by 0.5t along (0.6, 0.8), then along (0.8, 0.6).
+// In exact arithmetic these circles touch. Rounding the decimal inputs to `f32`
+// moves them slightly apart or together. Subtracting the centres can even
+// reverse that change.
+//
+// From `(0.1, 0.2)`, the centre moves `0.5t` along `(0.6, 0.8)` in one pair and
+// `(0.8, 0.6)` in the other. The radius grows as `0.1 + 0.5t`.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_rounded_tangent() -> vec4<bool> {
     let c0 = vec2f(0.1, 0.2);
@@ -168,11 +176,13 @@ fn test_radial_gradient_rounded_tangent() -> vec4<bool> {
         );
 }
 
-// Circles of radius 0 at the origin and `growth` at (1, 0), just off tangency.
-// The circle at `t` crosses the x axis at `t (1 + growth)` and `t (1 - growth)`.
-// So (1, 0) is on the circle at about 0.5. If `growth` is below 1, neither circle
-// contains the other, and it is also on the one at `1 / (1 - growth)`. A pair
-// within 2^-21 of tangency has only the first, and one farther off has both.
+// The centre moves from the origin to `(1, 0)` as the radius grows from 0 to
+// `growth`. The circle crosses the x axis at `t * (1 ± growth)`, so it reaches
+// `(1, 0)` at about `t = 0.5`.
+//
+// For `growth < 1`, a second solution exists at `1 / (1 - growth)`. Within
+// about 2^-21 of tangency the gradient keeps only the first solution. Farther
+// below 1 it picks the larger one, 524288 here.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_tangent_threshold() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -185,28 +195,29 @@ fn test_radial_gradient_tangent_threshold() -> vec4<bool> {
     return vec4(
             at(radial_gradient_parameter(c1, c0, 0.0, c1, within), 0.5),
             far.valid && approx_eq_f32(far.t, 524288.0, 0.0, 0.00001),
-            // In the opposite order, 0.5 is the largest `t` of the exterior pair.
+            // Reversing the exterior pair makes the solution near 0.5 the larger
+            // one.
             at(radial_gradient_parameter(c1, c1, exterior, c0, 0.0), 0.5),
             at(radial_gradient_parameter(c1, c0, 0.0, c1, contained), 0.5),
         );
 }
 
-// Whether the result is `t`, and the radius there is below zero by no more than
-// the documented 2^-19 of the largest distance or radius, times `|t|` beyond the
-// ends. Here that size is the larger radius. The exact radius is positive, but
-// rounding in this check can make it zero.
+// Check both `t` and the radius it gives. The exact radius is positive but may
+// round to zero. The documented allowance below zero is 2^-19 times the largest
+// distance or radius, here the larger radius. Scale it by `abs(t)` when that
+// exceeds 1.
 fn at_real_circle(result: RadialGradientParameter, t: f32, radius0: f32, radius1: f32) -> bool {
     let allowance = 0.0000019073486328125 * max(radius0, radius1) * max(1.0, abs(t));
     return at(result, t) && radius0 + result.t * (radius1 - radius0) >= -allowance;
 }
 
-// Points beside the tip, where the circles have almost no radius. Seen from
-// either circle, the point and the tip are nearly the same distance away.
+// Near the tip, the radius is tiny. From either centre, the point and the tip
+// are almost equally far away.
 //
-// The first pair is within 2^-22 of touching at (-1, 0). As if touching, the
-// right edge of the circle at `t` is `1 + 2t`, which is the point's x at
-// `t = -1 + 2^-13`. In the second pair the right edge is `4098 + 8197t`, so
-// `t = -8195 / 8197`.
+// The first pair is within 2^-22 of touching at `(-1, 0)`. Treating it as
+// tangent puts the right edge at `1 + 2t`, which reaches `p` at
+// `t = -1 + 2^-13`. The second pair's right edge is at `4098 + 8197t`, so it
+// reaches `q` at `t = -8195 / 8197`.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_beside_contact_point() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -242,9 +253,9 @@ fn test_radial_gradient_beside_contact_point() -> vec4<bool> {
         );
 }
 
-// A cone with its tip at (0, 0), whose edges are the lines y = ±0.75x. The circle
-// at `t` has centre (5 + 5t, 0) and radius 3 + 3t. Its trailing edge on the x axis
-// is 2 + 2t. In the opposite order, that edge is 16 - 8t.
+// The cone has its tip at the origin and edges `y = ±0.75x`. The circle has
+// centre `(5 + 5t, 0)` and radius `3 + 3t`. The trailing edge crosses the x
+// axis at `2 + 2t`, or `16 - 8t` when the circles swap places.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_steep_cone() -> vec4<bool> {
     let c0 = vec2f(5.0, 0.0);
@@ -257,17 +268,17 @@ fn test_radial_gradient_steep_cone() -> vec4<bool> {
         );
 }
 
-// A focal point 2^-10 inside the rim of the unit circle. Between the focal point
-// and the near rim, `t` goes from 0 to 1 over that distance, so rounding moves it
-// by about 2^-14.
+// The focus is only 2^-10 inside the unit circle. Towards the nearest rim, `t`
+// rises from 0 to 1 over that short distance. Rounding can shift `t` by about
+// 2^-14, so the midpoint check allows 0.0001.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_focal_near_rim() -> vec4<bool> {
     let focal = vec2f(0.9990234375, 0.0);
     let crowded = radial_gradient_parameter(vec2f(0.99951171875, 0.0), focal, 0.0, vec2f(0.0), 1.0);
     return vec4(
             crowded.valid && approx_eq_abs_f32(crowded.t, 0.5, 0.0001),
-            // Away from the near rim, `t` stays accurate however close the focal point
-            // is: here 2^-16 inside, with `n` = (0.6, 0.8).
+            // Away from the near rim, the usual tolerance still applies with the
+            // focus just 2^-16 inside and `n = (0.6, 0.8)`.
             at(
                 radial_gradient_parameter(
                     vec2f(0.79999237060546875, 0.4),
@@ -284,9 +295,10 @@ fn test_radial_gradient_focal_near_rim() -> vec4<bool> {
         );
 }
 
-// A strip of half-width 1 far from its circles, and a cone of half-height 0.5 at
-// x = 500. The width is tiny compared with the distance along the axis, so a
-// discriminant from `b² - a c` would accept points about 10% outside the edge.
+// The strip has half width 1 and the cone reaches about 0.5 above the axis at
+// `x = 500`. Both are narrow compared with the distance along the axis.
+// Subtracting nearly equal terms in `b² - a * c` could admit points about 10%
+// beyond the edge.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_thin_strip_and_cone() -> vec4<bool> {
     let c0 = vec2f(0.0);
@@ -300,9 +312,10 @@ fn test_radial_gradient_thin_strip_and_cone() -> vec4<bool> {
         );
 }
 
-// Points beside a circle of radius 2^-14, whose partner is 5000 away. They lie
-// across the axis at 0.5 and 1.5 radii from the centre. Subtracting the far
-// centre would round both onto the axis.
+// The small circle has radius 2^-14 and the other centre is 5000 units away.
+// The points lie half a radius and one and a half radii from the small centre,
+// perpendicular to the line of centres. Measuring from the far centre would
+// round both points onto that line.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_beside_small_circle() -> vec4<bool> {
     let small = 0.00006103515625;
@@ -317,8 +330,9 @@ fn test_radial_gradient_beside_small_circle() -> vec4<bool> {
         );
 }
 
-// The growing cone at 2^56 and 2^-56 times its size, then a point 2^60 away from
-// unit circles and one 2^-60 away from the centre.
+// Scaling the growing cone by 2^56 or 2^-56 should preserve `t`. For a radius
+// that grows from 0 to 1 around a fixed centre, `t` equals the distance from
+// that centre, even at 2^60 and 2^-60.
 @expects(vec4<bool>(true))
 fn test_radial_gradient_extreme_scales() -> vec4<bool> {
     let large = 72057594037927936.0;
@@ -367,15 +381,15 @@ fn test_radial_gradient_extreme_scales() -> vec4<bool> {
 fn test_radial_gradient_same_circle_twice() -> vec3<bool> {
     let c = vec2f(3.0, 4.0);
     return vec3(
-            // On the circle, and off it.
+            // Identical circles give no unique `t`, even on the circumference.
             rejected(radial_gradient_parameter(vec2f(0.0), c, 5.0, c, 5.0)),
             rejected(radial_gradient_parameter(vec2f(1.0, 1.0), c, 5.0, c, 5.0)),
             rejected(radial_gradient_parameter(c, c, 0.0, c, 0.0)),
         );
 }
 
-// Every circle has zero radius, so canvas paints nothing, even on the line
-// through the centres.
+// With both radii zero, the gradient paints nothing, even on the line through
+// the centres.
 @expects(vec2<bool>(true))
 fn test_radial_gradient_zero_radii() -> vec2<bool> {
     let c0 = vec2f(1.0, 2.0);
@@ -410,7 +424,8 @@ fn conic_parameter(point: vec2f, centre: vec2f) -> f32 {
     return repeat_uv_1d(complex_arg(point - centre) * frac_1_tau);
 }
 
-// The highlight, halfway to the rim at (85, 80) + 42.5 n, and outside the ball.
+// Check the highlight, the midpoint colour at `(85, 80) + 42.5 * (0.6, 0.8)`
+// and the rim colour beyond the ball.
 @expects(vec3<bool>(true))
 fn test_module_example_ball() -> vec3<bool> {
     return vec3(
@@ -424,7 +439,8 @@ fn test_module_example_ball() -> vec3<bool> {
         );
 }
 
-// A point beside the line, a quarter of the way along it, and one past its end.
+// The first point projects a quarter of the way along the segment. The second
+// projects past its end, where clamping changes 1.5 to 1.
 @expects(vec4<bool>(true))
 fn test_module_example_linear() -> vec4<bool> {
     let start = vec2f(1.0, 1.0);
@@ -437,8 +453,8 @@ fn test_module_example_linear() -> vec4<bool> {
         );
 }
 
-// An eighth, a quarter, half and three quarters of a turn. `complex_arg` is
-// within 2.5e-4 radians, or 4e-5 turns.
+// The directions span an eighth, a quarter, half and three quarters of a turn.
+// The error bound for `complex_arg` is 2.5e-4 radians, about 4e-5 turns.
 @expects(vec4<bool>(true))
 fn test_module_example_conic() -> vec4<bool> {
     let centre = vec2f(2.0, 3.0);

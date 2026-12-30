@@ -24,8 +24,8 @@ fragment shaders. Elsewhere, or where the scale is known in advance,
 pass a width to the other variants: for example, the size of one pixel
 in distance units.
 
-To get the exact area of a pixel that a straight edge, line, box or
-polygon covers, use `draw::coverage` instead.
+Use `draw::coverage` to measure the exact fraction of a pixel covered by a
+straight edge, line, axis-aligned box or polygon.
 
 This fragment shader draws a disc with a darker outline:
 
@@ -2848,7 +2848,8 @@ Most shapes are centred on the origin and aligned with the axes.
 - The square pyramid stands on the origin with its apex on the +y axis.
 - The capsule, round cone, oriented box and oriented cylinder take endpoints
   `a` and `b` in the same frame as `point`.
-- The triangle takes its three corners in the same frame as `point`.
+- Give all three corners of [`sdf_triangle`](sdf.md#sdf-primitives--fn-sdf_triangle) in the same coordinate system
+  as `point`.
 
 
 <h3 id="sdf-primitives-place-a-shape">Place a shape</h3>
@@ -2884,7 +2885,7 @@ large compared with the small distance being measured.
 
 ### sdf_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L83" title="View the first implementation of sdf_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L84" title="View the first implementation of sdf_box on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an axis-aligned box.
 `half_extents` gives the distance from its centre at the origin to each
@@ -2899,7 +2900,7 @@ makes the box flat, with no interior and no negative distances.
 
 #### `nibe_gpu::sdf::primitives::sdf_box_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L83" title="View sdf_box_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L84" title="View sdf_box_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2912,7 +2913,7 @@ public fn sdf_box_2d(point: vec2f, half_extents: vec2f) -> f32
 
 #### `nibe_gpu::sdf::primitives::sdf_box_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L214" title="View sdf_box_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L215" title="View sdf_box_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2927,7 +2928,7 @@ public fn sdf_box_3d(point: vec3f, half_extents: vec3f) -> f32
 
 ### sdf_box_frame
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L634" title="View the first implementation of sdf_box_frame on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L635" title="View the first implementation of sdf_box_frame on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to the frame of a box: its
 twelve edges, each a solid bar with a square cross-section, and no
@@ -2960,7 +2961,7 @@ The result is exact outside the frame and a bound inside it:
 
 #### `nibe_gpu::sdf::primitives::sdf_box_frame`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L634" title="View sdf_box_frame on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L635" title="View sdf_box_frame on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -2975,7 +2976,7 @@ public fn sdf_box_frame(point: vec3f, half_extents: vec3f, half_thickness: f32) 
 
 ### sdf_capped_cone
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L464" title="View the first implementation of sdf_capped_cone on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L465" title="View the first implementation of sdf_capped_cone on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cone with flat ends,
 cut off at both ends. It is centred on the origin with its axis along y.
@@ -2999,7 +3000,7 @@ For rounded ends, use [`sdf_round_cone_3d`](sdf.md#sdf-primitives--fn-sdf_round_
 
 #### `nibe_gpu::sdf::primitives::sdf_capped_cone`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L464" title="View sdf_capped_cone on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L465" title="View sdf_capped_cone on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3014,7 +3015,7 @@ public fn sdf_capped_cone(point: vec3f, bottom_radius: f32, top_radius: f32, hal
 
 ### sdf_capped_cylinder
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L384" title="View the first implementation of sdf_capped_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L385" title="View the first implementation of sdf_capped_cylinder on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cylinder with flat ends.
 The cylinder is centred on the origin with its axis along y.
@@ -3029,7 +3030,7 @@ full height is twice `half_height`. Both parameters must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_capped_cylinder`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L384" title="View sdf_capped_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L385" title="View sdf_capped_cylinder on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3044,7 +3045,7 @@ public fn sdf_capped_cylinder(point: vec3f, radius: f32, half_height: f32) -> f3
 
 ### sdf_capped_torus
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L358" title="View the first implementation of sdf_capped_torus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L359" title="View the first implementation of sdf_capped_torus on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a capped torus: part of a
 torus, cut off with rounded ends. It is centred on the origin with its
@@ -3072,7 +3073,7 @@ otherwise it is a bound.
 
 #### `nibe_gpu::sdf::primitives::sdf_capped_torus`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L358" title="View sdf_capped_torus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L359" title="View sdf_capped_torus on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3087,7 +3088,7 @@ public fn sdf_capped_torus(point: vec3f, major_radius: f32, minor_radius: f32, h
 
 ### sdf_capsule
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L134" title="View the first implementation of sdf_capsule on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L135" title="View the first implementation of sdf_capsule on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a capsule, a segment with
 rounded ends. The capsule contains all points within `radius` of the
@@ -3102,7 +3103,7 @@ segment, with no negative results.
 
 #### `nibe_gpu::sdf::primitives::sdf_capsule_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L134" title="View sdf_capsule_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L135" title="View sdf_capsule_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3118,7 +3119,7 @@ the result is the distance to a circle of `radius` centred on `a`.
 
 #### `nibe_gpu::sdf::primitives::sdf_capsule_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L262" title="View sdf_capsule_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L263" title="View sdf_capsule_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3136,7 +3137,7 @@ the result is the distance to a sphere of `radius` centred on `a`.
 
 ### sdf_circle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L70" title="View the first implementation of sdf_circle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L71" title="View the first implementation of sdf_circle on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a circle with the given
 `radius`, centred on the origin.
@@ -3151,7 +3152,7 @@ is positive everywhere and is not a distance to a shape.
 
 #### `nibe_gpu::sdf::primitives::sdf_circle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L70" title="View sdf_circle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L71" title="View sdf_circle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3166,7 +3167,7 @@ public fn sdf_circle(point: vec2f, radius: f32) -> f32
 
 ### sdf_ellipse
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L718" title="View the first implementation of sdf_ellipse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L719" title="View the first implementation of sdf_ellipse on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an ellipse centred on the
 origin and aligned with the axes. `radii` gives the distance from the
@@ -3192,7 +3193,7 @@ For the matching 3D shape, use [`sdf_spheroid`](sdf.md#sdf-primitives--fn-sdf_sp
 
 #### `nibe_gpu::sdf::primitives::sdf_ellipse`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L718" title="View sdf_ellipse on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L719" title="View sdf_ellipse on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3207,7 +3208,7 @@ public fn sdf_ellipse(point: vec2f, radii: vec2f) -> f32
 
 ### sdf_ellipsoid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L684" title="View the first implementation of sdf_ellipsoid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L685" title="View the first implementation of sdf_ellipsoid on GitHub">Source</a></p>
 
 Returns a signed distance bound from `point` to an ellipsoid centred on
 the origin and aligned with the axes. `radii` gives the distance from
@@ -3242,7 +3243,7 @@ third axis becomes y. For an ellipse in 2D, use [`sdf_ellipse`](sdf.md#sdf-primi
 
 #### `nibe_gpu::sdf::primitives::sdf_ellipsoid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L684" title="View sdf_ellipsoid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L685" title="View sdf_ellipsoid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3257,7 +3258,7 @@ public fn sdf_ellipsoid(point: vec3f, radii: vec3f) -> f32
 
 ### sdf_equilateral_triangle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L982" title="View the first implementation of sdf_equilateral_triangle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L983" title="View the first implementation of sdf_equilateral_triangle on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an equilateral triangle whose
 centre is at the origin.
@@ -3277,7 +3278,7 @@ For a prism with this cross-section, use [`sdf_triangular_prism`](sdf.md#sdf-pri
 
 #### `nibe_gpu::sdf::primitives::sdf_equilateral_triangle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L982" title="View sdf_equilateral_triangle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L983" title="View sdf_equilateral_triangle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3292,7 +3293,7 @@ public fn sdf_equilateral_triangle(point: vec2f, apothem: f32) -> f32
 
 ### sdf_gyroid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L853" title="View the first implementation of sdf_gyroid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L854" title="View the first implementation of sdf_gyroid on GitHub">Source</a></p>
 
 Returns a field for a gyroid, a smooth surface that repeats in every
 direction and divides space into two interlocking channels. The
@@ -3336,7 +3337,7 @@ each component of the phase, so keep it small for smooth results.
 
 #### `nibe_gpu::sdf::primitives::sdf_gyroid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L853" title="View sdf_gyroid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L854" title="View sdf_gyroid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3351,7 +3352,7 @@ public fn sdf_gyroid(point: vec3f, scale: f32) -> f32
 
 ### sdf_hexagon
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L953" title="View the first implementation of sdf_hexagon on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L954" title="View the first implementation of sdf_hexagon on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a regular hexagon centred on
 the origin.
@@ -3370,7 +3371,7 @@ For a prism with this cross-section, use [`sdf_hexagonal_prism`](sdf.md#sdf-prim
 
 #### `nibe_gpu::sdf::primitives::sdf_hexagon`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L953" title="View sdf_hexagon on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L954" title="View sdf_hexagon on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3385,7 +3386,7 @@ public fn sdf_hexagon(point: vec2f, apothem: f32) -> f32
 
 ### sdf_hexagonal_prism
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L536" title="View the first implementation of sdf_hexagonal_prism on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L537" title="View the first implementation of sdf_hexagonal_prism on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a prism with a regular
 hexagon as its cross-section, centred on the origin with its axis along y.
@@ -3408,7 +3409,7 @@ Both parameters must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_hexagonal_prism`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L536" title="View sdf_hexagonal_prism on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L537" title="View sdf_hexagonal_prism on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3423,7 +3424,7 @@ public fn sdf_hexagonal_prism(point: vec3f, apothem: f32, half_height: f32) -> f
 
 ### sdf_infinite_cylinder
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L420" title="View the first implementation of sdf_infinite_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L421" title="View the first implementation of sdf_infinite_cylinder on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cylinder of unlimited
 length, with its axis along y through the origin.
@@ -3437,7 +3438,7 @@ nonnegative. Zero radius gives the distance to the y axis.
 
 #### `nibe_gpu::sdf::primitives::sdf_infinite_cylinder`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L420" title="View sdf_infinite_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L421" title="View sdf_infinite_cylinder on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3452,7 +3453,7 @@ public fn sdf_infinite_cylinder(point: vec3f, radius: f32) -> f32
 
 ### sdf_line
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L118" title="View the first implementation of sdf_line on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L119" title="View the first implementation of sdf_line on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an infinite line. The negative
 side is a half-plane: everything on the side opposite `normal`.
@@ -3471,7 +3472,7 @@ positive on the side `normal` points toward, and negative on the other side.
 
 #### `nibe_gpu::sdf::primitives::sdf_line`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L118" title="View sdf_line on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L119" title="View sdf_line on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3486,7 +3487,7 @@ public fn sdf_line(point: vec2f, normal: vec2f, offset: f32) -> f32
 
 ### sdf_octahedron
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L500" title="View the first implementation of sdf_octahedron on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L501" title="View the first implementation of sdf_octahedron on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a regular octahedron centred
 on the origin. Its six corners lie on the coordinate axes, `radius` from
@@ -3502,7 +3503,7 @@ origin.
 
 #### `nibe_gpu::sdf::primitives::sdf_octahedron`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L500" title="View sdf_octahedron on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L501" title="View sdf_octahedron on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3517,7 +3518,7 @@ public fn sdf_octahedron(point: vec3f, radius: f32) -> f32
 
 ### sdf_oriented_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L881" title="View the first implementation of sdf_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L882" title="View the first implementation of sdf_oriented_box on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a rectangle at any angle. One
 pair of opposite sides is centred on `a` and `b`; the other pair is
@@ -3535,7 +3536,7 @@ ends, use [`sdf_capsule_2d`](sdf.md#sdf-primitives--fn-sdf_capsule_2d).
 
 #### `nibe_gpu::sdf::primitives::sdf_oriented_box`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L881" title="View sdf_oriented_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L882" title="View sdf_oriented_box on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3550,7 +3551,7 @@ public fn sdf_oriented_box(point: vec2f, a: vec2f, b: vec2f, half_width: f32) ->
 
 ### sdf_oriented_cylinder
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L400" title="View the first implementation of sdf_oriented_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L401" title="View the first implementation of sdf_oriented_cylinder on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cylinder with flat
 ends at `a` and `b`. The cylinder's axis is the segment from `a` to `b`,
@@ -3569,7 +3570,7 @@ For a cylinder centred on the origin along y, use
 
 #### `nibe_gpu::sdf::primitives::sdf_oriented_cylinder`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L400" title="View sdf_oriented_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L401" title="View sdf_oriented_cylinder on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3584,7 +3585,7 @@ public fn sdf_oriented_cylinder(point: vec3f, a: vec3f, b: vec3f, radius: f32) -
 
 ### sdf_plane
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L246" title="View the first implementation of sdf_plane on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L247" title="View the first implementation of sdf_plane on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an infinite plane. The negative
 side is a half-space: everything on the side opposite `normal`.
@@ -3600,7 +3601,7 @@ positive on the side `normal` points toward, and negative on the other side.
 
 #### `nibe_gpu::sdf::primitives::sdf_plane`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L246" title="View sdf_plane on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L247" title="View sdf_plane on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3615,32 +3616,32 @@ public fn sdf_plane(point: vec3f, normal: vec3f, offset: f32) -> f32
 
 ### sdf_regular_polygon
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1119" title="View the first implementation of sdf_regular_polygon on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1114" title="View the first implementation of sdf_regular_polygon on GitHub">Source</a></p>
 
-Returns the signed distance from `point` to a regular polygon, whose
-sides and angles are all equal, centred on the origin.
+Returns the signed distance from `point` to a polygon centred on the origin
+with equal sides and equal angles.
 
-`apothem` is the distance from the centre to each side. It must be
-nonnegative; zero gives the distance to the origin. The corners are
-`apothem / cos(π / sides)` from the centre.
+Pass the distance from the centre to any side as `apothem`. It must be
+nonnegative. Zero gives the distance to the origin. Each corner lies
+$`\mathrm{apothem}/\cos(\pi/\mathrm{sides})`$ from the centre.
 
-`sides` must be from 3 to 8192. With more sides than that, the polygon is
-the same as a circle to within `f32` precision, so use [`sdf_circle`](sdf.md#sdf-primitives--fn-sdf_circle).
+Choose `sides` from 3 to 8192. Above that range, use [`sdf_circle`](sdf.md#sdf-primitives--fn-sdf_circle) because
+the polygon matches a circle to within `f32` precision.
 
-One side is always parallel to the x axis, at y = `-apothem`. With an even
-number of sides, the opposite side is at y = `apothem`. With an odd number,
-the opposite corner is on the +y axis; negate `point.y` to put it on the -y
-axis instead. To turn the polygon by any angle, rotate `point` the other way.
+One horizontal side lies at `y = -apothem`. For even `sides`, the opposite
+side lies at `y = apothem`. For odd `sides`, the opposite corner lies on
++y. Negate `point.y` to put that corner on −y. To rotate the polygon,
+rotate `point` by the opposite angle.
 
-Some polygons have cheaper and more accurate functions of their own, with
-the same orientation:
+These functions cost less and give more accurate distances in the same
+orientation.
 
-- 3 sides: [`sdf_equilateral_triangle`](sdf.md#sdf-primitives--fn-sdf_equilateral_triangle).
-- 4 sides: [`sdf_box_2d`](sdf.md#sdf-primitives--fn-sdf_box_2d), with both half extents equal to `apothem`.
-- 6 sides: [`sdf_hexagon`](sdf.md#sdf-primitives--fn-sdf_hexagon).
+- For three sides, use [`sdf_equilateral_triangle`](sdf.md#sdf-primitives--fn-sdf_equilateral_triangle).
+- For four, use [`sdf_box_2d`](sdf.md#sdf-primitives--fn-sdf_box_2d) with both half extents set to `apothem`.
+- For six, use [`sdf_hexagon`](sdf.md#sdf-primitives--fn-sdf_hexagon).
 
-Expect an error of up to about $`2^{-18}`$ times the larger of `length(point)` and
-the distance from the centre to a corner.
+Expect an error of up to about $`2^{-18}`$ times the larger of `length(point)`
+and the distance from the centre to a corner.
 
 <div class="nibe-variants" data-family="sdf_regular_polygon" data-axes="">
 
@@ -3648,7 +3649,7 @@ the distance from the centre to a corner.
 
 #### `nibe_gpu::sdf::primitives::sdf_regular_polygon`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1119" title="View sdf_regular_polygon on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1114" title="View sdf_regular_polygon on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3663,7 +3664,7 @@ public fn sdf_regular_polygon(point: vec2f, apothem: f32, sides: u32) -> f32
 
 ### sdf_rhombus
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L929" title="View the first implementation of sdf_rhombus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L930" title="View the first implementation of sdf_rhombus on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a rhombus centred on the
 origin, with its corners on the axes.
@@ -3681,7 +3682,7 @@ the x axis and on the y axis. Both components must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_rhombus`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L929" title="View sdf_rhombus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L930" title="View sdf_rhombus on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3696,7 +3697,7 @@ public fn sdf_rhombus(point: vec2f, half_diagonals: vec2f) -> f32
 
 ### sdf_round_cone
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L157" title="View the first implementation of sdf_round_cone on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L158" title="View the first implementation of sdf_round_cone on GitHub">Source</a></p>
 
 Both radii must be nonnegative.
 
@@ -3706,7 +3707,7 @@ Both radii must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_round_cone_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L157" title="View sdf_round_cone_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L158" title="View sdf_round_cone_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3734,7 +3735,7 @@ This shape is also known as an uneven capsule.
 
 #### `nibe_gpu::sdf::primitives::sdf_round_cone_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L283" title="View sdf_round_cone_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L284" title="View sdf_round_cone_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3762,7 +3763,7 @@ changes steadily from one end to the other.
 
 ### sdf_rounded_box
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L103" title="View the first implementation of sdf_rounded_box on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L104" title="View the first implementation of sdf_rounded_box on GitHub">Source</a></p>
 
 `half_extents` sets the outer size: the shape reaches that far from the
 centre along each axis. `radius` controls the inward rounding
@@ -3777,7 +3778,7 @@ of `half_extents`.
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_box_2d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L103" title="View sdf_rounded_box_2d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L104" title="View sdf_rounded_box_2d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3793,7 +3794,7 @@ The box is centred on the origin and aligned with the coordinate axes.
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_box_3d`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L234" title="View sdf_rounded_box_3d on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L235" title="View sdf_rounded_box_3d on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3811,7 +3812,7 @@ The box is centred on the origin and aligned with the coordinate axes.
 
 ### sdf_rounded_box_corners
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L910" title="View the first implementation of sdf_rounded_box_corners on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L911" title="View the first implementation of sdf_rounded_box_corners on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to an axis-aligned rectangle whose
 four corners can have different rounding radii. The rectangle is centred
@@ -3836,7 +3837,7 @@ gives the same result.
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_box_corners`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L910" title="View sdf_rounded_box_corners on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L911" title="View sdf_rounded_box_corners on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3851,7 +3852,7 @@ public fn sdf_rounded_box_corners(point: vec2f, half_extents: vec2f, radii: vec4
 
 ### sdf_rounded_cylinder
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L436" title="View the first implementation of sdf_rounded_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L437" title="View the first implementation of sdf_rounded_cylinder on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a solid cylinder whose rims are
 rounded. The cylinder is centred on the origin with its axis along y.
@@ -3871,7 +3872,7 @@ gives `sdf_capped_cylinder`.
 
 #### `nibe_gpu::sdf::primitives::sdf_rounded_cylinder`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L436" title="View sdf_rounded_cylinder on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L437" title="View sdf_rounded_cylinder on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3886,36 +3887,33 @@ public fn sdf_rounded_cylinder(point: vec3f, radius: f32, half_height: f32, edge
 
 ### sdf_sector
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1065" title="View the first implementation of sdf_sector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1062" title="View the first implementation of sdf_sector on GitHub">Source</a></p>
 
-Returns the signed distance from `point` to a sector of a ring: the part of
-the ring between two circles that lies within an angle of the +y axis. Its
-ends are straight and point toward the origin, the centre of both circles.
-Use it for pie slices, gauges and progress rings.
+Returns the signed distance from `point` to a slice of a ring centred on
+the origin. The slice extends equally to either side of +y and has straight
+ends pointing towards the origin. Use it for gauges, progress rings and pie
+charts.
 
-`inner_radius` and `outer_radius` are the radii of the two circles. They
-must be nonnegative, with `inner_radius` no greater than `outer_radius`.
+Pass nonnegative `inner_radius` and `outer_radius` with `inner_radius` no
+larger than `outer_radius`.
 
-`half_angle_sin_cos` is `vec2f(sin(a), cos(a))`, where `a` is the angle
-from +y to each end, so the sector spans `2 * a` in total. It must have
-length 1, and `a` must be from 0 to π, so the first component is
+For a slice spanning $`2a`$ radians, pass the unit vector `vec2f(sin(a),
+cos(a))` as `half_angle_sin_cos`. The angle $`a`$ from +y to either end
+must be between 0 and π inclusive, so the first component must be
 nonnegative.
 
-- Zero `inner_radius` gives a pie slice with its tip at the origin.
-- Equal radii give the distance to an arc, with no negative results.
-  Subtract a radius from the result to draw the arc as a stroke with round
-  ends. Where such a stroke overlaps itself, the result inside is only a
-  bound.
-- Zero `a` gives the distance to the segment along +y between the two
-  radii, with no negative results.
-- `a` equal to π, passed as exactly `vec2f(0.0, -1.0)`, gives a closed ring,
-  or a disc when `inner_radius` is zero. There is no seam where the ends
-  meet.
+- Set `inner_radius` to zero for a pie slice with its tip at the origin.
+- Equal radii give the distance to an arc, which is never negative. To
+  draw the arc as a stroke with round ends, subtract half the stroke's
+  thickness from the result. Where such a stroke overlaps itself, the
+  distance inside it is only a bound.
+- A half-angle of zero gives the nonnegative distance to the segment
+  between the radii along +y.
+- For a half-angle of π, pass exactly `vec2f(0.0, -1.0)` to close the ring
+  without a seam. With `inner_radius` zero this gives a disc.
 
-Just below a full turn, the two ends face each other across a thin gap, and
-distances inside the ring are measured to them. A computed `sin(a)` is
-not always exactly zero at π, so pass the constant when you want a closed
-ring.
+Computing `sin(a)` at π can give a small nonzero value. Even a tiny gap
+leaves two ends that affect distances inside the ring.
 
 <div class="nibe-variants" data-family="sdf_sector" data-axes="">
 
@@ -3923,7 +3921,7 @@ ring.
 
 #### `nibe_gpu::sdf::primitives::sdf_sector`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1065" title="View sdf_sector on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1062" title="View sdf_sector on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3938,7 +3936,7 @@ public fn sdf_sector(point: vec2f, inner_radius: f32, outer_radius: f32, half_an
 
 ### sdf_sphere
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L201" title="View the first implementation of sdf_sphere on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L202" title="View the first implementation of sdf_sphere on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a sphere with the given
 `radius`, centred on the origin.
@@ -3953,7 +3951,7 @@ is positive everywhere and is not a distance to a shape.
 
 #### `nibe_gpu::sdf::primitives::sdf_sphere`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L201" title="View sdf_sphere on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L202" title="View sdf_sphere on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -3968,7 +3966,7 @@ public fn sdf_sphere(point: vec3f, radius: f32) -> f32
 
 ### sdf_spheroid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L811" title="View the first implementation of sdf_spheroid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L812" title="View the first implementation of sdf_spheroid on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a spheroid: an ellipsoid that
 is round about one axis, like a flattened or stretched sphere. It is
@@ -3999,7 +3997,7 @@ For three different radii, [`sdf_ellipsoid`](sdf.md#sdf-primitives--fn-sdf_ellip
 
 #### `nibe_gpu::sdf::primitives::sdf_spheroid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L811" title="View sdf_spheroid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L812" title="View sdf_spheroid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4014,7 +4012,7 @@ public fn sdf_spheroid(point: vec3f, radius: f32, half_height: f32) -> f32
 
 ### sdf_square_pyramid
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L574" title="View the first implementation of sdf_square_pyramid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L575" title="View the first implementation of sdf_square_pyramid on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a pyramid with a square base.
 
@@ -4034,7 +4032,7 @@ Both parameters must be nonnegative, and at least one must be positive.
 
 #### `nibe_gpu::sdf::primitives::sdf_square_pyramid`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L574" title="View sdf_square_pyramid on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L575" title="View sdf_square_pyramid on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4049,7 +4047,7 @@ public fn sdf_square_pyramid(point: vec3f, half_base: f32, height: f32) -> f32
 
 ### sdf_torus
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L332" title="View the first implementation of sdf_torus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L333" title="View the first implementation of sdf_torus on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a torus (a ring-shaped tube)
 centred on the origin, with its axis of symmetry along y.
@@ -4068,7 +4066,7 @@ the y axis; the result is then exact outside but only a bound inside.
 
 #### `nibe_gpu::sdf::primitives::sdf_torus`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L332" title="View sdf_torus on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L333" title="View sdf_torus on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4083,18 +4081,18 @@ public fn sdf_torus(point: vec3f, major_radius: f32, minor_radius: f32) -> f32
 
 ### sdf_triangle
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1009" title="View the first implementation of sdf_triangle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1010" title="View the first implementation of sdf_triangle on GitHub">Source</a></p>
 
-Returns the signed distance from `point` to a triangle with corners `a`,
-`b` and `c`. The corners can be in either order, clockwise or
-counter-clockwise.
+Returns the signed distance from `point` to the triangle with corners `a`,
+`b` and `c`. List the corners clockwise or counter-clockwise.
 
-Corners that coincide or lie on one line are accepted. They give the
-distance to the segment that joins them, or to the single point they share,
-with no negative results apart from rounding.
+If the corners lie on one line or two coincide, the result is the distance
+to the segment between the two furthest corners. If all three coincide, it
+is the distance to that point. In both cases only rounding can give a
+negative result.
 
-For a triangle with equal sides centred on the origin,
-[`sdf_equilateral_triangle`](sdf.md#sdf-primitives--fn-sdf_equilateral_triangle) is cheaper.
+For an equilateral triangle centred on the origin,
+[`sdf_equilateral_triangle`](sdf.md#sdf-primitives--fn-sdf_equilateral_triangle) costs less.
 
 <div class="nibe-variants" data-family="sdf_triangle" data-axes="">
 
@@ -4102,7 +4100,7 @@ For a triangle with equal sides centred on the origin,
 
 #### `nibe_gpu::sdf::primitives::sdf_triangle`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1009" title="View sdf_triangle on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L1010" title="View sdf_triangle on GitHub">Source</a></p>
 
 ```wgsl
 @must_use
@@ -4117,7 +4115,7 @@ public fn sdf_triangle(point: vec2f, a: vec2f, b: vec2f, c: vec2f) -> f32
 
 ### sdf_triangular_prism
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L558" title="View the first implementation of sdf_triangular_prism on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L559" title="View the first implementation of sdf_triangular_prism on GitHub">Source</a></p>
 
 Returns the signed distance from `point` to a prism with an equilateral
 triangle as its cross-section, centred on the origin with its axis along y.
@@ -4143,7 +4141,7 @@ Both parameters must be nonnegative.
 
 #### `nibe_gpu::sdf::primitives::sdf_triangular_prism`
 
-<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L558" title="View sdf_triangular_prism on GitHub">Source</a></p>
+<p class="nibe-source"><a href="https://github.com/phayes/nibe/blob/master/shaders/sdf/primitives.wesl#L559" title="View sdf_triangular_prism on GitHub">Source</a></p>
 
 ```wgsl
 @must_use

@@ -1,9 +1,10 @@
-// Expected averages are worked out by hand: the covered length inside the
-// footprint divided by the footprint. Comments give the interval and the parts
-// of it that are covered.
+// The footprint is the part of the pattern a pixel spans. For the hand
+// calculations below, divide the covered length or area by the full length or
+// area of the footprint. `tol` allows for a few rounding steps on values up to
+// 1.
 //
-// `tol` allows for a few roundings of values up to 1. The `dense` tests compare
-// with a plain sum of point samples from their own pattern definitions.
+// The `dense` tests estimate coverage independently by counting point samples
+// that fall inside the pattern.
 
 {% from "testing/f32_bits.j2" import define_within, define_near %}
 import nibe_gpu::bits::float::ordered::encode_ordered_f32;
@@ -20,8 +21,8 @@ near({{ expr }}, {{ expected }}, tol)
 
 // Stripes.
 
-// A footprint of zero samples a point. The start of a stripe is covered and
-// its end is not, in negative cycles too.
+// A zero footprint samples a single point. Each stripe includes its start and
+// excludes its end, even at negative positions.
 @expects(array<f32, 8>(1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0))
 fn test_stripe_point_samples() -> array<f32, 8> {
     return array<f32, 8>(
@@ -36,8 +37,9 @@ fn test_stripe_point_samples() -> array<f32, 8> {
     );
 }
 
-// Halfway through a cycle, with a duty of exactly a half and just more. The
-// positions 0.5 and 1.5 round to the nearest even integer from opposite sides.
+// Both 0.5 and 1.5 are halfway through a cycle, although rounding to the
+// nearest even integer sends one down and the other up. A stripe covering half
+// a cycle excludes both points. A slightly wider stripe includes both.
 @expects(vec4f(0.0, 0.0, 1.0, 1.0))
 fn test_stripe_point_half_cycle() -> vec4f {
     return vec4f(
@@ -48,7 +50,7 @@ fn test_stripe_point_half_cycle() -> vec4f {
     );
 }
 
-// A tiny negative position, -2^-30, is at the end of its cycle.
+// At -2^-30 the point is just short of the next cycle.
 @expects(vec3f(0.0, 0.0, 1.0))
 fn test_stripe_point_tiny_negative() -> vec3f {
     let position = -9.313225746154785e-10;
@@ -59,7 +61,7 @@ fn test_stripe_point_tiny_negative() -> vec3f {
     );
 }
 
-// Duties of 0 and 1 are uniform for every footprint.
+// A duty of 0 leaves every footprint empty. A duty of 1 fills it.
 @expects(vec4<bool>(true))
 fn test_stripe_extreme_duties() -> vec4<bool> {
     return vec4(
@@ -73,17 +75,17 @@ fn test_stripe_extreme_duties() -> vec4<bool> {
 @expects(array<u32, 6>(1u, 1u, 1u, 1u, 1u, 1u))
 fn test_stripe_partial_cycle() -> array<u32, 6> {
     return array<u32, 6>(
-        // [-0.03, 0.07]: 0.07 covered at a rising edge.
+        // The stripe starts at 0 and covers 0.07 of `[-0.03, 0.07]`.
         u32({{ near_check("stripe_coverage(0.02, 0.25, 0.1)", "0.7") }}),
-        // [0.18, 0.28]: 0.07 covered at a falling edge.
+        // The stripe ends at 0.25 and covers 0.07 of `[0.18, 0.28]`.
         u32({{ near_check("stripe_coverage(0.23, 0.25, 0.1)", "0.7") }}),
-        // [0.125, 0.625]: 0.125 covered.
+        // The stripe covers 0.125 of `[0.125, 0.625]`.
         u32({{ near_check("stripe_coverage(0.375, 0.25, 0.5)", "0.25") }}),
-        // [-0.125, 0.375]: the whole stripe, 0.25, lies inside.
+        // `[-0.125, 0.375]` contains the entire stripe of width 0.25.
         u32({{ near_check("stripe_coverage(0.125, 0.25, 0.5)", "0.5") }}),
-        // [0.5, 1.3]: 0.25 of one stripe and 0.3 of the next.
+        // `[0.5, 1.3]` spans 0.25 of one stripe and 0.3 of the next.
         u32({{ near_check("stripe_coverage(0.9, 0.75, 0.8)", "0.6875") }}),
-        // [0.2, 0.9]: 0.55 covered, ending in the gap.
+        // `[0.2, 0.9]` covers 0.55 of a stripe and ends in the gap.
         u32({{ near_check("stripe_coverage(0.55, 0.75, 0.7)", "0.785714286") }}),
     );
 }
@@ -91,22 +93,24 @@ fn test_stripe_partial_cycle() -> array<u32, 6> {
 @expects(array<u32, 6>(1u, 1u, 1u, 1u, 1u, 1u))
 fn test_stripe_many_cycles() -> array<u32, 6> {
     return array<u32, 6>(
-        // Whole numbers of cycles, odd and even.
+        // Coverage equals the duty over any whole number of cycles, odd or
+        // even.
         u32({{ near_check("stripe_coverage(0.3, 0.3, 1.0)", "0.3") }}),
         u32({{ near_check("stripe_coverage(-0.45, 0.3, 2.0)", "0.3") }}),
         u32({{ near_check("stripe_coverage(0.1, 0.3, 3.0)", "0.3") }}),
-        // [-0.65, 0.85]: one stripe, 0.25 of 1.5.
+        // One stripe covers 0.25 of the 1.5 cycles in `[-0.65, 0.85]`.
         u32({{ near_check("stripe_coverage(0.1, 0.25, 1.5)", "0.166666667") }}),
-        // [-0.95, 1.55]: 0.2 + 0.25 + 0.25 of 2.5.
+        // In `[-0.95, 1.55]`, stripes cover `0.2 + 0.25 + 0.25` of 2.5 cycles.
         u32({{ near_check("stripe_coverage(0.3, 0.25, 2.5)", "0.28") }}),
-        // [-499.95, 500.55]: 1000 whole cycles hold 250, and the remaining
-        // [0.05, 0.55] holds 0.2.
+        // In `[-499.95, 500.55]`, stripes cover 250 of 1000 full cycles and 0.2
+        // of the remaining interval `[0.05, 0.55]`.
         u32({{ near_check("stripe_coverage(0.3, 0.25, 1000.5)", "0.250074963") }}),
     );
 }
 
-// Near an edge, coverage is `0.5 ± distance / footprint` however narrow the
-// footprint is. Positions here are 2^-30 from the start and 2^-24 from the end.
+// When the footprint crosses one edge, coverage is
+// `0.5 ± distance / footprint`. Add for points inside and subtract for points
+// outside. The offsets are 2^-30 at the start and 2^-24 at the end of a stripe.
 @expects(vec4<bool>(true))
 fn test_stripe_narrow_footprint() -> vec4<bool> {
     return vec4(
@@ -117,8 +121,9 @@ fn test_stripe_narrow_footprint() -> vec4<bool> {
     );
 }
 
-// The same far from zero, where adjacent positions are 2^-11 apart. Each
-// position is 2^-10 from an edge, an eighth of the footprint of 2^-7.
+// Here adjacent `f32` positions are 2^-11 apart. Each point lies 2^-10 from an
+// edge, an eighth of the footprint of 2^-7. Coverage should differ from half by
+// that same eighth.
 @expects(array<u32, 6>(1u, 1u, 1u, 1u, 1u, 1u))
 fn test_stripe_narrow_far_from_zero() -> array<u32, 6> {
     let footprint = 0.0078125;
@@ -132,29 +137,29 @@ fn test_stripe_narrow_far_from_zero() -> array<u32, 6> {
     );
 }
 
-// A footprint of 2^-10 around position 4096. Positions are 2^-12 apart just
-// below 4096 and 2^-11 apart above it, a quarter and half of the footprint.
+// The footprint spans 2^-10. Just below 4096, one `f32` step is 2^-12, a
+// quarter of the footprint. Above 4096 it doubles to 2^-11, half the footprint.
 @expects(array<u32, 6>(1u, 1u, 1u, 1u, 1u, 1u))
 fn test_stripe_narrowest_far_from_zero() -> array<u32, 6> {
     let footprint = 0.0009765625;
     return array<u32, 6>(
-        // On an edge.
+        // Centring the footprint on either edge gives half coverage.
         u32({{ near_check("stripe_coverage(4096.0, 0.25, footprint)", "0.5") }}),
         u32({{ near_check("stripe_coverage(4096.25, 0.25, footprint)", "0.5") }}),
         // 2^-12 before and after the start of a stripe, then after its end.
         u32({{ near_check("stripe_coverage(4095.999755859375, 0.25, footprint)", "0.25") }}),
         u32({{ near_check("stripe_coverage(4095.000244140625, 0.25, footprint)", "0.75") }}),
         u32({{ near_check("stripe_coverage(4095.250244140625, 0.25, footprint)", "0.25") }}),
-        // 2^-11 after the start of a stripe, so just inside it.
+        // Half a footprint past the start, the whole footprint fits inside.
         u32({{ near_check("stripe_coverage(4096.00048828125, 0.25, footprint)", "1.0") }}),
     );
 }
 
 // Grid lines.
 
-// A footprint of zero samples a point. Lines include their lower edge and not
-// their upper one, so a zero-width line vanishes and full-width lines leave no
-// gap, even halfway between integers.
+// With a zero footprint, a point on the lower edge belongs to the line and a
+// point on the upper edge falls outside. Zero-width lines disappear. Full-width
+// lines meet without gaps, even halfway between integers.
 @expects(array<f32, 8>(1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0))
 fn test_grid_point_samples() -> array<f32, 8> {
     let point = vec2f(0.0);
@@ -173,26 +178,28 @@ fn test_grid_point_samples() -> array<f32, 8> {
 @expects(array<u32, 7>(1u, 1u, 1u, 1u, 1u, 1u, 1u))
 fn test_grid_averages() -> array<u32, 7> {
     return array<u32, 7>(
-        // Centred on a crossing: 0.1 and 0.2 of 0.4. Counting the crossing
-        // once gives 0.25 + 0.5 - 0.125.
+        // At a crossing, the lines cover 0.1 and 0.2 of 0.4 along each axis.
+        // Subtract the overlap once to get `0.25 + 0.5 - 0.125`.
         u32({{ near_check("grid_coverage(vec2f(0.0), vec2f(0.1, 0.2), vec2f(0.4))", "0.625") }}),
-        // Only the lines of one axis: [0.05, 0.35] holds 0.05 of 0.3.
+        // A single line covers 0.05 of the interval `[0.05, 0.35]` of length
+        // 0.3.
         u32({{ near_check("grid_coverage(vec2f(0.2, 0.0), vec2f(0.2, 0.0), vec2f(0.3, 0.7))", "0.166666667") }}),
         u32({{ near_check("grid_coverage(vec2f(0.0, 0.2), vec2f(0.0, 0.2), vec2f(0.7, 0.3))", "0.166666667") }}),
-        // [0.05, 0.95] meets two lines per axis: 0.1 and 0.3 of 0.9.
-        // The uncovered part is 8/9 * 2/3.
+        // `[0.05, 0.95]` meets two lines on each axis. They cover 0.1 of 0.9
+        // along x and 0.3 of 0.9 along y, leaving `8/9 * 2/3` uncovered.
         u32({{ near_check("grid_coverage(vec2f(0.5), vec2f(0.2, 0.4), vec2f(0.9))", "0.407407407") }}),
-        // [-0.7, -0.1] and [0.1, 0.7], with lines 0.8 wide: 0.1 of one line
-        // and 0.3 of the other in each.
+        // With lines 0.8 wide, both `[-0.7, -0.1]` and `[0.1, 0.7]` include 0.1
+        // of one line and 0.3 of the other.
         u32({{ near_check("grid_coverage(vec2f(-0.4, 0.5), vec2f(0.8, 0.0), vec2f(0.6, 0.2))", "0.666666667") }}),
         u32({{ near_check("grid_coverage(vec2f(0.4, 0.5), vec2f(0.8, 0.0), vec2f(0.6, 0.2))", "0.666666667") }}),
-        // Whole numbers of cells: 0.1 + 0.2 - 0.02.
+        // Over whole cells, subtract the overlap once to get
+        // `0.1 + 0.2 - 0.02`.
         u32({{ near_check("grid_coverage(vec2f(0.37, -0.21), vec2f(0.1, 0.2), vec2f(100.0, 3.0))", "0.28") }}),
     );
 }
 
-// Only one axis has a footprint. On a line of the sampled axis, everything is
-// covered; between them, the other axis sets the result.
+// A zero footprint along one axis samples a single coordinate. If it falls on a
+// line, coverage is 1. Between lines, the other axis determines coverage.
 @expects(vec4<bool>(true))
 fn test_grid_one_zero_footprint() -> vec4<bool> {
     return vec4(
@@ -203,8 +210,7 @@ fn test_grid_one_zero_footprint() -> vec4<bool> {
     );
 }
 
-// Lines of width 1 leave no seam where they meet, and lines of width 0 add
-// nothing where they lie.
+// Lines of width 1 meet without gaps. Lines of width 0 add no coverage.
 @expects(vec3<bool>(true))
 fn test_grid_extreme_widths() -> vec3<bool> {
     return vec3(
@@ -214,8 +220,8 @@ fn test_grid_extreme_widths() -> vec3<bool> {
     );
 }
 
-// Far from the origin, 2^-10 inside or outside an edge of a line 0.25 wide,
-// with a footprint of 2^-7.
+// Far from the origin, sample 2^-10 inside and outside a line of width 0.25.
+// Each offset is an eighth of the footprint of 2^-7.
 @expects(vec4<bool>(true))
 fn test_grid_narrow_far_from_origin() -> vec4<bool> {
     let line = vec2f(0.25, 0.0);
@@ -230,8 +236,8 @@ fn test_grid_narrow_far_from_origin() -> vec4<bool> {
 
 // Checkerboards.
 
-// A point takes the colour of its cell; boundaries belong to the higher cell.
-// 8388607 is odd and 8388606 is even.
+// A point on a cell boundary takes the colour of the cell with the higher
+// index. At the largest positions here, 8388607 is odd and 8388606 is even.
 @expects(array<f32, 9>(1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0))
 fn test_checkerboard_point_samples() -> array<f32, 9> {
     let point = vec2f(0.0);
@@ -254,23 +260,24 @@ fn test_checkerboard_averages() -> array<u32, 8> {
         // Inside a single cell.
         u32({{ near_check("checkerboard_coverage(vec2f(0.5), vec2f(0.8))", "1.0") }}),
         u32({{ near_check("checkerboard_coverage(vec2f(1.5, 0.5), vec2f(0.8))", "0.0") }}),
-        // 0.75 of the width is in the even column, in an even and an odd row.
+        // Three quarters of the width lies in the even column. Moving the
+        // footprint to the next row swaps the colours.
         u32({{ near_check("checkerboard_coverage(vec2f(0.25, 0.5), vec2f(1.0, 0.5))", "0.75") }}),
         u32({{ near_check("checkerboard_coverage(vec2f(0.25, 1.5), vec2f(1.0, 0.5))", "0.25") }}),
-        // Around a corner: 0.75 * 0.75 + 0.25 * 0.25.
+        // Two opposite squares at the corner cover `0.75 * 0.75 + 0.25 * 0.25`.
         u32({{ near_check("checkerboard_coverage(vec2f(0.25), vec2f(1.0))", "0.625") }}),
-        // 3 by 3 cells centred on an even cell: 5 of 9.
+        // In a 3 by 3 block centred on an even cell, 5 of 9 cells are even.
         u32({{ near_check("checkerboard_coverage(vec2f(0.5), vec2f(3.0))", "0.555555556") }}),
-        // Two cells along one axis balance out whatever the other axis does.
+        // Two full cell widths give half coverage in every row.
         u32({{ near_check("checkerboard_coverage(vec2f(0.3, 0.4), vec2f(2.0, 0.1))", "0.5") }}),
-        // [-499.75, 500.75] in x: 250 pairs of cells, then 0.5 more of even
-        // cells. That is 500.5 of 1000.5, in an even row.
+        // In an even row, `[-499.75, 500.75]` spans 500 pairs of cells and half
+        // an even cell. Even cells cover 500.5 of 1000.5.
         u32({{ near_check("checkerboard_coverage(vec2f(0.5), vec2f(1000.5, 0.5))", "0.500249875") }}),
     );
 }
 
-// Far from the origin, 2^-10 to each side of a cell boundary, with a footprint
-// of 2^-7. Cell 4096 is even and cell 4095 is odd.
+// At the boundary between odd cell 4095 and even cell 4096, the sample centres
+// lie 2^-10 to either side. That is an eighth of the footprint of 2^-7.
 @expects(vec4<bool>(true))
 fn test_checkerboard_narrow_far_from_origin() -> vec4<bool> {
     let footprint = vec2f(0.0078125);
@@ -282,20 +289,22 @@ fn test_checkerboard_narrow_far_from_origin() -> vec4<bool> {
     );
 }
 
-// Dense sums of point samples.
+// Independent estimates from evenly spaced point samples.
 
-// Returns whether `x` is on a stripe, from the definition.
+// A stripe covers the first `duty` fraction of each cycle.
 fn stripe_at(x: f32, duty: f32) -> bool {
     return x - floor(x) < duty;
 }
 
-// Returns whether `x` is within half of `width` of an integer.
+// A sample counts if its distance to the nearest integer is less than half the
+// line width.
 fn line_at(x: f32, width: f32) -> bool {
     return abs(x - floor(x + 0.5)) < 0.5 * width;
 }
 
-// Returns the largest difference between `stripe_coverage` and the average of
-// 2048 samples, over a spread of positions for one `duty` and `footprint`.
+// At each of 24 positions, compare `stripe_coverage` with the fraction of 2048
+// samples on a stripe. Return the largest difference for this duty and
+// footprint.
 fn stripe_worst_difference(duty: f32, footprint: f32) -> f32 {
     var worst = 0.0;
     for (var i = 0u; i < 24u; i++) {
@@ -310,8 +319,9 @@ fn stripe_worst_difference(duty: f32, footprint: f32) -> f32 {
     return worst;
 }
 
-// Each stripe edge inside the footprint can misplace half a sample, and the
-// widest footprint here holds at most 10 edges: 5 / 2048 is below 0.0025.
+// Each edge can shift the estimate by half a sample interval. Even the widest
+// footprint contains at most 10 edges, so the error is at most `5 / 2048`,
+// below 0.0025.
 @expects(array<u32, 9>(1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u))
 fn test_stripe_dense_sum() -> array<u32, 9> {
     return array<u32, 9>(
@@ -327,8 +337,8 @@ fn test_stripe_dense_sum() -> array<u32, 9> {
     );
 }
 
-// Returns the differences of `grid_coverage` and `checkerboard_coverage` from
-// the averages of 128 by 128 samples.
+// Compare grid and checkerboard coverage with the fraction of points covered in
+// a 128 by 128 sample grid.
 fn plane_differences(position: vec2f, line_width: vec2f, footprint: vec2f) -> vec2f {
     var hits = vec2u(0u);
     for (var j = 0u; j < 128u; j++) {
@@ -347,8 +357,8 @@ fn plane_differences(position: vec2f, line_width: vec2f, footprint: vec2f) -> ve
     return abs(covered - vec2f(hits) / 16384.0);
 }
 
-// Each edge can misplace half a sample row. No footprint here holds more than
-// 6 edges per axis, so the sums are within 2 * 3 / 128, or 0.047.
+// Each edge can shift the estimate by half a sample row or column. With at most
+// 6 edges per axis, the combined error is at most `2 * 3 / 128`, below 0.047.
 @expects(array<u32, 5>(1u, 1u, 1u, 1u, 1u))
 fn test_plane_dense_sum() -> array<u32, 5> {
     return array<u32, 5>(
